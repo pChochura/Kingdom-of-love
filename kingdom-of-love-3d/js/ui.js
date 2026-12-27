@@ -7,7 +7,7 @@ import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
   document.getElementById('loading')?.remove();
   const root = h('div', { id: 'ui' });
   document.body.append(root);
@@ -67,7 +67,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     if (!numbersOn) showNumbers([]);
     onNumbers?.(numbersOn);
   }, { 'aria-pressed': 'false' });
-  const watch = createWatch({ root, thumb, openPanel, onFly, onOpen: openTrouble, onUpgrade });
+  const watch = createWatch({ root, thumb, openPanel, onFly, onHome, onOpen: openTrouble, onUpgrade });
   watch.listButton.classList.add('list-btn');
   const menuButton = iconButton('tool menu-tool', 'Menu', 'menu', () => showMenu());
   const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, kingdomsButton, seaButton, watch.listButton, numbersButton, menuButton);

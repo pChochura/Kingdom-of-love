@@ -11,13 +11,15 @@
 .watch-sign .icon { display: flex; width: 28px; height: 28px; }
 .watch-steps { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; margin-top: -4px; } .watch-place { min-width: 52px; font-size: 15px; text-align: center; color: var(--ink-soft); }
 .watch-step.back .icon { rotate: 180deg; } :is(.watch-step, .watch-close) .icon { width: 20px; height: 20px; }
-.watch-away :is(.watch-card, .watch-arrows), .on-title :is(.watch-card, .watch-arrows) { display: none; }
+.watch-away :is(.watch-card, .watch-arrow:not(.home)), .on-title :is(.watch-card, .watch-arrows) { display: none; }
 
 /* ---------- arrows ---------- */
 .watch-arrows { position: absolute; inset: 0; overflow: hidden; contain: strict; }
 .watch-arrow { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 3px var(--rose), 0 4px 8px 2px rgb(64 37 4 / .3); cursor: pointer; }
 .watch-arrow:hover { background: #fff; } .watch-arrow:focus-visible { outline-offset: 4px; }
 .arrow-sign .icon { display: flex; width: 24px; height: 24px; }
+/* The way back to the first island is no alarm: wood instead of red. */
+.watch-arrow.home { box-shadow: 0 0 0 3px var(--wood-dark), 0 4px 8px 2px rgb(64 37 4 / .3); } .watch-arrow.home .arrow-tip svg { color: var(--wood-dark); }
 /* The tip turns around the middle of the disc. */
 .arrow-tip { position: absolute; inset: 0; pointer-events: none; } .arrow-tip svg { position: absolute; left: 100%; top: 50%; width: 15px; height: 15px; margin: -7.500px 0 0 0; color: var(--rose); }
 

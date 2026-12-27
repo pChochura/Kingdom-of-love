@@ -194,20 +194,27 @@ function findUrgent() {
   urgent = game.troubles.filter(t => t.urgent && (t.figure || t.figures)).map(t => ({ id: t.id, text: t.text, figures: t.figures ?? [t.figure] }));
   arrowsAt = 'new'; // told again, also when there are none left
 }
-/** Tells the interface in which direction the urgent ones out of view are; angle: radians, 0 to the right, clockwise. */
-function pointAtUrgent() {
-  if (!urgent.length && !arrowsAt) return;
+/** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
+const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > HALF + 2 && !toScreen(0, 0, 0).visible;
+/** Tells the interface in which direction the urgent ones out of view are, and the first island; angle: radians, 0 to the right, clockwise. */
+function pointAway() {
+  const away = isAway();
+  if (!urgent.length && !away && !arrowsAt) return;
   const view = [...camera.position.toArray(), ...camera.quaternion.toArray(), innerWidth, innerHeight].map(n => n.toFixed(3)).join() + urgent.length;
   if (view === arrowsAt) return;
-  arrowsAt = urgent.length ? view : '';
+  arrowsAt = urgent.length || away ? view : '';
   const arrows = [];
+  const add = (id, text, x, z) => {
+    // Seen from the camera, so that it also holds for what lies behind it.
+    v.set(x, 0.4, z).applyMatrix4(camera.matrixWorldInverse);
+    const angle = Math.atan2(-v.y, v.x), w = innerWidth / 2 - 36, h = innerHeight / 2 - 36, k = Math.min(w / Math.abs(Math.cos(angle)), h / Math.abs(Math.sin(angle)));
+    arrows.push({ id, x: innerWidth / 2 + Math.cos(angle) * k, y: innerHeight / 2 + Math.sin(angle) * k, angle, urgent: id !== 'home', text });
+  };
+  if (away) add('home', 'Back to your island', 0, 0);
   for (const { id, text, figures } of urgent) {
     if (figures.some(f => toScreen(f.x - HALF, 0.4, f.y - HALF).visible)) continue;
     const { target } = controls, far = f => Math.hypot(f.x - HALF - target.x, f.y - HALF - target.z), f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
-    // Seen from the camera, so that it also holds for what lies behind it.
-    v.set(f.x - HALF, 0.4, f.y - HALF).applyMatrix4(camera.matrixWorldInverse);
-    const angle = Math.atan2(-v.y, v.x), w = innerWidth / 2 - 36, h = innerHeight / 2 - 36, k = Math.min(w / Math.abs(Math.cos(angle)), h / Math.abs(Math.sin(angle)));
-    arrows.push({ id, x: innerWidth / 2 + Math.cos(angle) * k, y: innerHeight / 2 + Math.sin(angle) * k, angle, urgent: true, text });
+    add(id, text, f.x - HALF, f.y - HALF);
   }
   ui.setArrows(arrows);
 }
@@ -370,6 +377,7 @@ const ui = createUI({
   onBuild: () => { if (!busy) tools.openBuild(); },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
   onUndo: () => { if (!busy) tools.undo(); },
+  onHome: () => flyTo(0, 0),
   onFly: figures => showOnMap([figures].flat()),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
@@ -473,7 +481,7 @@ renderer.setAnimationLoop(now => {
     ui.moveFigureMenu(p.x, p.y);
   }
   if (planned) { const p = toScreen(planned.x - HALF, 0, planned.y - HALF), q = toScreen(planned.x - HALF, 0, planned.y - HALF + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
-  pointAtUrgent();
+  pointAway();
   influence.update(t, dt);
   onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));
