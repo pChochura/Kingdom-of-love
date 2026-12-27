@@ -234,7 +234,7 @@ export const TEXTS = {
   'Tend weak plants': 'Opieka nad słabymi roślinami', 'A plant with 3 lives or less wins back 2.': 'Roślina, która ma najwyżej 3 życia, odzyskuje 2.',
   'Bring in the harvest': 'Zbiory', 'A mill, farm, apiary or vineyard earns a quarter more today.': 'Młyn, farma, pasieka lub winnica zarabia dziś o ćwierć więcej.',
   'Carry goods': 'Noszenie towarów', 'A sawmill, fishery, quarry, pearlery or workshop earns a quarter more today.': 'Tartak, chata rybacka, kamieniołom, połów pereł lub warsztat zarabia dziś o ćwierć więcej.',
-  'Fix up homes': 'Naprawa domów', 'A house adds 0.2% love per level today.': 'Dom daje dziś 0,2% miłości za każdy poziom.',
+  'Fix up homes': 'Naprawa domów', 'A house adds 0.2% love per level today, all of them at most 3%.': 'Dom daje dziś 0,2% miłości za każdy poziom, wszystkie razem najwyżej 3%.',
   'Set sail': 'Podnieść żagle', 'Build a harbour': 'Zbuduj port', 'Green fingers': 'Zielona ręka', 'Have 8 plants grown by nurseries and farms': 'Miej 8 roślin z upraw szkółek i farm',
   'Gone fishing': 'Na rybach', 'Run 3 fisheries': 'Prowadź 3 chaty rybackie', 'Masterpiece': 'Arcydzieło', 'Raise a building to its highest level': 'Ulepsz budynek do najwyższego poziomu',
   'New shores': 'Nowe brzegi', 'Settle an island': 'Zasiedl wyspę', 'Well stocked': 'Pełne półki', 'Have 4 kinds of goods': 'Miej 4 rodzaje towarów',

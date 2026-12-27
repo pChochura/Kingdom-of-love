@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, Kingdom } from './kingdom.js';
+import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -10,7 +10,7 @@ const upper = text => text[0].toUpperCase() + text.slice(1), lower = text => tex
 const soon = days => days <= 1 ? 'tonight' : days === 2 ? 'tomorrow night' : tx`in ${days} nights`;
 /** Extra lives for the plants people look after. */
 /** Love that chores bring the same night, a day's work on homes each. */
-const cheerOf = chores => chores.reduce((n, { kind, figure }) => n + (kind === 'repair' ? figure.level / 5 : 0), 0);
+const cheerOf = chores => Math.min(MOST_CHEER, chores.reduce((n, { kind, figure }) => n + (kind === 'repair' ? figure.level / 5 : 0), 0));
 const helpOf = chores => new Map(chores.flatMap(({ kind, figure }) => kind === 'water' ? [[figure, 1]] : kind === 'tend' ? [[figure, 2]] : []));
 const pick = (g, list) => list[Math.floor(g.random() * list.length)];
 /** Goods a merchant can have for sale: none that the player has never heard of. */
@@ -399,7 +399,7 @@ export class Game extends Kingdom {
         tend: () => of(f => TYPES[f.type].maxLife && f.life <= 3).sort(byLife),
         harvest: () => byMoney(of(f => FIELDWORK.includes(f.type))),
         haul: () => byMoney(of(f => TYPES[f.type].good && !FIELDWORK.includes(f.type))),
-        repair: () => of(f => f.type === 'House').sort((a, b) => b.level - a.level),
+        repair: () => { let cheer = 0; return of(f => f.type === 'House').sort((a, b) => b.level - a.level).filter(f => cheer < MOST_CHEER && (cheer += f.level / 5)); }, // the others find something else to do
       };
       for (const kind of this.chorePriority) {
         if (!hands) break;
