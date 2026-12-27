@@ -31,7 +31,7 @@
 .list-row { display: grid; grid-template-columns: var(--columns); align-items: center; column-gap: 10px; height: 60px; border-top: 2px dotted var(--paper-line); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .list-row:hover { background: #fff8e6; } 
 .list-heads, .list-heads:hover { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); height: 48px; border: 0; background: var(--paper); box-shadow: 0 2px 0 var(--paper-line); cursor: default; content-visibility: visible; }
-.list-sort { position: relative; min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; cursor: pointer; } .list-sort:hover:not(:disabled), [aria-sort] > .list-sort { color: var(--ink); } .list-sort:disabled { cursor: default; }
+.list-sort { position: relative; min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--ink-soft); line-height: 1.15; text-align: left; cursor: pointer; } .list-sort:hover:not(:disabled), [aria-sort] > .list-sort { color: var(--ink); } .list-sort:disabled { cursor: default; }
 [aria-sort] > .list-sort::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: 2px; border: 5px solid transparent; border-top: 0; border-bottom: 7px solid currentColor; } [aria-sort=descending] > .list-sort::after { rotate: 180deg; }
 
 .list-show { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; line-height: 1.2; cursor: pointer; } .list-show .thumb { flex: none; width: 46px; height: 46px; }
@@ -46,7 +46,6 @@
 
 @media (max-width: 1040px) {
   .list { --columns: minmax(150px, 1.4fr) 52px 78px 72px minmax(88px, 1fr) minmax(196px, 1.3fr); } .list-row { column-gap: 8px; }
-  .list-sort { line-height: 1.15; text-align: left; white-space: normal; }
 }
 @media (max-width: 899px) {
   .watch-btn.urgent, .watch-btn.urgent:hover { background: none; box-shadow: none; color: var(--rose); } .watch-btn.urgent .tool-count { background: var(--rose); color: #fff8ec; box-shadow: 0 0 0 1.5px var(--rose-edge); }
@@ -56,7 +55,7 @@
 @media (max-width: 720px) {
   /* Two lines a building instead of columns; the order is picked from a list. */
   .dialog-list .dialog-paper { --pt: 15px; } .dialog-list h2 { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin-top: calc(-1 * var(--pt)); padding-block: var(--pt) 8px; background: var(--paper); } .dialog-list .dialog-body { margin-top: 4px; }
-  .list-sorting { display: flex; gap: 2px; } .list-sorting select { width: 150px; padding: 0 6px; font-size: 15px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
+  .list-sorting { display: flex; gap: 2px; } .list-sorting select { width: 150px; padding: 0 6px; font-size: 15px; } :lang(pl) .list-sorting select { width: 215px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
   .list-tools .choices { gap: 7px; } .list-tools .choice { padding-inline: 10px; font-size: 15px; }
   .list-row { grid-template: 46px 24px / auto auto auto minmax(0, 1fr) auto; column-gap: 8px; align-content: start; height: 94px; padding-top: 6px; contain-intrinsic-size: auto 94px; }
   .list-row.troubled { grid-template-rows: 46px 24px 24px; height: 114px; contain-intrinsic-size: auto 114px; }

@@ -1,4 +1,5 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
+import { tx, tr } from './lang.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
 export const SIZE = 15;
 /** All land, in one grid of tiles. The home island is first; the others open up once a ship brings settlers to their landing. */
@@ -104,8 +105,8 @@ const alive = f => f.life > 0;
 /** Buildings stand on roads; roads themselves do not count. */
 const isBuilding = f => TYPES[f.type].road && f.type !== 'Road';
 const isWorkplace = f => Boolean(TYPES[f.type].jobs || TYPES[f.type].harvests);
-const every = f => at(growDays, f) === 1 ? 'Every day it' : `Every ${at(growDays, f)} days it`;
-const tiles = n => n === 1 ? 'around it' : `up to ${n} tiles away`;
+const every = f => at(growDays, f) === 1 ? 'Every day it' : tx`Every ${at(growDays, f)} days it`;
+const tiles = n => n === 1 ? 'around it' : tx`up to ${n} tiles away`;
 /** Whether a building went this way at level 4. One that never chose goes the first way. */
 const took = (f, id) => f.level > 3 && (f.path ?? TYPES[f.type].paths[0].id) === id;
 const percent = n => `${Math.round(n * 100)}%`;
@@ -149,7 +150,7 @@ export const TYPES = {
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
       for (const o of noise) add(o, 0, -f.level * VIEW / noise.length);
     },
-    describe: f => `Earns $${at(houseMoney, f)} a day for every inhabitant. A tree or pond beside it adds ${short(f.level * VIEW)}% love a day, a sawmill, mill or quarry takes as much away.`,
+    describe: f => tx`Earns $${at(houseMoney, f)} a day for every inhabitant. A tree or pond beside it adds ${short(f.level * VIEW)}% love a day, a sawmill, mill or quarry takes as much away.`,
   },
   Sawmill: {
     category: 'Structure', love: -10, road: true, cost: [75, 110, 150, 200, 250, 250, 280, 350], cap: [2, 4, 5, 6, 7, 8, 9, 10],
@@ -157,19 +158,19 @@ export const TYPES = {
     perks: { 8: 'Quiet saws: houses no longer mind it.' },
     paths: [{ id: 'care', name: 'Careful foresters', text: 'It replants what it cuts and no longer wears trees down.' }, { id: 'saws', name: 'Big saws', text: 'It earns a quarter more, but goes on cutting into the weakest tree.' }],
     work: (g, f, add) => { for (const p of g.around(f, at(wideReach, f))) if (isTree(p) && alive(p)) add(p, sawEarns(f) * p.level / g.sharers(f.type, p), 0); },
-    describe: f => `Earns $${short(sawEarns(f))} a day per level of every tree ${tiles(at(wideReach, f))}.${took(f, 'care') ? '' : ' Cuts into the weakest one.'} Sawmills share the trees between them. Timber keeps homes warm in winter.` +
-      (f.level > 3 ? ` Trees there can grow to level ${f.level}.` : ''),
+    describe: f => tx`Earns $${short(sawEarns(f))} a day per level of every tree ${tiles(at(wideReach, f))}.${took(f, 'care') ? '' : ' Cuts into the weakest one.'} Sawmills share the trees between them. Timber keeps homes warm in winter.` +
+      (f.level > 3 ? tx` Trees there can grow to level ${f.level}.` : ''),
   },
   Tree: {
     category: 'Plant', love: 2, dearer: PLANT, cost: [10, 45, 65, 65, 85, 90, 95, 110], reach: f => f.level > 7 ? 2 : 1, maxLife: f => 4 + f.level,
     gate: treeGate, gateHint: treeHint, perks: treePerks,
     work: (g, f, add) => add(f, 0, at(treeLove, f) * g.oakBonus(f)),
-    describe: f => `Raises love by ${at(treeLove, f)}% a day.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
+    describe: f => tx`Raises love by ${at(treeLove, f)}% a day.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
   },
   Well: {
     category: 'Structure', love: 3, road: true, cost: [50, 115, 205, 255], cap: [0, 0, 0, 0], reach: f => f.level > 2 ? 2 : 1,
     perks: { 3: 'Its water reaches 2 tiles.', 4: 'Plants it reaches win back one life a day.' },
-    describe: f => `Keeps plants ${tiles(f.level > 2 ? 2 : 1)} from ageing. A mill it reaches earns ${percent((3 + f.level) / 4)}.`,
+    describe: f => tx`Keeps plants ${tiles(f.level > 2 ? 2 : 1)} from ageing. A mill it reaches earns ${percent((3 + f.level) / 4)}.`,
   },
   Mill: {
     category: 'Structure', love: -7, road: true, cost: [150, 230, 300, 320, 400, 400, 450, 700], cap: [2, 3, 4, 5, 6, 7, 8, 9], season: { autumn: 1.5 },
@@ -181,8 +182,8 @@ export const TYPES = {
       if (water) for (const p of g.around(f, at(wideReach, f))) if (p.type === 'Wheat' && alive(p)) add(p, millEarns(f) * p.level * (3 + water) / 4 / g.sharers(f.type, p), 0);
       if (f.level > 7) add(f, 0, 5);
     },
-    describe: f => `Earns $${short(millEarns(f))} a day per level of wheat ${tiles(at(wideReach, f))}. Needs water from a well, pond or canal; every level of it above the first adds a quarter.` +
-      `${took(f, 'sow') ? '' : ' Wears down the weakest wheat.'} Mills share wheat between them. Half more in autumn. Wheat can grow to level ${f.level}.`,
+    describe: f => tx`Earns $${short(millEarns(f))} a day per level of wheat ${tiles(at(wideReach, f))}. Needs water from a well, pond or canal; every level of it above the first adds a quarter.` +
+      tx`${took(f, 'sow') ? '' : ' Wears down the weakest wheat.'} Mills share wheat between them. Half more in autumn. Wheat can grow to level ${f.level}.`,
   },
   Wheat: {
     category: 'Plant', love: 1, dearer: PLANT, cost: [25, 40, 50, 65, 75, 85, 100, 110], reach: () => 1, maxLife: f => 4 + f.level, selfGrows: true,
@@ -192,7 +193,7 @@ export const TYPES = {
     category: 'Structure', love: 8, road: false, via: 'canal', cost: [225, 150, 160, 260, 180, 190, 200, 350], cap: Array(8).fill(0), reach: f => at(pondReach, f),
     perks: { 4: 'Swans: roads beside it no longer cost love.', 8: 'Plants its water reaches win back one life a day.' },
     work: (g, f, add) => { add(f, 0, at(pondLove, f)); if (f.level < 4) for (const o of g.around(f, 1)) if (o.type === 'Road') add(o, 0, -0.5); },
-    describe: f => `Raises love by ${at(pondLove, f)}% a day.${f.level < 4 ? ' Every road beside it costs 0.5%.' : ''} Its water keeps plants ${tiles(at(pondReach, f))} from ageing, lets wheat grow to level ${f.level + 1} and drives mills. Canals carry it ${3 * f.level} tiles far.`,
+    describe: f => tx`Raises love by ${at(pondLove, f)}% a day.${f.level < 4 ? ' Every road beside it costs 0.5%.' : ''} Its water keeps plants ${tiles(at(pondReach, f))} from ageing, lets wheat grow to level ${f.level + 1} and drives mills. Canals carry it ${3 * f.level} tiles far.`,
   },
   Canal: {
     category: 'Structure', love: 0, dearer: 1, via: 'canal', cost: [20], cap: [0], noLevels: true, reach: () => 1,
@@ -208,13 +209,13 @@ export const TYPES = {
     paths: [{ id: 'cellars', name: 'Wide cellars', text: 'Farms and fisheries on its roads count too.' }, { id: 'pantry', name: 'Rich pantry', text: 'Sawmills and mills on its roads bring two fifths more love.' }],
     perks: { 8: 'Full stores: homes on its road stay warm in winter.' },
     work: (g, f, add) => { for (const o of g.connected(f)) if (o.type === 'Sawmill' || o.type === 'Mill' || took(f, 'cellars') && (o.type === 'Farm' || o.type === 'Fishery')) add(o, 0, granaryGives(f)); },
-    describe: f => `Raises love by ${short(granaryGives(f))}% a day for every sawmill${took(f, 'cellars') ? ', mill, farm or fishery' : ' or mill'} connected by road.`,
+    describe: f => tx`Raises love by ${short(granaryGives(f))}% a day for every sawmill${took(f, 'cellars') ? ', mill, farm or fishery' : ' or mill'} connected by road.`,
   },
   Conifer: {
     category: 'Plant', love: 3, dearer: PLANT, cost: [30, 65, 65, 85, 90, 95, 110, 120], reach: f => f.level > 7 ? 2 : 1, maxLife: () => 10,
     gate: treeGate, gateHint: treeHint, perks: { ...treePerks, 5: 'Evergreen: it gives a fifth more love in winter.' },
     work: (g, f, add) => add(f, 0, at(coniferLove, f) * g.oakBonus(f) * (f.level > 4 && g.season.id === 'winter' ? COLD : 1)),
-    describe: f => `Raises love by ${at(coniferLove, f)}% a day. Lives longer than a tree.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
+    describe: f => tx`Raises love by ${at(coniferLove, f)}% a day. Lives longer than a tree.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
   },
   Library: {
     category: 'Structure', love: 25, road: true, via: 'land', cost: [1200, 650, 650, 650, 650, 650, 650, 850], cap: Array(8).fill(0),
@@ -228,14 +229,14 @@ export const TYPES = {
       split((o, m, l) => add(o, 0, o === f ? 0 : l), f, 0, love, others);
       if (took(f, 'press')) add(f, all.reduce((n, o) => n + g.capacity(o), 0) / (1 + others.length), 0);
     },
-    describe: f => `Raises love by ${at(libraryLove, f)}% a day for every inhabitant of ${took(f, 'boats') ? 'the kingdom' : 'its island'}.${took(f, 'press') ? ' Sells them newspapers for $1 a day.' : ''} Libraries on one island share the readers.`,
+    describe: f => tx`Raises love by ${at(libraryLove, f)}% a day for every inhabitant of ${took(f, 'boats') ? 'the kingdom' : 'its island'}.${took(f, 'press') ? ' Sells them newspapers for $1 a day.' : ''} Libraries on one island share the readers.`,
   },
   Church: {
     category: 'Structure', love: 10, road: true, via: 'land', cost: [1000, 650, 650, 650, 650, 650, 800, 900], cap: [5, 8, 11, 14, 17, 20, 23, 26],
     paths: [{ id: 'bells', name: 'Great bells', text: 'They drown the noise: houses up to 3 tiles away no longer mind it.' }, { id: 'pilgrims', name: 'Pilgrims', text: 'They come for the love: $0.50 a day for every 1% of it.' }],
     perks: { 8: 'Buildings far away count as if they were 4 tiles away.' },
     work: (g, f, add) => { for (const o of g.onLand(f)) if (o !== f && isBuilding(o)) add(o, 0, at(churchLove, f) / Math.min(f.level > 7 ? 4 : 99, Math.hypot(o.x - f.x, o.y - f.y))); if (took(f, 'pilgrims')) add(f, g.love / 2, 0); },
-    describe: f => `Raises love by up to ${at(churchLove, f)}% a day for every building on its island. Closer buildings count for more.${took(f, 'pilgrims') ? ' Pilgrims pay $0.50 a day for every 1% of love.' : ''}`,
+    describe: f => tx`Raises love by up to ${at(churchLove, f)}% a day for every building on its island. Closer buildings count for more.${took(f, 'pilgrims') ? ' Pilgrims pay $0.50 a day for every 1% of love.' : ''}`,
   },
   // ---- plants spread by themselves around these
   Nursery: {
@@ -244,7 +245,7 @@ export const TYPES = {
     paths: [{ id: 'glass', name: 'Glasshouse', text: 'It works in winter too.' }, { id: 'orchard', name: 'Orchard', text: 'It sells fruit: $0.50 a day per level of every tree it reaches.' }],
     work: (g, f, add) => { if (took(f, 'orchard')) for (const p of g.around(f, at(growReach, f))) if (isTree(p) && alive(p)) add(p, p.level / 2 / g.sharers(f.type, p), 0); },
     sows: { every: f => at(growDays, f), type: f => f.level > 2 ? 'Conifer' : 'Tree', tends: isTree, tend: (g, f, p) => { if (p.level > f.level) return false; p.level++; p.life = g.maxLife(p); return true; } },
-    describe: f => `${every(f)} plants a ${f.level > 2 ? 'conifer' : 'tree'} on a free tile up to ${at(growReach, f)} tiles away. With no room left, it raises a tree there by one level, up to level ${f.level + 1}. Trees around it do not age, and you can raise them to level ${2 * f.level > 3 ? 2 * f.level : 3}. You can build over what it planted.${took(f, 'orchard') ? ' Its fruit earns $0.50 a day per level of these trees; nurseries share them.' : ''}`,
+    describe: f => tx`${every(f)} plants a ${f.level > 2 ? 'conifer' : 'tree'} on a free tile up to ${at(growReach, f)} tiles away. With no room left, it raises a tree there by one level, up to level ${f.level + 1}. Trees around it do not age, and you can raise them to level ${2 * f.level > 3 ? 2 * f.level : 3}. You can build over what it planted.${took(f, 'orchard') ? ' Its fruit earns $0.50 a day per level of these trees; nurseries share them.' : ''}`,
   },
   Farm: {
     category: 'Structure', love: 3, road: true, cost: [150, 160, 350, 450], jobs: [1, 2, 2, 3], reach: f => at(growReach, f), season: { autumn: 1.5 },
@@ -252,7 +253,7 @@ export const TYPES = {
     paths: [{ id: 'glass', name: 'Glasshouse', text: 'It works in winter too.' }, { id: 'stall', name: 'Farm stall', text: 'Its wheat earns a third more.' }],
     work: (g, f, add) => { for (const p of g.around(f, at(growReach, f))) if (p.type === 'Wheat' && alive(p)) add(p, farmEarns(f) * p.level, 0); },
     sows: { every: f => at(growDays, f), type: () => 'Wheat', tends: p => p.type === 'Wheat', tend: (g, f, p) => { if (p.life >= g.maxLife(p)) return false; p.life = g.maxLife(p); return true; } },
-    describe: f => `${every(f)} sows wheat on a free tile up to ${at(growReach, f)} tiles away, or makes the weakest wheat there fresh again. Wheat around it does not age. Earns $${short(farmEarns(f))} a day per level of that wheat, half more in autumn. You can build over what it sowed.`,
+    describe: f => tx`${every(f)} sows wheat on a free tile up to ${at(growReach, f)} tiles away, or makes the weakest wheat there fresh again. Wheat around it does not age. Earns $${short(farmEarns(f))} a day per level of that wheat, half more in autumn. You can build over what it sowed.`,
   },
   Apiary: {
     category: 'Structure', love: 5, road: true, cost: [160, 130, 250, 350], jobs: [1, 1, 2, 2], good: 'Honey', reach: f => at(growReach, f),
@@ -264,7 +265,7 @@ export const TYPES = {
       split((o, m) => add(o, o === f ? 0 : m, 0), f, rate * plants.length, 0, sameKind(g, f, at(growReach, f)), f.level > 2);
       if (took(f, 'candles')) add(f, 0, 2);
     },
-    describe: f => `Bees earn $${short(honeyEarns(f))} a day for every plant up to ${at(growReach, f)} tiles away. Apiaries that close to each other share the flowers.`,
+    describe: f => tx`Bees earn $${short(honeyEarns(f))} a day for every plant up to ${at(growReach, f)} tiles away. Apiaries that close to each other share the flowers.`,
   },
   // ---- the shore and the sea
   Fishery: {
@@ -272,23 +273,23 @@ export const TYPES = {
     perks: { 3: 'Sails further out: one fishery nearby no longer takes its fish.' },
     paths: [{ id: 'feasts', name: 'Friday feasts', text: 'Fish for everyone: 2% love a day.' }, { id: 'nets', name: 'Wide nets', text: 'It earns two fifths more.' }],
     work: (g, f, add) => { split(add, f, fishEarns(f) * g.lightBonus(f), 0, sameKind(g, f, 2), f.level > 2); if (took(f, 'feasts')) add(f, 0, 2); },
-    describe: f => `Earns $${short(fishEarns(f))} a day. Fisheries within 2 tiles of each other share the fish. A lighthouse nearby adds half or more.`,
+    describe: f => tx`Earns $${short(fishEarns(f))} a day. Fisheries within 2 tiles of each other share the fish. A lighthouse nearby adds half or more.`,
   },
   Harbour: {
     category: 'Shore', love: 8, road: true, shore: true, cost: [400, 805, 920, 1035], jobs: [1, 2, 3, 4], ships: [1, 2, 3, 4],
     perks: { 3: 'Fast ships: trading voyages take a day less.' },
     paths: [{ id: 'trade', name: 'Trading house', text: 'Every cargo of your ships sells for a quarter more.' }, { id: 'cruise', name: 'Love boats', text: 'Honeymoon cruises cost a third less and bring 15% love instead of 10%.' }],
-    describe: f => `Home of ${f.level === 1 ? 'one ship' : f.level + ' ships'}. Ships settle islands, trade and take couples on cruises. It has to stay while its ships are needed.`,
+    describe: f => tx`Home of ${f.level === 1 ? 'one ship' : f.level + ' ships'}. Ships settle islands, trade and take couples on cruises. It has to stay while its ships are needed.`,
   },
   Lighthouse: {
     category: 'Shore', love: 15, road: true, shore: true, cost: [600, 175, 400, 460], jobs: [1, 1, 1, 1], reach: f => at(beamReach, f),
     perks: { 3: 'Brighter: boats in its light earn 75% more instead of half.', 4: 'A beacon: boats in its light earn twice as much.' },
-    describe: f => `Fisheries and pearl divers up to ${at(beamReach, f)} tiles away earn ${percent(at(beamMore, f))} more. Storms hit far voyages three times less often.`,
+    describe: f => tx`Fisheries and pearl divers up to ${at(beamReach, f)} tiles away earn ${percent(at(beamMore, f))} more. Storms hit far voyages three times less often.`,
   },
   Landing: {
     category: 'Shore', love: 10, road: true, shore: true, cost: [0, 175, 290, 1035], cap: [3, 5, 8, 12], fixed: true,
     perks: { 4: 'The island feeds itself: it no longer keeps a ship busy.' },
-    describe: f => `Where settlers came ashore.${f.level < 4 ? ' One of your ships keeps the island supplied.' : ''}`,
+    describe: f => tx`Where settlers came ashore.${f.level < 4 ? ' One of your ships keeps the island supplied.' : ''}`,
   },
   // ---- trade
   Market: {
@@ -300,14 +301,14 @@ export const TYPES = {
       for (const o of g.customers(f)) add(o, customerPays(f) * o.level / g.sharers(f.type, o), took(f, 'evening') ? 0.5 : f.level > 2 ? 0.3 : 0);
       split(add, f, at(marketMoney, f) * (g.goods.length + took(f, 'stalls')) ** 2, 0, sameOnLand(g, f));
     },
-    describe: f => `Earns $${at(marketMoney, f)} a day times the kinds of goods you have, squared: 2 kinds count 4 times, 5 kinds 25 times. Markets on one island share that. Also earns $${short(customerPays(f))} for everyone in a house up to ${at(marketSteps, f)} steps away by road.`,
+    describe: f => tx`Earns $${at(marketMoney, f)} a day times the kinds of goods you have, squared: 2 kinds count 4 times, 5 kinds 25 times. Markets on one island share that. Also earns $${short(customerPays(f))} for everyone in a house up to ${at(marketSteps, f)} steps away by road.`,
   },
   Inn: {
     category: 'Structure', love: 8, road: true, via: 'land', cost: [600, 400, 850, 650], jobs: [2, 4, 6, 8], season: { summer: 1.5 },
     perks: { 3: 'Wedding parties: 3% love a day.' },
     paths: [{ id: 'kitchen', name: 'Famous kitchen', text: 'One other inn on its island no longer takes its guests.' }, { id: 'suites', name: 'Honeymoon suites', text: '3% more love a day.' }],
     work: (g, f, add) => { split(add, f, at(innMoney, f) * g.love * (1 + g.settled.length / 2), 0, sameOnLand(g, f), took(f, 'kitchen')); if (f.level > 2) add(f, 0, took(f, 'suites') ? 6 : 3); },
-    describe: f => `Guests come for the love: earns $${at(innMoney, f)} a day for every 1% of it, and half as much again for every island you settled. Half more in summer. Inns on one island share the guests.`,
+    describe: f => tx`Guests come for the love: earns $${at(innMoney, f)} a day for every 1% of it, and half as much again for every island you settled. Half more in summer. Inns on one island share the guests.`,
   },
   // ---- only on one of the islands
   Vineyard: {
@@ -315,45 +316,45 @@ export const TYPES = {
     perks: { 3: 'Shares the sun with one vineyard less.' },
     paths: [{ id: 'weddings', name: 'Wedding wine', text: 'Twice the love.' }, { id: 'cellar', name: 'Old cellar', text: 'Its wine sells for a quarter more.' }],
     work: (g, f, add) => { split(add, f, wineEarns(f), 0, sameKind(g, f, 1), f.level > 2); add(f, 0, f.level / 2 * (took(f, 'weddings') ? 2 : 1)); },
-    describe: f => `Earns $${short(wineEarns(f))} and raises love by ${f.level / 2 * (took(f, 'weddings') ? 2 : 1)}% a day. Half more money in autumn. Vineyards beside each other share the sun, and the money.`,
+    describe: f => tx`Earns $${short(wineEarns(f))} and raises love by ${f.level / 2 * (took(f, 'weddings') ? 2 : 1)}% a day. Half more money in autumn. Vineyards beside each other share the sun, and the money.`,
   },
   Quarry: {
     category: 'Island', love: -8, road: true, land: 'Stonehook', cost: [500, 550, 700, 850], jobs: [3, 5, 7, 9], good: 'Stone', reach: () => 1,
     perks: { 3: 'Careful blasting: houses no longer mind it.' },
     paths: [{ id: 'pit', name: 'Deeper pit', text: 'One quarry beside it no longer takes its rock.' }, { id: 'sculptors', name: 'Sculptors', text: 'Statues for every square: 3% love a day.' }],
     work: (g, f, add) => { split(add, f, at(stoneMoney, f), 0, sameKind(g, f, 1), took(f, 'pit')); if (took(f, 'sculptors')) add(f, 0, 3); },
-    describe: f => `Earns $${at(stoneMoney, f)} a day. Quarries beside each other share the rock${f.level < 3 ? ', and houses beside one suffer from the noise' : ''}.`,
+    describe: f => tx`Earns $${at(stoneMoney, f)} a day. Quarries beside each other share the rock${f.level < 3 ? ', and houses beside one suffer from the noise' : ''}.`,
   },
   Pearlery: {
     category: 'Island', love: 6, road: true, land: 'Coral Cay', shore: true, cost: [450, 520, 635, 745], jobs: [2, 4, 6, 8], good: 'Pearls', reach: () => 2,
     perks: { 3: 'Deeper dives: one pearlery nearby no longer takes its pearls.' },
     paths: [{ id: 'rings', name: 'Wedding rings', text: 'Pearls for every couple: 3% love a day.' }, { id: 'deep', name: 'Big pearls', text: 'It earns a quarter more.' }],
     work: (g, f, add) => { split(add, f, pearlEarns(f) * g.lightBonus(f), 0, sameKind(g, f, 2), f.level > 2); if (took(f, 'rings')) add(f, 0, 3); },
-    describe: f => `Divers earn $${short(pearlEarns(f))} a day. Pearleries within 2 tiles of each other share the pearls. A lighthouse nearby adds half or more.`,
+    describe: f => tx`Divers earn $${short(pearlEarns(f))} a day. Pearleries within 2 tiles of each other share the pearls. A lighthouse nearby adds half or more.`,
   },
   // ---- landmarks: one per land, for all of it
   Plaza: {
     category: 'Landmark', love: 15, road: true, via: 'land', unique: 'land', dearer: 1.5, cost: [2000, 300, 350, 700],
     perks: { 3: 'Fireworks: festivals last 2 days longer.', 4: 'Everyone helps: festivals cost a third less.' },
     work: (g, f, add) => add(f, 0, at(plazaLove, f)),
-    describe: f => `The place to meet: raises love by ${at(plazaLove, f)}% a day. Hold festivals here: love and income rise for some days, more with every level.`,
+    describe: f => tx`The place to meet: raises love by ${at(plazaLove, f)}% a day. Hold festivals here: love and income rise for some days, more with every level.`,
   },
   GreatOak: {
     label: 'Great oak', category: 'Landmark', love: 20, road: false, via: 'land', unique: 'land', dearer: 1.5, cost: [2500, 1380, 1380, 2530],
     perks: { 3: 'Acorns: trees on its island can grow to level 8 without foresters.', 4: 'Blossom on every sill: all houses on its island count as beside green.' },
-    describe: f => `Plants on its island never age, and trees there give ${percent(at(oakLove, f) - 1)} more love.`,
+    describe: f => tx`Plants on its island never age, and trees there give ${percent(at(oakLove, f) - 1)} more love.`,
   },
   Guildhall: {
     category: 'Landmark', love: 10, road: true, via: 'land', unique: 'land', dearer: 1.5, cost: [2000, 920, 1035, 1725],
     perks: { 3: 'Apprentices: workplaces on its island need one hand less.', 4: 'Masters: upgrades on its island cost 10% less.' },
-    describe: f => `Sawmills, mills and all workplaces on its island earn ${percent(at(guildMoney, f))} more.`,
+    describe: f => tx`Sawmills, mills and all workplaces on its island earn ${percent(at(guildMoney, f))} more.`,
   },
   // ---- defence
   Barracks: {
     category: 'Defence', military: true, love: -3, road: true, cost: [400, 345, 520, 690], room: f => [5, 10, 18, 30][f.level - 1] + (took(f, 'bunks') ? 12 : 0),
     perks: { 3: 'Drill: soldiers at home defend for one and a half.' },
     paths: [{ id: 'kitchen', name: 'Field kitchen', text: 'All your soldiers cost half the upkeep.' }, { id: 'bunks', name: 'More bunks', text: 'Room for 12 more soldiers.' }],
-    describe: f => `Room for ${TYPES.Barracks.room(f)} soldiers. Soldiers do not work and cost $${SOLDIER_UPKEEP} a day each. They defend every land you own.`,
+    describe: f => tx`Room for ${TYPES.Barracks.room(f)} soldiers. Soldiers do not work and cost $${SOLDIER_UPKEEP} a day each. They defend every land you own.`,
   },
   Watchtower: {
     category: 'Defence', military: true, love: 0, road: true, cost: [250, 230, 345, 520], reach: f => 1 + f.level,
@@ -361,7 +362,7 @@ export const TYPES = {
     paths: [{ id: 'lullaby', name: 'Night watch', text: 'Everyone sleeps soundly: 2% love a day.' }, { id: 'bastion', name: 'Bastion', text: 'Thick walls: 8 more defence.' }],
     work: (g, f, add) => { if (took(f, 'lullaby')) add(f, 0, 2); },
     defence: (g, f, add) => { add(f, towerHolds(f)); for (const o of g.around(f, 1 + f.level)) if (isBuilding(o)) add(o, f.level > 2 ? 1 : 0.5); },
-    describe: f => `Adds ${towerHolds(f)} to the defence of its island, and ${f.level > 2 ? 1 : 0.5} for every building up to ${1 + f.level} tiles away.`,
+    describe: f => tx`Adds ${towerHolds(f)} to the defence of its island, and ${f.level > 2 ? 1 : 0.5} for every building up to ${1 + f.level} tiles away.`,
   },
   Wall: {
     category: 'Defence', military: true, love: 0, dearer: 1, road: false, cost: [25], noLevels: true,
@@ -379,7 +380,7 @@ export const labelOf = type => TYPES[type].label ?? type;
 /** What a level unlocks beyond better numbers, or ''. path: the way that was chosen at level 4. */
 export const perkOf = (type, level, path) => {
   const { paths, perks } = TYPES[type], way = level === 4 && paths?.find(p => p.id === path);
-  return way ? `${way.name}. ${way.text}` : level === 4 && paths ? `You choose: ${paths[0].name.toLowerCase()} or ${paths[1].name.toLowerCase()}.` : perks?.[level] ?? '';
+  return way ? `${tr(way.name)}. ${tr(way.text)}` : level === 4 && paths ? tx`You choose: ${paths[0].name.toLowerCase()} or ${paths[1].name.toLowerCase()}.` : perks?.[level] ?? '';
 };
 
 export const GOODS = Object.values(TYPES).map(t => t.good).filter(Boolean);
@@ -416,7 +417,7 @@ export const DEEDS = [
   { id: 'income', name: 'Full coffers', text: 'Earn $2,000 a day', goal: 2000, money: 0, love: 10, have: g => g.moneyProduction },
   { id: 'landmark', name: 'Talk of the town', text: 'Build a landmark', goal: 1, money: 500, love: 5, have: g => g.figures.filter(f => TYPES[f.type].unique).length },
   { id: 'islands', name: 'Island hopper', text: 'Settle every island', goal: ISLANDS.length, money: 1500, love: 10, have: g => g.settled.length },
-  { id: 'all-goods', name: 'A bit of everything', text: `Have all ${GOODS.length} kinds of goods`, goal: GOODS.length, money: 3000, love: 10, have: g => g.goods.length },
+  { id: 'all-goods', name: 'A bit of everything', text: tx`Have all ${GOODS.length} kinds of goods`, goal: GOODS.length, money: 3000, love: 10, have: g => g.goods.length },
   { id: 'adored', name: 'Truly adored', text: 'Reach 100% love', goal: 100, money: 1000, love: 0, have: g => Math.floor(g.love) },
 ];
 
@@ -428,7 +429,7 @@ const STIRS = {
 };
 const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library'], FOR_PEOPLE = ['Market', 'Library'];
 
-const lack = (have, cost) => have < cost ? `You need $${Math.ceil(cost - have)} more.` : '';
+const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const PLURALS = { Church: 'churches', Barracks: 'barracks', Wheat: 'wheat fields' };
 /** 'a house', '3 houses', '4 buildings' for a mix. */
 export const countOf = figures => {
@@ -441,7 +442,7 @@ export const countOf = figures => {
 const paidBack = (cost, money) => { const days = cost / money; return days > 0 && days < 100 ? Math.max(1, Math.round(days)) : null; };
 const nice = n => n < 100 ? Math.round(n) : Math.round(n / 5) * 5;
 const short = n => String(n < 0.1 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10);
-const amounts = (money, love) => [Math.abs(money) >= 0.005 && `${money < 0 ? '−' : '+'}$${short(Math.abs(money))}`, Math.abs(love) >= 0.005 && `${love < 0 ? '−' : '+'}${short(Math.abs(love))}% love`].filter(Boolean).join(', ');
+const amounts = (money, love) => [Math.abs(money) >= 0.005 && `${money < 0 ? '−' : '+'}$${short(Math.abs(money))}`, Math.abs(love) >= 0.005 && tx`${love < 0 ? '−' : '+'}${short(Math.abs(love))}% love`].filter(Boolean).join(', ');
 
 /** A town and everything in it. The player's Game and every rival are kingdoms. */
 export class Kingdom {
@@ -504,13 +505,13 @@ export class Kingdom {
   obstacle(type, x, y) {
     const l = landAt(x, y), t = TYPES[type], there = this.figureAt(x, y);
     if (!l) return 'There is only water here.';
-    if (!this.lands.includes(l.name)) return `${l.name} belongs to someone else.`;
-    if (l.landing && !this.isSettled(l)) return `Nobody lives on ${l.name} yet.`;
+    if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
+    if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
     if (there && !there.grown) return 'Something already stands here.';
     if (!this.isAvailable(x, y)) return 'Build next to what you already have.';
-    if (t?.land && t.land !== l.name) return `This only works on ${t.land}.`;
+    if (t?.land && t.land !== l.name) return tx`This only works on ${t.land}.`;
     if (t?.shore && !shoreSides(x, y).length) return 'This needs a tile at the edge of the land.';
-    if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return `${l.name} already has one.`;
+    if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
     return '';
   }
   canPlace(x, y, type) { return !this.obstacle(type, x, y); }
@@ -673,7 +674,7 @@ export class Kingdom {
         const p = parts.get(o) ?? { money: 0, love: 0, defence: 0 }, money = after[i].money - before[i].money, love = after[i].love - before[i].love;
         // Two of a kind take from each other: show what the other one loses.
         const m = o.type === type ? money : p.money + money, l = o.type === type ? love : p.love + love;
-        const text = [amounts(m, l), p.defence && `+${p.defence} defence`, before[i].dry && !after[i].dry && 'stays fresh'].filter(Boolean).join(', ');
+        const text = [amounts(m, l), p.defence && tx`+${p.defence} defence`, before[i].dry && !after[i].dry && 'stays fresh'].filter(Boolean).join(', ');
         return text || p.money || p.love ? [{ figure: o, text: text || amounts(p.money, p.love) || 'counts here', good: m + l * WORTH.love >= 0, money: p.money, love: p.love }] : [];
       });
       return { ...area, targets, own };
@@ -770,7 +771,7 @@ export class Kingdom {
     if (t.cost[f.level] === undefined) return { ok: false, reason: 'Already at its highest level.', before, ...none };
     const cost = this.#upgradeCost(f);
     f.level++; const after = snap(); f.level--;
-    const reason = t.gate && f.level >= t.gate(this, f) ? t.gateHint : this.money < cost ? `You need $${Math.ceil(cost - this.money)} more.` : '';
+    const reason = t.gate && f.level >= t.gate(this, f) ? t.gateHint : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
     const g = this; let gain;
     return {
       ok: !reason, cost, reason, before, after, perk: perkOf(f.type, f.level + 1, f.path),
@@ -843,7 +844,7 @@ export class Kingdom {
   /** { cost, reason } for moving a figure as it is. The fee is a twentieth of what it takes to build one like it. */
   moveOffer(f, x, y) {
     const cost = Math.max(5, nice(TYPES[f.type].cost.slice(0, f.level).reduce((a, b) => a + b, 0) / 20));
-    const reason = TYPES[f.type].fixed ? `The ${labelOf(f.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.' : !this.figures.includes(f) ? 'It is gone.'
+    const reason = TYPES[f.type].fixed ? tx`The ${labelOf(f.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.' : !this.figures.includes(f) ? 'It is gone.'
       : this.trial(() => { this.figures.splice(this.figures.indexOf(f), 1); return this.obstacle(f.type, x, y); }) || lack(this.money, cost);
     return { cost, reason };
   }
@@ -996,8 +997,8 @@ export class Kingdom {
   trainOffer(n) {
     const cost = n * SOLDIER_COST, room = this.soldierRoom - this.soldiers, people = this.population - this.soldiers;
     const reason = !Number.isInteger(n) || n < 1 ? 'Choose how many.' : !this.unlocked('Barracks') ? 'There are no soldiers here.' : !this.soldierRoom ? 'You need barracks.'
-      : room < n ? room > 0 ? `There is room for ${room} more.` : 'The barracks are full.' : people < n ? 'You do not have that many people.'
-      : this.money < cost ? `You need $${Math.ceil(cost - this.money)} more.` : '';
+      : room < n ? room > 0 ? tx`There is room for ${room} more.` : 'The barracks are full.' : people < n ? 'You do not have that many people.'
+      : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
     return { cost, reason };
   }
   train(n) {

@@ -1,5 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf as nameOf } from './game.js';
+import { tx, tr } from './lang.js';
 
 export const svg = (body, view = '0 0 24 24') => `<svg viewBox="${view}" aria-hidden="true" focusable="false">${body}</svg>`;
 export const line = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -25,6 +26,7 @@ export const ICONS = {
   hammer: svg('<path d="M4 8.500L9.5 3l6.5 4-1.5 1.5 1 1-3 3-1-1-1.5 1.500z" fill="currentColor"/><path d="M12 11.500l8 8" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>'),
   moon: svg('<path d="M20 14.500A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10.500z" fill="currentColor"/><path d="M17 3.500l.8 1.9 1.9.8-1.9.8L17 8.900l-.8-1.9-1.9-.8 1.9-.8z" fill="currentColor"/>'),
   sound: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M15.5 9a4.3 4.3 0 0 1 0 6M18 6a8.3 8.3 0 0 1 0 12')),
+  globe: svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M3 12h18M12 3c-6 5.500-6 12.500 0 18M12 3c6 5.500 6 12.500 0 18" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mute: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M16 9.500l5 5M21 9.500l-5 5')),
   ship: svg('<path d="M3 14.500h18l-3 5.500H6.500z" fill="currentColor"/><path d="M11 3v10H4.500C5 9 7.500 5 11 3zM13 5c3.500 1.500 5.500 4.500 6 8h-6z" fill="currentColor"/>'),
   flag: svg('<path d="M6 21V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0z" fill="currentColor"/>'),
@@ -57,21 +59,24 @@ export const ICONS = {
   flags: svg('<path d="M2 5c6 4 14 4 20 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M4 6.500l4.500 1.300L5.500 13zM10 8h4.500L12 13.500zM15.700 7.800L20 6.500 18.700 13z" fill="currentColor"/>'),
 };
 
-/** h('p', { class: 'x', onclick }, 'text', node): strings always become text nodes, never HTML. */
+const SPOKEN = new Set(['aria-label', 'title', 'placeholder']);
+/** h('p', { class: 'x', onclick }, 'text', node): strings are translated and always become text nodes, never HTML. */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue;
     if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-    else el.setAttribute(key, value === true ? '' : value);
+    else el.setAttribute(key, value === true ? '' : SPOKEN.has(key) ? tr(value) : value);
   }
-  el.append(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+  el.append(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false).map(tr));
   return el;
 }
 export const icon = (name, cls = '') => { const s = h('span', { class: `icon ${cls}` }); s.innerHTML = ICONS[name]; return s; };
 export const button = (cls, label, onclick, iconName, props) => h('button', { type: 'button', class: `btn ${cls}`, onclick, ...props }, iconName && icon(iconName), h('span', {}, label));
 export const iconButton = (cls, label, name, onclick, props) => h('button', { type: 'button', class: `icon-btn ${cls}`, 'aria-label': label, title: label, onclick, ...props }, icon(name));
-export const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+export const setText = (el, words) => { const text = tr(words); if (el.textContent !== text) el.textContent = text; };
+/** Words as the search compares them: small letters, no accents, no signs. */
+export const plain = words => words.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -103,10 +108,10 @@ export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;
 export const FAR = { road: 'Along its roads', land: 'All over its island', canal: 'Along canals too' };
 export const tiles = n => `${n} ${n === 1 ? 'tile' : 'tiles'}`;
 export const percent = n => Math.floor(n * 100) + '%';
-export const wishText = w => w.kind === 'build' ? `Build ${(w.count ?? 1) > 1 ? `${w.count} ${nounOf(w.type, true)}` : nounOf(w.type)}`
-  : w.kind === 'grow' ? `Grow to ${w.target} people` : `Raise love to ${w.target}%`;
+export const wishText = w => w.kind === 'build' ? tx`Build ${(w.count ?? 1) > 1 ? `${w.count} ${nounOf(w.type, true)}` : nounOf(w.type)}`
+  : w.kind === 'grow' ? tx`Grow to ${w.target} people` : tx`Raise love to ${w.target}%`;
 export const rewardParts = w => [w.money > 0 && ['coin', `+${cash(w.money)}`], w.love > 0 && ['heart', `+${w.love}%`]].filter(Boolean)
   .map(([i, text]) => h('span', { class: 'reward' }, icon(i), text));
 export const rankFor = type => RANKS.find(r => r.unlocks.includes(type));
-export const unlockText = type => TYPES[type].land ? `Settle ${TYPES[type].land}` : `At ${rankFor(type)?.name}`;
+export const unlockText = type => TYPES[type].land ? tx`Settle ${TYPES[type].land}` : tx`At ${rankFor(type)?.name}`;
 export const maxLevel = type => TYPES[type].cost.length;
