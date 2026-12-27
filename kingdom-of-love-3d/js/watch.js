@@ -1,8 +1,9 @@
 // What needs the player: the attention button with its card, arrows at the edge of the view, and the list of all buildings.
 // Nothing here opens by itself.
 import { tr, tx } from './lang.js';
-import { TYPES, landAt, labelOf as nameOf } from './game.js';
-import { svg, line, h, icon, button, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nounOf, maxLevel, plain } from './dom.js';
+import { TYPES, landAt } from './game.js';
+import { kindOf } from './kingdom.js';
+import { svg, line, h, icon, button, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from './dom.js';
 
 const BELL = svg('<path d="M12 2.500c-4 0-6.500 3-6.500 7 0 4-1.200 5.500-2.500 7h18c-1.300-1.500-2.500-3-2.500-7 0-4-2.500-7-6.500-7z" fill="currentColor"/><path d="M9.300 18.500a2.800 2.800 0 0 0 5.400 0z" fill="currentColor"/>');
 const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="currentColor"/>' + line('M11 6.500h10M11 12h10M11 17.500h10'));
@@ -164,12 +165,12 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const numbers = () => { const level = h('span'), money = h('b'), love = h('b'); return { level, money, love, cells: [cell('level', level), cell('money', icon('coin'), money), cell('love', icon('heart'), love)] }; };
 
     function makeRow(f) {
-      const key = `${f.x},${f.y}`, name = nameOf(f.type), land = landAt(f.x, f.y)?.name ?? '';
+      const key = `${f.x},${f.y}`, name = nameOf(f), land = landAt(f.x, f.y)?.name ?? '';
       const n = numbers(), trouble = h('span'), note = h('small');
       const up = button('btn-small btn-wood', '', () => { onUpgrade?.(f); if (up.hidden || up.disabled) el.querySelector('.list-show').focus({ preventScroll: true }); }, 'up', { 'data-k': `up ${key}` }), price = up.lastElementChild;
       const show = () => { shut(); onFly?.(f); };
       const el = h('div', { class: 'list-row', role: 'row', onclick: e => { if (!e.target.closest('button, label')) show(); } }, 
-        cell('name', h('button', { type: 'button', class: 'list-show', title: 'Show it on the map', 'data-k': `show ${key}`, onclick: show }, thumb(f.type), h('span', {}, h('b', {}, name), h('small', {}, land)))),
+        cell('name', h('button', { type: 'button', class: 'list-show', title: 'Show it on the map', 'data-k': `show ${key}`, onclick: show }, thumb(kindOf(f)), h('span', {}, h('b', {}, name), h('small', {}, land)))),
         n.cells, cell('trouble', trouble), cell('upgrade', up, note));
       return { el, update({ level, money, love, trouble: t, upgrade: u }) {
         setText(n.level, TYPES[f.type].noLevels ? '–' : tx`${level} of ${maxLevel(f.type)}`);
@@ -202,7 +203,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const worry = e => (e.trouble ? e.trouble.urgent ? 0 : 1 : 2);
     const VALUE = { name: () => 0, level: e => e.level, money: e => e.money, love: e => e.love, trouble: worry, upgrade: pays };
     const order = (list, key, down) => { const v = new Map(list.map(e => [e, VALUE[key](e)])), d = down ? -1 : 1; return list.sort((a, b) => d * (v.get(a) - v.get(b) || (key === 'name' ? byName(a, b) : 0)) || byName(a, b)); };
-    const byName = (a, b) => tr(nameOf(a.figure.type)).localeCompare(tr(nameOf(b.figure.type))) || a.place - b.place;
+    const byName = (a, b) => tr(nameOf(a.figure)).localeCompare(tr(nameOf(b.figure))) || a.place - b.place;
 
     function draw(top) {
       const query = plain(search.value), asked = query.split(' '), { filter, sort, down } = prefs, best = filter === 'best';
@@ -229,7 +230,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     }
     return { update(g) {
       const here = new Set(g.figures);
-      entries = g.ledger().map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${tr(nameOf(e.figure.type))} ${tr(nounOf(e.figure.type, true))} ${tr(e.land?.name ?? e.land)} ${tr(e.trouble?.short ?? '')}`)}` }));
+      entries = g.ledger().map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${tr(nameOf(e.figure))} ${tr(nounOf(kindOf(e.figure), true))} ${tr(e.land?.name ?? e.land)} ${tr(e.trouble?.short ?? '')}`)}` }));
       for (const f of rows.keys()) if (!here.has(f)) rows.delete(f);
       draw();
       return el;

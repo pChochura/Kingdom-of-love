@@ -1,10 +1,12 @@
 // What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, or planning to move a figure.
 // Nothing is planned until the player taps a tile, and nothing is built until the plan is confirmed.
 import { TYPES, SIZE, landAt } from './game.js';
+import { laid, kindOf } from './kingdom.js';
+import { BETTER_ROADS } from './dom.js';
 
 const HALF = (SIZE - 1) / 2, HOLD = 350, SLOW = 600, SLACK = 8; // ms until a press is long, ms until it is no tap any more, pixels it may tremble
-const ROWS = ['Road', 'Canal', 'Wall', 'Tree', 'Conifer', 'Wheat']; // these are planned many at a time
-const JOINS = ['Road', 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
+const JOINS = ['Road', ...BETTER_ROADS, 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
+const ROWS = [...JOINS, 'Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Clover', 'Wildflowers', 'Heather', 'Pasture']; // these are planned many at a time
 const keyOf = t => t.x + ',' + t.y;
 const same = (a, b) => Boolean(a && b) && a.x === b.x && a.y === b.y;
 
@@ -42,17 +44,17 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** Ends whatever goes on. */
   function stop() {
     const was = mode; mode = stroke = null;
-    ground.spots(); ground.tiles(); influence.hide(); figures3D.highlight();
+    ground.spots(); ground.tiles(); ground.ways(); influence.hide(); figures3D.highlight();
     if (was?.kind === 'figure') ui.hideFigureMenu();
     if (was?.tiles) { veil(); showPlans([]); ui.hidePlacing(); }
   }
-  /** Plants that would make way are out of sight while a model stands on their tile. */
-  let veiled = [];
+  /** What would make way, a plant or an old road, is out of sight while a model stands on its tile. */
+  let veiled = new Set();
   function veil(tiles = []) {
-    const plants = tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f?.grown);
-    for (const f of veiled) if (!plants.includes(f)) scaleOf(f, 1);
-    for (const f of plants) scaleOf(f, 0);
-    veiled = plants;
+    const old = new Set(tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== mode?.figure));
+    for (const f of veiled) if (!old.has(f)) scaleOf(f, 1);
+    for (const f of old) scaleOf(f, 0);
+    veiled = old;
   }
   /** Asks something as if other figures stood in the kingdom. */
   function pretend(figures, ask) {
@@ -67,12 +69,21 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
 
   // ---- One figure
+  /** The ways of goods to a figure and from it, or over it when it is a road: [[[x, y], ...]]. f stands in the kingdom, or is asked about as if it did; coverage: what the rules say about it. */
+  function waysOf(f, { targets }) {
+    const g = game(), sent = targets.filter(t => t.path), way = (from, path, to) => [[from.x, from.y], ...path, [to.x, to.y]];
+    if (!sent.length) return [];
+    if (f.type === 'Road') return sent.flatMap(({ figure: o }) => g.deliveries(o).filter(d => d.path.some(([x, y]) => x === f.x && y === f.y)).map(d => way(d.figure, d.path, o)));
+    const mine = new Set(g.deliveries(f).map(d => d.figure));
+    return sent.map(({ figure: o, path }) => mine.has(o) ? way(o, path, f) : way(f, path, o));
+  }
   function showInfluence(f) {
-    const more = f.level < TYPES[f.type].cost.length;
-    influence.show(game().coverage(f), { x: f.x, y: f.y, next: more ? game().coverage({ ...f, level: f.level + 1 }) : null });
+    const more = f.level < TYPES[f.type].cost.length, coverage = game().coverage(f);
+    ground.ways(waysOf(f, coverage));
+    influence.show(coverage, { x: f.x, y: f.y, next: more ? game().coverage({ ...f, level: f.level + 1 }) : null });
   }
   /** All figures of a kind in the order the arrows of the menu go through them: land by land, row by row. */
-  const kin = f => { const land = o => game().lands.indexOf(landAt(o.x, o.y).name); return game().figures.filter(o => o.type === f.type).sort((a, b) => land(a) - land(b) || a.y - b.y || a.x - b.x); };
+  const kin = f => { const land = o => game().lands.indexOf(landAt(o.x, o.y).name), kind = kindOf(f); return game().figures.filter(o => kindOf(o) === kind).sort((a, b) => land(a) - land(b) || a.y - b.y || a.x - b.x); };
   /** from: the arrow that led here, so that it can be pressed again. */
   function select(f, from) {
     stop();
@@ -91,12 +102,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
         play('destroy'); stop(); changed();
       }),
       onMove: TYPES[f.type].fixed ? undefined : () => take({ kind: 'move', type: f.type, level: f.level, figure: f }),
+      onBetter: type => { if (!busy()) startPlacing(type, { x: f.x, y: f.y }); },
       onClose: stop,
     });
   }
   /** Selects a figure and brings it into view. */
   function visit(f, from) { select(f, from); if (!inView(f)) flyTo(f.x - HALF, f.y - HALF); }
-  /** One level up, without a question. Only a building that has to choose its way asks, and one that cannot be raised says why. */
+  /** One level up, without a question. Only a building that has to choose its way asks (where the difficulty lets it choose), and one that cannot be raised says why. */
   function upgrade(f) {
     const info = game().upgradeInfo(f), raise = path => {
       const gain = path ? game().choices(f).find(c => c.id === path) : info.gain;
@@ -104,7 +116,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       play('upgrade'); changed();
       ui.tellUpgrade(f, gain);
     };
-    if (!info.ok) ui.showUpgrade(game(), f); else if (f.level === 3 && TYPES[f.type].paths) ui.showChoice(game(), f, raise); else raise();
+    if (!info.ok) ui.showUpgrade(game(), f); else if (f.level === 3 && TYPES[f.type].paths && game().choosing) ui.showChoice(game(), f, raise); else raise();
   }
 
   // ---- A plan: something new, or a new place for a figure
@@ -113,12 +125,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     stop();
     mode = { ...next, tiles: [], note: '', best: null };
     const { type } = mode, moving = mode.kind === 'move';
-    ui.showPlacing(type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: confirm, onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
+    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: confirm, onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
     if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
     play('select'); draw();
   }
   const startPlacing = (type, tile) => take({ kind: 'place', type, level: 1 }, tile);
-  const planned = t => ({ type: mode.type, level: mode.level, x: t.x, y: t.y, ...(mode.figure?.path && { path: mode.figure.path }) });
+  /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
+  const planned = t => ({ ...laid(mode.type, mode.level), x: t.x, y: t.y, ...(mode.figure?.path && { path: mode.figure.path }) });
   const noMoney = reason => /^You need \$/.test(reason);
   /** Why this tile cannot be part of the plan; '' when it can. Being short of money is no reason to forbid planning. */
   function why(t, tiles = mode.tiles) {
@@ -138,7 +151,10 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     pretend([...others, ...news], () => showPlans(news)); // they look as they will when built: roads joined to each other
     veil(tiles);
     ground.tiles([...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: 'gold' }] : [])]);
-    if (news.length === 1 && !stroke) influence.show(pretend(game().figures.filter(o => o !== figure), () => game().coverage(news[0])), { ...tiles[0], ok: true }); else influence.hide();
+    if (news.length === 1 && !stroke) {
+      const coverage = pretend(game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
+      ground.ways(pretend([...others, ...news], () => waysOf(news[0], coverage))); influence.show(coverage, { ...tiles[0], ok: true });
+    } else { ground.ways(); influence.hide(); }
     ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best) });
   }
   /** Adds a tile to the plan, or moves the plan there. */

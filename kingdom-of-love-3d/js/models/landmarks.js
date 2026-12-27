@@ -405,7 +405,58 @@ function slab(outline, y, color) {
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y, bevelEnabled: false });
   g.rotateX(-HALF); return part(g, color);
 }
-export function buildRoad(mask, seed) {
+/** Flat stones, each a list of [x, z] corners. Only their tops are built: the sides are too low to be seen. */
+function tops(stones, y, color) {
+  const v = [];
+  for (const s of stones) for (let i = 1; i < s.length - 1; i++) for (const [x, z] of [s[0], s[i + 1], s[i]]) v.push(x, y, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+  return part(g, color);
+}
+/** What tells the better roads apart from far away: width, colour, and the wheel tracks of the cart road.
+ *  The stones lie in a grid of n to a tile, so they meet those of the next tile and of the arms at a crossing. */
+const LAID = {
+  2: { inner: 0.25, kerb: 0.04, n: 8, gap: 0.007, cut: 0, edge: '#968e84', joint: '#b3ab9d', stones: ['#ddd6c8', '#d3cbbb', '#e6dfd1'], extras: 0.385 },
+  3: { inner: 1 / 3, kerb: 0.042, n: 12, gap: 0.005, cut: 0.02, edge: '#cfc7b9', joint: '#4b4748', stones: ['#6d6767', '#7b7473', '#625c5e'], extras: 0.435 },
+};
+const TRACK = '#b9ab97', GAUGE = 0.11, TREAD = 0.034;
+/** The two wheel tracks of the cart road. They run on into every arm and bend with the road. */
+function tracks(mask) {
+  const arms = [[4, 0], [8, 1], [1, 2], [2, 3]].filter(([bit]) => mask & bit).map(([, q]) => q), out = [];
+  const turn = (q, x, z) => { const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][q]; return [x * c - z * s, x * s + z * c]; };
+  // Part of a ring around (x, z), from angle a over span, as a row of quads.
+  const curve = (q, x, z, r, a, span) => { const n = Math.ceil(span * 4), p = (k, e) => turn(q, x + cos(a + span * k / n) * (r + e), z + sin(a + span * k / n) * (r + e));
+    for (let k = 0; k < n; k++) out.push([p(k, -TREAD), p(k, TREAD), p(k + 1, TREAD), p(k + 1, -TREAD)]); };
+  const line = (q, from, side) => out.push([turn(q, from, side - TREAD), turn(q, 0.5, side - TREAD), turn(q, 0.5, side + TREAD), turn(q, from, side + TREAD)]);
+  if (!arms.length) curve(0, 0, 0, 0.17, 0, PI * 2);
+  else if (arms.length === 1) { for (const s of [-1, 1]) line(arms[0], 0, s * GAUGE); curve(arms[0], 0, 0, GAUGE, HALF, PI); }
+  else if (arms.length === 2 && (arms[1] - arms[0]) % 2) { const q = arms[1] - arms[0] === 1 ? arms[0] : arms[1]; for (const s of [-1, 1]) curve(q, 0.5, 0.5, 0.5 + s * GAUGE, PI, HALF); }
+  else for (const q of arms) for (const s of [-1, 1]) line(q, arms.includes((q + 2) % 4) ? 0 : -GAUGE - TREAD, s * GAUGE);
+  return out;
+}
+function buildLaidRoad(mask, seed, level) {
+  const rng = rngFrom(seed), g = new THREE.Group(), { inner, kerb, n, gap, cut, edge, joint, stones, extras } = LAID[level], R = mask ? inner : 0.36;
+  g.add(slab(roadOutline(mask, inner + kerb, R + kerb, 0.03), 0.026, edge), slab(roadOutline(mask, inner, R, 0.02), 0.031, joint));
+  const beds = stones.map(() => []), e = 0.5 / n - gap / 2;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = (i + 0.5) / n - 0.5, z = (j + 0.5) / n - 0.5, midX = Math.abs(x) < inner, midZ = Math.abs(z) < inner;
+    const armX = midZ && mask & (x < 0 ? 1 : 4), armZ = midX && mask & (z < 0 ? 2 : 8);
+    if (!armX && !armZ && !(mask ? midX && midZ : Math.hypot(x, z) < R)) continue;
+    const c = cut, ring = c ? [[-e, -e + c], [-e, e - c], [-e + c, e], [e - c, e], [e, e - c], [e, -e + c], [e - c, -e], [-e + c, -e]] : [[-e, -e], [-e, e], [e, e], [e, -e]];
+    // Where the road ends in a curve, the outer stones are cut along it.
+    beds[Math.floor(rng() * beds.length)].push(ring.map(([a, b]) => { const px = x + a, pz = z + b, k = armX || armZ ? 1 : Math.min(1, (R - gap) / Math.hypot(px, pz)); return [px * k, pz * k]; }).reverse());
+  }
+  beds.forEach((b, i) => b.length && g.add(tops(b, 0.036, stones[i])));
+  if (level === 3) g.add(tops(tracks(mask), 0.041, TRACK));
+  if (!mask) g.add(plaque(0.17, 0.014, P.roofRose, [0, 0.042, 0], { rot: [-HALF, 0, 0] }));
+  // A lantern or a little grass, in a corner that is left beside the road.
+  const cx = (rng() < 0.5 ? -1 : 1) * extras, cz = (rng() < 0.5 ? -1 : 1) * extras, roll = rng();
+  if (roll < 0.2) g.add(lantern(cx, cz, 0.24), cyl(0.024, 0.03, 0.02, P.stone, [cx, 0, cz], { sides: 6 }));
+  else if (roll < 0.5) for (let i = 0; i < 4; i++) g.add(cone(0.011, 0.05 + rng() * 0.03, i % 2 ? P.leaf : P.leafDark, [cx + (rng() - 0.5) * 0.05, 0, cz + (rng() - 0.5) * 0.05], { sides: 4 }));
+  return bake(g);
+}
+/** Level 1 a path, 2 a paved road, 3 a cart road. */
+export function buildRoad(mask, seed, level = 1) {
+  if (level > 1) return buildLaidRoad(mask, seed, level);
   const rng = rngFrom(seed), g = new THREE.Group(), arms = [1, 2, 4, 8].filter(b => mask & b).length;
   const half = 0.19, lip = 0.03, R = arms === 0 ? 0.33 : arms === 1 ? 0.23 : half, inner = half - lip;
   g.add(slab(roadOutline(mask, half, R, 0.09), 0.021, '#b7956a'), slab(roadOutline(mask, inner, R - lip, 0.09), 0.029, P.path));

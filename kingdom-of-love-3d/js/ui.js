@@ -1,11 +1,12 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
-import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, GOODS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf, labelOf as nameOf } from './game.js';
+import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, GOODS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
+import { kindOf, woodQuality } from './kingdom.js';
 import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
-import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nounOf, ownedOf, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
+import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onToggleSaver, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
   document.getElementById('loading')?.remove();
   const root = h('div', { id: 'ui' });
   document.body.append(root);
@@ -37,7 +38,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   const rankButton = h('button', { type: 'button', class: 'rank-btn', title: 'Ranks and moods', onclick: () => lastGame && showRanks(lastGame) }, el.rank, icon('info', 'rank-info'));
   const seasonIcon = icon('spring');
   const seasonButton = h('button', { type: 'button', class: 'season', onclick: () => lastGame && showSeasons(lastGame) }, seasonIcon, el.season, el.day);
-  const shortHands = h('p', { class: 'short-hands', hidden: true });
+  const shortHands = h('p', { class: 'short-hands', hidden: true }), missing = h('p', { class: 'short-hands', hidden: true });
   const wishNote = h('section', { class: 'wish', 'aria-label': 'Wish of the people', hidden: true },
     h('div', { class: 'wish-head' }, h('span', { class: 'wish-label' }, 'The people wish'), el.wishDays),
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
@@ -52,7 +53,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
       h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
       h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext), popBar.el),
       h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
-      goals, shortHands, goalLine, moreButton));
+      goals, missing, shortHands, goalLine, moreButton));
   const goalsCount = h('span', { class: 'tool-count' });
   const kingdomButton = iconButton('tool', 'Kingdom: goals, people and army', 'flag', () => lastGame && showKingdom(lastGame));
   kingdomButton.append(goalsCount);
@@ -92,8 +93,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
 
   function refresh(game) {
     lastGame = game;
-    const next = RANKS[game.rank + 1], final = next && next.love !== undefined, pop = game.population, love = lovePercent(game.love), mood = game.mood, season = game.season;
-    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.moneyProduction), pop: num(pop), love: love + '%', loveDay: signedLove(game.loveProduction), mood: mood.name, day: tx`Day ${game.day}`, rank: RANKS[game.rank].name };
+    const next = RANKS[game.rank + 1], final = next && next.love !== undefined, tonight = game.loveTonight, pop = game.population, love = lovePercent(game.love), mood = game.mood, season = game.season;
+    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.moneyProduction), pop: num(pop), love: love + '%', loveDay: signedLove(tonight), mood: mood.name, day: tx`Day ${game.day}`, rank: RANKS[game.rank].name };
     for (const [key, value] of Object.entries(values)) {
       setText(el[key], value);
       if (seen && seen[key] !== value && key !== 'day') bump(el[key]);
@@ -104,8 +105,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     seasonButton.title = tx`Day ${game.seasonDay} of ${SEASON_DAYS} of ${season.name.toLowerCase()}. ${season.text}`;
     seasonButton.setAttribute('aria-label', tx`Day ${game.day}. ${seasonButton.title}`);
     el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
-    el.loveDay.className = `delta ${tone(game.loveProduction)}`;
-    el.loveDay.title = game.loveChange > game.loveProduction ? tx`Love fades by at most ${-game.loveChange}% a night` : '';
+    el.loveDay.className = `delta ${tone(tonight)}`;
+    // The night takes less than what is missing: say how much that is, or new trees would seem to do nothing.
+    missing.hidden = game.loveChange <= game.loveProduction;
+    if (!missing.hidden) setText(missing, tx`Your people miss ${Math.round(-game.loveProduction)}% love a day. At most ${-game.loveChange}% fades a night.`);
     setText(el.popNext, next ? final ? tx`Goal is ${next.population}` : tx`${next.name} at ${next.population}` : 'Highest rank');
     popBar.el.hidden = !next;
     if (next) { const from = RANKS[game.rank].population; popBar.set((pop - from) / (next.population - from), tx`${pop} of ${next.population} people`); }
@@ -216,6 +219,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   }
   const setBusy = busy => { nextButton.disabled = undoButton.disabled = busy; nextButton.classList.toggle('busy', busy); if (busy) { foldNote(); closeToast(); hideAgain(); } };
   const setSound = on => { soundOn = !!on; panel?.update(); };
+  let saverOn = false;
+  const setSaver = on => { saverOn = on; panel?.update(); };
   /** Removes a panel; if focus was inside it, focus moves to the Build button instead of getting lost. */
   const buildButton = onBuild ? actions.children[2] : null;
   const drop = box => { const had = box.contains(document.activeElement); box.remove(); layout(); if (had && !actions.hidden) buildButton?.focus({ preventScroll: true }); };
@@ -263,8 +268,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   const lifeMeter = (game, f) => { const m = meter('meter-leaf', 'Life'), max = game.maxLife(f); m.set(f.life / max, tx`${dec(f.life)} of ${max}`); m.el.classList.toggle('low', f.life / max <= 0.34); return m.el; };
 
   /** Every perk of a type: what it has, and what still waits at which level. */
-  function perkList(type, level, path) {
-    const all = TYPES[type].cost.map((_, i) => ({ at: i + 1, text: perkOf(type, i + 1, path) })).filter(p => p.text);
+  function perkList(type, level, path, choosing) {
+    const all = TYPES[type].cost.map((_, i) => ({ at: i + 1, text: perkOf(type, i + 1, path, choosing) })).filter(p => p.text);
     return all.length > 0 && [h('h3', {}, 'What its levels unlock'), h('ul', { class: 'perks' }, all.map(p => h('li', { class: p.at <= level ? 'done' : '' }, icon(p.at <= level ? 'check' : 'lock'), h('span', {}, h('b', {}, tx`Level ${p.at}: `), p.text, h('span', { class: 'sr' }, p.at <= level ? ' (reached)' : ' (still to come)')))))];
   }
   /** What holds a figure back at the moment, in a few words; '' when nothing does. */
@@ -276,8 +281,36 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     return info.cost !== undefined && info.reason && !/^You need \$/.test(info.reason) ? info.reason : '';
   }
 
+  /** Who gets goods over good roads, and what from. */
+  const SUPPLIES = { Sawmill: 'trees', Mill: 'wheat fields', Farm: 'wheat fields and pastures', Carpenter: 'sawmills', Weaver: 'farms', ShepherdHut: 'farms' };
+  const TRUFFLES = { Farm: 'Its pigs find them under walnut trees.', Walnut: 'Pigs of a farm nearby find them here.' };
+  /** Whether a card says how truffles are found: a farm keeps quiet about it until there are walnut trees. */
+  const trufflesFor = (game, type) => TRUFFLES[type] && (type === 'Walnut' || game.unlocked('Walnut'));
+  /** The season in which a flower starts or stops blooming next. */
+  function bloomTurn(game, f, now) {
+    const { day } = game;
+    try { for (let i = 1; i < SEASONS.length; i++) { game.day += SEASON_DAYS; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } } finally { game.day = day; } // only a look ahead
+  }
+  /** What only some figures have to say about themselves: [{ icon, label, value, hint, cls }]. A hint says how to get more. What is still locked is not mentioned. */
+  function notesOf(game, f) {
+    const { type } = f, out = [], add = (icon, label, value, hint, cls = '') => out.push({ icon, label, value, hint, cls }), { used, most } = game.deliveryRoom(f);
+    if (SUPPLIES[type] && (most || game.unlocked('PavedRoad'))) {
+      const what = SUPPLIES[type], stable = game.unlocked('Stable') && most < 8;
+      add('crate', 'Deliveries', most ? tx`${used} of ${most}` : 'None', !most ? tx`A paved road beside it brings goods from ${what} further away.` : used < most ? tx`Lead a good road past more ${what} to get more.` : stable ? most > 3 ? 'A better stable on its road brings more.' : 'A stable on its road brings more.' : '', most ? '' : 'later');
+    }
+    if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
+    if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
+    if (type === 'Farm') {
+      const { sheep, pigs, digging } = game.flockOf(f);
+      add('people', 'Animals', [sheep && `${sheep} sheep`, pigs && `${pigs} ${pigs === 1 ? 'pig' : 'pigs'}`].filter(Boolean).join(', ') || 'None yet', '');
+      if (pigs && game.unlocked('Walnut')) add('truffle', 'Truffles', !digging ? '' : pigs > 1 ? tx`${digging} of ${pigs} pigs digging` : 'Its pig is digging', digging ? digging < pigs ? 'Another walnut tree nearby gives the others a place to dig.' : '' : 'Plant a walnut tree nearby and the pigs will find truffles.', 'truffles');
+    }
+    if (type === 'Walnut') { const digs = game.truffleMask(f.x, f.y); add('truffle', 'Truffles', digs ? 'A pig digs here' : '', digs ? '' : 'Build a farm with pigs nearby and they will find truffles here.', 'truffles'); }
+    return out;
+  }
+
   function showInfo(game, f, exists = true) {
-    const t = TYPES[f.type], facts = [], cap = t.cap?.[f.level - 1] ?? 0, lifeMax = t.maxLife?.(f) ?? 0, rank = rankFor(f.type), limit = exists && limitOf(game, f);
+    const t = TYPES[f.type], facts = [], cap = game.capacity(f), lifeMax = t.maxLife?.(f) ?? 0, rank = rankFor(f.type), limit = exists && limitOf(game, f);
     if (exists) {
       const p = game.production(f), money = Math.round(p.money * game.incomeFactor);
       if (p.money) facts.push(row('coin', 'Money a day', signedCash(money), game.mood.income !== 1 && tx`×${game.mood.income} while people are ${game.mood.name.toLowerCase()}`, tone(money)));
@@ -287,17 +320,20 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
       facts.push(row('coin', 'Cost', cash(price), price > t.cost[0] && tx`You own ${owned}. Each one makes the next dearer; the first cost ${cash(t.cost[0])}.`), row('heart', 'Love when built', signedLove(t.love), null, tone(t.love)));
       if (!game.unlocked(f.type)) facts.push(rank ? row('lock', 'Unlocks at', rank.name, tx`${rank.population} people`) : row('lock', 'Unlocks when you', tx`settle ${t.land}`));
     }
+    if (exists) for (const n of notesOf(game, f)) facts.push(row(n.icon, n.label, n.value || h('span', { class: 'fact-hint' }, n.hint), n.value && n.hint, n.cls));
+    else if (woodQuality(f.type) > 1) facts.push(row('leaf', 'Wood', `×${woodQuality(f.type)}`, 'Sawmills earn that much more from it than from a plain tree.'));
+    if (!exists && trufflesFor(game, f.type)) facts.push(row('truffle', 'Truffles', h('span', { class: 'fact-hint' }, TRUFFLES[f.type]), null, 'truffles'));
     const jobs = game.jobsOf(f), reach = reachOf(f);
     if (jobs) facts.push(row('tools', 'Jobs', String(jobs), !exists ? 'Filled by people anywhere in the kingdom' : game.staffing < 1 ? tx`Only ${percent(game.staffing)} filled, so it earns less` : 'All filled'));
     if (reach || FAR[t.via]) facts.push(row('reach', 'Reach', reach ? tiles(reach) : FAR[t.via], reach ? FAR[t.via] ?? 'In every direction' : null));
-    if (t.good) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
+    if (t.good && (f.type !== 'Farm' || exists && game.makes(f))) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
     if (cap) facts.push(row('people', 'Inhabitants', String(cap), tx`They use up ${dec(cap * game.drainEach)}% love a day`));
     if (lifeMax) facts.push(exists
       ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? 'Cared for, so it does not age' : 'Ages without a well, a pond or a gardener')
       : row('leaf', 'Life', String(lifeMax), tx`Lives ${lifeMax * 5} days without water`));
     openDialog({
-      title: nameOf(f.type), cls: 'dialog-info',
-      body: h('div', { class: 'dialog-body' }, figureHead(f.type, levelText(f), exists && lifeMax > 0 && lifeMeter(game, f)), limit && h('p', { class: 'limit' }, icon('alert'), limit), h('p', { class: 'describe' }, t.describe(f)), facts.length > 0 && h('dl', { class: 'facts' }, facts), perkList(f.type, exists ? f.level : 0, f.path)),
+      title: nameOf(f), cls: 'dialog-info',
+      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), levelText(f), exists && lifeMax > 0 && lifeMeter(game, f)), limit && h('p', { class: 'limit' }, icon('alert'), limit), h('p', { class: 'describe' }, TYPES[kindOf(f)].describe(f)), facts.length > 0 && h('dl', { class: 'facts' }, facts), perkList(f.type, exists ? f.level : 0, f.path, game.choosing)),
     });
   }
 
@@ -311,9 +347,9 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   }
   /** Why a figure cannot go up now, what it would bring, and saving up for it. Upgrades that can be paid need no dialog. */
   function showUpgrade(game, f) {
-    const t = TYPES[f.type], info = game.upgradeInfo(f), { before, after } = info, income = game.incomeFactor, name = nameOf(f.type).toLowerCase();
+    const t = TYPES[f.type], info = game.upgradeInfo(f), { before, after } = info, income = game.incomeFactor, name = nameOf(f).toLowerCase();
     let body;
-    if (!after) body = [figureHead(f.type, levelText(f)), h('p', { class: 'describe' }, info.reason)];
+    if (!after) body = [figureHead(kindOf(f), levelText(f)), h('p', { class: 'describe' }, info.reason)];
     else {
       const next = { ...f, level: f.level + 1 }, compare = [
         ['coin', 'Money a day', Math.round(before.money * income), Math.round(after.money * income), cash],
@@ -329,7 +365,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
         h('p', { class: 'offer' }, o.money ? h('b', { class: tone(o.money) }, tx`${signedCash(o.money)} a day`) : null, Math.abs(o.love) >= 0.01 ? h('b', { class: tone(o.love) }, tx`${signedLove(o.love)} love a day`) : null, o.people > 0 && h('span', {}, `+${people(o.people)}`), !o.money && Math.abs(o.love) < 0.01 && !(o.people > 0) && h('span', {}, 'No daily income')),
         h('p', {}, o.payback ? tx`Paid back in ${days(o.payback)}` : o.love > 0 ? 'Pays in love, not in money' : 'Does not pay for itself'));
       body = [
-        figureHead(f.type, h('span', { class: 'level-step' }, tx`Level ${f.level}`, icon('arrow'), h('span', { class: 'sr' }, ' to '), tx`Level ${f.level + 1}`), h('p', { class: 'price' }, icon('coin'), cash(info.cost))),
+        figureHead(kindOf(f), h('span', { class: 'level-step' }, tx`Level ${f.level}`, icon('arrow'), h('span', { class: 'sr' }, ' to '), tx`Level ${f.level + 1}`), h('p', { class: 'price' }, icon('coin'), cash(info.cost))),
         perk && h('p', { class: 'perk-new' }, icon('star'), h('span', {}, h('b', {}, 'New: '), perk)),
         compare.length > 0 && h('table', { class: 'compare' },
           h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'What')), h('th', { scope: 'col' }, 'Now'), h('th', { scope: 'col' }, 'Next'))),
@@ -350,10 +386,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   const gainText = (money, love) => [Math.round(money) && `${signedCash(money)}`, Math.abs(love) >= 0.05 && tx`${signedLove(love)} love`].filter(Boolean).join(tr(' and '));
   /** What a building becomes at level 4: two ways, one tap. */
   function showChoice(game, f, onChoose) {
-    const raise = f.level === 3, name = nameOf(f.type).toLowerCase(), cost = raise && game.upgradeInfo(f).cost;
+    const raise = f.level === 3, name = nameOf(f).toLowerCase(), cost = raise && game.upgradeInfo(f).cost;
     const dialog = openDialog({
       title: tx`What should this ${name} become?`, cls: 'dialog-choice', body: h('div', { class: 'dialog-body' },
-        figureHead(f.type, raise ? h('span', { class: 'level-step' }, 'Level 3', icon('arrow'), h('span', { class: 'sr' }, ' to '), 'Level 4') : levelText(f), raise && h('p', { class: 'price' }, icon('coin'), cash(cost))),
+        figureHead(kindOf(f), raise ? h('span', { class: 'level-step' }, 'Level 3', icon('arrow'), h('span', { class: 'sr' }, ' to '), 'Level 4') : levelText(f), raise && h('p', { class: 'price' }, icon('coin'), cash(cost))),
         h('div', { class: 'ways' }, game.choices(f).map((c, i) => { const gain = gainText(c.money, c.love);
           return h('button', { type: 'button', class: 'answer way', autofocus: i === 0, onclick: () => { dialog.shut(); onChoose(c.id); } }, h('b', {}, c.name), h('span', {}, c.text), h('strong', {}, gain ? tx`${gain} a day here now` : raise ? 'No more a day here yet' : 'As it is now')); })),
         h('p', { class: 'hint' }, 'It stays that way for good. You can undo it until the day ends.')),
@@ -386,15 +422,15 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     if (!back) return;
     if (onUndo && game.love + back.love > 0) {
       onConfirm?.();
-      if (!game.figures.includes(f)) showUndo(tx`${nameOf(f.type)} destroyed`);
+      if (!game.figures.includes(f)) showUndo(tx`${nameOf(f)} destroyed`);
       return;
     }
     const facts = [row('coin', 'You get back', cash(back.money), null, tone(back.money))];
     if (back.love) facts.push(row('heart', 'Love', signedLove(back.love), null, tone(back.love)));
     if (back.capacity) facts.push(row('people', 'People who leave', num(back.capacity), null, 'loss'));
     openDialog({
-      title: tx`Destroy this ${nameOf(f.type).toLowerCase()}?`, cls: 'dialog-destroy',
-      body: h('div', { class: 'dialog-body' }, figureHead(f.type, levelText(f)), h('dl', { class: 'facts' }, facts), game.love + back.love <= 0 && h('p', { class: 'reason' }, 'This uses up the last of the love and ends your kingdom.')),
+      title: tx`Destroy this ${nameOf(f).toLowerCase()}?`, cls: 'dialog-destroy',
+      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), levelText(f)), h('dl', { class: 'facts' }, facts), game.love + back.love <= 0 && h('p', { class: 'reason' }, 'This uses up the last of the love and ends your kingdom.')),
       actions: [{ label: 'Keep it', cls: 'btn-plain', focus: true }, { label: 'Destroy', cls: 'btn-rose', icon: 'destroy', run: onConfirm }],
     });
   }
@@ -682,6 +718,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
       h('div', { class: 'menu-tiles' }, tile('What next?', 'bulb', adviceButton), tile('Your kingdom', 'flag', kingdomButton), tile('The sea', 'ship', seaButton), tile('Journal', 'book', journalButton),
         tile('All buildings', 'list', watch.listButton), tile(numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', 'tag', numbersButton)),
       button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
+      button('btn-wood', saverOn ? 'Battery saver is on' : 'Battery saver is off', () => onToggleSaver?.(), 'battery', { 'data-k': 'saver', 'aria-pressed': String(saverOn) }),
       ...languageButtons('btn-wood'),
       button('btn-wood', 'Ranks and moods', () => { panel?.dialog.shut(); showRanks(lastGame); }, 'info'),
       button('btn-wood', 'Back to the title', () => { panel?.dialog.shut(); onMenu?.(); }, 'arrow')) });
@@ -748,7 +785,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     openDialog({
       title: 'Start a new kingdom', cls: 'dialog-new', onDismiss: onBack,
       body: h('div', { class: 'dialog-body' }, warning && h('p', { class: 'limit' }, icon('alert'), warning),
-        h('fieldset', { class: 'difficulties' }, h('legend', {}, 'Two rivals wake up when you become a City. How dangerous may they be?'), choices)),
+        h('fieldset', { class: 'difficulties' }, h('legend', {}, 'Two rivals wake up when you become a City. How dangerous may they be?'), choices),
+        h('p', { class: 'hint' }, 'On Normal and Hard you also choose what your buildings become at level 4.')),
       actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => { clearJournal(); start?.(difficulty); } }],
     });
   }
@@ -760,20 +798,34 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
 
   // ---------- build menu: the whole screen, by kind or by search ----------
   let build = null;
-  const KINDS = [['Structure', 'Buildings'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence']];
+  const KINDS = [['Structure', 'Buildings'], ['Animal', 'Animals'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence']];
+  // Whoever looks for wool or cheese finds everything about animals in one place.
+  const ANIMALS = ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable', 'Apiary'];
+  const groupOf = type => ANIMALS.includes(type) ? 'Animal' : TYPES[type].category;
+  // These stand side by side, where the first of them has its place by its cost.
+  const FAMILIES = [['Road', ...BETTER_ROADS], ['Tree', 'Conifer', 'Cherry', 'Walnut'], ['Clover', 'Wildflowers', 'Heather'], ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable']];
+  const inOrder = types => types.map(type => { const family = FAMILIES.find(f => f.includes(type)) ?? [type]; return { type, at: TYPES[family[0]].cost[0], by: family[0], i: family.indexOf(type) }; })
+    .sort((a, b) => a.at - b.at || a.by.localeCompare(b.by) || a.i - b.i).map(o => o.type);
+  /** More words that people look for. Where the words of a card say it already, nothing is needed here. */
+  const ALSO = {
+    Road: 'path street transport', PavedRoad: 'transport deliveries goods street', CartRoad: 'transport deliveries goods cart street', Stable: 'horse horses transport deliveries cart animals', Tree: 'wood timber forest', Conifer: 'wood timber forest spruce', Cherry: 'wood timber fruit blossom', Walnut: 'wood timber nuts truffles pigs',
+    Nursery: 'wood timber forest', Sawmill: 'wood timber boards', Carpenter: 'wood timber furniture', Clover: 'flowers bees honey', Wildflowers: 'flowers bees honey meadow', Heather: 'flowers bees honey', Apiary: 'bees honey flowers', Farm: 'sheep pigs animals wool ham',
+    Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
+  };
   function openBuild(game, { onPick, onClose } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain();
     let shown = game, locked = false; // whether what is still locked is shown too
-    const cards = BUILDABLE.filter(type => allowed(game, type)).map(type => {
+    const cards = inOrder(BUILDABLE.filter(type => allowed(game, type))).map(type => {
       const t = TYPES[type], about = tr(t.describe({ type, level: 1 })), cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
+      const badge = trufflesFor(game, type) && h('span', { class: 'card-truffles' }, icon('truffle'), h('span', {}, h('b', {}, 'Truffles'), ' ', h('span', {}, TRUFFLES[type])));
       const pick = h('button', { type: 'button', class: 'card-pick', onclick: () => {
         if (pick.getAttribute('aria-disabled') === 'true') return bump(note);
         closeBuild(); onPick?.(type);
       } }, thumb(type), h('span', { class: 'card-name' }, nameOf(type)), h('span', { class: 'card-about' }, about.split(/(?<=\.)\s/)[0]),
-        h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love))), note, owned);
+        h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love))), badge, note, owned);
       const save = h('button', { type: 'button', class: 'card-save', onclick: () => onSave?.(save.getAttribute('aria-pressed') === 'true' ? null : { type }) });
-      const kind = KINDS.find(([id]) => id === t.category)[1];
-      return { type, pick, cost, note, owned, about, category: t.category, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${tr(t.good ?? '')} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
+      const group = groupOf(type), kind = KINDS.find(([id]) => id === group)[1];
+      return { type, pick, cost, note, owned, about, category: group, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${type === 'Farm' ? '' : tr(t.good ?? '')} ${tr(ALSO[type] ?? '')} ${badge ? tr('Truffles') : ''} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
         save, el: h('li', { class: 'card' }, pick, save, iconButton('card-info', tx`About ${nounOf(type, true)}`, 'info', () => showInfo(shown, { type, level: 1 }, false))) };
     });
     const update = g => {
@@ -811,7 +863,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
         // Who asks for something by name wants to know when it will come, so what is locked is told apart instead of left out.
         const found = find(query), now = found.filter(c => c.open), later = found.filter(c => !c.open);
         setText(said, tx`${now.length} found${later.length ? tx`, ${later.length} still locked` : ''}`);
-        if (found.length) list.replaceChildren(...flat([now.length && grid(now), later.length && h('section', {}, h('h3', {}, 'Still locked'), grid(later))]));
+        if (found.length) list.replaceChildren(...flat([now.length > 0 && grid(now), later.length > 0 && h('section', {}, h('h3', {}, 'Still locked'), grid(later))]));
         else list.replaceChildren(h('div', { class: 'build-none' }, h('p', {}, tx`Nothing matches “${query}”.`), button('btn-wood', 'Show everything', () => { clear(); search.focus(); })));
       } else {
         setText(said, '');
@@ -860,7 +912,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
       const short = !!reason && planned > 0;
       setText(status, note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
-        : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? tx`${TAP} the tiles you want, or hold and drag to draw a row.` : tx`${TAP} a tile for your ${your}.`
+        : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.')].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
         : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
       placing.el.classList.toggle('bad', !!note || short);
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
@@ -899,29 +951,37 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   // ---------- figure menu ----------
   let menu = null;
   /** at, of: which one of its kind it is. onStep(by): goes to the one before or after; from: the step that led here. */
-  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onChoose, onInfo, onShips, onDestroy, onMove, onClose } = {}) {
+  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onChoose, onInfo, onShips, onDestroy, onMove, onBetter, onClose } = {}) {
     const where = menu && { x: menu.x, y: menu.y }, t = TYPES[figure.type];
     hideFigureMenu(); hideAgain();
     const name = h('b', { class: 'menu-name' }), level = h('span', { class: 'menu-level' }), life = h('div', { class: 'menu-life' }), limit = h('p', { class: 'menu-limit' }), limitText = h('span');
     limit.append(icon('alert'), limitText);
-    const said = h('p', { class: 'menu-said', role: 'status', hidden: true }), brings = h('p'), next = h('p'), facts = h('div', { class: 'menu-facts' }, brings, next);
+    const said = h('p', { class: 'menu-said', role: 'status', hidden: true }), brings = h('p'), next = h('p'), notes = h('div', { class: 'menu-notes' }), facts = h('div', { class: 'menu-facts' }, brings, next, notes);
     const cost = h('small', {}), action = (cls, label, i, run, extra) => h('button', { type: 'button', class: `menu-btn ${cls}`, onclick: () => run?.() }, icon(i), h('span', {}, label), extra);
     const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = action('menu-destroy', 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
+    const betterCost = h('small'), better = action('menu-better', '', 'up', () => onBetter?.(better.dataset.type), betterCost), betterText = better.querySelector('span:not(.icon)');
     const dismiss = () => { hideFigureMenu(); onClose?.(); };
-    const many = nounOf(figure.type, true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
+    const many = nounOf(kindOf(figure), true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
     const back = step(-1, tx`The one before, of your ${many}`, 'back'), on = step(1, tx`The next one, of your ${many}`, '');
-    const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure.type) },
+    const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure) },
       h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts,
-      h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
+      h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, better, onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
         h('div', { class: 'menu-row menu-more' }, onMove && action('', 'Move', 'move', onMove), destroy)));
     const update = g => {
-      const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = t.paths && figure.level > 3 && !figure.path, way = figure.path && t.paths.find(p => p.id === figure.path).name;
+      const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = g.choosing && t.paths && figure.level > 3 && !figure.path, way = figure.path && tr(t.paths.find(p => p.id === figure.path).name);
       setText(limitText, held); limit.hidden = !held;
-      setText(name, nameOf(figure.type)); setText(level, [t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
+      setText(name, nameOf(figure)); setText(level, [t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
       const now = gainText(made.money * g.incomeFactor, made.love), more = info.cost !== undefined && gainText(info.gain.money, info.gain.love), room = info.gain?.people;
       setText(brings, now ? tx`Brings ${now} a day` : ''); brings.hidden = !now;
-      setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths ? 'Level 4: you choose what it becomes' : tx`Level ${figure.level + 1}: ${[more && tx`${more} a day`, room > 0 && tx`room for ${room} more`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? tx`, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${tr(info.perk)}` : ''}`);
-      next.hidden = !next.textContent; facts.hidden = brings.hidden && next.hidden;
+      setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths && g.choosing ? 'Level 4: you choose what it becomes' : tx`Level ${figure.level + 1}: ${[more && tx`${more} a day`, room > 0 && tx`room for ${room} more`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? tx`, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${tr(info.perk)}` : ''}`);
+      // A road is not raised but built over, one tile or a whole row at a time.
+      const road = figure.type === 'Road' ? BETTER_ROADS.find(b => TYPES[b].lays === figure.level + 1 && g.unlocked(b)) : null;
+      better.hidden = !road;
+      if (road) { better.dataset.type = road; setText(next, tx`Next level: ${nameOf(road)}. You build it over this one, from the build menu.`); setText(betterText, nameOf(road)); setText(betterCost, cash(g.price(road, figure.x, figure.y))); }
+      next.hidden = !next.textContent;
+      const told = notesOf(g, figure).filter(n => n.cls !== 'later'); // what is not there yet is told in the info dialog
+      notes.replaceChildren(...told.map(n => h('p', { class: `menu-note ${n.cls}` }, icon(n.icon), h('span', {}, h('b', {}, n.label, ': '), n.value, n.hint && h('span', { class: n.value ? 'menu-hint' : '' }, n.value && '. ', n.hint)))));
+      notes.hidden = !told.length; facts.hidden = brings.hidden && next.hidden && notes.hidden;
       choose.hidden = !open;
       up.hidden = info.cost === undefined; // no next level at all
       if (!up.hidden) { setText(cost, cash(info.cost)); up.classList.toggle('blocked', !info.ok); up.title = tr(info.reason || ''); }
@@ -1108,7 +1168,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   }
   const isBad = t => /^[−-]/.test(t);
   /** What a figure reaches: [{ x, y, text, good }]. Above 40 they would only hide each other, so the rest stay away. */
-  const setLabels = pool('reach-label', 40, (e, o) => { setText(e, o.text); e.classList.toggle('bad', !o.good); }, 46);
+  const setLabels = pool('reach-label', 40, (e, o) => { const truffles = o.kind === 'truffles'; e.className = `reach-label ${o.good ? '' : 'bad'} ${truffles ? 'truffles' : ''}`; e.replaceChildren(...truffles ? [icon('truffle')] : [], tr(o.text)); }, 46);
   /** What every building brings: [{ x, y, kind: 'money' | 'love', text }], steady for as long as the player wants to see them. */
   const showNumbers = pool('tip', 160, (e, o) => { const love = o.kind === 'love', bad = isBad(o.text); e.className = `tip ${love ? 'tip-love' : ''} ${bad ? 'bad' : ''}`; e.replaceChildren(icon(love ? (bad ? 'broken' : 'heart') : 'coin'), tr(o.text)); }, 46);
   /** Numbers no longer fly up after a day; the toggle shows them. Kept so that older callers do not fail. */
@@ -1121,6 +1181,6 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { refresh, setBusy, setSound, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+  return { refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

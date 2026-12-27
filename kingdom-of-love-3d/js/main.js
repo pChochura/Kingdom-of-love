@@ -18,12 +18,21 @@ import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
 import { models as isles } from './models/isles.js';
+import { models as produce } from './models/produce.js';
+import { models as crafts } from './models/crafts.js';
 import { models as realm, buildWall, buildCanal, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
-  Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed)],
+  Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
+  PavedRoad: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, 2)],
+  CartRoad: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, 3)],
+  // These look different while they bloom, or while a pig digs under them.
+  Clover: ['bloomMask', (f, mask, seed) => MODELS.Clover(f.level, seed, mask)],
+  Wildflowers: ['bloomMask', (f, mask, seed) => MODELS.Wildflowers(f.level, seed, mask)],
+  Heather: ['bloomMask', (f, mask, seed) => MODELS.Heather(f.level, seed, mask)],
+  Walnut: ['truffleMask', (f, mask, seed) => MODELS.Walnut(f.level, seed, mask)],
   Wall: ['wallMask', (f, mask, seed) => buildWall(mask, seed)],
   Canal: ['canalMask', (f, mask, seed) => buildCanal(mask, seed)],
   Watchtower: ['wallMask', (f, mask, seed) => buildWatchtower(f.level, seed, mask)],
@@ -41,7 +50,7 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } },
 };
-const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', RESUME = 'kingdom-of-love-resume';
+const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   const saved = store.get(SAVE);
   if (!saved) return null;
@@ -122,17 +131,21 @@ const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
 
 function sync(animate = true) {
-  const all = kingdoms(), here = new Set(all.flatMap(k => k.figures));
+  const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
+  for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
     shown.delete(f);
-    if (animate && !reducedMotion) { growing.delete(entry.body); leaving.add(entry.body); } else discard(entry.body);
+    // A road laid over another one takes its place at once: shrinking and growing would open a hole in it.
+    const same = f.type === 'Road' && roads.delete(f.x + ',' + f.y);
+    if (same) relaid.add(f.x + ',' + f.y);
+    if (animate && !reducedMotion && !same) { growing.delete(entry.body); leaving.add(entry.body); } else discard(entry.body);
   }
   for (const k of all) for (const f of k.figures) {
     const look = lookOf(f, k), entry = shown.get(f);
     if (entry?.look === look && entry.x === f.x && entry.y === f.y) continue;
     const body = show(f, k);
     if (entry) discard(entry.body);
-    if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type])) growing.set(body, 0);
+    if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
   world.setTiles(game, all);
@@ -264,7 +277,7 @@ function onScreen(list, height, tell) {
 /** Drops labels that would lie on top of an earlier one; the colour of the figure still tells what it gets. */
 function apart(labels) {
   const kept = [];
-  for (const l of labels) if (kept.every(k => Math.abs(k.y - l.y) > 26 || Math.abs(k.x - l.x) > 14 + 3.6 * (k.text.length + l.text.length))) kept.push(l);
+  for (const l of labels) if (kept.every(k => Math.abs(k.y - l.y) > 26 || Math.abs(k.x - l.x) > 14 + 3.6 * (k.text.length + l.text.length) + (k.kind || l.kind ? 16 : 0))) kept.push(l);
   return kept;
 }
 const cursor = new THREE.Vector2();
@@ -344,6 +357,7 @@ const ui = createUI({
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
+  onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
     setLanguage(id);
@@ -394,7 +408,10 @@ try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeIte
 resume ? startPlay() : showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
-const RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second
+const SAVER_RATE = { moving: 30, looking: 20, behind: 10 }, FULL_RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second
+let saver, RATE;
+function setSaver(on) { saver = on; RATE = on ? SAVER_RATE : FULL_RATE; world.setSaving(on); ui.setSaver(on); }
+setSaver(store.get(SAVER) === true);
 let awake = 0; // until when the player counts as busy with the map
 const stir = () => { awake = performance.now() + 400; };
 for (const e of ['pointerdown', 'pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });

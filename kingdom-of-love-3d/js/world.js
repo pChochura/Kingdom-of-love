@@ -701,11 +701,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   // ---------- picture ----------
   const picture = createPicture(renderer, scene, camera);
   // On slow graphics the picture is drawn at a lower resolution; the interface stays sharp.
-  let quality = 1, wide = 4, high = 4, frames = 0, since = 0;
+  let quality = 1, saving = false, wide = 4, high = 4, frames = 0, since = 0;
   function resize(width, height) {
     wide = width; high = height; frames = 0;
     // At most about three million pixels, whatever the screen claims; far fewer where they would warm somebody's hand.
-    const ratio = quality * Math.min(renderer.getPixelRatio(), HANDHELD ? 1.5 : small ? 1.75 : 2, Math.sqrt((HANDHELD ? 1.6e6 : 3e6) / Math.max(width * height, 1)));
+    const ratio = quality * (saving ? 0.75 : 1) * Math.min(renderer.getPixelRatio(), HANDHELD ? 1.5 : small ? 1.75 : 2, Math.sqrt((HANDHELD ? 1.6e6 : 3e6) / Math.max(width * height, 1)));
     picture.resize(width * ratio, height * ratio);
     dots.uniforms.uScale.value = ratio * height / 900;
     stars.material.uniforms.uScale.value = Math.max(1, ratio); flies.material.uniforms.uScale.value = air.material.uniforms.uScale.value = ratio * height / 900;
@@ -856,22 +856,38 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     moveFleet(t, dt);
   }
 
-  let pace = 60, shadowAt = 0;
+  // A lower resolution is a last resort: it has to help, it has a floor, and it is taken back when things run well.
+  const LOWEST = 0.7, reached = new Map(); // pace -> the speed it gets at best, where fewer pixels did not help
+  let pace = 60, shadowAt = 0, drawn = 0, trial = null, slowAt = 0, slowPace = 0, patience = 30000;
+  const setQuality = q => { quality = q; resize(wide, high); };
   function watchSpeed(rate) {
-    const now = performance.now(), hoped = Math.min(60, rate);
-    if (frames === 0 || hoped !== pace || now - since > 8000) { frames = 1; since = now; pace = hoped; return; } // just started, another pace, or the tab was hidden
+    if (saving) return; // already drawn with fewer pixels
+    const now = performance.now(), hoped = Math.min(60, rate), paused = now - drawn > 250;
+    drawn = now;
+    if (frames === 0 || hoped !== pace || paused) { frames = 1; since = now; pace = hoped; return; } // just started, another pace, or nothing was drawn for a while
     if (frames++ < 120) return;
     const fps = 120000 / (now - since);
     frames = 0;
-    if (fps < hoped * 0.87 && quality > 0.5) { quality *= 0.8; resize(wide, high); }
+    if (trial) {
+      if (trial.pace !== pace) return;
+      const { fps: before, quality: sharper } = trial; trial = null;
+      if (fps < before * 1.08) { reached.set(pace, fps); setQuality(sharper); return; } // something else holds it back, such as a phone's low power mode
+    }
+    if (fps > (reached.get(pace) ?? pace) * 1.15) reached.delete(pace); // whatever held it back is gone
+    if (fps < (reached.get(pace) ?? pace) * 0.87) {
+      slowAt = now; slowPace = pace;
+      if (quality * 0.85 > LOWEST) { trial = { pace, fps, quality }; setQuality(quality * 0.85); }
+    } else if (quality < 1 && pace >= slowPace && now - slowAt > patience) { patience *= 2; slowAt = now; setQuality(Math.min(1, quality / 0.85)); } // each new try waits longer
   }
+  /** Battery saver: fewer pixels and slower shadows. The caller also draws fewer pictures. */
+  function setSaving(on) { saving = on; trial = null; setQuality(1); }
   /** rate: how many pictures a second the caller means to draw. */
   function render(rate = 60) {
     watchSpeed(rate);
     sky.position.copy(camera.position);
     // Figures move slowly, so their shadows need fewer pictures than they do; at night the light itself moves.
     const now = performance.now();
-    if (now - shadowAt > 1000 / (HANDHELD && !night ? 15 : 60) - 2) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }
+    if (now - shadowAt > 1000 / ((HANDHELD || saving) && !night ? 15 : 60) - 2) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }
     picture.render();
   }
   /** Draws one hidden day and night so that every shader is ready before play. */
@@ -883,5 +899,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
-  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSeason, setTraffic, playNight, update, render, resize, setTime, warmUp };
+  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSeason, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp };
 }
