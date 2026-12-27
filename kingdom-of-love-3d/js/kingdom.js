@@ -518,9 +518,9 @@ export const FOREIGN = { Spices: 'rosmere', Iron: 'ironholt' };
 export const ALL_GOODS = [...GOODS, ...Object.keys(FOREIGN)];
 /** What homes like to have, from a rank on. each: how many people one unit a day is enough for. saves: the share of what people cost in love that goes away when everyone has some. */
 export const COMFORTS = [
-  { id: 'food', name: 'Food', rank: 3, goods: ['Flour', 'Fish', 'Cheese'], each: 5, saves: 0.05 },
-  { id: 'comfort', name: 'Comfort', rank: 4, goods: ['Timber', 'Cloth', 'Furniture'], each: 9, saves: 0.05 },
-  { id: 'luxury', name: 'Luxury', rank: 5, goods: ['Honey', 'Wine', 'Pearls', 'Truffles'], each: 5, saves: 0.05 },
+  { id: 'food', name: 'Food', rank: 3, goods: ['Flour', 'Fish', 'Cheese'], each: 5, saves: 0.03 },
+  { id: 'comfort', name: 'Comfort', rank: 4, goods: ['Timber', 'Cloth', 'Furniture'], each: 9, saves: 0.03 },
+  { id: 'luxury', name: 'Luxury', rank: 5, goods: ['Honey', 'Wine', 'Pearls', 'Truffles'], each: 5, saves: 0.03 },
 ];
 
 // What a ship can do. goods: kinds of goods it needs aboard. repeats: sails again until told to stop.

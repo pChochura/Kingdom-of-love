@@ -105,7 +105,9 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
     const good = rows.filter(m => m.match), rest = rows.filter(m => !m.match);
     const accept = o => { if (onRival('acceptDeal', id, o.id)) nav.say(tx`The deal with ${info.name} is made.`); };
     const table = list => h('ul', { class: 'market' }, list.map(m => marketRow(m, nav, id)));
+    const start = good.find(m => !m.rests) ?? rows.find(m => m.side && !m.rests);
     return [
+      start && button('btn-rose trade-own', 'Make your own offer', () => open(nav, id, start.good, start.side), null, { 'data-k': 'own' }),
       running.length > 0 && [h('h3', {}, 'Running deals'), h('ul', { class: 'deals' }, running.map(d => h('li', {}, terms(d), h('p', { class: 'deal-foot' }, icon('moon'), tx`every day, ${days(Math.max(0, d.until - game.day))} left`))))],
       offers.length > 0 && [h('h3', {}, tx`Offers from ${info.name}`), h('ul', { class: 'deals' }, offers.map(o => { const no = o.reason || (o.ok === false ? 'Not possible now.' : '');
         return h('li', {}, o.counter && h('p', { class: 'deal-note' }, icon('undo'), 'Their answer to your proposal'), terms(o), h('div', { class: 'deal-foot' }, icon('moon'), h('span', {}, tx`every day for ${days(o.days)}`), orderButton(`deal-${o.id}`, 'Accept', () => accept(o), { disabled: !!no })), why(no)); }))],
@@ -137,7 +139,7 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   }
   const offerNow = () => ({ out: draft.out, in: draft.in, money: draft.money, days: draft.days });
   function turn(nav, answer) {
-    draft.answer = answer; nav.update();
+    draft.answer = answer; nav.update(); nav.say(''); // the page says it already
     const said = document.querySelector('.barter-answer');
     if (said) { said.closest('.paper').scrollTop = 0; said.focus({ preventScroll: true }); }
   }
@@ -164,7 +166,7 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
           o.disabled = o.value === other || row.rests > 0;
           setText(o, `${tr(o.value)} (${row.rests > 0 ? tx`rests ${days(row.rests)}` : tx`${num(spare(row, way))} spare`})`);
         }
-        if (!g) return setText(note, way === 'out' ? 'Choose goods to pay with.' : 'Choose goods to get in return.');
+        note.hidden = !g; if (!g) return;
         setText(count, num(g.n));
         // Not disabled: a button that is would lose the focus.
         less.setAttribute('aria-disabled', g.n <= 1); more.setAttribute('aria-disabled', g.n >= have);
@@ -193,18 +195,19 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
     }
 
     const share = h('output', { class: 'barter-chance' }), word = h('b'), meter = bar('meter-leaf', 'Chance of a yes'), odds = h('div', { class: 'barter-odds' }, share, h('div', {}, word, meter.el)), not = h('p', { class: 'barter-not' });
-    const reasons = h('ul', { class: 'reasons' }), send = button('btn-rose', 'Propose', () => {
-      const said = onRival('propose', id, offerNow());
-      if (said) turn(nav, { ...said, deal: offerNow() }); else showChance();
+    const reasons = h('ul', { class: 'reasons' }), lead = h('ul', { class: 'reasons barter-lead', 'aria-hidden': 'true' }), send = button('btn-rose', 'Propose', () => {
+      const deal = offerNow(), said = onRival('propose', id, deal); // the answer redraws the panel, and the draft gets the price of the next deal
+      if (said) turn(nav, { ...said, deal }); else showChance();
     }, null, { 'data-k': 'send' });
     function showChance() {
       const q = draft.out || draft.in ? all.quote(id, offerNow()) : { ok: false, reason: 'Choose goods to give or to get.' }, p = Math.round((q.chance ?? 0) * 100);
       odds.hidden = !q.ok; not.hidden = q.ok; send.disabled = !q.ok;
       setText(not, q.ok ? '' : q.reason || 'Not possible now.');
       if (q.ok) { setText(share, `${p}%`); setText(word, chanceWord(q.chance)); meter.set(q.chance, `${p}%`); meter.el.className = `meter ${q.chance >= 0.55 ? 'meter-leaf' : 'meter-rose'}`; }
-      const list = q.ok ? q.why ?? [] : [];
+      const list = q.ok ? q.why ?? [] : [], first = (q.chance < 0.7 && list.find(w => !w.good)) || list[0]; // what to change, or what speaks for it
       const room = reasons.offsetHeight;
-      reasons.replaceChildren(...list.map(w => h('li', { class: w.good ? 'gain' : 'loss' }, h('span', { class: `mark ${w.good ? '' : 'flip'}`, role: 'img', 'aria-label': w.good ? 'Helps' : 'Hurts' }, icon('up')), h('span', {}, w.text))));
+      const line = w => h('li', { class: w.good ? 'gain' : 'loss' }, h('span', { class: `mark ${w.good ? '' : 'flip'}`, role: 'img', 'aria-label': w.good ? 'Helps' : 'Hurts' }, icon('up')), h('span', {}, w.text));
+      reasons.replaceChildren(...list.map(line)); lead.replaceChildren(...first ? [line(first)] : []);
       // The list keeps the room it once had, or the page would move under the finger.
       reasons.style.minHeight = Math.max(room, reasons.offsetHeight) + 'px';
     }
@@ -221,7 +224,7 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
       h('section', { class: 'barter-side' }, h('div', { class: 'barter-head' }, h('b', {}, 'Money'), amount), h('div', { class: 'barter-slide' }, less, slider, more), h('div', { class: 'barter-under' }, ends, fairButton)),
       h('fieldset', { class: 'choices barter-days' }, h('legend', {}, 'For how long'), [5, 10, 20].map(term)),
       h('section', { class: 'barter-why' }, h('h3', {}, tx`What ${info.ruler} thinks`), reasons),
-      h('div', { class: 'dialog-actions barter-foot' }, h('div', { class: 'barter-say', role: 'status' }, odds, not), send));
+      h('div', { class: 'dialog-actions barter-foot' }, lead, h('div', { class: 'barter-say', role: 'status' }, odds, not), send));
     goodsChanged();
     return page;
   }

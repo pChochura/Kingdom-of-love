@@ -54,3 +54,6 @@
   .barter-buttons .btn { flex: 1 1 auto; } .barter-foot { gap: 10px; } .barter-foot .btn.btn { padding-inline: 14px; } .barter-chance { font-size: 28px; } .barter-odds { gap: 8px; }
   .barter-days { gap: 8px; } .barter-days .choice { flex: 1; justify-content: center; gap: 5px; padding-inline: 5px; white-space: nowrap; }
 }
+/* The strongest reason stays in sight above the chance. */
+.barter-foot { flex-wrap: wrap; } .barter-lead { flex: 1 0 100%; min-height: 1.35em; font-size: 15px; } .barter-foot .barter-say { flex: 1 1 0; }
+.trade-own { width: 100%; margin-top: 8px; }

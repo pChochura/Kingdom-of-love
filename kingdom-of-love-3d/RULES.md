@@ -36,7 +36,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 
 Every working building makes one unit of its goods a day for each of its levels. A farm makes one unit of truffles for every pig that digs. A merchant brings 8 units a day for as long as his goods last.
 
-Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 5% less love; when only half of them do, 2.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not.
+Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not.
 
 | Group | From rank | Goods | One unit a day is enough for |
 |---|---|---|---|
@@ -241,6 +241,30 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisher
 Kinds of goods above 7 count half on every trading voyage.
 
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
+
+## Trade with the rivals
+
+Every deal is so much a day, for 5, 10 or 20 days: you give goods, you get goods, or both, and money goes one way on top. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
+
+**Ready offers** are simple deals for 10 days at a fair price. They are accepted at once. **Your own offer** has a chance, and the percentage you see is the one that is used. What counts, the strongest first:
+
+- The price. For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each unit up to what they need is worth a little less, down to half; after that every unit is worth 40% less than the one before. Units count over all your deals, so slicing a deal gains nothing.
+- For what you buy, the first two units cost 30% of the base price each. More units, and spices and iron, cost more the more you earn (0.1% for every dollar a day) and the more of their stock you take. A kind your markets do not have yet also costs 55% of what it brings them.
+- Whether they need the good, or have enough of it. Whether they would have little left of theirs.
+- How much they like you. An ally says yes far more often, and ready offers are 20% better.
+- Deals you kept or broke before.
+- Queen Odile loves deals of 20 days. Lord Garrick does not, but he always wants stone, flour, fish and cheese.
+- How much of what they can pay the money is. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
+
+Base prices: timber 15, flour, fish 20, honey 25, cheese 30, cloth 35, wine, furniture 40, stone 45, truffles, iron 50, pearls, spices 60.
+
+The chance is never below 3% or above 97%; an absurd offer is not even considered. After a no, that rival does not talk about those goods for 3 days, not at the ready price either. Often they make a counter offer, which stands for 3 days. An offer with less than a 10% chance costs 2 relation when it is refused.
+
+A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation and some trust lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
+
+A deal brings 2 relation when it starts (1 for 5 days) and 2, 4 or 8 when it ends, if any goods came at the end.
+
+In the save a deal is `{ id, rival, out, in, money, since, until }`. Deals from before goods had amounts (`kind`, `good`) are read as 2 units bought or 1 unit sold and marked `old`: they run on unchanged until they end. Counter offers are in `counters`, goods at rest in `rests`, and `trust` stands with each rival.
 
 ## Soldiers and difficulty
 

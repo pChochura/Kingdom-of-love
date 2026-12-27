@@ -687,7 +687,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
       home: { title: 'Kingdoms', render: rivalsPage },
       kingdom: { title: rivalName, back: 'home', render: of(rivalPage) },
       trade: { title: id => tx`Trade with ${rivalName(id)}`, back: 'kingdom', render: commerce.tradePage },
-      propose: { title: ({ rival }) => tx`A deal with ${rivalName(rival)}`, back: 'trade', render: commerce.proposePage },
+      propose: { title: ({ rival }) => tx`Offer to ${rivalName(rival)}`, back: 'trade', render: commerce.proposePage },
       friendship: { title: id => tx`Friendship with ${rivalName(id)}`, back: 'kingdom', render: of(friendshipPage) },
       war: { title: 'War', back: 'kingdom', render: of(warPage) },
     } });
@@ -1222,7 +1222,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     fresh = [];
     if (rank) return showRankCard(rank, lines);
     if (!lines.length) return;
-    if (panel) return panel.say(lines.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
+    const news = lines.filter(l => l.kind !== 'deal'); // the trade page says that itself
+    if (panel) return news.length && panel.say(news.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
     const [first, ...rest] = lines;
     showCard(`toast-${first.kind}`, [lineIcon(first), h('div', {}, h('p', { class: 'toast-title' }, first.text), h('p', { class: 'toast-line' }, first.detail && h('span', {}, first.detail), amounts(first), goThere(first)), rest.length > 0 && h('ul', { class: 'lines' }, rest.slice(0, 3).map(l => lineItem(l))))], 4200 + rest.length * 1200);
   }
