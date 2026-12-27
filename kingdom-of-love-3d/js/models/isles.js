@@ -320,7 +320,7 @@ export function ship() {
     cyl(0.02, 0.026, 1.0, P.woodDark, [0.04, 0.2, 0], { sides: 6 }), box(0.03, 0.03, 0.62, P.woodDark, [0.06, 1.0, 0]), box(0.03, 0.03, 0.5, P.woodDark, [0.06, 0.52, 0]),
     crate([0.28, 0.24, 0.06], 0.11), crate([0.27, 0.24, -0.07], 0.1, 0.3), barrel([-0.14, 0.24, 0.08]), beam([0.66, 0.36, 0], [0.92, 0.5, 0], 0.022, P.woodDark), prism([[0, 0], [0.16, -0.035], [0, -0.07]], 0.012, P.heart, [0.04, 1.27, 0])));
   // the belly of the sail
-  for (let i = 0; i < 5; i++) { const a = (i + 0.5) / 5 * Math.PI; root.add(box(0.56 - i * 0.012, 0.1, 0.014, SAIL, [0, 0.915 - i * 0.098, 0.075 + Math.sin(a) * 0.08], { rot: [Math.cos(a) * -0.45, 0, 0] })); }
+  for (let i = 0; i < 5; i++) { const a = (i + 0.5) / 5 * Math.PI; root.add(box(0.56 - i * 0.012, 0.108, 0.014, SAIL, [0, 0.915 - i * 0.098, 0.075 + Math.sin(a) * 0.08], { rot: [Math.cos(a) * -0.45, 0, 0] })); }
   root.add(heart(0.24, 0.03, P.heart, [0, 0.74, 0.16]));
   return bake(root);
 }

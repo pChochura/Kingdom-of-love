@@ -120,7 +120,7 @@ function line(root, [x, z], len, count, first, ticks) {
   for (const s of [-1, 1]) root.add(box(0.024, y + 0.03, 0.024, P.woodDark, [x + s * len / 2, 0, z]), box(0.024, 0.02, 0.09, P.woodDark, [x + s * len / 2, y, z]));
   root.add(box(len, 0.008, 0.008, P.cream, [x, y, z]));
   for (let i = 0; i < count; i++) {
-    const at0 = [x + ((i + 0.5) / count - 0.5) * len, y + 0.004, z], c = cloth(w, 0.21 + (i % 2) * 0.03, DYES[(first + i) % 6]);
+    const at0 = [x + ((i + 0.5) / count - 0.5) * len, y + 0.006, z], c = cloth(w, 0.21 + (i % 2) * 0.03, DYES[(first + i) % 6]);
     if (ticks && i === count - 1) { const l = live(at0, c); root.add(l); ticks.push(t => { l.rotation.x = Math.sin(t * 1.3 + first) * 0.16 + 0.05; }); } else root.add(at(at0, 0, c));
   }
 }
