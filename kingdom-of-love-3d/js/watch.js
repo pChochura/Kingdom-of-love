@@ -14,7 +14,7 @@ const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';
 const figuresOf = t => t.figures ?? (t.figure ? [t.figure] : []);
 const own = (name, cls, label, run) => { const b = iconButton(`tool ${cls}`, label, 'info', run); b.firstElementChild.innerHTML = name; return b; };
 
-export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }) {
+export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onUpgrade }) {
   let game = null, troubles = [], day = 0;
 
   // ---------- the attention button and its card ----------
@@ -95,10 +95,11 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
 
   // ---------- arrows at the edge of the view ----------
   const layer = h('div', { class: 'watch-arrows' }), arrows = [];
+  let last = []; // the arrows as they were told
   let blocks = null; // what the arrows keep clear of; measured only when something may have changed
   const REACH = 32, EDGE = 38; // from the middle of an arrow to whatever is next to it, and to the edge of the screen
   function measure() {
-    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .side > *, .actions > *')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
+    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .side > *, .actions > *, .placing, .figure-menu')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
       .map(e => { const r = e.getBoundingClientRect(); return { l: r.left - REACH, r: r.right + REACH, t: r.top - REACH, b: r.bottom + REACH }; });
   }
   /** The nearest free spot: out of whatever covers it by the shortest way that stays on the screen. */
@@ -116,8 +117,9 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     }
     return null;
   }
-  /** [{ id, x, y, angle, urgent, text }]: angle in radians, 0 to the right, clockwise. */
+  /** [{ id, x, y, angle, urgent, text }]: angle in radians, 0 to the right, clockwise. id 'home': the way back to the first island. */
   function setArrows(list) {
+    last = list;
     if (!blocks && list.length) measure();
     const taken = [];
     for (let i = 0; i < Math.max(arrows.length, Math.min(4, list.length)); i++) {
@@ -128,14 +130,14 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
       if (!a) {
         a = arrows[i] = { id: null, sign: h('span', { class: 'arrow-sign' }), tip: h('span', { class: 'arrow-tip' }) };
         a.tip.innerHTML = POINTER;
-        a.el = h('button', { type: 'button', class: 'watch-arrow', onclick: () => { const i = troubles.findIndex(t => t.id === a.id); if (i >= 0) go(i, true); } }, a.tip, a.sign);
+        a.el = h('button', { type: 'button', class: 'watch-arrow', onclick: () => { if (a.id === 'home') return onHome?.(); const i = troubles.findIndex(t => t.id === a.id); if (i >= 0) go(i, true); } }, a.tip, a.sign);
         layer.append(a.el);
       }
       if (a.el.hidden) a.el.hidden = false;
       if (a.id !== o.id || a.text !== o.text) {
         const t = troubles.find(t => t.id === o.id);
-        a.id = o.id; a.text = o.text; a.el.title = o.text; a.el.setAttribute('aria-label', tx`Show: ${o.text}`);
-        a.sign.replaceChildren(icon(t ? iconOf(t) : 'alert'));
+        a.id = o.id; a.text = o.text; const home = o.id === 'home'; a.el.title = tr(o.text); a.el.setAttribute('aria-label', home ? tr(o.text) : tx`Show: ${o.text}`); a.el.classList.toggle('home', home);
+        a.sign.replaceChildren(icon(home ? 'home' : t ? iconOf(t) : 'alert'));
       }
       const move = `translate3d(${Math.round(spot.x - 22)}px, ${Math.round(spot.y - 22)}px, 0)`, turn = `rotate(${o.angle.toFixed(2)}rad)`;
       if (a.move !== move) a.el.style.transform = a.move = move;
@@ -237,6 +239,6 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     } };
   }
 
-  const hide = on => { root.classList.toggle('watch-away', !!on); blocks = null; };
+  const hide = on => { root.classList.toggle('watch-away', !!on); blocks = null; requestAnimationFrame(() => setArrows(last)); }; // a panel came or went
   return { button: attention, listButton, refresh, hide, setArrows };
 }
