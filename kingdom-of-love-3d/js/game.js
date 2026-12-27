@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
+import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -449,33 +449,42 @@ export class Game extends Kingdom {
   }
 
   // ---- what goes wrong
-  /** How every plant comes through the coming night, chores and all: Map of plant -> life left. */
+  /** How every plant comes through the coming night, chores and all: Map of plant -> { left: its life then, loss, by, healed }, see age(). */
   #morning() {
     return this.once('morning', () => {
-      const plants = this.figures.filter(f => TYPES[f.type].maxLife), was = plants.map(f => [f.level, f.life]), help = helpOf(this.plannedChores());
+      const plants = this.figures.filter(f => TYPES[f.type].maxLife), was = plants.map(f => [f.level, f.life]), help = helpOf(this.plannedChores()), told = new Map();
       this.day++;
-      try { this.age(help); return new Map(plants.map(f => [f, f.life])); }
+      try { this.age(help, told); return new Map(plants.map(f => [f, { loss: 0, by: [], ...told.get(f), left: f.life }])); }
       finally { this.day--; plants.forEach((f, i) => { [f.level, f.life] = was[i]; }); }
     });
   }
-  /** What mills and sawmills take from a plant, water or not: null, or { loss: lives a night, days: nights until it withers }. */
+  /** What mills and sawmills take from a plant, water or not: null, or { loss: lives a night, days: nights until it withers, by: who takes it, healed }. */
   wearOf(f) {
     if (!TYPES[f.type].maxLife) return null;
-    const loss = Math.round((f.life - this.#morning().get(f)) * 10) / 10;
-    return loss >= 1 ? { loss, days: Math.ceil(f.life / loss - 1e-6) } : null;
+    const { left, loss, by, healed } = this.#morning().get(f);
+    return by.length && loss > 0.01 ? { loss, days: left <= 0 ? 1 : Math.ceil(f.life / loss - 1e-6), by, healed } : null;
   }
-  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent }. dying: gone tomorrow; worn: harvested faster than it grows. */
+  /** What saves a plant from those who wear it down: { help, chosen: the player chose that they go on for good }. */
+  #rescue(f, { by, healed }) {
+    const wheat = f.type === 'Wheat', young = by.filter(o => o.level < 4), one = young.find(o => near(o, f)) ?? young[0], name = wheat ? 'mill' : 'sawmill', way = wheat ? 'sowers' : 'careful foresters';
+    if (!one) return { chosen: true, help: `${tr(by.some(o => near(o, f)) ? wheat ? 'The heavy millstones beside it never stop.' : 'The big saws beside it never stop.' : wheat ? 'The heavy millstones further away never stop.' : 'The big saws further away never stop.')} ${healed || by.length > 1 ? tr(wheat ? 'Move the wheat out of reach.' : 'Move the tree out of reach.') : tr(wheat ? 'A level 4 well makes up for it, or move the wheat.' : 'A level 4 well makes up for it, or move the tree.')}` };
+    if (near(one, f)) return { help: this.choosing ? tx`Raise the ${name} beside it to level 4 and choose ${way}.` : tx`Raise the ${name} beside it to level 4.` };
+    return { help: this.choosing ? tx`Raise the ${name} further away to level 4 and choose ${way}.` : tx`Raise the ${name} further away to level 4.` };
+  }
+  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also }. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
   troubleOf(f) {
     return this.batch(() => {
       const t = TYPES[f.type], say = (kind, short, text, urgent = false) => ({ kind, text, short, urgent });
       if (t.maxLife) {
         // What came by itself comes again, and so does a small plant when gardeners see to it.
         if (f.grown || this.replant && f.level === 1) return null;
-        const left = this.#morning().get(f), loss = f.life - left, cut = loss >= 1, days = Math.ceil(f.life / loss - 1e-6), wheat = f.type === 'Wheat';
-        const help = cut ? this.choosing ? tx`Raise the ${wheat ? 'mill' : 'sawmill'} beside it to level 4 and choose ${wheat ? 'sowers' : 'careful foresters'}, or plant more.` : tx`Raise the ${wheat ? 'mill' : 'sawmill'} beside it to level 4, or plant more.` : 'Bring water: a well, a pond, or people without a job.';
-        if (left <= 0) return say('dying', 'Withers tonight', tx`It withers tonight. ${help}`, true);
+        const { left, loss } = this.#morning().get(f), wear = this.wearOf(f), days = Math.ceil(f.life / loss - 1e-6);
+        const { help, chosen = false } = wear ? this.#rescue(f, wear) : { help: 'Bring water: a well, a pond, or people without a job.' };
+        const also = wear?.by.filter(o => !near(o, f)), told = (...list) => ({ ...say(...list), help, also });
+        // Who chose big saws knows that they cut: that is no alarm.
+        if (left <= 0) return told(chosen ? 'worn' : 'dying', 'Withers tonight', tx`It withers tonight. ${help}`, !chosen);
         if (loss <= 0 || days > 4) return null;
-        return say(cut ? 'worn' : 'dry', cut ? 'Worn down' : 'Dry', tx`${cut ? tx`The ${wheat ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
+        return told(wear ? 'worn' : 'dry', wear ? 'Worn down' : 'Dry', tx`${wear ? tx`The ${f.type === 'Wheat' ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
       }
       if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
       const idle = (short, text) => say('idle', short, tx`It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
@@ -509,7 +518,7 @@ export class Game extends Kingdom {
   get #wishWaits() { return this.wish && this.wishProgress() < this.wish.target; }
   get #wishText() { const w = this.wish; return w.kind === 'build' ? tx`for ${countOf(Array(w.count).fill(w))}` : w.kind === 'grow' ? tx`for ${w.target} people` : tx`for ${w.target}% love`; }
   /**
-   * What the player should look at, the most urgent first: [{ id, kind, text, urgent, figure or figures, land, open }]. kind: see WORRIES.
+   * What the player should look at, the most urgent first: [{ id, kind, text, urgent, figure or figures, also, land, open }]. also: others to show with them. kind: see WORRIES.
    * open: where to see to it when it is not about a figure: 'visitor' | 'wish' | 'army' | 'sea' | 'people'.
    */
   get troubles() {
@@ -518,12 +527,12 @@ export class Game extends Kingdom {
       const out = [], byKind = new Map(), add = (kind, id, text, urgent, more) => out.push({ id: id ? `${kind}-${id}` : kind, kind, text, urgent, ...more });
       for (const f of this.figures) {
         const t = this.troubleOf(f);
-        if (t && t.kind !== 'workers') { const key = t.kind + t.short; (byKind.get(key) ?? byKind.set(key, []).get(key)).push([f, t]); }
+        if (t && t.kind !== 'workers') { const key = t.kind + t.short + (t.help ?? ''); (byKind.get(key) ?? byKind.set(key, []).get(key)).push([f, t]); }
       }
       for (const list of byKind.values()) {
         const of = new Map(list);
         for (const herd of this.#herds(of.keys())) {
-          const [f] = herd, { kind, short, text, urgent } = of.get(f), more = { land: landAt(f.x, f.y).name, ...(herd.length > 1 ? { figures: herd } : { figure: f }) };
+          const [f] = herd, { kind, short, text, urgent } = of.get(f), more = { land: landAt(f.x, f.y).name, ...(herd.length > 1 ? { figures: herd } : { figure: f }), also: [...new Set(herd.flatMap(o => of.get(o).also ?? []))] };
           add(kind, `${f.x},${f.y}`, herd.length > 1 ? `${upper(tr(countOf(herd)))}: ${lower(tr(short))}. ${tr(text.slice(text.indexOf('. ') + 2))}` : `${tr(labelOf(f.type))}: ${lower(tr(text))}`, urgent, more);
         }
       }

@@ -288,8 +288,10 @@ export const TEXTS = {
   'You need a plaza.': 'Potrzebny jest rynek.', 'The festival is in full swing.': 'Festyn trwa w najlepsze.', 'People need a rest until day {0}.': 'Ludzie muszą odpocząć do dnia {0}.',
 
   // ---- worries
-  'Raise the {0} beside it to level 4, or plant more.': 'Ulepsz {0:acc} obok do poziomu 4 albo posadź więcej.',
-  'Raise the {0} beside it to level 4 and choose {1}, or plant more.': 'Ulepsz {0:acc} obok do poziomu 4 i wybierz: {1}, albo posadź więcej.', 'Bring water: a well, a pond, or people without a job.': 'Zapewnij wodę: studnię, staw albo ludzi bez pracy.',
+  'Raise the {0} beside it to level 4.': 'Ulepsz {0:acc} obok do poziomu 4.', 'Raise the {0} further away to level 4.': 'Ulepsz {0:acc} stojący dalej do poziomu 4.', 'Raise the {0} further away to level 4 and choose {1}.': 'Ulepsz {0:acc} stojący dalej do poziomu 4 i wybierz: {1}.',
+  'The big saws beside it never stop.': 'Wielkie piły obok tną bez przerwy.', 'The big saws further away never stop.': 'Wielkie piły stojące dalej tną bez przerwy.', 'The heavy millstones further away never stop.': 'Ciężkie żarna stojące dalej mielą bez przerwy.', 'The heavy millstones beside it never stop.': 'Ciężkie żarna obok mielą bez przerwy.', 'Move the tree out of reach.': 'Przenieś drzewo poza jego zasięg.', 'Move the wheat out of reach.': 'Przenieś pszenicę poza jego zasięg.',
+  'A level 4 well makes up for it, or move the tree.': 'Pomoże studnia na poziomie 4 albo przeniesienie drzewa.', 'A level 4 well makes up for it, or move the wheat.': 'Pomoże studnia na poziomie 4 albo przeniesienie pszenicy.',
+  'Raise the {0} beside it to level 4 and choose {1}.': 'Ulepsz {0:acc} obok do poziomu 4 i wybierz: {1}.', 'Bring water: a well, a pond, or people without a job.': 'Zapewnij wodę: studnię, staw albo ludzi bez pracy.',
   'Withers tonight': 'Uschnie tej nocy', 'It withers tonight. {0}': 'Uschnie tej nocy. {0}', 'Worn down': 'Zniszczone', 'Dry': 'Sucho', '{0}: it withers in {1} days. {2}': '{0}: uschnie za {1} dni. {2}', 'The {0} wears it down': 'Niszczy to {0}', 'It is dry': 'Jest sucho',
   'Too few people': 'Za mało ludzi', 'Too few people for the work: it earns {0}%. Build or raise houses.': 'Za mało ludzi do pracy: zarabia {0}%. Zbuduj lub ulepsz domy.',
   'It earns nothing. {0}': 'Nic nie zarabia. {0}', 'No water': 'Brak wody', 'Bring water with a well, a pond or a canal.': 'Doprowadź wodę ze studni, stawu lub kanału.', 'No wheat': 'Brak pszenicy', 'Sow wheat beside it.': 'Posiej obok pszenicę.',
