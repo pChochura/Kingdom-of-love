@@ -1,5 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
-import { RANKS, TYPES, DIFFICULTIES, labelOf as nameOf } from './game.js';
+import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
+import { kindOf } from './kingdom.js';
 import { tx, tr } from './lang.js';
 
 export const svg = (body, view = '0 0 24 24') => `<svg viewBox="${view}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -26,6 +27,7 @@ export const ICONS = {
   hammer: svg('<path d="M4 8.500L9.5 3l6.5 4-1.5 1.5 1 1-3 3-1-1-1.5 1.500z" fill="currentColor"/><path d="M12 11.500l8 8" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>'),
   moon: svg('<path d="M20 14.500A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10.500z" fill="currentColor"/><path d="M17 3.500l.8 1.9 1.9.8-1.9.8L17 8.900l-.8-1.9-1.9-.8 1.9-.8z" fill="currentColor"/>'),
   sound: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M15.5 9a4.3 4.3 0 0 1 0 6M18 6a8.3 8.3 0 0 1 0 12')),
+  battery: svg('<rect x="2.5" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 10h5v4h-5zM20 10h1.5v4H20z" fill="currentColor"/>'),
   globe: svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M3 12h18M12 3c-6 5.500-6 12.500 0 18M12 3c6 5.500 6 12.500 0 18" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mute: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M16 9.500l5 5M21 9.500l-5 5')),
   ship: svg('<path d="M3 14.500h18l-3 5.500H6.500z" fill="currentColor"/><path d="M11 3v10H4.500C5 9 7.500 5 11 3zM13 5c3.500 1.500 5.500 4.500 6 8h-6z" fill="currentColor"/>'),
@@ -56,6 +58,8 @@ export const ICONS = {
   list: svg(line('M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01')),
   plus: svg(line('M12 5.500v13M5.500 12h13')),
   minus: svg(line('M5.500 12h13')),
+  // A knobbly brown ball, cut open: the light veins tell it from a stone.
+  truffle: svg('<path d="M12 3c2.300-.7 4.600.2 5.700 1.900 2.200.4 3.700 2.300 3.600 4.500 1 1.900.7 4.300-.8 5.700-.2 2.300-2 4-4.300 4.100-1.500 1.500-4 1.900-5.900.9-2.200.5-4.500-.6-5.400-2.600-2-.9-3.100-3.100-2.600-5.200C1.600 10.300 2 7.900 3.700 6.600 4.200 4.500 6.200 3 8.300 3.200 9.500 2.500 10.900 2.400 12 3z" fill="#5a3a24" stroke="#33200f" stroke-width="1.300" stroke-linejoin="round"/><ellipse cx="13" cy="12.600" rx="6" ry="5.300" fill="#c89a68"/><path d="M9 11c1.700.4 2.300-1.300 4-.9 1.500.3 2.200 1.600 3.900 1M8.700 14c1.500-.8 2.700.5 4.300 0 1.500-.5 2.500.6 3.900-.2M12.500 10.200c-.5 1.300.5 2.500 0 3.800" fill="none" stroke="#fff0d6" stroke-width="1.300" stroke-linecap="round"/>'),
   flags: svg('<path d="M2 5c6 4 14 4 20 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M4 6.500l4.500 1.300L5.500 13zM10 8h4.500L12 13.500zM15.700 7.800L20 6.500 18.700 13z" fill="currentColor"/>'),
 };
 
@@ -98,10 +102,17 @@ export const NOUNS = {
   Conifer: ['a conifer', 'conifers'], Library: ['a library', 'libraries'], Church: ['a church', 'churches'],
   Nursery: ['a nursery', 'nurseries'], Farm: ['a farm', 'farms'], Apiary: ['an apiary', 'apiaries'], Fishery: ['a fishery', 'fisheries'], Harbour: ['a harbour', 'harbours'], Lighthouse: ['a lighthouse', 'lighthouses'],
   Landing: ['a landing', 'landings'], Market: ['a market', 'markets'], Inn: ['an inn', 'inns'], Vineyard: ['a vineyard', 'vineyards'], Quarry: ['a quarry', 'quarries'], Pearlery: ['a pearlery', 'pearleries'],
+  Cherry: ['a cherry tree', 'cherry trees'], Walnut: ['a walnut tree', 'walnut trees'], Clover: ['a patch of clover', 'patches of clover'], Wildflowers: ['a patch of wildflowers', 'patches of wildflowers'], Heather: ['a patch of heather', 'patches of heather'],
+  PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
+  Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
   Canal: ['a canal', 'canals'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
 };
+/** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
+export const BETTER_ROADS = Object.keys(TYPES).filter(t => TYPES[t].lays).sort((a, b) => TYPES[a].lays - TYPES[b].lays);
+/** The name of a type, or of a figure as it stands on the map. */
+export const nameOf = what => labelOf(typeof what === 'string' ? what : kindOf(what));
 export const nounOf = (type, many) => NOUNS[type]?.[many ? 1 : 0] ?? (many ? `${nameOf(type)}s` : `a ${nameOf(type)}`).toLowerCase();
-export const ownedOf = (game, type) => game.figures.filter(f => f.type === type).length;
+export const ownedOf = (game, type) => game.figures.filter(f => kindOf(f) === type).length;
 export const mayFight = game => DIFFICULTIES[game.difficulty].raids;
 export const allowed = (game, type) => !TYPES[type].military || mayFight(game);
 export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;

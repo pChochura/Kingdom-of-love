@@ -46,7 +46,11 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 
 ![A blue, see-through sawmill among trees, with what each neighbour would add](docs/images/plan.jpg)
 
-**A choice at level 4.** Seventeen buildings can become one of two things, for good. Should a sawmill look after its trees, or cut faster?
+**Goods on the road.** Paved roads and cart roads carry goods, so a sawmill does not have to stand among its trees. Walnut wood pays double, clover feeds the bees in summer, a carpenter's furniture sells through the market, and pigs find truffles under walnut trees.
+
+![A cart road that brings wood from walnut trees to a sawmill](docs/images/goods.jpg)
+
+**A choice at level 4.** On Normal and Hard, 21 buildings can become one of two things, for good. Should a sawmill look after its trees, or cut faster?
 
 ![The choice between Careful foresters and Big saws for a sawmill](docs/images/choice.jpg)
 
@@ -60,7 +64,7 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 - Two rival kingdoms to trade with, befriend or fight
 - Villagers who walk around and do chores, visitors with offers, and wishes to grant
 - Four difficulties, from Peaceful (no raids) to Hard (your home island can fall)
-- About 30 things to build, all modelled in code
+- More than 40 things to build, all modelled in code
 
 ![The build menu](docs/images/build.jpg)
 

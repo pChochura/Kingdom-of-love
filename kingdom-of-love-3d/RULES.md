@@ -10,8 +10,8 @@ Population raises your rank. Ranks are never lost.
 |---|---|---|---|
 | Hamlet | start with $90 | | House, Tree, Road, Well, Sawmill |
 | Village | 8 people | $60 | Wheat, Mill, Conifer, Fishery, Nursery. Visitors begin to come |
-| Town | 20 people | $200 | Pond, Canal, Granary, Farm, Apiary, Harbour |
-| City | 40 people | $600 | Church, Library, Market, Inn, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
+| Town | 20 people | $200 | Pond, Canal, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
+| City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
 | Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
@@ -20,7 +20,8 @@ Population raises your rank. Ranks are never lost.
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
 - **People** cost 0.5% love a day each, and 0.015% more for every person above 40: 80 people cost 1.1% each, 140 people 2%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
-- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
+- **Room.** Every level of a house or landing brings more people. A church has room for 5, a granary, sawmill or mill for 2, at every level. Those that were raised before this rule keep the room they had (`room` in the save). The rivals still go by the old rule, where these buildings bring more people at every level. When you win a land from them, its buildings keep the room they had, but it grows no more.
+- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
 - **Moving** costs a twentieth of what it takes to build a figure up to its level, at least $5. It keeps its level and life. The new place follows the same rules as building. The monument and the landings stay.
@@ -44,9 +45,26 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 
 - **Green and noise.** A house beside a tree, conifer or pond gains 0.3% love a day per house level. Beside a sawmill, mill or quarry it loses the same. Both cancel out.
 - **Water.** Plants that water reaches do not age. A mill needs water; every level of it above the first adds a quarter.
-- **Wood.** For sawmills a nursery counts as a tree of twice its level. It never wears down.
-- **Sharing.** Sawmills share trees and nurseries, mills share wheat, markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
+- **Wood.** Better wood pays more: conifer 1.25, cherry 1.5 and walnut 2 times as much as a tree. All four are trees in every other way. For sawmills a nursery counts as a tree of twice its level. It never wears down.
+- **Sharing.** Sawmills share trees and nurseries, mills share wheat, carpenters share sawmills, weavers share the sheep of a farm and so do shepherd huts (a weaver and a hut do not take from each other), markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
 - **Trees** grow to level 3 anywhere. Higher takes a sawmill of that level around them, a nursery of half that level, or a great oak of level 3.
+
+## Goods on the road
+
+A path carries nothing. Over a paved road or a cart road a building gets what stands too far away, just as if it stood in its reach.
+
+- **How far.** Goods start on a road tile beside the source and end on one beside the building. They travel 4 paved tiles or 8 tiles of cart road. On a mixed way a paved tile counts as two.
+- **Who gets what.** Sawmill: trees and nurseries. Mill: wheat. Farm: wheat, pastures, clover in summer, walnuts for its pigs. Carpenter: sawmills. Weaver and shepherd hut: farms. Bees fly, they use no roads.
+- **How many.** A building gets up to 3 deliveries. A stable beside the same good roads adds 2, 3, 4, 5 by its level; the best one counts. What is in reach anyway uses up none.
+- **Which.** The best come by themselves: what is worth most to the building, divided by one more than the number of buildings of its kind that have it in their own reach, then the nearest. Farms share nothing, so for them only the worth counts.
+- **Building one.** A better road goes on a free tile or over a worse road; then only the difference is paid, and it brings no second one-off love. Destroying gives back half of everything paid for the tile. In all else it is a road.
+
+## Animals, flowers and workshops
+
+- **Flock.** A farm has 2, 3, 3, 4 sheep and 1, 1, 2, 2 pigs. Every pasture it uses adds a sheep, up to 4 more. A pasture feeds the animals like wheat of level 3 and never wears down.
+- **Truffles.** Every pig digs under one walnut that its farm has in reach or gets by road: $8 a day, and $1 more per level of the walnut. The pigs choose the best walnuts. They are goods only while a pig digs.
+- **Flowers** have no levels, never age and never wither. They rest and bloom again. In bloom a clover counts as 5 plants for bees (summer), wildflowers as 2 (spring to autumn), heather as 6 (autumn), and a cherry as 2 (spring). A resting flower counts as none. In summer clover also feeds farm animals like wheat of level 3, and all year wheat beside it does not age.
+- **Furniture.** A carpenter earns for each of its working sawmills, 4 at most, times the kinds of wood they cut together. A road to a market, however long, brings the full price; without one it is half.
 
 ## Seasons
 
@@ -55,25 +73,32 @@ Ten days each; day 1 is spring.
 | Season | |
 |---|---|
 | Spring | Nurseries and farms grow two plants at a time |
-| Summer | Inns earn half more |
-| Autumn | Mills, farms and vineyards earn half more |
-| Winter | Nothing grows by itself. Without timber, made or bought, people cost a fifth more love |
+| Summer | Inns earn half more. Clover blooms |
+| Autumn | Mills, farms and vineyards earn half more. Heather blooms |
+| Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love |
 
 ## What everything earns
 
 | Figure | A day, by level |
 |---|---|
 | House | $3, 5, 7, 9, 11, 13, 15 for each of its 1 to 7 people |
-| Sawmill | $3, 3.2, 3.5, 3.7, 4, 4.2, 4.5, 4.8 per level of the trees |
+| Sawmill | $3, 3.2, 3.5, 3.7, 4, 4.2, 4.5, 4.8 per level of the trees, times what their wood is worth |
 | Mill | $4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5 per level of the wheat, times the water |
-| Farm | $1, 1.5, 2, 2.5 per level of the wheat its sheep and pigs eat |
+| Farm | $1, 1.5, 2, 2.5 per level of the wheat its sheep and pigs eat, and truffles |
 | Apiary | $1.5, 2, 2.4, 3 per plant |
+| Carpenter | $7, 10, 13.5, 17 per working sawmill, times the kinds of wood |
+| Weaver | $5, 8, 11.5, 15 per sheep |
+| Shepherd hut | $3.5, 5.5, 8, 10.5 per sheep, a tenth more for every clover up to 2 tiles away, up to half more |
+| Stable | 0.5, 1, 1.5, 2% love |
 | Fishery | $14, 28, 46, 68 |
-| Market | $2, 3.5, 5, 7 times the kinds of goods squared, and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
+| Market | $2, 3.5, 5, 7 times the kinds of goods squared (from the 8th kind on each adds 8 instead), and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
 | Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
 | Tree | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
+| Cherry | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
+| Walnut | 0.05, 0.15, 0.3, 0.45, 0.65, 0.85, 1.05, 1.3% love |
+| Clover, wildflowers, heather | 0.1%, 0.2%, 0.15% love |
 | Pond | 0.5 to 4% love, minus 0.5% per road around it below level 4 |
 | Road | 0.3% love per building on its network |
 | Granary | 1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4% love per mill or farm on its roads, and a quarter of that per wheat field up to 2 tiles away |
@@ -87,18 +112,28 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Figure | Prices | Perks |
 |---|---|---|
 | House | $35, $70, $110, $165, $220, $275, $325 | **4** Its garden counts as green for the houses beside it. **7** Thick walls: noise no longer bothers it. |
-| Sawmill | $75, $110, $150, $200, $250, $250, $280, $350 | **8** Quiet saws: houses no longer mind it. |
+| Sawmill | $75, $45, $85, $200, $250, $200, $280, $350 | **8** Quiet saws: houses no longer mind it. |
 | Tree | $10, $45, $65, $65, $85, $90, $95, $110 | **4** Deep roots: it never ages. **8** A giant: it counts as green for houses up to 2 tiles away. |
 | Well | $50, $115, $205, $255 | **3** Its water reaches 2 tiles. **4** Plants it reaches win back one life a day. |
-| Mill | $150, $230, $300, $320, $400, $400, $450, $700 | **8** Its bakery adds 5% love a day. |
+| Mill | $150, $190, $260, $280, $360, $360, $410, $660 | **8** Its bakery adds 5% love a day. |
 | Wheat | $25, $40, $50, $65, $75, $85, $100, $110 |  |
 | Pond | $225, $150, $160, $260, $180, $190, $200, $350 | **4** Swans: roads beside it no longer cost love. **8** Plants its water reaches win back one life a day. |
 | Canal | $20 |  |
 | Road | $15 |  |
-| Granary | $350, $400, $420, $450, $450, $450, $500, $500 | **8** Full stores: homes on its road stay warm in winter. |
+| Paved road | $45, over a road $30 |  |
+| Cart road | $120, over a road $105, over a paved road $75 |  |
+| Stable | $300, $220, $260, $500 |  |
+| Cherry | $40, $65, $90, $90, $110, $120, $130, $150 | **4** Deep roots. **8** A giant. |
+| Walnut | $80, $85, $110, $115, $140, $150, $165, $185 | **4** Deep roots. **8** A giant. It has 14 lives at every level. |
+| Clover, wildflowers, heather | $20, $25, $30 |  |
+| Pasture | $45 |  |
+| Carpenter | $400, $200, $280, $650 |  |
+| Weaver | $300, $170, $210, $600 |  |
+| Shepherd hut | $220, $120, $170, $480 |  |
+| Granary | $350, $360, $380, $450, $410, $450, $460, $500 | **8** Full stores: homes on its road stay warm in winter. |
 | Conifer | $30, $65, $65, $85, $90, $95, $110, $120 | **4** Deep roots: it never ages. **5** Evergreen: it gives a fifth more love in winter. **8** A giant: it counts as green for houses up to 2 tiles away. |
 | Library | $1,200, $650, $650, $650, $650, $650, $650, $850 | **8** Good plans: every upgrade costs 5% less. |
-| Church | $1,000, $650, $650, $650, $650, $650, $800, $900 | **8** Buildings far away count as if they were 4 tiles away. |
+| Church | $1,000, $600, $600, $800, $600, $600, $800, $1,700 | **8** Buildings far away count as if they were 4 tiles away. |
 | Nursery | $120, $175, $345, $460 | **3** Plants conifers, and reaches 3 tiles. |
 | Farm | $150, $160, $350, $450 | **3** Good manure: its wheat grows one level higher. |
 | Apiary | $160, $130, $250, $350 | **3** Shares its flowers with one apiary less. |
@@ -120,6 +155,8 @@ The first price is for the first copy, the others are upgrades. A bold number is
 
 ### The choice at level 4
 
+On Normal and Hard there is a choice. On Peaceful and Easy there is none: a building of level 4 simply works as its first way. A second way that was chosen there before this rule goes on working.
+
 When one of these reaches level 4 you choose what it becomes, for good (undo works until the day ends). It keeps going up in levels after that. You can also decide later: until then it works as the first choice does, and so do the buildings of the rivals and of older saves.
 
 | Building | First | Second |
@@ -139,6 +176,10 @@ When one of these reaches level 4 you choose what it becomes, for good (undo wor
 | Vineyard | **Wedding wine.** Twice the love. | **Old cellar.** Its wine sells for a quarter more. |
 | Quarry | **Deeper pit.** One quarry beside it no longer takes its rock. | **Sculptors.** Statues for every square: 3% love a day. |
 | Pearlery | **Wedding rings.** Pearls for every couple: 3% love a day. | **Big pearls.** It earns a quarter more. |
+| Carpenter | **Cradles.** A cradle for every home: 3% love a day. | **Fine furniture.** It earns a quarter more. |
+| Weaver | **Wedding dresses.** White cloth for every bride: 3% love a day. | **Winter coats.** It earns a quarter more. |
+| Shepherd hut | **Highland songs.** They sing in the evening: 2% love a day. | **Smoked cheese.** It earns a quarter more. |
+| Stable | **Riding school.** Every child learns to ride: 3% more love a day. | **Long reins.** Goods travel half as far again on its roads: 6 paved tiles or 12 of cart road. |
 | Barracks | **Field kitchen.** All your soldiers cost half the upkeep. | **More bunks.** Room for 12 more soldiers. |
 | Watchtower | **Night watch.** Everyone sleeps soundly: 2% love a day. | **Bastion.** Thick walls: 8 more defence. |
 
@@ -153,14 +194,15 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 | Water plants | A dry plant does not age and wins back 1 life |
 | Tend weak plants | A plant with 3 lives or less wins back 2 |
 | Bring in the harvest | A mill, farm, apiary or vineyard earns a quarter more |
-| Carry goods | A sawmill, fishery, quarry or pearlery earns a quarter more |
+| Carry goods | A sawmill, fishery, quarry, pearlery, carpenter, weaver or shepherd hut earns a quarter more |
 | Fix up homes | A house adds 0.2% love per level |
 
 ## Visitors and wishes
 
 - About once a week someone comes by and waits 4 days: a merchant, a royal couple, a family without a home, a bard, a gardener, shipwrecked sailors, a teacher, a matchmaker, an architect or a gambler. Every choice says what it costs and does. Sums grow with your income. Not answering costs nothing.
 - From day 3 the people wish for something. You have 7 days. Granting it pays; ignoring it costs 4% love.
-- Fourteen goals, in any order, each with a reward.
+- Fifteen goals, in any order, each with a reward. Truffle hunters is given in the morning after the first truffles.
+- A merchant never offers furniture, cloth, cheese or truffles before you could make them.
 
 ## Islands and ships
 
@@ -178,17 +220,21 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisher
 | Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. 30% risk of a storm (10% with a lighthouse): half the money and 4% love lost |
 | Honeymoon cruise | 4 | $60, plus $6 per person | 10% love |
 
+Kinds of goods above 7 count half on every trading voyage.
+
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
 
 ## Soldiers and difficulty
 
 Barracks have room for 5, 10, 18, 30 soldiers. Training costs $40, keeping one $2 a day. The defence of a land is the soldiers at home (they defend every land), plus its watchtowers (4, 7, 11, 16, and 0.5 for every building they reach) and its walls (1 each, 2 at the shore).
 
-| Difficulty | Income | Love people cost | Raids | Invasions | Home can fall |
-|---|---|---|---|---|---|
-| Peaceful | ×1.1 | ×0.85 | no | no | no |
-| Easy | ×1.1 | ×0.9 | yes | no | no |
-| Normal | ×1 | ×1 | yes | yes | no |
-| Hard | ×0.9 | ×1.1 | yes | yes | yes, and that ends the game |
+| Difficulty | Income | Love people cost | Raids | Invasions | Home can fall | Choice at level 4 |
+|---|---|---|---|---|---|---|
+| Peaceful | ×1.1 | ×0.85 | no | no | no | no |
+| Easy | ×1.1 | ×0.9 | yes | no | no | no |
+| Normal | ×1 | ×1 | yes | yes | no | yes |
+| Hard | ×0.9 | ×1.1 | yes | yes | yes, and that ends the game | yes |
 
-Saves have version 2. Older ones do not load.
+The rivals build none of the goods and roads above that came later: better roads, stables, cherries, walnuts, flowers, pastures, carpenters, weavers and shepherd huts. They may hold them on a land they took, and they buy these goods.
+
+Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.

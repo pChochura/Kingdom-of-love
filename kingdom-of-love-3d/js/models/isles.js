@@ -59,10 +59,11 @@ function Nursery(level, seed) {
 
 // Animals look towards +z.
 const legs = (color, w, d, h) => [-1, 1].flatMap(s => [-1, 1].map(e => box(0.014, h, 0.014, color, [s * w, 0, e * d])));
-const fleece = () => group(...legs('#4a3b34', 0.026, 0.036, 0.05), ball(0.055, P.cream, [0, 0.085, 0], { scale: [0.95, 0.85, 1.25] }), ball(0.03, P.cream, [0, 0.12, 0.035]), ball(0.028, P.cream, [0, 0.115, -0.035]));
-const sheepHead = () => group(ball(0.027, '#4a3b34', [0, 0.01, 0.078], { scale: [0.8, 0.95, 1.2] }), ball(0.02, P.cream, [0, 0.033, 0.066]), box(0.066, 0.01, 0.014, '#4a3b34', [0, 0.012, 0.066]));
-const sheep = (pos, ry) => { const head = sheepHead(); head.position.y = 0.1; return at(pos, ry, fleece(), head); };
-const PINK = '#efa3a0', pig = (pos, ry) => at(pos, ry, ...legs(dark(PINK, 0.12), 0.026, 0.038, 0.035), ball(0.052, PINK, [0, 0.07, 0], { scale: [0.95, 0.85, 1.35] }), ball(0.035, PINK, [0, 0.082, 0.07]),
+export const fleece = () => group(...legs('#4a3b34', 0.026, 0.036, 0.05), ball(0.055, P.cream, [0, 0.085, 0], { scale: [0.95, 0.85, 1.25] }), ball(0.03, P.cream, [0, 0.12, 0.035]), ball(0.028, P.cream, [0, 0.115, -0.035]));
+export const sheepHead = () => group(ball(0.027, '#4a3b34', [0, 0.01, 0.078], { scale: [0.8, 0.95, 1.2] }), ball(0.02, P.cream, [0, 0.033, 0.066]), box(0.066, 0.01, 0.014, '#4a3b34', [0, 0.012, 0.066]));
+export const sheep = (pos, ry) => { const head = sheepHead(); head.position.y = 0.1; return at(pos, ry, fleece(), head); };
+const PINK = '#efa3a0';
+export const pig = (pos, ry) => at(pos, ry, ...legs(dark(PINK, 0.12), 0.026, 0.038, 0.035), ball(0.052, PINK, [0, 0.07, 0], { scale: [0.95, 0.85, 1.35] }), ball(0.035, PINK, [0, 0.082, 0.07]),
   cyl(0.015, 0.017, 0.018, dark(PINK, 0.12), [0, 0.076, 0.1], { sides: 8, rot: [Math.PI / 2, 0, 0] }), ...[-1, 1].map(s => cone(0.013, 0.026, dark(PINK, 0.12), [s * 0.02, 0.108, 0.066], { sides: 4 })), ball(0.009, dark(PINK, 0.12), [0, 0.09, -0.072], { detail: 0 }));
 
 function Farm(level, seed) {

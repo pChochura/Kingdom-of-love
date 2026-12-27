@@ -102,7 +102,7 @@ export function createInfluence(scene, figures3D) {
     // The figure stands in its own area: no hole around it.
     if (tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) <= 1)) { paint([[x, y]], 0); paint([[x, y]], 1); }
     const more = gained.some(([a, b]) => !data[((b - Y0) * W + a - X0) * 4]);
-    for (const { figure: f, good } of targets) { paint([[f.x, f.y]], 2, good ? 255 : 0); if (tiles.some(([a, b]) => a === f.x && b === f.y)) paint([[f.x, f.y]], 3); }
+    for (const { figure: f, good, path } of targets) { paint([[f.x, f.y]], 2, good ? 255 : 0); if (path || tiles.some(([a, b]) => a === f.x && b === f.y)) paint([[f.x, f.y]], 3); }
     map.needsUpdate = true;
     for (const m of layers) { m.position.x = (low.x + high.x) / 2 - HOME; m.position.z = (low.y + high.y) / 2 - HOME; m.scale.set(high.x - low.x + 3, 1, high.y - low.y + 3); m.visible = true; }
     uniforms.uTint.value.copy(TINT[via] ?? TINT.radius); uniforms.uSource.value.set(x - X0 + 0.5, y - Y0 + 0.5);
@@ -117,7 +117,8 @@ export function createInfluence(scene, figures3D) {
     for (const { figure: f, good } of targets) { const spot = figures3D.spot(f.x - HOME, f.y - HOME); if (lights.get(spot) !== BAD) lights.set(spot, good ? GOOD : BAD); }
     figures3D.highlight(lights);
     labels.length = 0;
-    for (const { figure: f, text, good } of targets) if (text) labels.push({ x: f.x, y: f.y, text, good });
+    // Truffles first: where labels are too close to each other, the first one stays.
+    for (const { figure: f, text, good, truffles } of [...targets].sort((a, b) => Boolean(b.truffles) - Boolean(a.truffles))) if (text) labels.push({ x: f.x, y: f.y, text, good, ...(truffles && { kind: 'truffles' }) });
   }
   function hide() {
     if (!shown) return;

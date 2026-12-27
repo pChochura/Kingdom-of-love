@@ -1,10 +1,11 @@
 // The villagers: who is outside, what they do there, and how they are drawn. They follow the state of the
 // kingdoms but never change it. One instanced mesh draws everybody: every hat, hairstyle and tool lies in a texture,
 // from which the vertex shader takes what a person wears, and then it bends the limbs. So the crowd is one draw call,
-// plus one for its shadow.
+// plus one for its shadow. The horse carts that bring goods over good roads are drawn the same way.
 import * as THREE from 'three';
-import { PALETTE as P, matte, rngFrom, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
+import { HANDHELD, PALETTE as P, matte, rngFrom, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
 import { LANDS, TYPES, SIZE } from './kingdom.js';
+import { buildCart, CART_LOAD } from './models/crafts.js';
 
 const MOST = 90, FLOATS = 24, HALF = (SIZE - 1) / 2, TAU = Math.PI * 2;
 /** Share of the inhabitants that is outside. */
@@ -27,6 +28,12 @@ const KINDS = 5, CHOICES = 24, WIDE = 512; // belongings, most different ones of
 
 /** Eyes, buttons, berries: too small for more than eight triangles, and there are many of them. */
 const bead = (r, color, pos, o) => part(new THREE.OctahedronGeometry(r * 1.15), color, pos, o);
+
+// What people carry, and carts too. pos: the middle, for a basket the middle of its bottom.
+const lying = (r, len, color, pos) => part(new THREE.CylinderGeometry(r, r, len, 7), color, pos, { rot: [Math.PI / 2, 0, 0] });
+const aLog = (pos, len = 0.2) => [lying(0.023, len, P.wood, pos), lying(0.018, len + 0.006, CUT, pos)];
+const aSack = ([x, y, z]) => [ball(0.047, SACK, [x, y, z], { scale: [1, 1.15, 0.85] }), cone(0.022, 0.03, SACK, [x - 0.008, y + 0.047, z + 0.016], { sides: 6 })];
+const aBasket = ([x, y, z]) => [cyl(0.041, 0.03, 0.036, P.woodLight, [x, y, z], { sides: 8 }), cyl(0.044, 0.044, 0.008, P.wood, [x, y + 0.032, z], { sides: 8 }), ...[['#e2563f', 0.016, -0.013], ['#f2b632', -0.018, -0.005], [P.leafLight, 0.002, 0.019], ['#e2563f', -0.012, 0.015]].map(([c, i, k]) => bead(0.017, c, [x + i, y + 0.042, z + k]))];
 
 /** The model as a texture, with three texels per vertex: position and limb, normal and colour slot, colour. */
 function buildPerson() {
@@ -80,10 +87,9 @@ function buildPerson() {
   add(TOOL, HOLD, T.can, ...can());
   add(TOOL, HOLD, T.pour, ...can());
   for (let i = 0; i < 5; i++) add(DROPS + i / 10, HOLD, T.pour, bead(0.008, '#8fdcf2', [X + (i % 3 - 1) * 0.011, 0, 0.128 + (i % 2) * 0.012], { scale: [0.8, 1.3, 0.8] }));
-  add(BODY, HOLD, T.basket, cyl(0.041, 0.03, 0.036, P.woodLight, [0, 0.066, 0.073], { sides: 8 }), cyl(0.044, 0.044, 0.008, P.wood, [0, 0.098, 0.073], { sides: 8 }), ...[['#e2563f', 0.016, 0.06], ['#f2b632', -0.018, 0.068], [P.leafLight, 0.002, 0.092], ['#e2563f', -0.012, 0.088]].map(([c, x, z]) => bead(0.017, c, [x, 0.108, z])));
-  const lying = (r, len, color, pos) => part(new THREE.CylinderGeometry(r, r, len, 7), color, pos, { rot: [Math.PI / 2, 0, 0] });
-  add(BODY, HOLD, T.log, lying(0.023, 0.2, P.wood, [-0.072, 0.138, 0.005]), lying(0.018, 0.206, CUT, [-0.072, 0.138, 0.005]));
-  add(BODY, HOLD, T.sack, ball(0.047, SACK, [-0.012, 0.108, -0.066], { scale: [1, 1.15, 0.85] }), cone(0.022, 0.03, SACK, [-0.02, 0.155, -0.05], { sides: 6 }));
+  add(BODY, HOLD, T.basket, ...aBasket([0, 0.066, 0.073]));
+  add(BODY, HOLD, T.log, ...aLog([-0.072, 0.138, 0.005]));
+  add(BODY, HOLD, T.sack, ...aSack([-0.012, 0.108, -0.066]));
   add(TOOL, HOLD, T.axe, pole(0.1), box(0.011, 0.034, 0.042, STEEL, [X, HAND_Y + 0.07, 0.022]));
   add(TOOL, HOLD, T.pick, pole(0.11), box(0.012, 0.014, 0.1, STEEL, [X, HAND_Y + 0.1, 0]));
   add(TOOL, HOLD, T.hammer, pole(0.06, 0.02), box(0.026, 0.026, 0.05, '#7f8a96', [X, HAND_Y + 0.05, 0]));
@@ -174,8 +180,9 @@ const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wi
 /** Worth a walk: what there is to do for someone without work. */
 const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'] };
 const POSTS = new Set(['Barracks', 'Watchtower']);
-const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && TYPES[f.type].cap?.[f.level - 1] ? 2 : 0);
-const hasDoor = f => Boolean(TYPES[f.type].cap?.[f.level - 1] || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
+const roomIn = f => f.room ?? TYPES[f.type].cap?.[f.level - 1] ?? 0; // as Kingdom.capacity: older churches and mills kept more room
+const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && roomIn(f) ? 2 : 0);
+const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
 
 const HIDDEN = 0, OUT = 1, IN = 2, THINK = 3, WALK = 4, DO = 5, TALK = 6, PLAY = 7, DODGE = 8, RUSH = 9, JUMP = 10; // states
 const DX = [0, 1, -1, 0, 1, -1, 1, -1], DY = [1, 0, 0, -1, 1, 1, -1, -1]; // sides: front first, as it faces the usual camera; then the corners
@@ -184,6 +191,223 @@ const random = Math.random, between = (a, b) => a + random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = k => k * k * (3 - 2 * k);
 const wrap = a => a - TAU * Math.round(a / TAU);
+
+// ---------- the carts ----------
+const CARTS = HANDHELD ? 3 : 6, RIDE = 8; // most carts at once, numbers per cart
+const SIDE = 0.13, GRAIN = 0.04, AXLE = 0.15; // how far right of the middle they keep, distance between two points of a round trip, from the middle to an axle
+const PAVING = 0.036; // height of the road
+const L = { none: 0, logs: 1, sacks: 2, baskets: 3, hay: 4, planks: 5, wool: 6, milk: 7 };
+/** What stands on a cart that comes from here. */
+const CARGO = { Tree: 'logs', Conifer: 'logs', Cherry: 'logs', Nursery: 'logs', Wheat: 'sacks', Pasture: 'hay', Clover: 'hay', Sawmill: 'planks' };
+const cargoOf = (from, to) => L[from.type === 'Walnut' ? to.type === 'Sawmill' ? 'logs' : 'baskets' : from.type === 'Farm' ? to.type === 'Weaver' ? 'wool' : 'milk' : CARGO[from.type] ?? 'sacks'];
+
+/** Horse, cart and every load in one geometry. aPart: 0 stays still, 1 and 2 legs, 3 and 4 wheels, 10 and more loads. */
+function buildCarts() {
+  const position = [], normal = [], color = [], parts = [], spot = new THREE.Color(), v = new THREE.Vector3();
+  const add = (root, partOf) => {
+    root.updateMatrixWorld(true);
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), { color: c } = g.attributes;
+      g.applyMatrix4(m.matrixWorld); if (!c) { g.computeVertexNormals(); spot.set(m.userData.color); }
+      for (let i = 0; i < g.attributes.position.count; i++) {
+        v.fromBufferAttribute(g.attributes.position, i); position.push(v.x, v.y, v.z);
+        normal.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i));
+        c ? color.push(c.getX(i), c.getY(i), c.getZ(i)) : color.push(spot.r, spot.g, spot.b);
+        parts.push(partOf(v));
+      }
+      g.dispose(); m.geometry.dispose();
+    });
+  };
+  // The cart comes as one piece: where a corner is says what it belongs to.
+  add(buildCart(), ({ x, y, z }) => {
+    for (const [k, at] of [[3, -0.057], [4, -0.213]]) if (Math.abs(x) > 0.08 && Math.hypot(y - 0.05, z - at) < 0.056) return k;
+    for (const at of [0.236, 0.104]) if (y < 0.105 && Math.abs(x) < 0.045 && Math.abs(z - at) < 0.02) return (x > 0) === (at > 0.2) ? 1 : 2;
+    return 0;
+  });
+  const [X, Y, Z] = CART_LOAD, load = (id, ...meshes) => { const root = group(...meshes); root.position.set(X, Y, Z); add(root, () => 10 + id); };
+  load(L.logs, ...[[-0.044, 0.023], [0.001, 0.0235], [0.045, 0.023], [-0.021, 0.061], [0.023, 0.062]].flatMap(([x, y], i) => aLog([x, y, i % 2 * 0.014 - 0.007], 0.25)));
+  load(L.sacks, ...[[-0.012, 0.05, 0.085], [0.016, 0.051, 0], [-0.01, 0.05, -0.085], [0.006, 0.118, 0.035]].flatMap(aSack));
+  load(L.baskets, ...[0.088, 0, -0.088].flatMap((z, i) => aBasket([i % 2 * 0.02 - 0.01, 0.001, z])));
+  load(L.hay, ball(0.068, '#c9c25a', [0, 0.034, 0], { scale: [1, 0.85, 1.85] }), ball(0.05, '#a9bf58', [0.008, 0.077, -0.022], { scale: [1.05, 0.7, 1.7] }), bead(0.03, '#dccb6a', [-0.02, 0.075, 0.075]));
+  load(L.planks, ...[P.woodLight, CUT, P.woodLight, CUT, P.woodLight].map((c, i) => box(0.122 - i % 2 * 0.012, 0.0125, 0.29 - i % 3 * 0.01, c, [i % 2 * 0.006 - 0.003, i * 0.0155 + 0.002, 0])));
+  load(L.wool, ...[[-0.026, 0.04, 0.085], [0.03, 0.038, 0.05], [-0.028, 0.038, 0], [0.028, 0.04, -0.035], [-0.02, 0.04, -0.088], [0.002, 0.082, 0.03], [0, 0.08, -0.04]].map(([x, y, z], i) => ball(0.045, i % 2 ? '#fff8ea' : '#efe4cf', [x, y, z], { scale: [1, 0.9, 1.1], detail: i > 4 ? 1 : 0 })));
+  load(L.milk, ...[-1, 1].flatMap(s => [-0.08, 0, 0.08].flatMap(z => [cyl(0.026, 0.028, 0.056, STEEL, [s * 0.034, 0.001, z], { sides: 6 }), cyl(0.019, 0.017, 0.02, '#8d98a3', [s * 0.034, 0.057, z], { sides: 5 })])));
+  const geometry = new THREE.InstancedBufferGeometry(), put = (name, list, n) => geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
+  put('position', position, 3); put('normal', normal, 3); put('color', color, 3); put('aPart', parts, 1);
+  return geometry;
+}
+const HARNESS = `#include <common>
+  attribute float aPart; attribute vec4 iPlace, iRide; // iRide: size, legs, wheels, load (the fraction says how much of it)
+  vec3 rock( vec3 v, float a ) { float s = sin( a ), c = cos( a ); return vec3( v.x, v.y * c - v.z * s, v.z * c + v.y * s ); }
+  void takeCart( inout vec3 p, inout vec3 n ) {
+    vec3 at = vec3( 0.0 ); float a = 0.0;
+    if ( aPart > 9.5 ) { at = vec3( ${CART_LOAD.map(v => v.toFixed(4)).join(', ')} ); p = abs( floor( iRide.w ) - aPart + 10.0 ) < 0.5 ? at + ( p - at ) * min( 1.0, fract( iRide.w ) * 1.02 ) : vec3( 0.0 ); }
+    else if ( aPart > 2.5 ) { at = vec3( 0.0, 0.05, aPart < 3.5 ? -0.057 : -0.213 ); a = iRide.z; }
+    else if ( aPart > 0.5 ) { at = vec3( 0.0, 0.1, position.z > 0.17 ? 0.236 : 0.104 ); a = aPart < 1.5 ? iRide.y : -iRide.y; }
+    p = rock( p - at, a ) + at; n = rock( n, a );
+    float s = sin( iPlace.w ), c = cos( iPlace.w );
+    p *= iRide.x; p = vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ) + iPlace.xyz; n = vec3( n.x * c + n.z * s, n.y, n.z * c - n.x * s );
+  }`;
+
+/** The way there on the right side of the road, a turn, the way back and a turn: points at equal distances. unload: the point beside the user, home: where the last turn begins. */
+function roundTrip(path) {
+  const x = [], z = [], tiles = path.map(([i, j]) => [i - HALF, j - HALF]), last = tiles.length - 1;
+  let px, pz, over = 0;
+  const to = (qx, qz) => {
+    if (x.length === 0) { x.push(qx); z.push(qz); }
+    else { const d = Math.hypot(qx - px, qz - pz); let at = GRAIN - over; for (; at <= d; at += GRAIN) { x.push(px + (qx - px) * at / d); z.push(pz + (qz - pz) * at / d); } over = GRAIN - (at - d); }
+    px = qx; pz = qz;
+  };
+  const leg = way => {
+    for (let k = 0; k <= last; k++) {
+      const [cx, cz] = way[k], [bx, bz] = way[k - 1] ?? [2 * cx - way[1][0], 2 * cz - way[1][1]], [nx, nz] = way[k + 1] ?? [2 * cx - bx, 2 * cz - bz];
+      const ax = cx - bx, az = cz - bz, ox = nx - cx, oz = nz - cz;
+      if (ax === ox && az === oz) { to(cx - az * SIDE, cz + ax * SIDE); continue; }
+      const mx = cx - (az + oz) * SIDE, mz = cz + (ax + ox) * SIDE, r = ax * oz - az * ox > 0 ? 0.24 : 0.36; // to the right it is a tighter corner
+      for (let i = 0; i <= 8; i++) { const u = i / 8, a = (1 - u) ** 2 * r, b = u * u * r; to(mx - ax * a + ox * b, mz - az * a + oz * b); }
+    }
+    const [cx, cz] = way[last], dx = cx - way[last - 1][0], dz = cz - way[last - 1][1], end = x.length - 1;
+    for (let i = 1; i <= 12; i++) { const c = Math.cos(i / 12 * Math.PI) * SIDE, s = Math.sin(i / 12 * Math.PI) * SIDE; to(cx - dz * c + dx * s, cz + dx * c + dz * s); }
+    return end;
+  };
+  const unload = leg(tiles), home = leg(tiles.slice().reverse());
+  if (Math.hypot(x.at(-1) - x[0], z.at(-1) - z[0]) < GRAIN / 2) { x.pop(); z.pop(); }
+  return { x: Float32Array.from(x), z: Float32Array.from(z), n: x.length, unload, home };
+}
+
+/** Carts on the good roads of the player. Without deliveries nothing is drawn and nothing is worked out. */
+function createCarts(scene, people, reducedMotion) {
+  const geometry = buildCarts(), data = new Float32Array(CARTS * RIDE), buffer = new THREE.InstancedInterleavedBuffer(data, RIDE).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('iPlace', new THREE.InterleavedBufferAttribute(buffer, 4, 0)); geometry.setAttribute('iRide', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
+  geometry.instanceCount = 0;
+  const paint = matte.clone(), shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  paint.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', HARNESS).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, driven = position; takeCart( driven, objectNormal );').replace('#include <begin_vertex>', 'vec3 transformed = driven;');
+  };
+  shade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', HARNESS).replace('#include <begin_vertex>', 'vec3 transformed = position, bent = vec3( 0.0, 1.0, 0.0 ); takeCart( transformed, bent );'); };
+  const mesh = new THREE.Mesh(geometry, paint);
+  Object.assign(mesh, { customDepthMaterial: shade, castShadow: true, receiveShadow: true, frustumCulled: false, visible: false });
+  scene.add(mesh);
+
+  const carts = Array.from({ length: CARTS }, (_, i) => ({ i, route: null, trip: null, at: 0, x: 0, z: 0, yaw: 0, fx: 0, fz: 1, speed: 0, limit: 1, held: 0, patience: 4, bold: 0, timer: 0, scale: 0, load: 0, full: 0, leaving: false, retire: false, bend: 0, wheel: 0, gait: 0 }));
+  let game = null, routes = [], found = [], todo = [], scanning = false, wait = 0, tick = 0, fresh = false;
+  const isRoad = ([x, y]) => game.figureAt(x, y)?.type === 'Road';
+
+  /** After every change. The routes are asked for later, a few per picture. */
+  function sync(now) {
+    if (now !== game) { game = now; routes = []; for (const c of carts) c.route = null; fresh = true; }
+    for (const c of carts) if (c.route && !c.route.path.every(isRoad)) c.leaving = true; // something else stands on its way
+    const beside = new Set();
+    for (const f of game.figures) if (f.type === 'Road' && f.level > 1) for (let s = 0; s < 4; s++) { const o = game.figureAt(f.x + DX[s], f.y + DY[s]); if (o && o.type !== 'Road' && !TYPES[o.type].maxLife) beside.add(o); }
+    todo = [...beside]; found = []; scanning = todo.length > 0 || routes.length > 0;
+  }
+  function scan() {
+    const start = performance.now();
+    while (todo.length && performance.now() - start < 0.5) {
+      const to = todo.pop();
+      for (const { figure, path } of game.deliveries(to)) {
+        if (path.length < 2) continue; // next door: nowhere to drive
+        found.push({ key: `${to.x},${to.y},${figure.x},${figure.y}:${path.join(' ')}`, to, path, cargo: cargoOf(figure, to), tiles: new Set(path.map(String)), away: 0 });
+      }
+    }
+    if (todo.length) return;
+    scanning = false; routes = found; found = [];
+    for (const c of carts) if (c.route) c.route = routes.find(r => r.key === c.route.key) ?? c.route;
+    wait = 0;
+  }
+  /** Gives the routes near the view a cart, never many on the same road. */
+  function choose(view) {
+    const picked = [], away = ([x, y]) => Math.hypot(x - HALF - view.x, y - HALF - view.z);
+    const driven = new Set(carts.map(c => c.route));
+    for (const r of routes) r.away = Math.min(away(r.path[0]), away(r.path.at(-1))) - (driven.has(r) ? 3 : 0);
+    while (picked.length < CARTS) {
+      let best = null, least = Infinity;
+      for (const r of routes) {
+        if (picked.includes(r)) continue;
+        let near = 0, score = r.away;
+        for (const o of picked) { if (o.to === r.to) score += 3; if (r.path.some(q => o.tiles.has(String(q)))) { near++; score += 2; } }
+        if (near + 1 <= Math.ceil(r.path.length / 2) && score < least) { least = score; best = r; }
+      }
+      if (!best) break;
+      picked.push(best);
+    }
+    for (const c of carts) if (c.route && !picked.includes(c.route)) { c.retire = true; if (Math.hypot(c.x - view.x, c.z - view.z) > 20) c.leaving = true; } else c.retire = false;
+    for (const r of picked) if (!carts.some(c => c.route === r)) { const c = carts.find(c => !c.route); if (!c) break; start(c, r, fresh || r.away > 12); }
+    fresh = false;
+  }
+  /** anywhere: nobody saw it start, so it can be on its way already. */
+  function start(c, route, anywhere) {
+    const trip = roundTrip(route.path);
+    Object.assign(c, { route, trip, speed: 0, limit: 1, held: 0, bold: 0, timer: 1.5, scale: reducedMotion ? 1 : 0, load: route.cargo, full: 1, leaving: false, retire: false });
+    for (let tries = 0; tries < 6; tries++) {
+      c.at = anywhere && !reducedMotion && tries < 5 ? Math.floor(random() * trip.n) : 0;
+      place(c);
+      if (!carts.some(o => o !== c && o.route && Math.hypot(o.x - c.x, o.z - c.z) < 0.7)) { if (c.at) { c.timer = 0; c.full = c.at < trip.unload ? 1 : 0; } return; }
+    }
+    c.route = null; // no room to start: the next time
+  }
+  /** Both axles stay on the way, so the cart swings through a corner like a real one. */
+  function place(c) {
+    const { x, z, n } = c.trip, point = (at, list) => { const i = Math.floor(at), a = list[(i % n + n) % n]; return a + (list[((i + 1) % n + n) % n] - a) * (at - i); };
+    const fx = point(c.at + AXLE / GRAIN, x), fz = point(c.at + AXLE / GRAIN, z), bx = point(c.at - AXLE / GRAIN, x), bz = point(c.at - AXLE / GRAIN, z), d = Math.hypot(fx - bx, fz - bz) || 1;
+    c.x = (fx + bx) / 2; c.z = (fz + bz) / 2; c.fx = (fx - bx) / d; c.fz = (fz - bz) / d; c.yaw = Math.atan2(c.fx, c.fz); c.bend = 1 - d / (2 * AXLE);
+  }
+  /** How fast it may go with what is in front of it. */
+  function lookAhead(c) {
+    let free = Infinity;
+    const see = (o, room, wide) => { const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.fx + dz * c.fz; if (f > 0.1 && f < room + 0.5 && Math.abs(dx * c.fz - dz * c.fx) < wide) free = Math.min(free, f - room); };
+    for (const o of carts) if (o !== c && o.route && (o.fx * c.fx + o.fz * c.fz > 0.3 || o.i < c.i)) see(o, 0.66, 0.15);
+    // It turns at home only when nobody is being loaded there.
+    const { x, z, home } = c.trip;
+    if (c.at > home - 0.45 / GRAIN && c.at < home + 1 && carts.some(o => o !== c && o.route && Math.hypot(o.x - x[0], o.z - z[0]) < 0.62 && o.fx * (x[1] - x[0]) + o.fz * (z[1] - z[0]) > 0)) free = 0;
+    const cart = free < 0.1;
+    for (const p of people) if (p.used && p.scale > 0.3) see(p, 0.38, 0.13);
+    c.patience = cart ? 9 : 4;
+    c.limit = free === Infinity ? 1 : clamp(free * 1.4, 0, 1);
+  }
+  function drive(c, dt) {
+    if (c.leaving) { if ((c.scale -= dt * 2.5) <= 0) c.route = null; return; }
+    c.scale = Math.min(1, c.scale + dt * 2.5);
+    if (reducedMotion) return;
+    const { trip } = c, there = c.at < trip.unload;
+    if (c.timer > 0) { // beside the source it is loaded, beside the user unloaded
+      c.timer -= dt; c.speed = 0; c.full = clamp(c.full + (c.at === 0 ? dt : -dt) * 1.6, 0, 1);
+      return;
+    }
+    if ((tick + c.i) % 4 === 0) lookAhead(c);
+    // Whoever stands in the way for long does not mean to go: slowly past.
+    if (c.limit < 0.1) { if ((c.held += dt) > c.patience) c.bold = 2; } else c.held = 0;
+    c.bold -= dt;
+    const left = ((there ? trip.unload : trip.n) - c.at) * GRAIN, want = Math.min((there ? 0.42 : 0.48) * (1 - Math.min(0.6, c.bend * 2.5)), Math.sqrt(left * 0.9) + 0.03, c.bold > 0 ? Math.max(0.14, c.limit) : c.limit);
+    c.speed += clamp(want - c.speed, -1.6 * dt, 0.45 * dt);
+    const go = Math.max(0, c.speed) * dt;
+    c.at += go / GRAIN; c.wheel = (c.wheel + go / 0.05) % TAU; c.gait = (c.gait + go * 26) % TAU;
+    if (go * 1.001 >= left) { c.at = there ? trip.unload : 0; c.timer = 2.2; if (c.at === 0 && c.retire) c.leaving = true; }
+    place(c);
+  }
+  function update(dt, day, view) {
+    if (!game) return;
+    if (scanning) scan();
+    if (!routes.length && !mesh.visible) return;
+    if (!day) for (const c of carts) c.leaving = true;
+    else if ((wait -= dt) <= 0 && !scanning) { wait = 2; choose(view); }
+    let n = 0; tick++;
+    for (const c of carts) {
+      if (!c.route) continue;
+      drive(c, dt);
+      if (!c.route || c.scale < 0.01) continue;
+      const o = n++ * RIDE;
+      data[o] = c.x; data[o + 1] = PAVING; data[o + 2] = c.z; data[o + 3] = c.yaw;
+      data[o + 4] = c.scale; data[o + 5] = Math.sin(c.gait) * Math.min(0.5, c.speed * 1.6); data[o + 6] = c.wheel; data[o + 7] = c.full > 0.01 ? c.load + ease(c.full) * 0.99 : 0;
+    }
+    geometry.instanceCount = n; mesh.visible = n > 0;
+    if (n) buffer.needsUpdate = true;
+  }
+  /** Shows one cart, so that its shaders are ready before play. */
+  function warm() { data.fill(0, 0, RIDE); data[4] = 1; geometry.instanceCount = 1; mesh.visible = true; buffer.needsUpdate = true; }
+  return { sync, update, warm };
+}
 
 export function createPeople(scene, { reducedMotion = false } = {}) {
   // ---- drawing
@@ -219,6 +443,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     armL: 0, armR: 0, legs: 0, lean: 0, turn: 0, nod: 0, tilt: 0, spread: 0, hop: 0,
   }));
   const towns = new Map(); // land -> town
+  const carts = createCarts(scene, people, reducedMotion);
   let current = null, season = 'spring', view = { x: 0, z: 0 }, nearest = null, dark = 'day', dawn = false, peak = 0, wait = 0, budget = 0;
 
   // ---- towns: which tiles people can walk on, and what stands beside them
@@ -244,7 +469,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       if (walk[i]) for (let s = 3; s >= 0; s--) { const o = figures[beside(town, i, s)]; if (o && hasDoor(o)) town.door[i] = s; }
       if (!f || f.type === 'Road') continue;
       let reachable = false; for (let s = 0; s < 4; s++) reachable ||= walk[beside(town, i, s)] > 0;
-      const cap = TYPES[f.type].cap?.[f.level - 1] ?? 0; town.population += cap;
+      const cap = roomIn(f); town.population += cap;
       if (!reachable) continue;
       if (cap && !TYPES[f.type].military) town.homes.push(f);
       if (WORK[f.type] && HANDS(f)) town.works.push(f);
@@ -497,7 +722,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
           let home = null, room = -Infinity;
           for (const h of homes) {
             let n = 0; for (const o of people) if (o.used && o.home === h) n++;
-            const cap = TYPES[h.type].cap?.[h.level - 1] ?? 1, r = soldier ? -n : (cap - n) / cap;
+            const cap = roomIn(h) || 1, r = soldier ? -n : (cap - n) / cap;
             if (r > room) { room = r; home = h; }
           }
           settle(p, town, home, soldier, atOnce || town !== nearest);
@@ -558,12 +783,13 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     }
     for (const p of people) if (p.used) check(p);
     measure(); recruit(fresh);
+    carts.sync(game);
   }
   /** Makes sure p still has a home and a floor under its feet after a change. */
   function check(p) {
     const { town } = p, homeless = !(p.soldier ? town.posts : town.homes).includes(p.home);
     if (homeless) {
-      const home = p.soldier ? town.posts[0] : town.homes.find(h => people.filter(o => o.used && o.home === h).length < TYPES[h.type].cap[h.level - 1]);
+      const home = p.soldier ? town.posts[0] : town.homes.find(h => people.filter(o => o.used && o.home === h).length < roomIn(h));
       if (home) { p.home = home; p.nr = 90 + p.i; } else if (p.state === HIDDEN) { p.used = false; return; } else { p.leaving = true; }
     }
     if (p.state === HIDDEN) return;
@@ -803,6 +1029,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     mingle(dt);
     geometry.instanceCount = n;
     if (n) buffer.needsUpdate = true;
+    carts.update(dt, dark === 'day', view);
   }
   function write(n, p) {
     const o = n * FLOATS, d = data;
@@ -817,6 +1044,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   function warm() {
     data.fill(0, 0, FLOATS); data[11] = 1;
     geometry.instanceCount = 1; buffer.needsUpdate = true;
+    carts.warm();
   }
   return { sync, update, warm };
 }
