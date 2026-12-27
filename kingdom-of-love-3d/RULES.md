@@ -44,7 +44,8 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 
 - **Green and noise.** A house beside a tree, conifer or pond gains 0.3% love a day per house level. Beside a sawmill, mill or quarry it loses the same. Both cancel out.
 - **Water.** Plants that water reaches do not age. A mill needs water; every level of it above the first adds a quarter.
-- **Sharing.** Sawmills share trees, mills share wheat, markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
+- **Wood.** For sawmills a nursery counts as a tree of twice its level. It never wears down.
+- **Sharing.** Sawmills share trees and nurseries, mills share wheat, markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
 - **Trees** grow to level 3 anywhere. Higher takes a sawmill of that level around them, a nursery of half that level, or a great oak of level 3.
 
 ## Seasons
@@ -65,7 +66,7 @@ Ten days each; day 1 is spring.
 | House | $3, 5, 7, 9, 11, 13, 15 for each of its 1 to 7 people |
 | Sawmill | $3, 3.2, 3.5, 3.7, 4, 4.2, 4.5, 4.8 per level of the trees |
 | Mill | $4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5 per level of the wheat, times the water |
-| Farm | $1, 1.5, 2, 2.5 per level of the wheat |
+| Farm | $1, 1.5, 2, 2.5 per level of the wheat its sheep and pigs eat |
 | Apiary | $1.5, 2, 2.4, 3 per plant |
 | Fishery | $14, 28, 46, 68 |
 | Market | $2, 3.5, 5, 7 times the kinds of goods squared, and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
@@ -75,7 +76,7 @@ Ten days each; day 1 is spring.
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
 | Pond | 0.5 to 4% love, minus 0.5% per road around it below level 4 |
 | Road | 0.3% love per building on its network |
-| Granary | 1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4% love per sawmill or mill on its roads |
+| Granary | 1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4% love per mill or farm on its roads, and a quarter of that per wheat field up to 2 tiles away |
 | Church | 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.5, 3% love per building, divided by the distance |
 | Library | 0.1, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.32% love per person |
 
@@ -99,7 +100,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Library | $1,200, $650, $650, $650, $650, $650, $650, $850 | **8** Good plans: every upgrade costs 5% less. |
 | Church | $1,000, $650, $650, $650, $650, $650, $800, $900 | **8** Buildings far away count as if they were 4 tiles away. |
 | Nursery | $120, $175, $345, $460 | **3** Plants conifers, and reaches 3 tiles. |
-| Farm | $150, $160, $350, $450 | **3** Better seed: its wheat grows one level higher. |
+| Farm | $150, $160, $350, $450 | **3** Good manure: its wheat grows one level higher. |
 | Apiary | $160, $130, $250, $350 | **3** Shares its flowers with one apiary less. |
 | Fishery | $90, $150, $210, $270 | **3** Sails further out: one fishery nearby no longer takes its fish. |
 | Harbour | $400, $805, $920, $1,035 | **3** Fast ships: trading voyages take a day less. |
@@ -125,11 +126,11 @@ When one of these reaches level 4 you choose what it becomes, for good (undo wor
 |---|---|---|
 | Sawmill | **Careful foresters.** It replants what it cuts and no longer wears trees down. | **Big saws.** It earns a quarter more, but goes on cutting into the weakest tree. |
 | Mill | **Sowers.** It sows again what it reaps and no longer wears wheat down. | **Heavy millstones.** It earns a quarter more, but goes on wearing down the weakest wheat. |
-| Granary | **Wide cellars.** Farms and fisheries on its roads count too. | **Rich pantry.** Sawmills and mills on its roads bring two fifths more love. |
+| Granary | **Wide cellars.** Fisheries and apiaries on its roads count too. | **Rich pantry.** Mills, farms and wheat bring two fifths more love. |
 | Library | **Books by boat.** People on your other lands read too. | **Printing press.** It sells newspapers: $1 a day for everyone on its island. |
 | Church | **Great bells.** They drown the noise: houses up to 3 tiles away no longer mind it. | **Pilgrims.** They come for the love: $0.50 a day for every 1% of it. |
 | Nursery | **Glasshouse.** It works in winter too. | **Orchard.** It sells fruit: $0.50 a day per level of every tree it reaches. |
-| Farm | **Glasshouse.** It works in winter too. | **Farm stall.** Its wheat earns a third more. |
+| Farm | **Warm barn.** It works in winter too. | **Wool and ham.** Its animals earn a third more. |
 | Apiary | **Candle makers.** Candles for every home: 2% love a day. | **Clover honey.** Every plant earns half as much again. |
 | Fishery | **Friday feasts.** Fish for everyone: 2% love a day. | **Wide nets.** It earns two fifths more. |
 | Harbour | **Trading house.** Every cargo of your ships sells for a quarter more. | **Love boats.** Honeymoon cruises cost a third less and bring 15% love instead of 10%. |

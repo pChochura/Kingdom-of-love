@@ -57,6 +57,14 @@ function Nursery(level, seed) {
   return finish(root, ticks);
 }
 
+// Animals look towards +z.
+const legs = (color, w, d, h) => [-1, 1].flatMap(s => [-1, 1].map(e => box(0.014, h, 0.014, color, [s * w, 0, e * d])));
+const fleece = () => group(...legs('#4a3b34', 0.026, 0.036, 0.05), ball(0.055, P.cream, [0, 0.085, 0], { scale: [0.95, 0.85, 1.25] }), ball(0.03, P.cream, [0, 0.12, 0.035]), ball(0.028, P.cream, [0, 0.115, -0.035]));
+const sheepHead = () => group(ball(0.027, '#4a3b34', [0, 0.01, 0.078], { scale: [0.8, 0.95, 1.2] }), ball(0.02, P.cream, [0, 0.033, 0.066]), box(0.066, 0.01, 0.014, '#4a3b34', [0, 0.012, 0.066]));
+const sheep = (pos, ry) => { const head = sheepHead(); head.position.y = 0.1; return at(pos, ry, fleece(), head); };
+const PINK = '#efa3a0', pig = (pos, ry) => at(pos, ry, ...legs(dark(PINK, 0.12), 0.026, 0.038, 0.035), ball(0.052, PINK, [0, 0.07, 0], { scale: [0.95, 0.85, 1.35] }), ball(0.035, PINK, [0, 0.082, 0.07]),
+  cyl(0.015, 0.017, 0.018, dark(PINK, 0.12), [0, 0.076, 0.1], { sides: 8, rot: [Math.PI / 2, 0, 0] }), ...[-1, 1].map(s => cone(0.013, 0.026, dark(PINK, 0.12), [s * 0.02, 0.108, 0.066], { sides: 4 })), ball(0.009, dark(PINK, 0.12), [0, 0.09, -0.072], { detail: 0 }));
+
 function Farm(level, seed) {
   const r = rngFrom(seed), root = group(), ticks = [], roof = mix(P.roofRed, '#a8323f', r() * 0.6), wall = mix(P.roofRed, P.wood, 0.25 + r() * 0.2);
   root.add(fence());
@@ -74,7 +82,10 @@ function Farm(level, seed) {
   // hay, a silo from level 2 and a scarecrow from level 3
   for (const [a, b, y] of [[0.24, 0.3, 0], [0.37, 0.33, 0], [0.3, 0.32, 0.1]].slice(0, level + 1)) root.add(part(new THREE.CylinderGeometry(0.058, 0.058, 0.11, 10), STRAW, [a, y + 0.058, b], { rot: [0, 0, Math.PI / 2] }), part(new THREE.CylinderGeometry(0.03, 0.03, 0.115, 8), P.wheatDark, [a, y + 0.058, b], { rot: [0, 0, Math.PI / 2] }));
   if (level >= 2) for (let i = 0; i < (level >= 4 ? 2 : 1); i++) root.add(cyl(0.085, 0.09, 0.26 + level * 0.09, P.stoneLight, [0.24 + i * 0.13, 0, -0.26 + i * 0.12]), cyl(0.093, 0.093, 0.02, P.stoneDark, [0.24 + i * 0.13, 0.2, -0.26 + i * 0.12]), part(new THREE.SphereGeometry(0.09, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), roof, [0.24 + i * 0.13, 0.26 + level * 0.09, -0.26 + i * 0.12]));
-  if (level >= 3) { const doll = live([0.02, 0, 0.34], box(0.016, 0.24, 0.016, P.woodDark), box(0.2, 0.014, 0.014, P.woodDark, [0, 0.16, 0]), box(0.09, 0.1, 0.05, P.roofTeal, [0, 0.1, 0]), ball(0.036, P.wheat, [0, 0.24, 0]), cone(0.055, 0.06, P.woodDark, [0, 0.26, 0])); root.add(doll); ticks.push(t => { doll.rotation.z = Math.sin(t * 1.6) * 0.06; }); }
+  // the animals: more with every level, and one of them looks up from the grass now and then
+  for (const [animal, x, z, ry] of [[sheep, -0.35, 0.22, 0.5], [pig, 0.09, 0.35, -0.5], [sheep, -0.19, 0.38, 1.9], [pig, 0.13, 0.19, 2.2], [sheep, -0.36, 0.37, 0.2]].slice(0, level + 1)) root.add(animal([x, 0, z], ry));
+  const head = live([-0.09, 0.1, 0.23], sheepHead()); head.rotation.y = 0.9; root.add(head, at([-0.09, 0, 0.23], 0.9, fleece())); ticks.push(t => { head.rotation.x = Math.max(0, Math.sin(t * 0.7)) * 0.5; });
+  root.add(box(0.5, 0.014, 0.012, P.woodLight, [-0.2, 0.07, 0.45]), ...[-0.45, -0.2, 0.05].map(k => box(0.022, 0.11, 0.022, P.wood, [k, 0, 0.45])));
   if (level >= 3) { // wind pump
     const px = 0.37, pz = 0.08, py = 0.62 + (level - 3) * 0.12;
     for (const a of [-1, 1]) for (const b of [-1, 1]) root.add(beam([px + a * 0.055, 0, pz + b * 0.055], [px, py, pz], 0.013, P.woodDark));
@@ -82,7 +93,6 @@ function Farm(level, seed) {
     root.add(wheel, prism([[0, 0.012], [-0.07, 0.045], [-0.07, -0.045], [0, -0.012]], 0.008, roof, [px, py, pz - 0.06], { rot: [0, -Math.PI / 2, 0] })); ticks.push(t => { wheel.rotation.z = -t * 1.6; });
   }
   if (level >= 4) { flag(root, [x, h + 0.27, f - 0.06], 0.24, P.heart, ticks); root.add(box(0.05, 0.026, d + 0.1, P.gold, [x, h + 0.275, z])); }
-  if (level < 3) root.add(sack([-0.02, 0, 0.3]), sack([-0.12, 0, 0.32], 0.9));
   return finish(root, ticks);
 }
 

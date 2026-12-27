@@ -224,7 +224,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { figure, tile, island } = pick(x, y);
     const { rivals } = game(), rival = rivals.kingdoms.find(k => figure ? k.figures.includes(figure) : island && k.lands.includes(island.name));
     if (rival) { stop(); ui.closeBuild(); play('select'); return ui.showRivals(game(), rival.id); }
-    if (figure && figure !== mode?.figure) { ui.closeBuild(); return select(figure); }
+    if (figure && figure !== mode?.figure) { ui.closeBuild(); return ui.sheet() ? visit(figure) : select(figure); } // a sheet could lie over the building
     if (mode) return stop();
     if (tile && game().canPlace(tile.x, tile.y)) return openBuild(tile);
     ui.closeBuild();

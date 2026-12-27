@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, labelOf, countOf, signed, Kingdom } from './kingdom.js';
+import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, labelOf, countOf, signed, granaryGives, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -112,7 +112,7 @@ export class Game extends Kingdom {
   constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal') {
     super(LANDS.filter(l => !l.rival).map(l => l.name), seed);
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
-    this.version = 2; this.difficulty = difficulty;
+    this.version = 2; this.edition = 2; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
     this.money = 90;
     this.rank = 0; this.wish = null; this.nextWishDay = 3;
     this.voyages = []; this.voyagesDone = 0; this.done = []; // ships at sea, trips finished, ids of deeds
@@ -126,7 +126,25 @@ export class Game extends Kingdom {
     else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
     this.rivals = new Rivals(this, saved?.rivals); // also decides who holds which land
     if (saved && !this.homeLost && !this.figures.every(f => this.lands.includes(landAt(f.x, f.y).name))) throw new Error('Unreadable save');
+    if (saved && !(saved.edition >= 2)) this.#refit();
     this.recount();
+  }
+  /**
+   * Brings a kingdom from before edition 2 to the rules of today: its granaries lived on sawmills and mills, now they store grain. What love they lose
+   * comes for ten more days, so there is time to connect mills and farms, and a granary may choose its way again, because both ways mean something else now.
+   * The help is an ordinary boost, and the version stays the same: a copy of the game that does not know editions can still read the save.
+   */
+  #refit() {
+    let lost = 0;
+    for (const f of this.figures) if (f.type === 'Granary') {
+      const each = granaryGives(f), kinds = ['Sawmill', 'Mill', ...f.level > 3 && f.path !== 'pantry' ? ['Farm', 'Fishery'] : []];
+      lost += each * this.connected(f).filter(o => kinds.includes(o.type)).length;
+      delete f.path;
+      TYPES.Granary.work(this, f, (o, money, love) => { lost -= love; });
+    }
+    // One boost may bring 10% at most.
+    for (let left = Math.round(lost * 10) / 10; left > 0 && this.boosts.length < 50; left -= 10) this.boosts.push({ from: 'gardener', until: this.day + 10, love: Math.min(10, Math.round(left * 10) / 10) });
+    if (lost >= 0.05) this.emit({ kind: 'stores', text: tx`Granaries now store grain: connect them to mills and farms. For 10 days you keep the ${signed(lost)}% love a day that sawmills brought.` });
   }
 
   /** For everything that wants to tell the player something; see takeEvents. */
@@ -402,10 +420,10 @@ export class Game extends Kingdom {
       if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
       const idle = (short, text) => say('idle', short, tx`It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
       if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond or a canal.');
-      if (t.harvests && !beside(p => t.harvests(p) && p.life > 0)) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees beside it.');
+      if (t.harvests && !this.production(f).money) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees or a nursery beside it.');
       if (f.type === 'Apiary' && !beside(p => TYPES[p.type].maxLife && p.life > 0)) return idle('No plants', 'Plant something beside it.');
       if (f.type === 'Market' && !this.production(f).money) return idle('No customers', 'Bring goods to the kingdom, or lead a road to houses.');
-      if (f.type === 'Granary' && !this.production(f).love) return say('idle', 'Not connected', 'It does nothing yet. Lead a road from it to a sawmill or a mill.');
+      if (f.type === 'Granary' && !this.production(f).love) return say('idle', 'Not connected', 'It does nothing yet. Lead a road from it to a mill or a farm, or sow wheat beside it.');
       return null;
     });
   }
@@ -631,8 +649,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals } = this;
-    return { version, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals } = this;
+    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
