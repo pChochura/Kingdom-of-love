@@ -1,0 +1,70 @@
+/* What needs the player (button, card, arrows) and the list of all buildings. Comes after style.css. */
+
+/* ---------- attention button and card ---------- */
+.watch-btn.urgent { background: linear-gradient(#d74460, var(--rose)); color: #fff8ec; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 4px 0 1px var(--rose-edge); }
+.watch-btn.urgent:hover { background: linear-gradient(#e0566c, #d43f5b); }
+.watch-btn .tool-count { color: var(--ink); } .watch-btn.urgent .tool-count { color: var(--loss); }
+.watch-card { display: grid; grid-template-columns: minmax(0, 1fr) 44px; width: 100%; padding: 6px 4px 6px 12px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge), 0 10px 14px rgb(64 37 4 / .2); pointer-events: auto; }
+.watch-card.urgent { box-shadow: 0 0 0 2px var(--rose-edge), 0 4px 0 1px var(--rose-edge), 0 10px 14px rgb(64 37 4 / .2); }
+.watch-look { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 4px 4px 0; border: 0; border-radius: 8px; background: none; font-size: 15px; line-height: 1.35; text-align: left; cursor: pointer; }
+.watch-look:disabled { cursor: default; } .watch-look:hover:not(:disabled) .watch-words { text-decoration: underline; text-decoration-color: var(--paper-line); text-underline-offset: 3px; }
+.watch-sign .icon { display: flex; width: 28px; height: 28px; }
+.watch-steps { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; margin-top: -4px; } .watch-place { min-width: 52px; font-size: 15px; text-align: center; color: var(--ink-soft); }
+.watch-step.back .icon { rotate: 180deg; } :is(.watch-step, .watch-close) .icon { width: 20px; height: 20px; }
+.watch-away :is(.watch-card, .watch-arrows), .on-title :is(.watch-card, .watch-arrows) { display: none; }
+
+/* ---------- arrows ---------- */
+.watch-arrows { position: absolute; inset: 0; overflow: hidden; contain: strict; }
+.watch-arrow { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 3px var(--rose), 0 4px 8px 2px rgb(64 37 4 / .3); cursor: pointer; }
+.watch-arrow:hover { background: #fff; } .watch-arrow:focus-visible { outline-offset: 4px; }
+.arrow-sign .icon { display: flex; width: 24px; height: 24px; }
+/* The tip turns around the middle of the disc. */
+.arrow-tip { position: absolute; inset: 0; pointer-events: none; } .arrow-tip svg { position: absolute; left: 100%; top: 50%; width: 15px; height: 15px; margin: -7.500px 0 0 0; color: var(--rose); }
+
+/* ---------- all buildings ---------- */
+.dialog.dialog-list { width: min(1080px, calc(100% - 48px)); height: calc(100dvh - 48px - var(--safe-t) - var(--safe-b)); max-height: none; }
+.dialog-list .dialog-paper { --pt: 18px; padding-block: var(--pt) 0; } .dialog-list .dialog-body { gap: 0; }
+.list { --columns: minmax(180px, 1.7fr) 72px 104px 96px minmax(110px, 1.1fr) minmax(230px, 1.4fr); min-width: 0; }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-bottom: 12px; } .list-tools .build-search-box { flex: 1 1 220px; margin: 0; }
+.list-sorting { display: none; align-items: center; gap: 8px; font-size: 15px; } .list-sorting select { min-height: 44px; padding: 0 10px; border: 0; border-radius: 13px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); color: var(--ink); font: 700 16px/1 var(--text); }
+.list-flip.down .icon { rotate: 180deg; }
+.list-row { display: grid; grid-template-columns: var(--columns); align-items: center; column-gap: 10px; height: 60px; border-top: 2px dotted var(--paper-line); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.list-row:hover { background: #fff8e6; } 
+.list-heads, .list-heads:hover { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); height: 48px; border: 0; background: var(--paper); box-shadow: 0 2px 0 var(--paper-line); cursor: default; content-visibility: visible; }
+.list-sort { position: relative; min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; cursor: pointer; } .list-sort:hover:not(:disabled), [aria-sort] > .list-sort { color: var(--ink); } .list-sort:disabled { cursor: default; }
+[aria-sort] > .list-sort::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: 2px; border: 5px solid transparent; border-top: 0; border-bottom: 7px solid currentColor; } [aria-sort=descending] > .list-sort::after { rotate: 180deg; }
+
+.list-show { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; line-height: 1.2; cursor: pointer; } .list-show .thumb { flex: none; width: 46px; height: 46px; }
+.list-show b { display: block; font: 600 18px/1.15 var(--display); } .list-row small { display: block; font-size: 14px; line-height: 1.25; color: var(--ink-soft); }
+[aria-expanded=true] > 
+.list-row :is(.list-level, .list-money, .list-love) { white-space: nowrap; } .list-row .icon { display: none; } .list-upgrade .btn .icon { display: inline-flex; }
+.list-row:not(.list-heads) > .list-trouble { font-size: 15px; line-height: 1.25; } .list-trouble .loss { font-weight: 700; }
+.list-upgrade { display: flex; align-items: center; gap: 10px; min-width: 0; } .list-upgrade .btn { flex: none; min-width: 92px; padding: 2px 10px 3px; margin: 0 0 4px 2px; }
+.list-upgrade small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+.list-none { padding: 48px 0; font-size: 18px; text-align: center; overflow-wrap: anywhere; } 
+
+@media (max-width: 1040px) {
+  .list { --columns: minmax(150px, 1.4fr) 52px 78px 72px minmax(88px, 1fr) minmax(196px, 1.3fr); } .list-row { column-gap: 8px; }
+  .list-sort { line-height: 1.15; text-align: left; white-space: normal; }
+}
+@media (max-width: 899px) {
+  .watch-btn.urgent, .watch-btn.urgent:hover { background: none; box-shadow: none; color: var(--rose); } .watch-btn.urgent .tool-count { background: var(--rose); color: #fff8ec; box-shadow: 0 0 0 1.5px var(--rose-edge); }
+  .dialog.dialog-list { width: 100%; max-width: none; height: 100%; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); border-radius: 0; }
+  .dialog-list .dialog-close { top: calc(12px + var(--safe-t)); right: calc(14px + var(--safe-r)); }
+}
+@media (max-width: 720px) {
+  /* Two lines a building instead of columns; the order is picked from a list. */
+  .dialog-list .dialog-paper { --pt: 15px; } .dialog-list h2 { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin-top: calc(-1 * var(--pt)); padding-block: var(--pt) 8px; background: var(--paper); } .dialog-list .dialog-body { margin-top: 4px; }
+  .list-sorting { display: flex; gap: 2px; } .list-sorting select { width: 150px; padding: 0 6px; font-size: 15px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
+  .list-tools .choices { gap: 7px; } .list-tools .choice { padding-inline: 10px; font-size: 15px; }
+  .list-row { grid-template: 46px 24px / auto auto auto minmax(0, 1fr) auto; column-gap: 8px; align-content: start; height: 94px; padding-top: 6px; contain-intrinsic-size: auto 94px; }
+  .list-row.troubled { grid-template-rows: 46px 24px 24px; height: 114px; contain-intrinsic-size: auto 114px; }
+  .list-row .icon { display: inline-flex; width: 15px; height: 15px; margin-right: 3px; vertical-align: -2px; }
+  .list-name { grid-area: 1 / 1 / 2 / 5; min-width: 0; } .list-row:not(.troubled) .list-trouble { display: none; } .list-show { min-height: 44px; } .list-show .thumb { width: 42px; height: 42px; }
+  .list-upgrade { grid-area: 1 / 5 / 3 / 6; align-self: start; padding-top: 2px; flex-direction: column; align-items: flex-end; gap: 0; max-width: 136px; padding-right: 3px; } .list-upgrade .btn { min-width: 88px; margin-bottom: 7px; } .list-upgrade small { font-size: 13px; text-align: right; }
+  .list-upgrade:not(:has(.btn:not([hidden]))) { align-self: center; }
+  .list-level { grid-area: 2 / 1; padding-left: 2px; white-space: nowrap; font-size: 14px; color: var(--ink-soft); } .list-money { grid-area: 2 / 2; font-size: 14px; } .list-love { grid-area: 2 / 3; font-size: 14px; } .list-trouble { grid-area: 3 / 1 / 4 / 6; padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-heads { display: none; }
+  
+}

@@ -1,0 +1,85 @@
+![Kingdom of Love: a spring island full of houses, fields and trees, with other islands behind it](docs/images/banner.jpg)
+
+# Kingdom of Love
+
+A cosy, turn-based city builder. Place houses, trees, mills and churches on a small island, earn money every day, and keep your people's love from running out. Grow from a hamlet into a kingdom of islands, and win over two rivals by trade, friendship or war.
+
+This repository holds two versions of the game:
+
+| Version | Where | Made with |
+|---|---|---|
+| **3D, for the browser** | [`kingdom-of-love-3d/`](kingdom-of-love-3d) | JavaScript and three.js |
+| **The 2019 original, for Android** | [`core/`](core), [`android/`](android) | Java and libGDX |
+
+![A grown kingdom on day 125, with the kingdom's money, people and love on the left](docs/images/play.jpg)
+
+## Play the 3D version
+
+There is nothing to install or build. The browser only needs the files from a web server, and any will do:
+
+```sh
+git clone https://github.com/pChochura/Kingdom-of-love.git
+cd Kingdom-of-love/kingdom-of-love-3d
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because browsers do not load JavaScript modules that way.
+
+You need a browser with WebGL 2, and an internet connection: three.js and the fonts come from a CDN. The game saves itself in the browser.
+
+## What is in it
+
+**Plan first, then build.** A tap puts a blue plan on the map and shows what it would reach and earn. Money is spent only when you confirm.
+
+![A blue, see-through sawmill among trees, with what each neighbour would add](docs/images/plan.jpg)
+
+**A choice at level 4.** Seventeen buildings can become one of two things, for good. Should a sawmill look after its trees, or cut faster?
+
+![The choice between Careful foresters and Big saws for a sawmill](docs/images/choice.jpg)
+
+**Four seasons, day and night.** Spring helps plants grow, summer fills the inns, autumn brings the harvest, and nothing grows by itself in winter.
+
+![The same town in spring, summer, autumn, winter and at night](docs/images/seasons.jpg)
+
+**And more:**
+
+- Three islands to settle, each with something only it can produce, and ships to trade with
+- Two rival kingdoms to trade with, befriend or fight
+- Villagers who walk around and do chores, visitors with offers, and wishes to grant
+- Four difficulties, from Peaceful (no raids) to Hard (your home island can fall)
+- About 30 things to build, all modelled in code
+
+![The build menu](docs/images/build.jpg)
+
+The layout also adapts to phones:
+
+![The title, the kingdom and the build menu on a phone-sized screen](docs/images/phone.jpg)
+
+## Controls
+
+| | Mouse and keyboard | Touch |
+|---|---|---|
+| Move the map | Drag | Drag with one finger |
+| Turn the map | Drag with the right button | Turn two fingers |
+| Zoom | Wheel | Pinch |
+| Select or plan | Click | Tap |
+| Plan a row of roads, canals, walls or plants | Shift and drag | Hold, then drag |
+| Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |
+| Undo | Ctrl+Z or Cmd+Z | Undo button |
+| Cancel | Escape | Cancel button |
+
+All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
+
+## Inside the 3D version
+
+The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothing about the drawing:
+
+- **Rules:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals)
+- **World:** `world.js`, `figures.js`, `people.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
+- **Models:** `models/`, built from the primitives in `kit.js`
+- **Interface:** `ui.js`, `watch.js`, `tools.js`, `dom.js`
+- **Start:** `main.js` joins them all
+
+## The 2019 original
+
+The Android game that started it all. It is a Gradle project (libGDX 1.9.9, Android 4.4 or newer), and a built [APK](android/release/android-release.apk) is in the repository.

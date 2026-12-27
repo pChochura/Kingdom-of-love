@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kingdom of Love</title><link rel="icon" href="data:,">
+<meta name="claude:search" content="Kingdom of Love is a cosy 3D city builder that runs in the browser. Place houses, trees, mills and churches on a small island board, earn money each day and keep your people's love from running out. Grow from a hamlet to a kingdom of islands, and win over two rivals by trade, friendship or war.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d99a4e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sansita+Swashed:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="watch.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="loading" role="status">
+  <div class="loading-card board"><div class="paper">
+    <svg class="loading-heart" viewBox="0 0 24 24" aria-hidden="true"><path fill="#d93a55" d="M12 21C5 15.5 2 12 2 8.2 2 5.2 4.3 3 7 3c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2.2 5 5.2 0 3.8-3 7.3-10 12.800z"/></svg>
+    <p id="loading-text">Waking the kingdom…</p>
+    <button id="loading-retry" class="btn btn-rose" type="button" hidden>Try again</button>
+  </div></div>
+</div>
+<noscript><style>#loading{display:none}</style><p class="noscript">Kingdom of Love needs JavaScript. Turn it on and reload the page.</p></noscript>
+
+<script>
+// Classic script on purpose: it must work when the modules do not. createUI() removes #loading.
+(function () {
+  var box = document.getElementById('loading'), text = document.getElementById('loading-text'), retry = document.getElementById('loading-retry'), failed = false;
+  function fail(message) {
+    if (failed || !document.getElementById('loading')) return;
+    failed = true; box.className = 'failed'; box.setAttribute('role', 'alert'); text.textContent = message; retry.hidden = false;
+  }
+  retry.onclick = function () { location.reload(); };
+  var gl = null;
+  try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  if (!gl) return fail('This game needs 3D graphics (WebGL 2), and this browser has it switched off. Turn on hardware acceleration or try another browser.');
+  var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+  function broken(e) {
+    if (e.target && e.target.tagName === 'LINK') return; // a missing font is no reason to stop
+    fail(location.protocol === 'file:' ? 'The game has to be opened through a web server, not as a file.' : 'The game could not load. Check your connection and try again.');
+  }
+  addEventListener('error', broken, true);
+  addEventListener('unhandledrejection', broken);
+  setTimeout(function () { if (!failed && document.getElementById('loading')) text.textContent = 'Still loading. This can take a moment on a slow connection.'; }, 12000);
+})();
+</script>
+<script type="module">
+// Browsers keep files for hours without asking whether they changed, and old ones do not fit together with new ones.
+// So ask for every file first: unchanged ones are not sent again, and the game then starts from what is now kept.
+const seen = new Set();
+const check = async url => {
+  if (seen.has(url)) return; // whoever met it first waits for it
+  seen.add(url);
+  const code = await fetch(url, { cache: 'no-cache' }).then(r => r.text());
+  await Promise.all([...code.matchAll(/\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => check(new URL(m[1], url).href)));
+};
+const restyle = async link => {
+  await fetch(link.href, { cache: 'no-cache' }).then(r => r.text());
+  const fresh = link.cloneNode();
+  fresh.onload = () => link.remove();
+  link.after(fresh);
+};
+const main = new URL('js/main.js', location.href).href, styles = [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => l.href.startsWith(location.origin));
+await Promise.all([check(main), ...styles.map(restyle)]).catch(() => {}); // if asking fails, the import below tells what is wrong
+await import(main);
+</script>
+</body>
+</html>

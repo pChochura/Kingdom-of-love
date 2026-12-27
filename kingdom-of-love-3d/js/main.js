@@ -1,0 +1,425 @@
+// Joins the rules (game.js), the 3D world and the interface.
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Game, TYPES, SIZE, LANDS, landAt, signed } from './game.js';
+import { HANDHELD } from './kit.js';
+import { createWorld } from './world.js';
+import { createUI } from './ui.js';
+import { createFigures } from './figures.js';
+import { createInfluence } from './influence.js';
+import { createPeople } from './people.js';
+import { createGround } from './ground.js';
+import { createPlans } from './plans.js';
+import { createTools } from './tools.js';
+import { models as buildings } from './models/buildings.js';
+import { models as landmarks, buildRoad } from './models/landmarks.js';
+import { models as nature } from './models/nature.js';
+import { models as isles } from './models/isles.js';
+import { models as realm, buildWall, buildCanal, buildWatchtower } from './models/realm.js';
+
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm };
+// Figures that join their neighbours: which sides they join, and the model for it.
+const JOINED = {
+  Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed)],
+  Wall: ['wallMask', (f, mask, seed) => buildWall(mask, seed)],
+  Canal: ['canalMask', (f, mask, seed) => buildCanal(mask, seed)],
+  Watchtower: ['wallMask', (f, mask, seed) => buildWatchtower(f.level, seed, mask)],
+  Pond: ['canalMask', (f, mask, seed) => MODELS.Pond(f.level, seed, mask)],
+};
+const HALF = (SIZE - 1) / 2;
+// How far the camera may wander: over every land.
+const REACH = { x: [Math.min(...LANDS.map(l => l.x)) - HALF, Math.max(...LANDS.map(l => l.x + l.size - 1)) - HALF], z: [Math.min(...LANDS.map(l => l.y)) - HALF, Math.max(...LANDS.map(l => l.y + l.size - 1)) - HALF] };
+const clampTo = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---- Browser storage: a convenience, the game works without it
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } },
+};
+const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound';
+function loadGame() {
+  const saved = store.get(SAVE);
+  if (!saved) return null;
+  try { return new Game(saved); } catch { return null; }
+}
+
+// ---- Sound
+let soundOn = store.get(SOUND) ?? true;
+const sounds = Object.fromEntries(['select', 'selectError', 'pickFigure', 'upgrade', 'nextDay'].map(n => [n, new Audio(`sounds/${n}.wav`)]));
+function play(name) {
+  if (!soundOn) return;
+  sounds[name].currentTime = 0;
+  sounds[name].play().catch(() => {});
+}
+
+// ---- Scene
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: HANDHELD ? 'default' : 'high-performance' });
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
+const world = createWorld({ renderer, scene, camera, reducedMotion });
+const figures3D = createFigures(scene);
+const influence = createInfluence(scene, figures3D);
+const people = createPeople(scene, { reducedMotion });
+const ground = createGround(scene, { reducedMotion });
+const plans = createPlans(scene);
+const controls = new MapControls(camera, canvas);
+Object.assign(controls, { enableDamping: !reducedMotion, dampingFactor: 0.08, minDistance: 7, maxDistance: 36, maxPolarAngle: THREE.MathUtils.degToRad(70), autoRotateSpeed: 0.35 });
+controls.listenToKeyEvents(window);
+
+function resetCamera() {
+  const far = innerWidth < innerHeight ? 25 : 18;
+  controls.target.set(0, 0, 0.5);
+  camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(controls.target);
+}
+/** Asks the places of the panels, not elementFromPoint: some panels let the finger through to pan the map. */
+const covered = (x, y) => [...document.querySelectorAll('#ui :is(.board, .wish, .note, .watch-card, button)')].some(e => { const r = e.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; });
+/** The point nearest to the middle of the screen with nothing of the interface around it. */
+function clearPoint() {
+  const w = innerWidth, h = innerHeight, near = 34, points = [];
+  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) points.push([w / 2 + i * w / 12, h / 2 + j * h / 12]);
+  return points.sort((a, b) => Math.hypot(a[0] - w / 2, a[1] - h / 2) - Math.hypot(b[0] - w / 2, b[1] - h / 2))
+    .find(([x, y]) => [[0, 0], [near, 0], [-near, 0], [0, near], [0, -near]].every(([dx, dy]) => !covered(x + dx, y + dy))) ?? [w / 2, h / 2];
+}
+/** Glides the camera to a spot, keeping its distance and angle. The spot ends up where no panel hides it. */
+let flight = null;
+function flyTo(x, z) {
+  const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), clear = groundAt(...clearPoint())?.clone();
+  if (clear) to.add(from).sub(clear).setY(from.y);
+  if (reducedMotion) { camera.position.add(to).sub(from); controls.target.copy(to); return; }
+  flight = { from, to, age: 0, time: Math.min(1.8, 0.5 + from.distanceTo(to) * 0.05) };
+}
+function moveFlight(dt) {
+  flight.age = Math.min(flight.time, flight.age + dt);
+  const k = flight.age / flight.time;
+  drift.lerpVectors(flight.from, flight.to, k * k * (3 - 2 * k)).sub(controls.target);
+  controls.target.add(drift); camera.position.add(drift);
+  if (k === 1) flight = null;
+}
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  world.resize(innerWidth, innerHeight);
+}
+
+// ---- Figures: one model per figure, rebuilt only when its look changes
+let game = loadGame() ?? new Game();
+const shown = new Map(); // figure -> { body, look, level, x, y }
+const leaving = new Set(), growing = new Map(); // body -> seconds
+const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
+const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
+const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
+const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}`;
+const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : MODELS[f.type](f.level, seedOf(f)); };
+const show = (f, kingdom = game) => figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), f.x - HALF, f.y - HALF);
+const showPlans = figures => plans.show(figures.map(f => ({ x: f.x - HALF, z: f.y - HALF, look: lookOf(f), build: modelOf(f) })));
+/** Everyone who builds: the player first, then the rivals once they are awake. */
+const kingdoms = () => [game, ...game.rivals.kingdoms];
+function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
+
+function sync(animate = true) {
+  const all = kingdoms(), here = new Set(all.flatMap(k => k.figures));
+  for (const [f, entry] of shown) if (!here.has(f)) {
+    shown.delete(f);
+    if (animate && !reducedMotion) { growing.delete(entry.body); leaving.add(entry.body); } else discard(entry.body);
+  }
+  for (const k of all) for (const f of k.figures) {
+    const look = lookOf(f, k), entry = shown.get(f);
+    if (entry?.look === look && entry.x === f.x && entry.y === f.y) continue;
+    const body = show(f, k);
+    if (entry) discard(entry.body);
+    if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type])) growing.set(body, 0);
+    shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
+  }
+  world.setTiles(game, all);
+  world.setSeason(game.season.id, animate);
+  world.setTraffic(game.rivals.traffic);
+  people.sync(game, all);
+}
+function swapGame(next) {
+  for (const { body } of shown.values()) discard(body);
+  shown.clear();
+  game = next;
+  sync(false);
+  ui.refresh(game);
+  findUrgent();
+}
+const overshoot = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+function animateFigures(t, dt) {
+  for (const [body, age] of growing) {
+    const k = Math.min(1, (age + dt) / 0.45);
+    figures3D.set(body, { scale: Math.max(0.01, overshoot(k)) });
+    k === 1 ? growing.delete(body) : growing.set(body, age + dt);
+  }
+  for (const body of leaving) {
+    figures3D.set(body, { scale: body.scale * Math.max(0, 1 - dt * 9) });
+    if (body.scale < 0.03) discard(body);
+  }
+  figures3D.update(t, dt);
+}
+
+let busy = false;
+let numbers = null; // what each figure brings, while the player wants to see it: [{ figure, kind, text }]
+
+// ---- Where help is needed
+/** Glides to some figures and draws rings around them; from a list, to those on the land of the first. */
+function showOnMap(figures) {
+  const near = figures.filter(f => landAt(f.x, f.y) === landAt(figures[0].x, figures[0].y)), mean = k => near.reduce((n, f) => n + f[k], 0) / near.length - HALF;
+  if (!near.length) return;
+  flyTo(mean('x'), mean('y'));
+  ground.pulse(figures, { times: 3, after: flight ? flight.time * 0.7 : 0 });
+}
+let urgent = [], arrowsAt = ''; // troubles that cannot wait, and the view they were last pointed at from
+function findUrgent() {
+  urgent = game.troubles.filter(t => t.urgent && (t.figure || t.figures)).map(t => ({ id: t.id, text: t.text, figures: t.figures ?? [t.figure] }));
+  arrowsAt = 'new'; // told again, also when there are none left
+}
+/** Tells the interface in which direction the urgent ones out of view are; angle: radians, 0 to the right, clockwise. */
+function pointAtUrgent() {
+  if (!urgent.length && !arrowsAt) return;
+  const view = [...camera.position.toArray(), ...camera.quaternion.toArray(), innerWidth, innerHeight].map(n => n.toFixed(3)).join() + urgent.length;
+  if (view === arrowsAt) return;
+  arrowsAt = urgent.length ? view : '';
+  const arrows = [];
+  for (const { id, text, figures } of urgent) {
+    if (figures.some(f => toScreen(f.x - HALF, 0.4, f.y - HALF).visible)) continue;
+    const { target } = controls, far = f => Math.hypot(f.x - HALF - target.x, f.y - HALF - target.z), f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
+    // Seen from the camera, so that it also holds for what lies behind it.
+    v.set(f.x - HALF, 0.4, f.y - HALF).applyMatrix4(camera.matrixWorldInverse);
+    const angle = Math.atan2(-v.y, v.x), w = innerWidth / 2 - 36, h = innerHeight / 2 - 36, k = Math.min(w / Math.abs(Math.cos(angle)), h / Math.abs(Math.sin(angle)));
+    arrows.push({ id, x: innerWidth / 2 + Math.cos(angle) * k, y: innerHeight / 2 + Math.sin(angle) * k, angle, urgent: true, text });
+  }
+  ui.setArrows(arrows);
+}
+
+// ---- After every change to the kingdom
+function save() { store.set(SAVE, game.over ? null : game); }
+/** report: the morning news after a night; without one, the player just did something. */
+function changed({ report } = {}) {
+  sync();
+  ui.refresh(game);
+  save();
+  tools.refresh();
+  findUrgent();
+  if (numbers) countNumbers();
+  const events = game.takeEvents();
+  if (report) ui.showReport(report, events); else events.forEach(e => ui.toast(e));
+  if (events.some(e => e.kind === 'won')) end(true);
+  if (game.over) end(false);
+}
+function countNumbers() {
+  numbers = game.batch(() => game.recount()).flatMap(({ f, money, love }) => [
+    Math.round(money * game.mood.income) && { figure: f, kind: 'money', text: signed(Math.round(money * game.mood.income)) },
+    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signed(love, 1) }].filter(Boolean));
+}
+function end(won) {
+  tools.stop();
+  ui.showEnd({ won, game, onNew: newGame, onContinue: () => {} });
+}
+function newGame(difficulty) {
+  tools.stop();
+  swapGame(new Game(null, undefined, difficulty));
+  save();
+  startPlay();
+}
+async function nextDay() {
+  if (busy || game.over) return;
+  busy = true;
+  tools.stop(); ui.closeBuild();
+  ui.setBusy(true);
+  play('nextDay');
+  const night = world.playNight();
+  await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
+  const { report } = game.nextDay();
+  await wait(20); // new rules and new models in separate frames
+  sync();
+  await night;
+  busy = false;
+  ui.setBusy(false);
+  changed({ report });
+}
+
+// ---- Pointing at the map
+const ray = new THREE.Raycaster(), ground0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v = new THREE.Vector3();
+function toScreen(x, y, z) {
+  v.set(x, y, z).project(camera);
+  return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, visible: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+}
+/** Hands over what is in view, with its place on the screen. Asked every frame, so an empty list is told only once. */
+const told = new WeakMap();
+function onScreen(list, height, tell) {
+  if (!list.length && told.get(list) === 0) return;
+  told.set(list, list.length);
+  const seen = [];
+  for (const item of list) { const at = item.figure ?? item, p = toScreen(at.x - HALF, height, at.y - HALF); if (p.visible) seen.push({ ...item, x: p.x, y: p.y }); }
+  tell(seen);
+}
+/** Drops labels that would lie on top of an earlier one; the colour of the figure still tells what it gets. */
+function apart(labels) {
+  const kept = [];
+  for (const l of labels) if (kept.every(k => Math.abs(k.y - l.y) > 26 || Math.abs(k.x - l.x) > 14 + 3.6 * (k.text.length + l.text.length))) kept.push(l);
+  return kept;
+}
+const cursor = new THREE.Vector2();
+/** Where a point of the screen meets the ground, or null: it may point at the sky. */
+function groundAt(clientX, clientY) {
+  ray.setFromCamera(cursor.set(clientX / innerWidth * 2 - 1, 1 - clientY / innerHeight * 2), camera);
+  return ray.ray.intersectPlane(ground0, v);
+}
+/** The tile under a point of the screen, on land or not; null far out at sea. */
+function tileAt(clientX, clientY) {
+  const p = groundAt(clientX, clientY);
+  return p && Math.abs(p.x) < 80 && Math.abs(p.z) < 80 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
+}
+function pick(clientX, clientY) {
+  const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
+  const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
+  return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island: p && world.islandAt(p.x, p.z) };
+}
+canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
+canvas.addEventListener('pointerdown', () => { flight = null; });
+
+// ---- Thumbnails: the real models, photographed once
+function photograph() {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(256, 256, false);
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20), pmrem = new THREE.PMREMGenerator(r);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  s.environment = env.texture; s.environmentIntensity = 0.45;
+  s.add(new THREE.HemisphereLight('#dcebff', '#c49a62', 1));
+  const sun = new THREE.DirectionalLight('#ffe3b5', 2.6); sun.position.set(3, 5, 4); s.add(sun);
+  const box = new THREE.Box3(), sphere = new THREE.Sphere(), out = new Map();
+  for (const type of Object.keys(TYPES)) {
+    const m = JOINED[type] && type !== 'Pond' ? JOINED[type][1]({ level: 1 }, type === 'Watchtower' ? 0 : 5, 3) : MODELS[type](1, 7);
+    s.add(m); m.userData.tick?.(0, 0);
+    box.setFromObject(m).getBoundingSphere(sphere);
+    cam.position.set(0.5, 0.62, 0.9).normalize().multiplyScalar(sphere.radius * 4.6).add(sphere.center);
+    cam.lookAt(sphere.center);
+    r.render(s, cam);
+    out.set(type, r.domElement.toDataURL('image/png'));
+    s.remove(m); m.traverse(o => o.geometry?.dispose());
+  }
+  env.dispose(); pmrem.dispose(); r.dispose(); r.forceContextLoss();
+  return out;
+}
+
+// ---- Start
+const thumbnails = photograph();
+resize();
+resetCamera();
+addEventListener('resize', resize);
+// Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
+const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
+ground.sample();
+showPlans([{ type: 'House', x: 7, y: 7, level: 1 }]);
+figures3D.update(0, 0);
+people.warm();
+world.warmUp();
+samples.forEach(discard);
+ground.clear();
+showPlans([]);
+
+/** After an order from a dialog: shows what came of it. */
+function act(worked) { if (!worked) return play('selectError'); play('upgrade'); changed(); }
+
+const ui = createUI({
+  thumbnails,
+  onNextDay: nextDay,
+  onBuild: () => { if (!busy) tools.openBuild(); },
+  onQuick: type => { if (!busy) tools.startPlacing(type); },
+  onUndo: () => { if (!busy) tools.undo(); },
+  onFly: figures => showOnMap([figures].flat()),
+  onUpgrade: f => { if (!busy) tools.upgrade(f); },
+  onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
+  onGoal: () => { const { saving } = game; if (busy || !saving) return; saving.figure ? tools.visit(saving.figure) : tools.startPlacing(saving.type); },
+  onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
+  onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); save(); },
+  onToggleSound: () => { soundOn = !soundOn; store.set(SOUND, soundOn); ui.setSound(soundOn); play('select'); },
+  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('selectError'); play('upgrade'); changed(); },
+  onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
+  onNumbers: on => { numbers = null; if (on) countNumbers(); },
+  onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); save(); },
+  onVisitorAnswer: id => act(game.answerVisitor(id)),
+  onFestival: () => act(game.holdFestival()),
+  onTrain: n => act(game.train(n)),
+  onDismiss: n => act(game.dismiss(n)),
+  onRival: (action, id, ...args) => act(['acceptDeal', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action) && game.rivals[action](id, ...args)),
+  onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
+  onMenu: () => { if (!busy) showTitle(true); },
+});
+const tools = createTools({
+  canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
+  game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
+  changed: () => changed(),
+  inView: ({ x, y }) => { const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
+});
+const { select, startPlacing } = tools; // the browser tests use these
+function startPlay() {
+  ui.hideTitle();
+  controls.autoRotate = false; flight = null;
+  controls.enabled = true;
+  resetCamera();
+}
+function showTitle(hasSave) {
+  tools.stop(); ui.closeBuild();
+  controls.enabled = false;
+  controls.autoRotate = !reducedMotion;
+  ui.showTitle({ hasSave, onContinue: startPlay, onNew: newGame });
+}
+
+ui.setSound(soundOn);
+sync(false);
+ui.refresh(game);
+findUrgent();
+showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
+
+// ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
+const RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second
+let awake = 0; // until when the player counts as busy with the map
+const stir = () => { awake = performance.now() + 400; };
+for (const e of ['pointerdown', 'pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });
+controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
+function rateNow(now) {
+  if (busy || flight || growing.size || leaving.size || now < awake) return RATE.moving;
+  return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
+}
+
+const drift = new THREE.Vector3();
+let last = performance.now(), due = 0;
+renderer.setAnimationLoop(now => {
+  if (ui.coversWorld()) return; // nothing to see: leave the whole machine to the menu
+  const rate = rateNow(now), gap = 1000 / rate;
+  due = Math.min(due, last + gap);
+  if (now < due - 1.5) return;
+  due = Math.max(due + gap, now);
+  const dt = clampTo((now - last) / 1000, [0, 0.1]), t = now / 1000;
+  last = now;
+  controls.dampingFactor = 1 - 0.92 ** (dt * 120); // glides equally far and long at any rate
+  controls.update(dt);
+  // Keep the board in reach: pan the camera back with its target.
+  const { target } = controls;
+  if (flight) moveFlight(dt);
+  drift.set(clampTo(target.x, REACH.x), 0, clampTo(target.z, REACH.z)).sub(target);
+  target.add(drift); camera.position.add(drift);
+  animateFigures(t, dt);
+  tools.frame(dt);
+  const { selected, planned } = tools;
+  if (selected) {
+    const p = toScreen(selected.x - HALF, 1.25, selected.y - HALF);
+    ui.moveFigureMenu(p.x, p.y);
+  }
+  if (planned) { const p = toScreen(planned.x - HALF, 0, planned.y - HALF), q = toScreen(planned.x - HALF, 0, planned.y - HALF + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
+  pointAtUrgent();
+  influence.update(t, dt);
+  onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
+  if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));
+  world.update(t, dt, target.x, target.z);
+  people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
+  world.render(rate);
+});
