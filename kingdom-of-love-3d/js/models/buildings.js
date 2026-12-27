@@ -49,9 +49,11 @@ const door = (pos, w, h, color) => at(pos, 0, box(w + 0.034, h + 0.02, 0.022, P.
   box(0.007, h - 0.02, 0.034, dark(color, 0.25), [-w / 6, 0.01, 0.003]), box(0.007, h - 0.02, 0.034, dark(color, 0.25), [w / 6, 0.01, 0.003]),
   ball(0.009, metal, [w * 0.33, h * 0.48, 0.022], { detail: 0 }));
 
+/** A spot smoke leaves from: see figures.vents(). */
+const vent = pos => { const o = new THREE.Object3D(); o.position.set(...pos); o.userData.vent = true; return o; };
 function chimney(pos, h, w = 0.075) {
   return at(pos, 0, box(w, h, w, P.stone), box(w + 0.006, 0.03, w + 0.006, P.stoneDark, [0, h * 0.62, 0]), box(w + 0.026, 0.025, w + 0.026, P.stoneLight, [0, h, 0]),
-    cyl(0.018, 0.022, 0.04, P.roofRed, [0, h + 0.025, 0], { sides: 6 }));
+    cyl(0.018, 0.022, 0.04, P.roofRed, [0, h + 0.025, 0], { sides: 6 }), vent([0, h + 0.07, 0]));
 }
 
 const bush = (pos, r, bloom) => { const g = at(pos, 0, ball(r, P.leaf, [0, r * 0.7, 0], { scale: [1, 0.85, 1] }));
@@ -102,6 +104,7 @@ function House(level, seed) {
   root.add(door([dx, 0.05, front], 0.11, 0.19, paint), box(0.17, 0.03, 0.08, P.stoneLight, [dx, 0, front + 0.05]), pane([x + w * (wing ? 0.15 : 0.2), 0.18, front], 0.11, 0.11, { shutters: paint, flowers: blooms }));
   if (!wing) root.add(at([x + w / 2, 0.18, z], Math.PI / 2, pane([0, 0, 0], 0.1, 0.1)));
   root.add(bush([x - w / 2 + 0.03, 0, front + 0.06], 0.05, level > 1 && blooms[0]));
+  if (level === 1) root.add(vent([x - w * 0.2, h + rise + 0.02, z])); // through the thatch
   if (level >= 2) root.add(chimney([x - w * 0.27, h + 0.08, z - 0.09], 0.29, 0.085), box(0.2, 0.016, 0.1, P.path, [dx, 0, front + 0.13]));
 
   if (tall) {

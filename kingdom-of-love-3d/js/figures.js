@@ -2,7 +2,7 @@
 // BatchedMeshes (one per material), so a full board costs a handful of draw calls.
 // Also here: what the seasons and the highlight do to the shared materials, for figures and wild plants alike.
 import * as THREE from 'three';
-import { matte, water, rngFrom } from './kit.js';
+import { matte, water, glow, rngFrom } from './kit.js';
 
 /** Random values for the shaders. One smooth texture read replaces four hashes per noise sample. */
 function noiseTexture() {
@@ -40,26 +40,35 @@ const DRESS = {
     vec3 gold = mix( mix( ${rgb('#c9481f')}, ${rgb('#e98a1f')}, smoothstep( 0.1, 0.5, own ) ), ${rgb('#f2bd2e')}, smoothstep( 0.45, 0.9, own ) );
     gold = mix( ${rgb('#c9a548')}, gold * ( 0.8 + 0.4 * patchy ), crown );
     c = mix( c, gold * clamp( 0.45 + c.g * 1.5, 0.5, 1.15 ), uAutumn * leaf * 0.92 );
+    float plant = max( leaf, smoothstep( 0.02, 0.06, c.g - c.r ) * smoothstep( 0.0, 0.03, c.g - c.b ) ); // pines too
     c = mix( c, mix( c, ${rgb('#8b8263')}, 0.45 ), uSnow * leaf );
     WILD
-    // Snow lies on whatever faces the sky, thinner on the ground, so that roads and fields can still be read.
+    // Snow lies on whatever faces the sky, thinner on the ground, so that roads and fields can still be read. Colours tell the
+    // buildings apart, so roofs get a dusting with a few clear drifts; trees are white at the top and green below.
     float up = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
     float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * uSnow * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
+    float drift = smoothstep( 0.62, 0.69, noise( vSpot.xz * 3.8 + vSpot.y * 2.0 ) * 0.75 + patchy * 0.25 );
+    float treetop = 0.12 + 0.72 * smoothstep( 0.32, 0.98, vHigh + ( patchy - 0.5 ) * 0.3 );
+    cover *= mix( mix( 1.0, 0.14 + 0.8 * drift, BUILT * smoothstep( 0.08, 0.14, vHigh ) ), treetop, plant );
     diffuseColor.rgb = mix( c, ${rgb('#e6eef8')}, cover ); roughnessFactor = mix( roughnessFactor, 0.95, cover ); } }`,
   water: `diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), uSnow * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, uSnow );`,
+  // Lit windows: in winter those of heated homes glow by day too, and those of cold homes go out.
+  glow: `totalEmissiveRadiance *= 1.0 - 0.8 * uSnow * max( -vWarm, 0.0 ); totalEmissiveRadiance += ${rgb('#ff9a35')} * 1.1 * uSnow * max( vWarm, 0.0 ) * ( 1.0 - uNight );`,
   plain: '',
 };
-/** Teaches a (cloned) material the seasons. kind: matte, water or plain. wild: plants outside the kingdom.
+/** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
-  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('FLAT', wild ? '0.9' : '0.24').replace('CROWN', wild ? 'smoothstep( 0.2, 0.34, vHigh )' : 'smoothstep( 0.36, 0.5, vHigh )')
+  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', wild ? 'smoothstep( 0.2, 0.34, vHigh )' : 'smoothstep( 0.36, 0.5, vHigh )')
     // Some wild trees are painted golden: that is for autumn only.
     .replace('TURNED', wild ? `c = mix( c, ${rgb('#8fbd4c')} * ( 0.6 + 0.55 * c.g ), crown * smoothstep( 0.3, 0.42, c.r - c.b ) * step( 0.1, c.g - c.b ) );` : '');
+  const warm = kind === 'glow' ? 'varying float vWarm;' : '';
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms, LOOK, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh;\n${lit ? 'varying vec3 vLit;' : ''}\n${vertex}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${vertex}`)
       // The colour of an instance is not paint here but light: see highlight().
-      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= batchingColor.xyz;', 'vLit = batchingColor;'))
+      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= batchingColor.xyz;', 'vLit = batchingColor;' + (warm && `
+        { int size = textureSize( batchingColorTexture, 0 ).x, j = int( getIndirectIndex( gl_DrawID ) ); vWarm = texelFetch( batchingColorTexture, ivec2( j % size, j / size ), 0 ).a; }`)))
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { mat4 stand = modelMatrix;
         #if defined( USE_BATCHING )
@@ -69,9 +78,10 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
         #endif
         vSpot = ( stand * vec4( transformed, 1.0 ) ).xyz; vRoot = stand[3].xz; vHigh = vSpot.y - ${wild ? 'stand[3].y' : '0.0'}; }
         ${sway}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh; uniform float uPulse;\n${lit ? 'varying vec3 vLit;' : ''}\n${NOISE}`)
-      .replace('#include <normal_fragment_maps>', look)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh; uniform float uPulse, uNight;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${NOISE}`)
+      .replace('#include <normal_fragment_maps>', warm ? '' : look)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${warm && look}
         ${lit ? `{ float edge = 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 ), lit = max( vLit.r, max( vLit.g, vLit.b ) );
           diffuseColor.rgb = mix( diffuseColor.rgb, vLit, 0.17 * lit );
           totalEmissiveRadiance += vLit * ( 0.045 + 0.6 * edge * edge * edge ) * uPulse; }` : ''}`);
@@ -83,7 +93,7 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
 export function createFigures(scene) {
   const batches = new Map(), models = new Map(), figures = new Set();
   const m4 = new THREE.Matrix4(), spot = new THREE.Vector3(), size = new THREE.Vector3(), upright = new THREE.Quaternion();
-  const DARK = new THREE.Color(0, 0, 0); let shining = new Map(); // 'x,z' -> colour of light
+  const DARK = new THREE.Color(0, 0, 0), paint = new THREE.Vector4(); let shining = new Map(); // 'x,z' -> colour of light
   const spotKey = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
   const ray = new THREE.Ray(), hits = [], raycaster = new THREE.Raycaster();
 
@@ -91,7 +101,7 @@ export function createFigures(scene) {
     const key = mesh.material.uuid + mesh.castShadow;
     if (!batches.has(key)) {
       // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
-      const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : 'plain', { lit: true }));
+      const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : mesh.material === glow ? 'glow' : 'plain', { lit: true }));
       Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: false, sortObjects: false });
       b.userData = { source: mesh.material, instances: 0, room: 60000 };
       scene.add(b); batches.set(key, b);
@@ -137,7 +147,7 @@ export function createFigures(scene) {
 
   /** key names the look: figures with the same key share the model that build() returns. */
   function add(key, build, x, z) {
-    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null };
+    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null, warm: 0 };
     model.users++;
     for (const p of model.parts) {
       const info = p.batch.userData;
@@ -155,8 +165,14 @@ export function createFigures(scene) {
   }
   function shine(f, colour) {
     if (f.light === colour) return;
-    f.light = colour; f.model.parts.forEach((p, i) => p.batch.setColorAt(f.ids[i], colour));
+    f.light = colour; tell(f);
   }
+  /** What the shaders know of a figure: its light, and in the fourth number how warm it is. */
+  function tell(f) { paint.set(f.light.r, f.light.g, f.light.b, f.warm); f.model.parts.forEach((p, i) => p.batch.setColorAt(f.ids[i], paint)); }
+  /** Winter in a home: 1 heated, -1 cold, 0 nobody lives there. */
+  function heat(f, warm) { if (f.warm !== warm) { f.warm = warm; tell(f); } }
+  /** Where smoke leaves the heated homes. */
+  const vents = () => [...figures].filter(f => f.warm > 0).flatMap(f => (f.model.root.userData.vents ?? []).map(v => [f.x + v.x, f.y + v.y, f.z + v.z]));
   /** Lights up the figures at some spots and no others: Map of spot(x, z) -> THREE.Color. Costs no extra drawing. */
   function highlight(spots = new Map()) {
     shining = spots;
@@ -182,5 +198,5 @@ export function createFigures(scene) {
     }
     return best;
   }
-  return { add, remove, set, update, pick, highlight, spot: spotKey };
+  return { add, remove, set, update, pick, highlight, heat, vents, spot: spotKey };
 }

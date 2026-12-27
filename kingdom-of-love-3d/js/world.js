@@ -176,7 +176,8 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     earth *= 0.93 + 0.1 * broad + 0.05 * fine;
     float pebble = smoothstep( 0.86, 0.93, noise( p * 13.0 + 40.0 ) );
     earth = mix( earth, ${rgb('#c4a07a')}, pebble * 0.5 );
-    earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), uSnow * ( 0.44 + 0.3 * smoothstep( 0.3, 0.7, broad ) + 0.1 * checker ) );
+    // The town treads its snow away: it stays in patches, so that the buildings stand out.
+    earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), uSnow * ( 0.16 + 0.5 * smoothstep( 0.5, 0.72, broad ) + 0.06 * checker ) );
     float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
     earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
     float faint = line * inside.x * inside.y;
@@ -279,7 +280,7 @@ const YEAR = {
   spring: season([1, 0, 0], [1, 1.02, 1.12], [1, 1.05, 1.05], [1.05, 1.08, 1.05], [1.1, 1.04, 1.02], '#4fcfc4', 0.16),
   summer: season([0, 0, 0], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], '#35b0b8', 0),
   autumn: season([0, 1, 0], [1.08, 0.94, 0.78], [1.05, 0.96, 0.9], [1.1, 0.92, 0.82], [1.4, 1, 0.78], '#3d7f8c', 0.3),
-  winter: season([0, 0, 1], [0.78, 0.9, 1.2], [0.82, 0.92, 1.02], [1.7, 1.2, 0.95], [1.75, 1.14, 1], '#9cc3d2', 0.5),
+  winter: season([0, 0, 1], [0.92, 0.96, 1.08], [0.9, 0.95, 1.02], [1.7, 1.2, 0.95], [1.75, 1.14, 1], '#9cc3d2', 0.5),
 };
 /** Things in the air: how many there are in the box around the view, which wraps so that it follows the player. */
 const FLAKES = 520, AIR = [38, 13, 38];
@@ -546,6 +547,28 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       }` }));
   air.frustumCulled = false; air.visible = false; scene.add(air);
 
+  // Smoke over heated homes in winter: a few soft puffs above each chimney, moved by the shader alone.
+  const smokeShape = new THREE.BufferGeometry(), smoke = new THREE.Points(smokeShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { uTime: time, uNight: nightAmount, uSnow: LOOK.uSnow, uScale: air.material.uniforms.uScale },
+    vertexShader: /* glsl */`attribute float age; uniform float uTime, uScale, uSnow; varying float vThick;
+      void main() {
+        float own = fract( position.x * 3.7 + position.z * 5.3 ), u = fract( uTime * 0.17 + own + age );
+        vec3 p = position + vec3( u * u * 0.22 + 0.03 * sin( u * 9.0 + own * 6.0 ), u * 0.62, u * 0.05 );
+        vThick = uSnow * smoothstep( 0.0, 0.12, u ) * ( 1.0 - u ) * 0.95;
+        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = 1427.0 * uScale * ( 0.10 + 0.22 * u ) / -v.z;
+      }`,
+    fragmentShader: /* glsl */`uniform float uNight; varying float vThick;
+      void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( vec3( 0.66, 0.65, 0.70 ) * mix( 1.0, 0.35, uNight ), vThick * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }` }));
+  smoke.frustumCulled = false; smoke.visible = false; scene.add(smoke);
+  /** spots: where smoke leaves the houses, [x, y, z] each. */
+  function setSmoke(spots) {
+    const each = [0, 0.25, 0.5, 0.75], all = spots.length ? spots : [[0, -9, 0]];
+    smokeShape.dispose();
+    smokeShape.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap(s => each.flatMap(() => s)), 3));
+    smokeShape.setAttribute('age', new THREE.Float32BufferAttribute(all.flatMap(() => each), 1));
+  }
+  setSmoke([]);
+
   // Clouds circle the island beyond its shores and shrink away when they would come between the player and the board.
   const cloudy = matte.clone(); cloudy.emissive = new THREE.Color('#9fb6d8');
   const cloudRng = rngFrom(21), clouds = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + cloudRng() * 0.4, r: 18.5 + cloudRng() * 13, y: 3.8 + cloudRng() * 3.6, size: 0.9 + cloudRng() * 0.9, pace: 0.006 + cloudRng() * 0.006, show: 1, x: 0, z: 0 }));
@@ -739,6 +762,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     for (let i = 0; i < year.length; i++) year[i] = yearFrom ? THREE.MathUtils.lerp(yearFrom[i], yearTo[i], k) : yearTo[i];
     LOOK.uSpring.value = year[0]; LOOK.uAutumn.value = year[1]; LOOK.uSnow.value = year[2]; uSea.value.fromArray(year, 15);
     air.visible = !reducedMotion && Math.max(year[0], year[1], year[2]) > 0.02;
+    smoke.visible = !reducedMotion && year[2] > 0.02;
   }
   /** id: spring, summer, autumn or winter. animate: let it change over a second or two. */
   function setSeason(id, animate = false) {
@@ -895,12 +919,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   /** Draws one hidden day and night so that every shader is ready before play. */
   function warmUp() {
-    const flying = air.visible; air.visible = true;
+    const flying = air.visible, smoking = smoke.visible; air.visible = smoke.visible = true;
     for (const p of [0.5, 0]) { setTime(p); renderer.shadowMap.needsUpdate = true; sky.position.copy(camera.position); picture.render(); }
-    air.visible = flying;
+    air.visible = flying; smoke.visible = smoking;
   }
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
-  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSeason, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp };
+  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSmoke, setSeason, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp };
 }

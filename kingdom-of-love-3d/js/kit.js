@@ -123,10 +123,11 @@ function clearance(faces, colour, placed) {
  *  stay separate Object3Ds so they can be animated (their own contents are baked too). */
 export function bake(root) {
   root.updateMatrixWorld(true);
-  const inverse = root.matrixWorld.clone().invert(), byMaterial = new Map(), live = [], dead = [];
+  const inverse = root.matrixWorld.clone().invert(), byMaterial = new Map(), live = [], dead = [], vents = [];
   const placed = [];
   const visit = o => {
     if (o !== root && o.userData.live) { live.push(o); return; }
+    if (o.userData.vent) vents.push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inverse));
     if (o.isMesh) {
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       const matrix = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld);
@@ -155,5 +156,6 @@ export function bake(root) {
   }
   for (const [o, m] of liveParents) { m.decompose(o.position, o.quaternion, o.scale); out.add(o); bake(o); }
   dead.forEach(g => g.dispose());
+  if (vents.length) out.userData.vents = vents; // where smoke comes out
   return out;
 }

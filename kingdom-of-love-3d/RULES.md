@@ -93,7 +93,7 @@ Ten days each; day 1 is spring.
 | Spring | Nurseries and farms grow two plants at a time |
 | Summer | Inns earn half more. Clover blooms |
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
-| Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love |
+| Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
 
 ## What everything earns
 
