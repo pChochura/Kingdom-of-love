@@ -1030,7 +1030,7 @@ export class Kingdom {
         // Two of a kind take from each other: show what the other one loses.
         // A better road over an old one: only what is new.
         const m = o.type === type || over ? money : p.money + money, l = o.type === type || over ? love : p.love + love, way = paths.get(o), pigs = dug.has(o);
-        const sum = amounts(m, l), text = [pigs ? sum ? tx`${sum} truffles` : 'pigs dig here' : sum, p.defence && tx`+${p.defence} defence`, before[i].dry && !after[i].dry && 'stays fresh'].filter(Boolean).join(', ');
+        const sum = amounts(m, l), text = [pigs ? sum ? tx`${sum} truffles` : 'pigs dig here' : sum, p.defence && tx`+${p.defence} defence`, before[i].dry && !after[i].dry && (WATER.includes(type) ? 'watered' : 'cared for')].filter(Boolean).join(', ');
         return text || !over && (p.money || p.love) || way ? [{ figure: o, text: text || amounts(p.money, p.love) || 'counts here', good: m + l * WORTH.love >= 0, money: p.money, love: p.love, ...(way && { path: way }), ...(pigs && { truffles: true }) }] : [];
       });
       return { ...area, targets, own };

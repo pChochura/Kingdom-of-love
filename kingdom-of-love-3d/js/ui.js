@@ -328,6 +328,12 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     }
     if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
     if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
+    const wear = game.wearOf(f);
+    if (wear) {
+      const n = Math.floor(wear.loss), wheat = type === 'Wheat';
+      const how = n > 1 ? wheat ? tx`Mills take ${n} lives a night from the weakest wheat.` : tx`Sawmills take ${n} lives a night from the weakest tree.` : wheat ? tr('The mill takes one life a night from the weakest wheat.') : tr('The sawmill takes one life a night from the weakest tree.');
+      add('alert', 'Loses life', '', `${how} ${wear.days > 1 ? tx`It withers in ${wear.days} days.` : tr('It withers tonight.')}`);
+    }
     if (type === 'Farm') {
       const { sheep, pigs, digging } = game.flockOf(f);
       add('people', 'Animals', [sheep && `${sheep} sheep`, pigs && `${pigs} ${pigs === 1 ? 'pig' : 'pigs'}`].filter(Boolean).join(', ') || 'None yet', '');
@@ -357,7 +363,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     if (t.good && (f.type !== 'Farm' || exists && game.makes(f))) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
     if (cap) facts.push(row('people', 'Inhabitants', String(cap), tx`They use up ${dec(cap * game.drainEach)}% love a day`));
     if (lifeMax) facts.push(exists
-      ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? 'Cared for, so it does not age' : 'Ages without a well, a pond or a gardener')
+      ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? !game.wearOf(f) ? 'Cared for, so it does not age' : f.type === 'Wheat' ? 'Cared for, but the mill still wears it down' : 'Cared for, but the sawmill still wears it down' : 'Ages without a well, a pond or a gardener')
       : row('leaf', 'Life', String(lifeMax), tx`Lives ${lifeMax * 5} days without water`));
     openDialog({
       title: nameOf(f), cls: 'dialog-info',
