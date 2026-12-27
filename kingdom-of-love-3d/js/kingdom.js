@@ -611,6 +611,8 @@ export class Kingdom {
   get flows() { return { in: {}, out: {} }; }
   /** Share of what people cost in love that comforts take away. Only the player's people give thanks for them. */
   get relief() { return 0; }
+  /** People whose homes want comforts. */
+  get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
   settle() { this.recount(); }
 
@@ -715,16 +717,16 @@ export class Kingdom {
    */
   get comforts() {
     return this.once('comforts', () => {
-      const { made, flows, population, tier } = this;
+      const { made, flows, mouths, tier } = this;
       return COMFORTS.filter(c => tier >= c.rank).map(({ id, name, goods, each }) => {
-        const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(population / each), used = {};
+        const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(mouths / each), used = {};
         let have = 0;
         for (; have < need; have++) {
           const i = left.indexOf(Math.max(...left));
           if (left[i] < 1) break;
           left[i]--; used[goods[i]] = (used[goods[i]] ?? 0) + 1;
         }
-        return { id, name, need, have, share: need ? Math.min(1, have * each / population) : 1, goods: used };
+        return { id, name, need, have, share: need ? Math.min(1, have * each / mouths) : 1, goods: used };
       });
     });
   }

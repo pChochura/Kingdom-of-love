@@ -36,7 +36,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 
 Every working building makes one unit of its goods a day for each of its levels. A farm makes one unit of truffles for every pig that digs. A merchant brings 8 units a day for as long as his goods last.
 
-Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not.
+Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not. The town of a rival that joined goes on looking after itself: its people ask you for nothing, and what it makes is yours.
 
 | Group | From rank | Goods | One unit a day is enough for |
 |---|---|---|---|

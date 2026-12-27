@@ -207,6 +207,8 @@ export class Game extends Kingdom {
       return all;
     });
   }
+  /** The town of a rival that joined goes on looking after itself. */
+  get mouths() { return this.figures.reduce((n, f) => landAt(f.x, f.y)?.rival ? n : n + this.capacity(f), 0); }
   get relief() { return this.batch(() => this.comforts.reduce((sum, c, i) => sum + c.share * COMFORTS[i].saves, 0)); }
   get bought() { return [...this.rivals?.goods ?? [], ...this.boosts.flatMap(b => b.good ?? [])]; }
 
