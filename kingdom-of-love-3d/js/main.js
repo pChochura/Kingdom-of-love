@@ -405,6 +405,7 @@ const ui = createUI({
 const tools = createTools({
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
   game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
+  showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
   inView: ({ x, y }) => { const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });

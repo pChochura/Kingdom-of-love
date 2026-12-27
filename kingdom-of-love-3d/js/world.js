@@ -141,7 +141,7 @@ function painted(options, uniforms, { head = '', color, normal = '', shine = '',
 }
 
 const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
-  head: 'uniform sampler2D uTiles; uniform float uTime, uNight, uHalf; uniform vec2 uCentre; uniform vec4 uMeadow;',
+  head: 'uniform sampler2D uTiles; uniform float uTime, uNight, uHalf, uGrid; uniform vec2 uCentre; uniform vec4 uMeadow;',
   color: /* glsl */`
     vec2 p = vWorld.xz, local = p - uCentre, tile = local + uHalf;
     float broad = fbm( p * 0.55 ), fine = noise( p * 9.0 ), blades = noise( vec2( p.x * 26.0, p.y * 11.0 ) );
@@ -181,7 +181,7 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
     earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
     float faint = line * inside.x * inside.y;
-    wild *= 1.0 - 0.09 * faint;
+    wild *= 1.0 - ( 0.09 + 0.25 * uGrid ) * faint; // clear lines while the player builds: every tile is free
     wild *= 1.0 - 0.3 * smoothstep( 0.24, 0.47, edge );
     earth *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.5, 0.66, edge ) );
     diffuseColor.rgb = mix( wild, earth, smoothstep( 0.47, 0.51, edge ) ) * cloudShade( p, uTime );`,
@@ -473,12 +473,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
 
   // Land and sea.
   const boards = GEO.map(l => {
-    const n = l.size ** 2, data = new Uint8Array(n * 2), tiles = new THREE.DataTexture(data, l.size, l.size, THREE.RGFormat);
+    const grid = { value: 0 }, n = l.size ** 2, data = new Uint8Array(n * 2), tiles = new THREE.DataTexture(data, l.size, l.size, THREE.RGFormat);
     tiles.magFilter = tiles.minFilter = THREE.LinearFilter; tiles.unpackAlignment = 1; tiles.needsUpdate = true;
     const ground = new THREE.Mesh(groundGeometry(l), groundMaterial({ uTiles: { value: tiles }, uTime: time, uNight: nightAmount,
-      uHalf: { value: l.half }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: new THREE.Vector4(...new THREE.Color(l.meadow[0]).toArray(), l.meadow[1]) } }));
+      uGrid: grid, uHalf: { value: l.half }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: new THREE.Vector4(...new THREE.Color(l.meadow[0]).toArray(), l.meadow[1]) } }));
     ground.receiveShadow = true; scene.add(ground);
-    return { l, data, tiles, shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n) };
+    return { l, data, tiles, grid, shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
   });
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ uShore: { value: chart.texture }, uSea, uTime: time }));
   sea.position.y = SEA; sea.receiveShadow = true;
@@ -810,8 +810,19 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   let changing = false, first = true;
   function showTile(b, i) {
     b.data[i * 2] = Math.round(b.shown[i] * 255); b.tiles.needsUpdate = true;
-    const k = 1 - smooth(0, 0.6, b.shown[i]);
+    const k = cleared.has(i + b.l.name) ? 0 : 1 - smooth(0, 0.6, b.shown[i]);
     b.byTile[i].forEach(p => p.grow(k));
+  }
+  /** While the player builds: lines between the tiles of these LANDS, and no wild plants on the tiles of the plan. */
+  const cleared = new Map(); // tile and land -> { b, i, kept }: kept until the ground there is trodden, or the plan is given up
+  function showLand(lands, tiles = []) {
+    for (const b of boards) b.lined = lands.some(l => l.name === b.l.name) ? 1 : 0;
+    for (const c of cleared.values()) c.kept = false;
+    for (const { x, y } of tiles) {
+      const b = boards.find(({ l }) => l.name === landAt(x, y)?.name); if (!b) continue;
+      const i = (y - b.l.y) * b.l.size + x - b.l.x, key = i + b.l.name;
+      if (cleared.has(key)) cleared.get(key).kept = true; else { cleared.set(key, { b, i, kept: true }); showTile(b, i); }
+    }
   }
   /** kingdoms: everybody whose land is raked and lit, the player first. */
   function setTiles(game, kingdoms = [game]) {
@@ -844,6 +855,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (yearAge === 1) yearFrom = null;
       setTime(moment, mildness);
     }
+    for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
+    for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
     if (changing) {
       changing = false;
       for (const b of boards) for (let i = 0; i < b.shown.length; i++) {
@@ -926,5 +939,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
-  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSmoke, setSeason, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp };
+  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSmoke, setSeason, showLand, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp };
 }
