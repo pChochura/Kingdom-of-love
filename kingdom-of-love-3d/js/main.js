@@ -14,6 +14,7 @@ import { createPlans } from './plans.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr } from './lang.js';
+import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
@@ -48,13 +49,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // ---- Browser storage: a convenience, the game works without it
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
-  set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } },
+  set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
 const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   const saved = store.get(SAVE);
   if (!saved) return null;
-  try { return new Game(saved); } catch { return null; }
+  try { return new Game(saved); } catch { store.set(SAVE + '-unread', saved); return null; } // a new kingdom would write over it
 }
 
 // ---- Sound
@@ -236,6 +237,23 @@ function end(won) {
   play(won ? 'won' : 'lost', 0.3);
   ui.showEnd({ won, game, onNew: newGame, onContinue: () => {} });
 }
+/** Whether this browser really holds the kingdom as it is now. */
+const isKept = () => JSON.stringify(store.get(SAVE)) === JSON.stringify(game);
+/** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
+async function bring(text) {
+  let brought;
+  try { brought = new Game(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
+  const own = store.get(SAVE) !== null && game.day + game.figures.length > 2;
+  ui.askBring(brought, own && game, () => { tools.stop(); swapGame(brought); save(); startPlay(); });
+}
+/** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
+function openLink() {
+  const { href } = location;
+  if (!holdsKingdom(href)) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!busy) bring(href);
+}
+addEventListener('hashchange', openLink);
 function newGame(difficulty) {
   tools.stop();
   swapGame(new Game(null, undefined, difficulty));
@@ -357,6 +375,7 @@ const ui = createUI({
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
+  onLink: () => linkFor(game), onBring: bring, isKept,
   onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
@@ -406,6 +425,7 @@ findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
 resume ? startPlay() : showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
+openLink();
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
 const SAVER_RATE = { moving: 30, looking: 20, behind: 10 }, FULL_RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second

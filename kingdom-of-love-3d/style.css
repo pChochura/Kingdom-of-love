@@ -470,3 +470,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 @media (max-height: 480px) and (max-width: 899px) { .menu-facts:has(> .menu-notes:not([hidden])):has(> p:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; } .menu-facts > p { grid-column: 1; } .menu-facts > p + .menu-notes:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; } }
 /* "Miasteczko od 20" is long: on the narrowest phones it starts below the icon, or it would run into the love beside it. */
 @media (max-width: 380px) { #ui:not(.board-open) .stat-people .sub { padding-left: 0; } }
+/* moving a kingdom to another browser */
+.link-field { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px #a67c45; color: var(--ink); font: 400 17px/1 var(--text); user-select: text; -webkit-user-select: text; }
+.link-field:focus-visible { outline: 3px solid var(--ink); }
+.link-buttons, .title-small { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; } .link-form { display: flex; align-items: center; gap: 10px; } .dialog-move .hint:empty { display: none; }

@@ -6,7 +6,7 @@ import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onToggleSaver, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
   document.getElementById('loading')?.remove();
   const root = h('div', { id: 'ui' });
   document.body.append(root);
@@ -719,10 +719,41 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
         tile('All buildings', 'list', watch.listButton), tile(numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', 'tag', numbersButton)),
       button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
       button('btn-wood', saverOn ? 'Battery saver is on' : 'Battery saver is off', () => onToggleSaver?.(), 'battery', { 'data-k': 'saver', 'aria-pressed': String(saverOn) }),
+      button('btn-wood', 'Move to another browser', () => { panel?.dialog.shut(); showMove(true); }, 'move'),
       ...languageButtons('btn-wood'),
       button('btn-wood', 'Ranks and moods', () => { panel?.dialog.shut(); showRanks(lastGame); }, 'info'),
       button('btn-wood', 'Back to the title', () => { panel?.dialog.shut(); onMenu?.(); }, 'arrow')) });
   }
+
+  /** A kingdom lives in one browser. A link takes it to another one, and a link from there is pasted here. send: there is a kingdom to take along. */
+  function showMove(send) {
+    const field = label => h('input', { type: 'text', class: 'link-field', 'aria-label': label, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    const said = h('p', { class: 'hint', role: 'status' }), link = field('Link with your kingdom'), paste = field('Paste a link');
+    link.readOnly = true; link.onfocus = () => link.select(); paste.placeholder = tr('Paste a link');
+    const say = text => setText(said, text);
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(link.value); } catch { // some built-in browsers only know the old way
+        link.focus(); link.setSelectionRange(0, link.value.length);
+        if (!document.execCommand('copy')) return say('Copy the link in the field yourself.');
+      }
+      say('Copied. Paste it into the address bar of the other browser.');
+    };
+    const buttons = [button('btn-rose', 'Copy the link', copy, 'check', { disabled: true }), navigator.share && button('btn-wood', 'Share', () => navigator.share({ url: link.value }).catch(() => {}), 'move', { disabled: true })].filter(Boolean);
+    const dialog = openDialog({ title: 'Move to another browser', cls: 'dialog-move', body: h('div', { class: 'dialog-body' },
+      send && [h('p', { class: 'describe' }, tx`This link holds your whole kingdom, as it is on day ${lastGame.day}. Open it in the other browser and go on there.`), link, h('div', { class: 'link-buttons' }, buttons), said,
+        h('p', { class: 'hint' }, 'Your kingdom stays here too. What you do later in one browser does not reach the other.'),
+        !isKept() && h('p', { class: 'reason' }, 'This browser does not keep your kingdom. Copy the link before you close or refresh the page.')],
+      h('h3', {}, 'Bring a kingdom here'), h('p', { class: 'hint' }, 'Paste a link that you copied in another browser.'),
+      h('form', { class: 'link-form', onsubmit: e => { e.preventDefault(); if (paste.value.trim()) { const { value } = paste; dialog.shut(); onBring(value); } } }, paste, h('button', { type: 'submit', class: 'btn btn-wood btn-small' }, 'Open'))) });
+    if (send) onLink().then(url => { link.value = url; for (const b of buttons) b.disabled = false; }, () => say('The link could not be made in this browser.'));
+  }
+  const inShort = game => tx`Day ${game.day}, ${people(game.population)}, ${cash(game.money)}`;
+  function askBring(game, own, take) {
+    openDialog({ title: 'A kingdom has arrived', cls: 'dialog-move', dismissible: false, body: h('div', { class: 'dialog-body' },
+      h('p', { class: 'describe' }, inShort(game)), own && h('p', { class: 'reason' }, tx`It would replace the kingdom in this browser: ${inShort(own)}.`)),
+    actions: [{ label: own ? 'Keep mine' : 'Not now', cls: 'btn-plain', focus: Boolean(own) }, { label: 'Play this one', cls: 'btn-rose', icon: 'love', focus: !own, run: () => { clearJournal(); take(); } }] });
+  }
+  const showBadLink = () => openDialog({ title: 'This link does not work', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'No kingdom could be read from it. It may have been cut off on the way. Copy it again. Nothing has changed here.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
 
   const needs = r => r.love ? tx`${r.population} people, ${r.love}% love, love not falling${r.islands ? tx`, all ${r.islands} islands settled` : ''}${r.rivals ? ', both rivals allied, joined or conquered' : ''}` : r.population ? people(r.population) : 'Where you start';
   function showRanks(game) {
@@ -747,7 +778,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     title = h('section', { class: 'title', tabindex: -1, 'aria-labelledby': 'game-title' },
       h('div', { class: 'sign board' }, h('h1', { id: 'game-title' }, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', h('span', { class: 'sr' }, 'o'), icon('heart', 'title-heart'), 've'))),
       h('div', { class: 'title-foot' }, h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
-        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, 'Your saved kingdom will be gone for good.'))), languageButtons('btn-plain btn-small')));
+        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, 'Your saved kingdom will be gone for good.'))), h('div', { class: 'title-small' }, languageButtons('btn-plain btn-small'), button('btn-plain btn-small', 'Move to another browser', () => showMove(hasSave), 'move'))));
     root.append(title); root.classList.add('on-title'); layout();
     title.focus({ preventScroll: true });
   }
@@ -1181,6 +1212,6 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+  return { askBring, showBadLink, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }
