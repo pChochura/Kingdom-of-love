@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
+import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -103,6 +103,14 @@ const VISITORS = [
   },
 ];
 const VISIT_DAYS = 4;
+const CARTLOAD = 8; // units a day of what a merchant sold
+
+// What goods from abroad do: every unit of spices a day makes festivals that much stronger, every unit of iron upgrades that much cheaper. Beyond MOST_ABROAD units nothing is added.
+const SPICED = 0.1, FORGED = 0.02, MOST_ABROAD = 5;
+/** The Great Wedding: so many nights with every home supplied and this much from abroad a day. They need not follow each other. */
+export const WEDDING = { goal: 10, Spices: 3, Iron: 3 };
+/** What the town of a rival gives a day of its own goods once it is the player's: always enough for the wedding, and more when it is large. */
+const tribute = people => Math.max(3, Math.round(people / 20));
 
 const FESTIVAL = { days: [4, 4, 6, 6], love: [0.08, 0.1, 0.12, 0.16], income: [0.1, 0.15, 0.2, 0.25], price: [3, 3, 3, 2], rest: 5 }; // love: for every inhabitant, price: in days of income
 // Everything that can go wrong, the worst first. See troubleOf and troubles.
@@ -126,6 +134,7 @@ export class Game extends Kingdom {
     this.boosts = []; // what visitors left behind: { from, until, love?, income?, upgrades?, good?, money? }
     this.festival = null; this.nextFestivalDay = 1;
     this.goal = null; // what the player saves up for: { kind: 'upgrade', type, x, y, level } | { kind: 'build', type, owned }, see saving
+    this.weddingDays = 0; // nights that counted, see wedding
     this.replant = false; // whether gardeners put back what withers
     if (saved) this.#load(saved);
     else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
@@ -185,8 +194,20 @@ export class Game extends Kingdom {
   get extras() {
     const e = { income: 1 + (this.festival?.income ?? 0), love: this.festival?.love ?? 0, upgrades: 0 };
     for (const b of this.boosts) { e.income += b.income ?? 0; e.love += b.love ?? 0; e.upgrades = Math.max(e.upgrades, b.upgrades ?? 0); }
+    e.upgrades += FORGED * Math.min(MOST_ABROAD, this.flows.in.Iron ?? 0);
     return e;
   }
+  get tier() { return this.rank; }
+  /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. */
+  get flows() {
+    return this.once('flows', () => {
+      const deals = this.rivals?.flows, all = { in: { ...deals?.in }, out: { ...deals?.out } }, add = (good, n) => { all.in[good] = (all.in[good] ?? 0) + n; };
+      for (const b of this.boosts) if (b.good) add(b.good, CARTLOAD);
+      for (const good in FOREIGN) { const land = LANDS.find(l => l.rival === FOREIGN[good]); if (this.lands.includes(land.name)) add(good, tribute(this.peopleOn(land))); }
+      return all;
+    });
+  }
+  get relief() { return this.batch(() => this.comforts.reduce((sum, c, i) => sum + c.share * COMFORTS[i].saves, 0)); }
   get bought() { return [...this.rivals?.goods ?? [], ...this.boosts.flatMap(b => b.good ?? [])]; }
 
   // ---- taking things back: building, upgrading, destroying and moving, until something else happens
@@ -300,7 +321,7 @@ export class Game extends Kingdom {
       this.emit({ kind: 'deed', deed: d });
     }
     for (let next; !this.over && (next = RANKS[this.rank + 1]) && this.population >= next.population && this.love >= (next.love ?? 0) && (!next.steady || this.loveTonight >= 0)
-      && this.settled.length >= (next.islands ?? 0) && (this.rivals?.won ?? 0) >= (next.rivals ?? 0);) {
+      && this.settled.length >= (next.islands ?? 0) && (this.rivals?.won ?? 0) >= (next.rivals ?? 0) && (!next.wedding || this.weddingDays >= WEDDING.goal);) {
       this.rank++; this.money += next.reward;
       this.emit({ kind: this.won ? 'won' : 'rank', rank: next.name, reward: next.reward });
     }
@@ -364,13 +385,14 @@ export class Game extends Kingdom {
   }
 
   // ---- festivals
-  /** What a festival would cost and bring: { cost, days, love, income, reason }. love: per day, income: share on top. */
+  /** What a festival would cost and bring: { cost, days, love, income, spiced, reason }. love: per day, income: share on top, spiced: how much stronger spices make it, a share. */
   festivalOffer() {
     const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
     const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
     const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
       : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
-    return { cost, days: FESTIVAL.days[i], love: Math.max(4, Math.round(this.population * FESTIVAL.love[i])), income: FESTIVAL.income[i], reason };
+    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0);
+    return { cost, days: FESTIVAL.days[i], love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * (1 + spiced)), income: Math.round(FESTIVAL.income[i] * (1 + spiced) * 1000) / 1000, spiced, reason };
   }
   holdFestival() {
     const { cost, days, love, income, reason } = this.festivalOffer();
@@ -378,6 +400,21 @@ export class Game extends Kingdom {
     this.money -= cost; this.festival = { until: this.day + days, love, income }; this.nextFestivalDay = this.day + days + FESTIVAL.rest;
     this.settle();
     return true;
+  }
+
+  /**
+   * The Great Wedding, which the last rank asks for: null before the Isles of Love, else { days, goal, today, missing: [text] }.
+   * days: how many nights counted. today: whether the coming one will. The others only wait. Whoever has the last rank has had the wedding.
+   */
+  get wedding() {
+    const { goal } = WEDDING, last = RANKS.findIndex(r => r.wedding);
+    if (this.rank < last - 1) return null;
+    if (this.rank >= last || this.weddingDays >= goal) return { days: goal, goal, today: false, missing: [] };
+    return this.batch(() => {
+      const missing = this.comforts.filter(c => c.share < 1).map(c => tx`${c.name}: ${c.have} of ${c.need} a day`);
+      for (const good in FOREIGN) { const n = this.flows.in[good] ?? 0; if (n < WEDDING[good]) missing.push(tx`${good}: ${n} of ${WEDDING[good]} a day`); }
+      return { days: this.weddingDays, goal, today: !missing.length, missing };
+    });
   }
 
   // ---- chores
@@ -597,7 +634,7 @@ export class Game extends Kingdom {
 
   /** Returns { report, tips: [{figure, kind, amount, text}], died: [figure], grown: [figure], over }. */
   nextDay() {
-    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores();
+    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores(), feast = this.wedding?.today;
     const say = (kind, text, tone = 'plain', weight = 1, more = {}) => lines.push({ kind, text, tone, weight, ...more });
     this.#steps = [];
     this.day++;
@@ -636,6 +673,10 @@ export class Game extends Kingdom {
     for (const line of this.rivals.nextDay(this) ?? []) lines.push(line);
     const walnut = !this.done.includes('truffles') && this.figures.flatMap(f => f.type === 'Farm' ? this.digs(f) : [])[0];
     if (walnut) say('truffles', 'Your pigs found the first truffles under a walnut tree.', 'good', 3, { figure: walnut });
+    if (feast) {
+      const done = ++this.weddingDays, { goal } = WEDDING;
+      say('wedding', done < goal ? tx`The Great Wedding: day ${done} of ${goal}.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 1 : 3);
+    }
     this.dawning = true;
     this.settle();
     this.dawning = false;
@@ -679,8 +720,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals } = this;
-    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, rivals } = this;
+    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -709,11 +750,12 @@ export class Game extends Kingdom {
     ok(day(s.nextVisitDay) && (s.lastGuest === '' || VISITORS.some(v => v.id === s.lastGuest)));
     ok(list(s.boosts, 50) && s.boosts.every(b => b && VISITORS.some(v => v.id === b.from) && day(b.until) && (b.good === undefined || GOODS.includes(b.good)) && [[b.love, 10], [b.income, 1], [b.upgrades, 0.5], [b.money, 1e9]].every(([n, most]) => n === undefined || num(n, 0, most))));
     ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1));
+    ok(s.weddingDays === undefined || int(s.weddingDays, 0, WEDDING.goal)); // older saves know no wedding
     ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
     const a = s.goal ?? null; // nor savings
     ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, 1000) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
 
-    Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'replant']));
+    Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
     this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room']));
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);

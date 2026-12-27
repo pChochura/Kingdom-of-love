@@ -14,7 +14,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 | City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
-| Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
+| Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered, and the Great Wedding. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
 
 ## Money and love
 
@@ -31,6 +31,24 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
 - **Jobs.** Workplaces need people. With 30 people for 40 jobs, all of them earn 75%. Soldiers do not work.
+
+## Goods and comforts
+
+Every working building makes one unit of its goods a day for each of its levels. A farm makes one unit of truffles for every pig that digs. A merchant brings 8 units a day for as long as his goods last.
+
+Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 5% less love; when only half of them do, 2.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not.
+
+| Group | From rank | Goods | One unit a day is enough for |
+|---|---|---|---|
+| Food | City | Flour, fish, cheese | 5 people |
+| Comfort | Kingdom of Love | Timber, cloth, furniture | 9 people |
+| Luxury | Isles of Love | Honey, wine, pearls, truffles | 5 people |
+
+Goods are spare when the kingdom makes them itself and neither a deal nor its homes need them. What was bought is not sold on.
+
+**From abroad.** Only Rosmere has spices and only Ironholt has iron. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
+
+**The Great Wedding** begins with the Isles of Love and takes 10 nights. A night counts when all three groups are fully supplied and there are 3 units of spices and 3 of iron a day. Other nights only wait. The last rank needs it; whoever had that rank before keeps it.
 
 ## Influence
 
