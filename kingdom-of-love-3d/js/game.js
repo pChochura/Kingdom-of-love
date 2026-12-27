@@ -299,7 +299,7 @@ export class Game extends Kingdom {
       this.done.push(d.id); this.money += d.money; this.addLove(d.love);
       this.emit({ kind: 'deed', deed: d });
     }
-    for (let next; !this.over && (next = RANKS[this.rank + 1]) && this.population >= next.population && this.love >= (next.love ?? 0) && (!next.steady || this.loveProduction >= 0)
+    for (let next; !this.over && (next = RANKS[this.rank + 1]) && this.population >= next.population && this.love >= (next.love ?? 0) && (!next.steady || this.loveTonight >= 0)
       && this.settled.length >= (next.islands ?? 0) && (this.rivals?.won ?? 0) >= (next.rivals ?? 0);) {
       this.rank++; this.money += next.reward;
       this.emit({ kind: this.won ? 'won' : 'rank', rank: next.name, reward: next.reward });
@@ -483,7 +483,7 @@ export class Game extends Kingdom {
         }
       }
       if (this.staffing < 0.95) add('workers', '', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
-      const fade = -this.loveChange, days = Math.ceil(this.love / fade);
+      const fade = -this.loveTonight, days = Math.ceil(this.love / fade);
       if (fade > 0 && days <= 10) add('love', '', tx`Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
       if (this.soldiers && this.money + this.moneyProduction < 0) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
       if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
@@ -552,7 +552,7 @@ export class Game extends Kingdom {
     return this.over ? [] : this.batch(() => this.#ideas());
   }
   #ideas() {
-    const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, falling = this.loveChange < 0 && this.love / -this.loveChange < 25;
+    const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, tonight = this.loveTonight, falling = tonight < 0 && this.love / -tonight < 25;
     const perLove = falling ? WORTH.love : this.love < 75 && this.day > 10 ? WORTH.love / 2 : WORTH.love / 8; // love is worth most while it is short
     const people = (type, level) => (TYPES[type].cap?.[level - 1] ?? 0) - (TYPES[type].cap?.[level - 2] ?? 0);
     const ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
@@ -642,7 +642,8 @@ export class Game extends Kingdom {
     this.#endings(say);
     if (this.staffing < 1 && !this.over) say('jobs', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
     if (newSeason && this.season.id === 'winter' && !this.goods.includes('Timber')) say('cold', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.', 'bad', 3);
-    if (this.love > 0 && this.loveProduction < 0 && this.love < -6 * this.loveChange) say('love', tx`${this.loveChange > this.loveProduction ? tx`Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${-this.loveChange}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -this.loveChange), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
+    const tonight = this.loveTonight;
+    if (this.love > 0 && tonight < 0 && this.love < -6 * tonight) say('love', tx`${this.loveChange > this.loveProduction ? tx`Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${Math.round(-tonight * 10) / 10}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -tonight), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
     if (this.over) { this.emit({ kind: 'lost', reason: this.homeLost ? 'home' : 'love', text: this.homeLost ? 'Your home has fallen.' : 'There is no love left.' }); say('lost', this.homeLost ? 'Your home has fallen.' : 'There is no love left.', 'bad', 4); }
 
     lines.sort((a, b) => b.weight - a.weight);
