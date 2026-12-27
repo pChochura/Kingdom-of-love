@@ -54,7 +54,7 @@
 }
 @media (max-width: 720px) {
   /* Two lines a building instead of columns; the order is picked from a list. */
-  .dialog-list .dialog-paper { --pt: 15px; } .dialog-list h2 { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin-top: calc(-1 * var(--pt)); padding-block: var(--pt) 8px; background: var(--paper); } .dialog-list .dialog-body { margin-top: 4px; }
+  .dialog-list .dialog-paper { --pt: 15px; } .dialog-list .panel-head { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin-top: calc(-1 * var(--pt)); padding-block: var(--pt) 8px; background: var(--paper); } .dialog-list .dialog-body { margin-top: 4px; }
   .list-sorting { display: flex; gap: 2px; } .list-sorting select { width: 150px; padding: 0 6px; font-size: 15px; } :lang(pl) .list-sorting select { width: 215px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
   .list-tools .choices { gap: 7px; } .list-tools .choice { padding-inline: 10px; font-size: 15px; }
   .list-row { grid-template: 46px 24px / auto auto auto minmax(0, 1fr) auto; column-gap: 8px; align-content: start; height: 94px; padding-top: 6px; contain-intrinsic-size: auto 94px; }

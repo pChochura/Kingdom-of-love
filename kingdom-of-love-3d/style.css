@@ -276,7 +276,6 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .tool { position: relative; } .tool-count { position: absolute; bottom: -5px; left: 50%; translate: -50% 0; padding: 0 6px 1px; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--wood-dark); font: 700 12px/1.3 var(--text); }
 .tool.calls::after { content: ""; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; }
 .short-hands { grid-column: 1 / -1; padding-top: 6px; font-size: 14px; font-weight: 700; color: var(--loss); }
-.dialog-sea { width: min(560px, calc(100% - 24px)); }
 .sea-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 2px dotted var(--paper-line); } .sea-list li > div:first-child { flex: 1; min-width: 0; }
 .sea-list b { font: 600 19px/1.2 var(--display); } .sea-list p { font-size: 15px; color: var(--ink-soft); } .sea-list .unlocks { color: var(--ink); } .sea-list .why { color: var(--loss); font-weight: 700; } .sea-list .why:empty { display: none; }
 .sea-buttons { display: grid; gap: 12px; } .sea-list .btn { min-width: 92px; }
@@ -287,10 +286,21 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .link { padding: 4px 2px; border: 0; background: none; color: var(--rose); font: 700 15px/1.3 var(--text); text-decoration: underline; cursor: pointer; pointer-events: auto; }
 
 /* ---------- panels ---------- */
-.dialog-panel { width: min(560px, calc(100% - 24px)); } .dialog-panel .dialog-paper { min-height: min(560px, calc(100dvh - 60px)); } .dialog-panel .tabs { margin: 10px 0 2px -6px; }
-.dialog-panel:not(:has(.tabs)) .dialog-paper { min-height: 0; }
-.panel-said { margin-top: 10px; padding: 8px 13px; border-radius: 10px; background: #e4efc9; color: #2c5a1b; font-weight: 700; }
-.tab { flex: none; position: relative; white-space: nowrap; } .tab.calls::after { content: ""; position: absolute; top: 7px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px var(--paper); }
+.dialog-panel { width: min(560px, calc(100% - 24px)); }
+/* Every page has the same size, so that the arrow and the cross stay under the finger. */
+.paged { height: 640px; }
+.panel-head { display: flex; align-items: center; gap: 6px; } .panel-head h2 { flex: 1; min-width: 0; }
+.paged .panel-head { position: sticky; z-index: 1; top: -18px; min-height: 66px; margin: -18px calc(-1 * var(--px)) 0; padding: 12px var(--px) 8px; background: var(--paper); border-radius: 13px 13px 0 0; } .paged .dialog-body { margin-top: 6px; padding-bottom: 44px; }
+.panel-back { flex: none; margin-left: -2px; background: var(--paper-deep); } .panel-back[hidden] { display: none; } .panel-back .icon { rotate: 180deg; }
+/* Over the lower edge, so that nothing moves when it comes and goes. */
+.panel-said { position: absolute; z-index: 2; left: 18px; right: 18px; bottom: 18px; padding: 9px 14px 10px; border-radius: 12px; background: #e4efc9; color: #2c5a1b; font-weight: 700; box-shadow: 0 0 0 2px var(--leaf), 0 6px 14px rgb(64 37 4 / .3); pointer-events: none; animation: rise .2s ease-out; }
+.page-links { display: grid; gap: 14px; } .page-link { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 12px 14px 13px; border: 0; border-radius: 16px; background: #fffaf0; text-align: left; line-height: 1.3; cursor: pointer; box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-dark); }
+.page-link:hover { background: #fff; } .page-link:active { transform: translateY(3px); }
+.page-mark { position: relative; flex: none; } .page-mark .icon { display: grid; place-items: center; width: 52px; height: 52px; padding: 11px; border-radius: 50%; background: var(--paper-deep); } .page-link.calls .page-mark::after { content: ""; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; }
+.page-words { flex: 1; min-width: 0; } .page-words b { display: block; font: 600 21px/1.2 var(--display); } .page-words span { color: var(--ink-soft); } .page-words .loss { color: var(--loss); font-weight: 700; } .page-arrow { width: 22px; height: 22px; color: var(--ink-soft); }
+.kingdoms-btn path { fill: currentColor; } /* gold on wood is hard to see */
+.kingdoms .page-link { min-height: 150px; } .kingdoms .page-mark .icon { width: 74px; height: 74px; padding: 15px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / .45); } .kingdoms .page-words b { font-size: 26px; font-weight: 800; } .kingdoms .page-words > span > span { display: block; } .kingdoms .page-words > span > span::first-letter { text-transform: uppercase; }
+.tab { flex: none; white-space: nowrap; }
 .btn-small { min-height: 44px; padding: 4px 15px 5px; } .btn-small .icon { width: 1.1em; height: 1.1em; } .sea-list .btn-small { min-width: 98px; }
 .menu-list { display: grid; gap: 16px; padding-bottom: 6px; } .menu-list .btn { min-height: 52px; font-size: 17px; }
 .fact { grid-template-columns: 24px auto 1fr; } .fact dt { white-space: nowrap; } .fact .icon { color: var(--ink-soft); }
@@ -309,8 +319,6 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .rival-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .rival-ruler { display: inline-block; font: 800 23px/1.2 var(--display); } .rival-ruler::first-letter { text-transform: uppercase; }
 .rival-state { display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-radius: 10px; background: #e4efc9; color: #2c5a1b; font-weight: 700; } .rival-state .icon { width: 24px; height: 24px; } .rival-state.war { background: #f9d9d3; color: #8a1a33; }
 .scale { display: grid; grid-template-columns: 1fr auto; } .scale .meter { grid-column: 1 / -1; } .scale-bar i { position: absolute; top: 0; } .scale-bar.below i { background: var(--loss); } .two-way::after { content: ""; position: absolute; left: 50%; top: -3px; width: 3px; height: 17px; margin-left: -1.500px; border-radius: 2px; background: var(--ink); }
-.planner { border-top: 2px dotted var(--paper-line); } .planner summary { display: flex; align-items: center; gap: 9px; min-height: 48px; font: 600 19px/1.2 var(--display); cursor: pointer; list-style: none; border-radius: 10px; } .planner summary::-webkit-details-marker { display: none; }
-.planner summary::after { content: ""; width: 10px; height: 10px; margin: -5px 6px 0 auto; border: solid currentColor; border-width: 0 3px 3px 0; rotate: 45deg; } .planner[open] summary::after { rotate: 225deg; margin-top: 6px; }
 .plan { display: grid; gap: 14px; padding: 4px 0 8px; } .plan .btn { justify-self: end; } .plan-out { display: grid; gap: 7px; padding: 11px 13px; border-radius: 12px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); } .plan-out .why { color: var(--loss); font-weight: 700; } .plan-out p > b { display: block; font-size: 18px; }
 .plan-soldiers { display: grid; grid-template-columns: 1fr auto; } .plan-count { font-weight: 700; } .plan-soldiers input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; accent-color: var(--rose); cursor: pointer; }
 .visitor-words { display: flex; gap: 14px; align-items: center; } .visitor-words .icon { width: 58px; height: 58px; }
@@ -330,7 +338,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .end-facts + .lines { padding-top: 10px; border-top: 2px dotted var(--paper-line); }
 
 /* Between the board on the left and the buttons on the right there is no room for a card. */
-@media (min-width: 900px) and (max-width: 1259px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
+@media (min-width: 900px) and (max-width: 1379px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
 
 /* ---------- compact ---------- */
 @media (max-width: 899px) {
@@ -372,6 +380,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 @media (max-width: 520px) {
   .tab { padding-inline: 10px; font-size: 16px; } .rank-btn { padding: 0 4px; } .rank-name { font-size: 18px; } .actions .btn-big { padding-inline: 16px; }
   .toast-unlocks .thumb { display: none; } .toast-unlocks ul { gap: 0 13px; } .grip .icon:first-child { display: none; } .grip { padding-right: 6px; } .chore-move .icon-btn { width: 40px; } .chore .badge { margin: 0 0 0 6px; padding-inline: 7px; font-size: 13px; }
+  .panel-back:not([hidden]) + h2 { font-size: 23px; }
   .sea-list li { gap: 10px; } .sea-list .btn-small { min-width: 82px; padding-inline: 11px; } .army-order { display: grid; justify-items: end; } .sea-list .army-order .btn-small { min-width: 116px; } .options li { padding-inline: 10px; }
 }
 @media (max-height: 480px) { .toast-unlocks .thumb, .toast-day { display: none; } }
@@ -453,7 +462,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
   /* What left the screen is in the menu. */
   .menu-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .menu-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 84px; padding: 8px 5px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: 0 0 0 2px var(--paper-line), 0 3px 0 1px #cfae76; font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; cursor: pointer; }
-  .menu-tile .icon { width: 27px; height: 27px; } .menu-tile.calls::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); }
+  .menu-tile:first-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; font-size: 16px; } .menu-tile .icon { width: 27px; height: 27px; } .menu-tile.calls::after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); }
   .menu-list { gap: 12px; } .menu-list .btn { min-height: 46px; }
 }
 /* ---------- goods, flowers and truffles ---------- */

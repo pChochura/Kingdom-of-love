@@ -391,7 +391,12 @@ const ui = createUI({
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
-  onRival: (action, id, ...args) => act(['acceptDeal', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action) && game.rivals[action](id, ...args)),
+  onRival: (action, id, ...args) => {
+    if (!['acceptDeal', 'propose', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action)) return false;
+    const answer = game.rivals[action](id, ...args);
+    if (answer?.accepted === false) { play('select'); changed(); } else act(answer); // a no to a deal changes something too
+    return answer;
+  },
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
   onMenu: () => { if (!busy) showTitle(true); },
 });
