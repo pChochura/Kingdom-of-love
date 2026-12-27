@@ -19,8 +19,8 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 ## Money and love
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
-- **People** cost 0.5% love a day each, and 0.015% more for every person above 40: 80 people cost 1.1% each, 140 people 2%, and it never gets more than 2%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
-- **Room.** Every level of a house or landing brings more people. A church has room for 5, a granary, sawmill or mill for 2, at every level. Those that were raised before this rule keep the room they had (`room` in the save). The rivals still go by the old rule, where these buildings bring more people at every level. When you win a land from them, its buildings keep the room they had, but it grows no more.
+- **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
+- **Homes.** People live in houses, at landings and at the monument, and work everywhere else: no building has both. Every level of a house or landing brings more people. The rivals go by the same rule. In kingdoms from before this rule nobody is lost: whoever lived in a church, granary, sawmill or mill and finds no room lodges in the houses (`lodgers` in the save).
 - **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
@@ -31,7 +31,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 - **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
-- **Jobs.** Workplaces need people. With 30 people for 40 jobs, all of them earn 75%. Soldiers do not work.
+- **Jobs.** Workplaces need people, who come from anywhere in the kingdom. With 30 people for 40 jobs, all of them earn 75%. What brings only love, such as a church, brings all of it. Soldiers do not work. Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
 
 ## Goods and comforts
 
@@ -100,7 +100,7 @@ Ten days each; day 1 is spring.
 
 | Figure | A day, by level |
 |---|---|
-| House | $3, 5, 7, 9, 11, 13, 15 for each of its 1 to 7 people |
+| House | $2.5, 4, 6, 8, 8.5, 10, 10.5 for each of its 2, 3, 4, 5, 7, 8, 10 people |
 | Sawmill | $3, 3.2, 3.5, 3.7, 4, 4.2, 4.5, 4.8 per level of the trees, times what their wood is worth |
 | Mill | $4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5 per level of the wheat, times the water |
 | Farm | $1, 1.5, 2, 2.5 per level of the wheat its sheep and pigs eat, and truffles |
@@ -152,7 +152,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Granary | $350, $360, $380, $450, $410, $450, $460, $500 | **8** Full stores: homes on its road stay warm in winter. |
 | Conifer | $30, $65, $65, $85, $90, $95, $110, $120 | **4** Deep roots: it never ages. **5** Evergreen: it gives a fifth more love in winter. **8** A giant: it counts as green for houses up to 2 tiles away. |
 | Library | $1,200, $650, $650, $650, $650, $650, $650, $850 | **8** Good plans: every upgrade costs 5% less. |
-| Church | $1,000, $600, $600, $800, $600, $600, $800, $1,700 | **8** Buildings far away count as if they were 4 tiles away. |
+| Church | $800, $600, $600, $800, $600, $600, $800, $1,700 | **8** Buildings far away count as if they were 4 tiles away. |
 | Nursery | $120, $175, $345, $460 | **3** Plants conifers, and reaches 3 tiles. |
 | Farm | $150, $160, $350, $450 | **3** Good manure: its wheat grows one level higher. |
 | Apiary | $160, $130, $250, $350 | **3** Shares its flowers with one apiary less. |

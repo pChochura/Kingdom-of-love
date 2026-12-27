@@ -23,8 +23,8 @@ export function shoreSides(x, y) {
 }
 const TILES = new Map(LANDS.map(l => [l, Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)])]));
 
-/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above 40, as a big town is harder to please, up to MOST_EACH (at 140 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
-export const DRAIN = 0.5, CROWD = 0.015, MOST_EACH = 2, COLD = 1.2;
+/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
+export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2;
 /** Love never fades by more than this in one night: there is always time to put things right. */
 export const MOST_FADE = 6;
 /** People who fix up homes give back at most this much in one night, or enough of them would make up for any shortage of love. */
@@ -75,7 +75,7 @@ export const WORTH = { love: 20, person: 4 }; // $ a day for 1% love a day, and 
 // Every copy makes the next one dearer by this factor; `dearer` in TYPES says otherwise.
 const DEARER = 1.14, PLANT = 1.05;
 
-const houseMoney = [3, 5, 7, 9, 11, 13, 15];
+const houseMoney = [2.5, 4, 6, 8, 8.5, 10, 10.5];
 const sawMoney = [3, 3.2, 3.5, 3.7, 4, 4.2, 4.5, 4.8];
 const millMoney = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5];
 const churchLove = [0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.5, 3];
@@ -165,25 +165,25 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 // work: what a figure makes a day, as add(figure, money, love) for itself and for every figure that gives or takes something. The only place
 //   where that is written down: production() adds it up, coverage() shows it.
 // reach: how many tiles around it count. via: how it reaches further ('road', 'land', 'canal'; else by reach). perks: what levels unlock.
-// jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. good: what it brings to market.
+// jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
 // sows: grows plants there by itself. shore, land: where it may stand. unique: one per land. love: one-off love on building.
 // paths: at level 4 a building becomes one of two things, for good; see took().
 // season: what the money is multiplied by in a season. cost: the first one, then every upgrade.
 export const TYPES = {
   House: {
-    category: 'Structure', love: 5, road: true, cost: [35, 70, 110, 165, 220, 275, 325], cap: [1, 2, 3, 4, 5, 6, 7], reach: () => 1,
+    category: 'Structure', love: 5, road: true, cost: [35, 70, 110, 165, 220, 275, 325], cap: [2, 3, 4, 5, 7, 8, 10], reach: () => 1,
     perks: { 4: 'Its garden counts as green for the houses beside it.', 7: 'Thick walls: noise no longer bothers it.' },
     work: (g, f, add) => {
-      add(f, at(houseMoney, f) * f.level, 0);
+      add(f, at(houseMoney, f) * g.capacity(f), 0);
       const by = g.around(f, 2), green = by.filter(o => isGreen(o, f)), noise = f.level > 6 || g.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f));
       if (!green.length && g.landmark('GreatOak', f)?.level > 3) add(f, 0, f.level * VIEW);
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
       for (const o of noise) add(o, 0, -f.level * VIEW / noise.length);
     },
-    describe: f => tx`Earns $${at(houseMoney, f)} a day for every inhabitant. A tree or pond beside it adds ${short(f.level * VIEW)}% love a day, a sawmill, mill or quarry takes as much away.`,
+    describe: f => tx`Earns $${short(at(houseMoney, f))} a day for every inhabitant. A tree or pond beside it adds ${short(f.level * VIEW)}% love a day, a sawmill, mill or quarry takes as much away.`,
   },
   Sawmill: {
-    category: 'Structure', love: -10, road: true, cost: [75, 45, 85, 200, 250, 200, 280, 350], cap: Array(8).fill(2),
+    category: 'Structure', love: -10, road: true, cost: [75, 45, 85, 200, 250, 200, 280, 350], jobs: [1, 1, 2, 2, 3, 3, 4, 4],
     harvests: isTree, good: 'Timber', reach: f => at(wideReach, f),
     perks: { 8: 'Quiet saws: houses no longer mind it.' },
     paths: [{ id: 'care', name: 'Careful foresters', text: 'It replants what it cuts and no longer wears trees down.' }, { id: 'saws', name: 'Big saws', text: 'It earns a quarter more, but goes on cutting into the weakest tree.' }],
@@ -203,7 +203,7 @@ export const TYPES = {
     describe: f => tx`Keeps plants ${tiles(f.level > 2 ? 2 : 1)} from ageing. A mill it reaches earns ${percent((3 + f.level) / 4)}.`,
   },
   Mill: {
-    category: 'Structure', love: -7, road: true, cost: [150, 190, 260, 280, 360, 360, 410, 660], cap: Array(8).fill(2), season: { autumn: 1.5 },
+    category: 'Structure', love: -7, road: true, cost: [150, 190, 260, 280, 360, 360, 410, 660], jobs: [1, 1, 1, 2, 2, 2, 3, 3], season: { autumn: 1.5 },
     harvests: f => f.type === 'Wheat', good: 'Flour', reach: f => at(wideReach, f),
     paths: [{ id: 'sow', name: 'Sowers', text: 'It sows again what it reaps and no longer wears wheat down.' }, { id: 'stones', name: 'Heavy millstones', text: 'It earns a quarter more, but goes on wearing down the weakest wheat.' }],
     perks: { 8: 'Its bakery adds 5% love a day.' },
@@ -235,7 +235,7 @@ export const TYPES = {
     describe: f => f.level > 1 ? betterRoad(f.level) : 'Raises love by 0.3% a day for every building its network connects, once there are two. Brings customers to markets.',
   },
   Granary: {
-    category: 'Structure', love: 7, road: true, via: 'road', cost: [350, 360, 380, 450, 410, 450, 460, 500], cap: Array(8).fill(2),
+    category: 'Structure', love: 7, road: true, via: 'road', cost: [350, 360, 380, 450, 410, 450, 460, 500], jobs: [1, 1, 1, 1, 2, 2, 2, 2],
     paths: [{ id: 'cellars', name: 'Wide cellars', text: 'Fisheries and apiaries on its roads count too.' }, { id: 'pantry', name: 'Rich pantry', text: 'Mills, farms and wheat bring two fifths more love.' }],
     perks: { 8: 'Full stores: homes on its road stay warm in winter.' },
     work: (g, f, add) => {
@@ -251,7 +251,7 @@ export const TYPES = {
     describe: f => tx`Raises love by ${at(coniferLove, f)}% a day. Lives longer than a tree.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
   },
   Library: {
-    category: 'Structure', love: 25, road: true, via: 'land', cost: [1200, 650, 650, 650, 650, 650, 650, 850], cap: Array(8).fill(0),
+    category: 'Structure', love: 25, road: true, via: 'land', cost: [1200, 650, 650, 650, 650, 650, 650, 850], jobs: [1, 1, 1, 1, 2, 2, 2, 2],
     paths: [{ id: 'boats', name: 'Books by boat', text: 'People on your other lands read too.' }, { id: 'press', name: 'Printing press', text: 'It sells newspapers: $1 a day for everyone on its island.' }],
     perks: { 8: 'Good plans: every upgrade costs 5% less.' },
     work: (g, f, add) => {
@@ -265,7 +265,7 @@ export const TYPES = {
     describe: f => tx`Raises love by ${at(libraryLove, f)}% a day for every inhabitant of ${took(f, 'boats') ? 'the kingdom' : 'its island'}.${took(f, 'press') ? ' Sells them newspapers for $1 a day.' : ''} Libraries on one island share the readers.`,
   },
   Church: {
-    category: 'Structure', love: 10, road: true, via: 'land', cost: [1000, 600, 600, 800, 600, 600, 800, 1700], cap: Array(8).fill(5),
+    category: 'Structure', love: 10, road: true, via: 'land', cost: [800, 600, 600, 800, 600, 600, 800, 1700], jobs: [1, 1, 1, 1, 2, 2, 2, 2],
     paths: [{ id: 'bells', name: 'Great bells', text: 'They drown the noise: houses up to 3 tiles away no longer mind it.' }, { id: 'pilgrims', name: 'Pilgrims', text: 'They come for the love: $0.50 a day for every 1% of it.' }],
     perks: { 8: 'Buildings far away count as if they were 4 tiles away.' },
     work: (g, f, add) => { for (const o of g.onLand(f)) if (o !== f && isBuilding(o)) add(o, 0, at(churchLove, f) / Math.min(f.level > 7 ? 4 : 99, Math.hypot(o.x - f.x, o.y - f.y))); if (took(f, 'pilgrims')) add(f, g.love / 2, 0); },
@@ -480,13 +480,15 @@ export const TYPES = {
     describe: () => 'The heart of the kingdom. Earns $8 a day.',
   },
 };
-/** The people these had room for by their level before edition 3. Now more levels bring no more people: they cost more love than the level gave. */
+/** The people these had room for by their level before edition 3; in edition 3 as many as at level 1, unless `room` said otherwise. Now nobody lives there: only for reading old saves. */
 export const OLD_ROOM = { Church: [5, 8, 11, 14, 17, 20, 23, 26], Granary: [2, 3, 4, 4, 5, 5, 6, 6], Sawmill: [2, 4, 5, 6, 7, 8, 9, 10], Mill: [2, 3, 4, 5, 6, 7, 8, 9] };
 /** The old room of such a figure, else undefined. */
 export const oldRoom = f => OLD_ROOM[f.type]?.[f.level - 1];
-/** Whether a saved figure may have this `room`. */
+/** Whether a figure of an old save may have this `room`. */
 export const goodRoom = ({ type, room }) => room === undefined || Object.hasOwn(OLD_ROOM, type) && Number.isInteger(room) && room > OLD_ROOM[type][0] && room <= OLD_ROOM[type].at(-1);
 export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed).sort((a, b) => TYPES[a].cost[0] - TYPES[b].cost[0]);
+/** How many people live there. lodgers: those who moved in when homes and workplaces were told apart, on top of what its level has room for. */
+export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers ?? 0);
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -741,8 +743,7 @@ export class Kingdom {
     }));
   }
 
-  /** room: an old figure that was raised while that still made room for more people keeps it, see OLD_ROOM. */
-  capacity(f) { return f.room ?? TYPES[f.type].cap?.[f.level - 1] ?? 0; }
+  capacity(f) { return roomIn(f); }
   maxLife(f) { return TYPES[f.type].maxLife?.(f) ?? 0; }
 
   // ---- who reaches whom
@@ -987,6 +988,8 @@ export class Kingdom {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
     return (t.jobs ? hands : 1) * (t.season?.[this.season.id] ?? 1) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
+  /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
+  slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
   /** What one figure makes per day, before the mood of the people. */
   production(f) {
     return this.batch(() => { const p = this.#work(f); return { money: p.money && p.money * this.#busy(f), love: p.love }; });
@@ -1065,7 +1068,7 @@ export class Kingdom {
     const cold = this.coldHomes;
     for (const f of this.figures) add(f, cold.has(f) ? this.capacity(f) * (COLD - 1) : 0);
     let sum = 0;
-    for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - 40));
+    for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - ROOMY));
     return sum * this.rates.drain;
   }
   /** What the next night does to love. */
@@ -1308,7 +1311,7 @@ export class Kingdom {
     const { type } = f, t = TYPES[type], plant = isPlant(f), wet = WATER.includes(type), known = new Map(base.known), land = landAt(f.x, f.y), room = this.capacity(f);
     // over: a better road on an old one, which connects nothing new. carts: roads or horses are new. moves: carts may go another way.
     const over = gone?.type === 'Road', carts = type === 'Road' && f.level > 1 || type === 'Stable', traded = TRADED.has(type) || gone && TRADED.has(gone.type), moves = carts || traded && known.get('good roads').size > 0;
-    const roads = built && t.road && !over, stirred = new Set([...STIRS[type] ?? [], ...!roads && t.cap && !(type in OLD_ROOM && !built) ? FOR_PEOPLE : []]);
+    const roads = built && t.road && !over, stirred = new Set([...STIRS[type] ?? [], ...!roads && t.cap ? FOR_PEOPLE : []]);
     for (const k of [type, 'staffing', 'comforts']) known.delete(k);
     if (!built || type === 'Guildhall') { known.delete('population'); known.delete('jobs'); }
     else { known.set('population', base.population + room); known.set('jobs', base.jobs + this.jobsOf(f)); }

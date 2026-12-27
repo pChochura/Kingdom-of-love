@@ -125,7 +125,7 @@ export class Game extends Kingdom {
   constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal') {
     super(LANDS.filter(l => !l.rival).map(l => l.name), seed);
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
-    this.version = 2; this.edition = 3; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
+    this.version = 2; this.edition = 4; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
     this.money = 90;
     this.rank = 0; this.wish = null; this.nextWishDay = 3;
     this.voyages = []; this.voyagesDone = 0; this.done = []; // ships at sea, trips finished, ids of deeds
@@ -140,7 +140,7 @@ export class Game extends Kingdom {
     else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
     this.rivals = new Rivals(this, saved?.rivals); // also decides who holds which land
     if (saved && !this.homeLost && !this.figures.every(f => this.lands.includes(landAt(f.x, f.y).name))) throw new Error('Unreadable save');
-    if (saved && !(saved.edition >= 3)) this.#keepRoom();
+    if (saved && !(saved.edition >= 4)) this.#rehouse(saved.edition >= 3);
     if (saved && !(saved.edition >= 2)) this.#refit();
     this.recount();
   }
@@ -162,10 +162,23 @@ export class Game extends Kingdom {
     if (lost >= 0.05) this.emit({ kind: 'stores', text: tx`Granaries now store grain: connect them to mills and farms. For 10 days you keep the ${signed(lost)}% love a day that sawmills brought.` });
   }
 
-  /** Before edition 3 churches, granaries, sawmills and mills had more room with every level. Who lives there stays. The rivals still have the old room. */
-  #keepRoom() {
-    for (const f of this.figures) if (oldRoom(f) > oldRoom({ type: f.type, level: 1 })) f.room ??= oldRoom(f);
+  /**
+   * Before edition 4 people also lived in churches, granaries, sawmills and mills. Now these are only workplaces and houses have more room. Nobody is
+   * lost: whoever finds no room lodges in the houses of the same town, the largest first. third: from edition 3, when levels no longer brought such figures more people.
+   */
+  #rehouse(third) {
+    const towns = new Map(), townOf = f => landAt(f.x, f.y)?.rival ?? ''; // a rival that joined, or '' for the player's own -> how many need a bed
+    for (const f of this.figures) {
+      const was = f.type === 'House' ? f.level : f.room ?? oldRoom(third ? { type: f.type, level: 1 } : f) ?? this.capacity(f);
+      towns.set(townOf(f), (towns.get(townOf(f)) ?? 0) + was - this.capacity(f)); delete f.room;
+    }
+    let moved = 0;
+    for (const [town, n] of towns) {
+      const homes = this.figures.filter(f => this.capacity(f) && townOf(f) === town).sort((a, b) => b.level - a.level), houses = homes.filter(f => f.type === 'House'), into = houses.length ? houses : homes;
+      if (into.length) for (let i = 0; i < n; i++, moved++) { const f = into[i % into.length]; f.lodgers = (f.lodgers ?? 0) + 1; }
+    }
     this.recount();
+    this.emit({ kind: 'stores', text: tx`People now live in homes and work everywhere else: sawmills, mills, granaries, churches and libraries need workers. Houses have more room.${moved ? tx` People who moved into them: ${moved}.` : ''}` });
   }
 
   /** For everything that wants to tell the player something; see takeEvents. */
@@ -486,7 +499,7 @@ export class Game extends Kingdom {
         if (loss <= 0 || days > 4) return null;
         return told(wear ? 'worn' : 'dry', wear ? 'Worn down' : 'Dry', tx`${wear ? tx`The ${f.type === 'Wheat' ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
       }
-      if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
+      if (this.staffing < 0.95 && this.slowed(f)) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
       const idle = (short, text) => say('idle', short, tx`It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
       if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond or a canal.');
       if (t.harvests && !this.production(f).money) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees or a nursery beside it.');
@@ -754,7 +767,7 @@ export class Game extends Kingdom {
       const t = TYPES[f.type], l = landAt(f.x, f.y);
       ok(l && once(`${f.x},${f.y}`) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.name === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
       ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
-      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.path === undefined || f.level > 3 && t.paths?.some(p => p.id === f.path)));
+      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || f.level > 3 && t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);
     }
     const w = s.wish;
@@ -773,7 +786,7 @@ export class Game extends Kingdom {
     ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, 1000) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
 
     Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
-    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room']));
+    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room', 'lodgers']));
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);
     this.voyages = s.voyages.map(v => take(v, ['kind', 'until', 'money', 'love', 'again', 'land', 'cost'])); this.done = [...s.done];

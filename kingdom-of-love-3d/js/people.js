@@ -4,7 +4,7 @@
 // plus one for its shadow. The horse carts that bring goods over good roads are drawn the same way.
 import * as THREE from 'three';
 import { HANDHELD, PALETTE as P, matte, rngFrom, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
-import { LANDS, TYPES, SIZE } from './kingdom.js';
+import { LANDS, TYPES, SIZE, roomIn } from './kingdom.js';
 import { buildCart, CART_LOAD } from './models/crafts.js';
 
 const MOST = 90, FLOATS = 24, HALF = (SIZE - 1) / 2, TAU = Math.PI * 2;
@@ -180,7 +180,6 @@ const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wi
 /** Worth a walk: what there is to do for someone without work. */
 const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'] };
 const POSTS = new Set(['Barracks', 'Watchtower']);
-const roomIn = f => f.room ?? TYPES[f.type].cap?.[f.level - 1] ?? 0; // as Kingdom.capacity: older churches and mills kept more room
 const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && roomIn(f) ? 2 : 0);
 const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
 
