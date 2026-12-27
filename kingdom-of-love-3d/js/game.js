@@ -458,6 +458,12 @@ export class Game extends Kingdom {
       finally { this.day--; plants.forEach((f, i) => { [f.level, f.life] = was[i]; }); }
     });
   }
+  /** What mills and sawmills take from a plant, water or not: null, or { loss: lives a night, days: nights until it withers }. */
+  wearOf(f) {
+    if (!TYPES[f.type].maxLife) return null;
+    const loss = Math.round((f.life - this.#morning().get(f)) * 10) / 10;
+    return loss >= 1 ? { loss, days: Math.ceil(f.life / loss - 1e-6) } : null;
+  }
   /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent }. dying: gone tomorrow; worn: harvested faster than it grows. */
   troubleOf(f) {
     return this.batch(() => {
