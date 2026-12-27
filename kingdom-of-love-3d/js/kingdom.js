@@ -59,7 +59,7 @@ export const RANKS = [
   { name: 'City', population: 40, reward: 600, unlocks: ['Church', 'Library', 'Market', 'Inn', 'CartRoad', 'Stable', 'Walnut', 'Heather', 'Carpenter', 'Weaver', 'ShepherdHut', 'Lighthouse', 'Plaza', 'Barracks', 'Watchtower', 'Wall'] },
   { name: 'Kingdom of Love', population: 80, love: 80, steady: true, win: true, reward: 1000, unlocks: ['GreatOak', 'Guildhall'] },
   { name: 'Isles of Love', population: 140, love: 85, steady: true, islands: ISLANDS.length, win: true, reward: 3000, unlocks: [] },
-  { name: 'Crown of Hearts', population: 280, love: 85, steady: true, islands: ISLANDS.length, rivals: 2, win: true, reward: 0, unlocks: [] },
+  { name: 'Crown of Hearts', population: 280, love: 85, steady: true, islands: ISLANDS.length, rivals: 2, wedding: true, win: true, reward: 0, unlocks: [] },
 ];
 // How the people feel decides how well they work.
 export const MOODS = [
@@ -513,6 +513,15 @@ export const perkOf = (type, level, path, choosing = true) => {
 };
 
 export const GOODS = Object.values(TYPES).map(t => t.good).filter(Boolean);
+/** What only one of the rivals has. Markets, ships and goals do not count it as a kind of goods. */
+export const FOREIGN = { Spices: 'rosmere', Iron: 'ironholt' };
+export const ALL_GOODS = [...GOODS, ...Object.keys(FOREIGN)];
+/** What homes like to have, from a rank on. each: how many people one unit a day is enough for. saves: the share of what people cost in love that goes away when everyone has some. */
+export const COMFORTS = [
+  { id: 'food', name: 'Food', rank: 3, goods: ['Flour', 'Fish', 'Cheese'], each: 5, saves: 0.03 },
+  { id: 'comfort', name: 'Comfort', rank: 4, goods: ['Timber', 'Cloth', 'Furniture'], each: 9, saves: 0.03 },
+  { id: 'luxury', name: 'Luxury', rank: 5, goods: ['Honey', 'Wine', 'Pearls', 'Truffles'], each: 5, saves: 0.03 },
+];
 
 // What a ship can do. goods: kinds of goods it needs aboard. repeats: sails again until told to stop.
 export const VOYAGES = {
@@ -596,6 +605,14 @@ export class Kingdom {
   get extras() { return { income: 1, love: 0, upgrades: 0 }; }
   /** Kinds of goods that come from elsewhere. */
   get bought() { return []; }
+  /** The rank that decides which comforts homes want. The town of a rival is a City at least. */
+  get tier() { return Math.max(3, RANKS.findLastIndex(r => this.population >= r.population)); }
+  /** Units a day that deals bring and take: { in: { good: n }, out: { good: n } }. */
+  get flows() { return { in: {}, out: {} }; }
+  /** Share of what people cost in love that comforts take away. Only the player's people give thanks for them. */
+  get relief() { return 0; }
+  /** People whose homes want comforts. */
+  get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
   settle() { this.recount(); }
 
@@ -684,6 +701,45 @@ export class Kingdom {
 
   /** Whether a figure makes its goods now. A farm has truffles only while a pig digs. */
   makes(f) { return f.type === 'Farm' ? this.digs(f).length > 0 : Boolean(TYPES[f.type].good) && this.#work(f).money > 0; }
+  /** Units of its goods a figure makes a day: one for every level while it works, and one truffle for every pig that digs. money: what it earns, when that is known. */
+  unitsOf(f, money) { return f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0; }
+  /** What the kingdom makes itself a day: { good: units }. */
+  get made() {
+    return this.once('made', () => {
+      const made = {};
+      for (const f of this.figures) { const { good } = TYPES[f.type], n = good ? this.unitsOf(f) : 0; if (n) made[good] = (made[good] ?? 0) + n; }
+      return made;
+    });
+  }
+  /**
+   * What homes want and have, for each group they know: [{ id, name, need, have, share, goods: { good: units } }]. share: 0 to 1, of the people who get some.
+   * Deals come first. Then homes take from what there is most of, unit by unit.
+   */
+  get comforts() {
+    return this.once('comforts', () => {
+      const { made, flows, mouths, tier } = this;
+      return COMFORTS.filter(c => tier >= c.rank).map(({ id, name, goods, each }) => {
+        const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(mouths / each), used = {};
+        let have = 0;
+        for (; have < need; have++) {
+          const i = left.indexOf(Math.max(...left));
+          if (left[i] < 1) break;
+          left[i]--; used[goods[i]] = (used[goods[i]] ?? 0) + 1;
+        }
+        return { id, name, need, have, share: need ? Math.min(1, have * each / mouths) : 1, goods: used };
+      });
+    });
+  }
+  /** Units a day of everything: [{ good, made, got, promised, used, spare }]. Only what a kingdom makes itself can be spare: nothing is sold on. */
+  get stock() {
+    return this.once('stock', () => this.batch(() => {
+      const { made: own, flows, comforts } = this;
+      return ALL_GOODS.map(good => {
+        const made = own[good] ?? 0, got = flows.in[good] ?? 0, promised = flows.out[good] ?? 0, used = comforts.reduce((n, c) => n + (c.goods[good] ?? 0), 0);
+        return { good, made, got, promised, used, spare: Math.max(0, Math.min(made - promised, made + got - promised - used)) };
+      });
+    }));
+  }
 
   /** room: an old figure that was raised while that still made room for more people keeps it, see OLD_ROOM. */
   capacity(f) { return f.room ?? TYPES[f.type].cap?.[f.level - 1] ?? 0; }
@@ -990,8 +1046,10 @@ export class Kingdom {
       return true;
     });
   }
-  /** Love the people cost a day. Winter is hard on homes without timber. */
-  get drain() {
+  /** Love the people cost a day. */
+  get drain() { return this.burden * (1 - this.relief); }
+  /** What they would cost without any comforts. Winter is hard on homes without timber. */
+  get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
     const towns = new Map(), add = (f, n) => { const land = landAt(f.x, f.y), key = land?.rival ? land : null, t = towns.get(key) ?? towns.set(key, { people: 0, cold: 0 }).get(key); t.people += this.capacity(f); t.cold += n; };
     const warm = new Set(), icy = this.season.id === 'winter' && !this.goods.includes('Timber');
@@ -1194,10 +1252,10 @@ export class Kingdom {
     return { placed, cost };
   }
   // ---- "what if" for a whole map or a whole list: works out only what one figure can have an effect on
-  /** What one figure adds to the sums: money made without hands, money that waits for hands, love. */
+  /** What one figure adds to the sums: money made without hands, money that waits for hands, love, units of its goods. */
   #part(f) {
-    const { money, love } = this.#work(f), m = money && money * this.#busy(f, 1);
-    return TYPES[f.type].jobs ? { free: 0, hands: m, love } : { free: m, hands: 0, love };
+    const { money, love } = this.#work(f), m = money && money * this.#busy(f, 1), units = this.unitsOf(f, money);
+    return TYPES[f.type].jobs ? { free: 0, hands: m, love, units } : { free: m, hands: 0, love, units };
   }
   /** How things stand, to compare with in #shift. */
   #standing() {
@@ -1205,9 +1263,9 @@ export class Kingdom {
       const parts = new Map(this.payers().map(f => [f, this.#part(f)])), kinds = new Map(), sum = { free: 0, hands: 0, love: 0 };
       for (const p of parts.values()) { sum.free += p.free; sum.hands += p.hands; sum.love += p.love; }
       for (const f of this.figures) kinds.get(f.type)?.push(f) ?? kinds.set(f.type, [f]);
-      const { goods, drain, staffing, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
+      const { goods, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
       const networks = new Map(this.figures.map(f => [f, this.connected(f)]));
-      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, drain, staffing, upkeep, incomeFactor, population, jobs, known: this.#memo };
+      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs, known: this.#memo };
     });
   }
   /** The road network of a figure that was just built, put together from the ones it touches, instead of walking over all roads again. */
@@ -1242,7 +1300,7 @@ export class Kingdom {
     // over: a better road on an old one, which connects nothing new. carts: roads or horses are new. moves: carts may go another way.
     const over = gone?.type === 'Road', carts = type === 'Road' && f.level > 1 || type === 'Stable', traded = TRADED.has(type) || gone && TRADED.has(gone.type), moves = carts || traded && known.get('good roads').size > 0;
     const roads = built && t.road && !over, stirred = new Set([...STIRS[type] ?? [], ...!roads && t.cap && !(type in OLD_ROOM && !built) ? FOR_PEOPLE : []]);
-    for (const k of [type, 'staffing']) known.delete(k);
+    for (const k of [type, 'staffing', 'comforts']) known.delete(k);
     if (!built || type === 'Guildhall') { known.delete('population'); known.delete('jobs'); }
     else { known.set('population', base.population + room); known.set('jobs', base.jobs + this.jobsOf(f)); }
     if (built) { const there = base.known.get(land); if (there) known.set(land, [...gone ? there.filter(o => o !== gone) : there, f]); }
@@ -1262,7 +1320,12 @@ export class Kingdom {
     if (t.sows) known.delete('growers');
     return this.#fresh(() => {
       let free = 0, hands = 0, love = 0;
-      const count = (p, sign) => { if (p) { free += sign * p.free; hands += sign * p.hands; love += sign * p.love; } };
+      const units = {}; // how many units more are made of each kind
+      const count = (p, sign, o) => {
+        if (!p) return;
+        free += sign * p.free; hands += sign * p.hands; love += sign * p.love;
+        if (p.units) { const { good } = TYPES[o.type]; units[good] = (units[good] ?? 0) + sign * p.units; }
+      };
       const look = new Set(this.around(f, NEAR)).add(f);
       if (moves) for (const o of carts ? this.#hauls().keys() : this.#haulAgain(base, f)) {
         const was = base.hauls.get(o) ?? [], list = this.#hauls().get(o) ?? [];
@@ -1275,17 +1338,19 @@ export class Kingdom {
       // A sawmill with other wood is something else to a carpenter, and a farm with another flock to weavers and shepherds.
       if (traded || moves) for (const [kind, source] of [['Carpenter', 'Sawmill'], ['Weaver', 'Farm'], ['ShepherdHut', 'Farm']])
         for (const o of base.kinds.get(kind) ?? []) if (!look.has(o) && this.uses(o).some(s => s.type === source && look.has(s))) look.add(o);
-      for (const o of look) if (o.type !== 'Road') { count(base.parts.get(o), -1); count(this.#part(o), 1); }
+      for (const o of look) if (o.type !== 'Road') { count(base.parts.get(o), -1, o); count(this.#part(o), 1, o); }
       if (roads) { // networks may have grown together, and each pays once
         let road = null;
         for (const o of net) if (o.type === 'Road') { road = o; count(base.parts.get(o), -1); }
         if (road) count(this.#part(road), 1);
       }
-      if (!over) count(base.parts.get(gone), -1);
-      const drain = room || this.season.id === 'winter' ? this.drain : base.drain;
+      if (!over) count(base.parts.get(gone), -1, gone);
+      const changed = Object.keys(units).filter(g => units[g]);
+      if (changed.length) { const made = { ...base.made }; for (const g of changed) made[g] = (made[g] ?? 0) + units[g]; this.#memo.set('made', made); }
+      const burden = room || this.season.id === 'winter' ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
       return {
         money: (free + (base.hands + hands) * this.staffing - base.hands * base.staffing) * base.incomeFactor - this.upkeep + base.upkeep,
-        love: love - drain + base.drain, more: more?.() ?? 0,
+        love: love - burden * (1 - relief) + base.burden * (1 - base.relief), more: more?.() ?? 0,
       };
     }, known);
   }

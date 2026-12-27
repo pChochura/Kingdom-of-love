@@ -1,5 +1,5 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
-import { variety, goodRoom, oldRoom, LANDS, TYPES, RANKS, GOODS, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
+import { variety, goodRoom, oldRoom, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -45,9 +45,18 @@ export const CHARMED = 60;
 const CROWDS = ['Fishery', 'Apiary', 'Watchtower', 'Nursery', 'Farm']; // share something with their own kind nearby
 // Dollars a day the first copy is expected to be worth once what it needs stands beside it.
 const HOPE = { Well: 6, Wheat: 3, Tree: 2, Conifer: 3, Pond: 6, Nursery: 8, Farm: 8, Harbour: 30, Mill: 12, Sawmill: 6 };
-const STAPLE = { Timber: 15, Flour: 20, Fish: 20, Honey: 25, Wine: 40, Stone: 45, Pearls: 60, Furniture: 40, Cloth: 35, Cheese: 30, Truffles: 50 }; // of one kind of goods, a day
+const STAPLE = { Timber: 15, Flour: 20, Fish: 20, Honey: 25, Wine: 40, Stone: 45, Pearls: 60, Furniture: 40, Cloth: 35, Cheese: 30, Truffles: 50, Spices: 60, Iron: 50 }; // what a kingdom gives for one unit of goods it has none of
 
-const DEAL_DAYS = 10, DEALS_EACH = 3, CREW = 10; // soldiers aboard one ship
+const DEALS_EACH = 3, CREW = 10; // soldiers aboard one ship
+// TRADE. An offer is always seen from the player's side, per day: { out, in, money, days }. out: what the player gives, in: what they get, both { good, n } or null.
+// money above 0 is paid to the player, below 0 by them. Prices of a good are sums over its units, counted from what the same two already trade, so many
+// small deals never pay better than one big one. A good goes one way only, in or out, or the two rivals could be played against each other.
+const TERMS = [5, 10, 20], REST = 3; // days a deal can run; days a refused good is not talked about, and a counter offer stands
+const MERCHANTS = 4; // units of each good their merchants bring a day
+const STEEP = 8; // how fast the chance falls when the price gets worse
+const LIKELY = 0.75, SURE = 0.9; // the chance a proposed price starts with, and what a counter offer is worth to them
+const LAUGH = -5; // below this nobody even thinks about an offer
+const HEARTY = new Set(['Stone', 'Flour', 'Fish', 'Cheese']); // what soldiers need
 const GRACE = 15; // days after waking without any attack
 const MARCH = { raid: 2, invade: 3 };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -58,8 +67,16 @@ const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1
 const CITY = RANKS.find(r => r.name === 'City').population;
 /** What only the player's people know how to make. */
 const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut']);
-/** Goods a kingdom makes itself, without what it bought. */
-const ownGoods = k => k.batch(() => GOODS.filter(g => k.figures.some(f => TYPES[f.type].good === g && k.makes(f) && k.production(f).money > 0)));
+const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+const goods = (g, n) => ({ good: g, n });
+/** One side of an offer: null, { good, n }, or undefined when it is neither. */
+const sideOf = s => s === null || s === undefined ? null : ALL_GOODS.includes(s.good) && whole(s.n, 1, 999) ? goods(s.good, s.n) : undefined;
+/** An offer with nothing else in it, or null when it makes no sense. Who only gives never pays on top, who only gets is never paid. */
+function offerOf(o) {
+  const out = sideOf(o?.out), into = sideOf(o?.in), money = o?.money, days = o?.days;
+  if (out === undefined || into === undefined || !out && !into || !whole(money, -1e9, 1e9) || !TERMS.includes(days) || !into && money < 0 || !out && money > 0) return null;
+  return { out, in: into, money: money || 0, days };
+}
 const landNamed = name => LANDS.find(l => l.name === name);
 
 /** The chance that an attack succeeds. One formula for every battle, shown to the player exactly as it is used. */
@@ -75,6 +92,7 @@ export class Rival extends Kingdom {
     Object.assign(this, {
       id: info.id, info, relation: CHARACTERS[info.character].relation, admiration: 0, status: 'free', atWar: false, soldiers: 0, away: 0, love: 60,
       deals: [],        // with the player, see Rivals.deals
+      trust: 0,         // -10 to 10: deals the player saw through or broke
       lastKind: 1, lastGift: -99, lastFeast: -99, // days
       request: null,    // null | { money, until }: they asked for help
       nextRequest: 0, warSince: 0, nextAttack: 0, truce: 0, wins: 0,
@@ -89,10 +107,33 @@ export class Rival extends Kingdom {
   unlocked(type) { return Boolean(TYPES[type].land) || RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
   /** They still make room for more people with every level of a church, granary, sawmill or mill: without it they would build more churches and grow much richer. */
   capacity(f) { return oldRoom(f) ?? super.capacity(f); }
-  /** What the player sells them, and what their merchants bring. */
-  get bought() { return [...this.deals.filter(d => d.kind === 'buy').map(d => d.good), ...(this.figures.some(f => f.type === 'Market' || f.type === 'Harbour') ? this.info.brings : [])]; }
+  /** What their merchants bring. */
+  get brought() { return this.figures.some(f => f.type === 'Market' || f.type === 'Harbour') ? this.info.brings : []; }
+  /** Kinds the player sells them, and what their merchants bring. */
+  get bought() { return [...this.deals.flatMap(d => d.out?.good ?? []), ...this.brought]; }
   get wants() { return GOODS.filter(g => !this.goods.includes(g)); }
-  get offers() { return this.goods.filter(g => !this.deals.some(d => d.kind === 'buy' && d.good === g)); }
+  /** The bigger the town, the more of what only they have. */
+  get made() {
+    return this.once('all made', () => {
+      const own = Object.keys(FOREIGN).find(g => FOREIGN[g] === this.id), { population } = this;
+      return population ? { ...super.made, [own]: 1 + Math.floor(population / 20) } : super.made;
+    });
+  }
+  /** Everything they can use or sell: what they make and what their merchants bring. */
+  get supply() { const all = { ...this.made }; for (const g of this.brought) all[g] = (all[g] ?? 0) + MERCHANTS; return all; }
+  /** Deals with the player, see Rivals.flowsOf, and the merchants. */
+  get flows() {
+    const { in: into, out } = this.dealFlows?.() ?? { in: {}, out: {} };
+    for (const g of this.brought) into[g] = (into[g] ?? 0) + MERCHANTS;
+    return { in: into, out };
+  }
+  /** A ruler sells up to half of everything, also what merchants bring, before the people get the rest. */
+  get stock() {
+    return this.once('all stock', () => {
+      const { supply } = this;
+      return super.stock.map(s => ({ ...s, spare: Math.max(s.spare, Math.ceil((supply[s.good] ?? 0) / 2) - s.promised) }));
+    });
+  }
 
   // ---- the planner
   /** Tiles kept free for streets: a high street inland from the landing, and lanes across it. In building order. */
@@ -221,24 +262,31 @@ export class Rival extends Kingdom {
     if (this.love < 45 && this.money >= feast) { this.money -= feast; this.addLove(10); }
     this.clearDead(); this.settle();
     const ahead = this.moneyProduction / (game.moneyProduction * (this.mind === CHARACTERS.trader ? 1 : 0.8) + 60);
+    // What they owe the player tomorrow is not spent tonight.
+    const due = Math.min(this.money, this.deals.reduce((n, d) => n + Math.max(0, d.money), 0));
+    this.money -= due;
     if (DIFFICULTIES[game.difficulty].raids && this.day % 2) this.arm(game);
     if (ahead < 1 || this.random() < 0.25) this.think(ahead < 0.5 ? 4 : ahead < 0.8 ? 3 : 1);
+    this.money += due;
     this.money = Math.min(this.money, 1000 + 8 * Math.max(0, this.moneyProduction)); // the rest goes into the ruler's wardrobe
   }
 
   toJSON() {
-    const { id, lands, figures, money, love, day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, request, nextRequest, warSince, nextAttack, truce, wins } = this;
-    return { id, lands, figures, money, love, day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, request, nextRequest, warSince, nextAttack, truce, wins };
+    const { id, lands, figures, money, love, day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, request, nextRequest, warSince, nextAttack, truce, wins, trust } = this;
+    return { id, lands, figures, money, love, day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, request, nextRequest, warSince, nextAttack, truce, wins, trust };
   }
 }
 
 export class Rivals {
   #game;
+  #supply = {}; // what each rival has to give, by id; it only changes at night and in battles
   constructor(game, saved) {
     this.#game = game;
     this.awake = false; this.wokeDay = 0;
     this.homeLost = null; // id of the rival who took Home; that ends the game
-    this.deals = [];      // { rival, kind, good, money (a day), since, until }
+    this.deals = [];      // { id, rival, out, in, money, since, until, told?, old? }, see offerOf; told: the player knows that it runs short; old: from before goods had amounts
+    this.counters = [];   // counter offers: { id, rival, out, in, money, days, until }
+    this.rests = [];      // { rival, good, until }: goods nobody wants to talk about after a refusal
     this.armies = [];     // { id, rival, own, kind, land, soldiers, leave, until, back }; back is set once they fought or turned around
     this.visits = [];     // { id, rival, leave, until }
     this.nextId = 1;
@@ -252,10 +300,20 @@ export class Rivals {
   get kingdoms() { return this.awake ? this.list.filter(r => r.independent) : []; }
   /** Rivals allied, joined or conquered. */
   get won() { return this.list.filter(r => r.status !== 'free').length; }
-  /** Goods bought from rivals. */
-  get goods() { return GOODS.filter(g => this.deals.some(d => d.kind === 'sell' && d.good === g)); }
+  /** Kinds of goods that come from rivals. What only they have is no ware for markets and ships. */
+  get goods() { const into = this.flows.in; return GOODS.filter(g => into[g]); }
   /** What all deals together bring a day. */
-  get tradeMoney() { return this.deals.reduce((s, d) => s + (d.kind === 'buy' ? this.#delivers(d) ? d.money : 0 : -d.money), 0); }
+  get tradeMoney() { return this.#carried().reduce((s, c) => s + c.money, 0); }
+  /** What all deals move a day, from the player's side: { in: { good: n }, out: { good: n } }. */
+  get flows() { return this.#flowsOf(); }
+  #flowsOf(r) {
+    const all = { in: {}, out: {} };
+    for (const { d, out, in: into } of this.#carried()) if (!r || d.rival === r.id) {
+      if (out) all.out[d.out.good] = (all.out[d.out.good] ?? 0) + out;
+      if (into) all.in[d.in.good] = (all.in[d.in.good] ?? 0) + into;
+    }
+    return r ? { in: all.out, out: all.in } : all;
+  }
   /** Ships of the player that carry soldiers. */
   get shipsAway() { return this.armies.filter(a => a.own).reduce((n, a) => n + Math.ceil(a.soldiers / CREW), 0); }
   get rules() { return DIFFICULTIES[this.#game.difficulty]; }
@@ -270,6 +328,8 @@ export class Rivals {
     for (const r of this.list) {
       r.away = sum(this.armies.filter(a => !a.own && a.rival === r.id));
       r.deals = this.deals.filter(d => d.rival === r.id);
+      r.dealFlows = () => this.#flowsOf(r);
+      this.#supply[r.id] = r.batch(() => r.supply);
     }
   }
   #say(kind, r, text, more) { this.#game.emit({ kind, rival: r?.id, text, ...more }); }
@@ -294,55 +354,235 @@ export class Rivals {
   }
 
   // ---- trade
-  /** What the player's markets would earn more with one more kind of goods. */
-  #marketGain() {
-    const g = this.#game, n = g.goods.length, now = g.figures.reduce((s, f) => f.type === 'Market' ? s + g.production(f).money : s, 0);
-    return n ? now * (variety(n + 1) / variety(n) - 1) : 0;
+  /** What the player's markets earn more with this kind of goods than without. */
+  #marketGain(good) {
+    const g = this.#game, others = g.goods.filter(k => k !== good).length, now = g.figures.reduce((s, f) => f.type === 'Market' ? s + g.production(f).money : s, 0);
+    return others ? now * (variety(others + 1) - variety(others)) / variety(g.goods.length) : 0;
   }
+  /** Units of a good that run between the player and a rival. side: 'in' or 'out'. */
+  #running(r, side, good) { return r.deals.reduce((n, d) => d[side]?.good === good ? n + d[side].n : n, 0); }
+  /** How many units of a good a rival would like to have from the player, deals and all: those without any want some, a town whose people miss something wants more. */
+  #wish(r, good) {
+    const has = this.#supply[r.id], c = COMFORTS.find(c => c.goods.includes(good)), need = c && r.comforts.find(o => o.id === c.id)?.need || 0;
+    const gap = Math.max(0, need - (c?.goods.reduce((n, g) => n + (has[g] ?? 0), 0) ?? 0)), lacks = !has[good];
+    return { lacks, n: !lacks ? Math.min(gap, Math.ceil(need / 3)) : c ? Math.max(2, Math.ceil(gap / 2)) : FOREIGN[good] ? 0 : 1 + Math.floor(r.population / 25) };
+  }
+  /** What a rival gives for n more units a day. The richer they are the more, and less for every further unit. */
+  #worthTo(r, { good, n }) {
+    const had = this.#running(r, 'out', good), wish = this.#wish(r, good).n, first = STAPLE[good] * (1 + Math.max(0, r.moneyProduction) / 500);
+    let sum = 0;
+    for (let k = had + 1; k <= had + n; k++) sum += first * (k <= wish ? 1 - (k - 1) / wish / 2 : 0.6 ** (k - wish) / 2);
+    return sum;
+  }
+  /** What a rival wants for n more units a day. Two are cheap; more of it, and what nobody else has, costs what a rich kingdom can pay. A new kind for the player's markets has its price too. */
+  #costOf(r, { good, n }, days) {
+    const g = this.#game, had = this.#running(r, 'in', good), has = Math.max(1, this.#supply[r.id][good] ?? 0), rich = 1 + Math.max(0, g.moneyProduction) / 1000;
+    let sum = 0;
+    for (let k = had + 1; k <= had + n; k++) sum += 0.3 * STAPLE[good] * (k <= 2 && !FOREIGN[good] ? 1 : rich * (1 + k / has / 2));
+    const fresh = !FOREIGN[good] && !g.made[good] && !this.deals.some(d => d.in?.good === good && d.until >= g.day + days);
+    return sum + (fresh ? 0.55 * this.#marketGain(good) : 0);
+  }
+  /** Friends get better prices for what stands ready. */
+  #kind(r) { return r.status === 'ally' ? 0.8 : 1 - r.relation / 500; }
+  /** What a rival can still pay the player a day, besides the deals that run. */
+  #purse(r) { return Math.floor(120 + Math.max(0, r.moneyProduction) / 4 + r.money / 100 - r.deals.reduce((n, d) => n + Math.max(0, d.money), 0)); }
+
+  /** Why this offer cannot become a deal, or ''. counter: it is their own answer, so nothing has to rest. */
+  #refusal(r, o, counter = false) {
+    const g = this.#game, name = r.info.name, low = side => side.good.toLowerCase();
+    const no = this.#closed(r) || (r.atWar ? 'You are at war.' : r.relation < -40 ? tx`${r.info.ruler} does not trade with you.` : r.deals.length >= DEALS_EACH ? 'All their ships are busy with your deals.' : '');
+    if (no) return no;
+    if (!o) return 'Choose what you give and what you get.';
+    if (o.out && o.out.good === o.in?.good) return 'Choose two different goods.';
+    const spare = (k, side) => k.stock.find(s => s.good === side.good).spare;
+    for (const side of counter ? [] : [o.out, o.in]) { const wait = side && this.resting(r.id, side.good); if (wait) return tx`They do not want to talk about ${low(side)} for ${wait} more ${wait === 1 ? 'day' : 'days'}.`; }
+    if (o.out) {
+      const n = spare(g, o.out);
+      if (n < o.out.n) return n ? tx`You can spare only ${n} ${low(o.out)} a day.` : tx`You have no ${low(o.out)} to spare.`;
+      if (this.deals.some(d => d.in?.good === o.out.good)) return tx`You buy ${low(o.out)} yourself, so you cannot sell it.`;
+    }
+    if (o.in) {
+      const n = spare(r, o.in);
+      if (n < o.in.n) return n ? tx`${name} can spare only ${n} ${low(o.in)} a day.` : tx`${name} has no ${low(o.in)} to spare.`;
+      if (this.deals.some(d => d.out?.good === o.in.good)) return tx`You sell ${low(o.in)} already, so you cannot buy it.`;
+    }
+    if (o.money < 0) return needs(g.money, -o.money);
+    const most = Math.min(this.#purse(r), Math.floor(r.money));
+    return o.money > most ? most > 0 ? tx`${name} can pay at most $${most} a day.` : tx`${name} cannot pay at the moment.` : '';
+  }
+  /**
+   * How a rival looks at an offer: a function from its money to what speaks for and against it, as [{ by, text }]. The sum of all `by` decides, see chanceOf;
+   * it never grows when the player asks for more.
+   */
+  #judge(r, { out, in: into, days }) {
+    const value = out ? this.#worthTo(r, out) : 0, cost = into ? this.#costOf(r, into, days) : 0, size = Math.max(value, cost, 5), rest = [];
+    const add = (by, text) => { if (Math.abs(by) >= 0.05) rest.push({ by, text }); };
+    if (out) {
+      const good = out.good.toLowerCase(), wish = this.#wish(r, out.good), open = Math.max(0, wish.n - this.#running(r, 'out', out.good));
+      if (open >= out.n) add(wish.lacks ? 0.5 : 0.3, wish.lacks ? tx`They have no ${good} of their own.` : tx`They need more ${good}.`);
+      else add(-0.6 * (1 - open / out.n), tx`They do not need that much ${good}.`);
+    }
+    if (into) {
+      const good = into.good.toLowerCase(), part = into.n / Math.max(1, r.stock.find(s => s.good === into.good).spare);
+      if (part <= 0.35) add(0.2, tx`They have plenty of ${good}.`); else if (part > 0.7) add(-0.3, tx`They would have little ${good} left.`);
+    }
+    add(r.status === 'ally' ? 1.2 : r.relation / 100 * 1.2, r.status === 'ally' ? 'You are allies.' : r.relation > 0 ? tx`${r.info.ruler} likes you.` : tx`${r.info.ruler} does not like you much.`);
+    add(r.trust * 0.06, r.trust > 0 ? 'You kept your word in earlier deals.' : 'You broke a deal before.');
+    if (r.info.character === 'trader') add(days === 20 ? 0.4 : days === 5 ? -0.2 : 0, days === 20 ? tx`${r.info.ruler} loves long deals.` : tx`${r.info.ruler} finds short deals a bother.`);
+    else {
+      if (days === 20) add(-0.2, tx`${r.info.ruler} does not like to be bound for long.`);
+      if (out && HEARTY.has(out.good)) add(0.4, tx`${r.info.ruler} always needs ${out.good.toLowerCase()} for the soldiers.`);
+    }
+    const owed = r.deals.reduce((n, d) => n + Math.max(0, d.money), 0), purse = Math.max(1, this.#purse(r) + owed);
+    const at = money => {
+      const good = (value - cost - money) / size, by = 0.8 + STEEP * good, all = [...rest]; // how much better than fair the price is for them
+      all.push({ by, text: good >= 0.15 ? 'The price is very good for them.' : by >= 0 ? 'The price is fair.' : good > -0.35 ? out ? 'You want a little too much.' : 'You offer a little too little.' : out ? 'You want far too much.' : 'You offer far too little.' });
+      if (money > 0) { const heavy = -0.9 * Math.min(1, (money + owed) / purse) ** 2; if (heavy <= -0.05) all.push({ by: heavy, text: 'That is a lot of money for them.' }); }
+      return all;
+    };
+    return { at, fair: value - cost, size };
+  }
+  /** The most money the player can ask for (or the least they have to pay) with at least this chance. */
+  #moneyFor(r, o, chance) {
+    const { at, fair, size } = this.#judge(r, o), goal = Math.log(chance / (1 - chance)), enough = m => at(m).reduce((n, w) => n + w.by, 0) >= goal;
+    let lo = Math.floor(fair - 2 * size), hi = Math.ceil(fair + 2 * size); // lo is always enough
+    while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (enough(mid)) lo = mid; else hi = mid; }
+    return clamp(lo, o.out ? o.in ? -1e9 : 0 : -1e9, o.out ? Math.max(0, this.#purse(r)) : 0) || 0;
+  }
+  /** Works something out about the player and a rival, everything only once. */
+  #ask(r, work) { return this.#game.batch(() => r.batch(work)); }
+
+  /** What a rival would say to an offer: { ok, reason, chance, why: [{ good, text }] }, the strongest reason first. Asking changes nothing. */
+  quote(id, offer) {
+    const r = this.get(id), o = offerOf(offer), never = reason => ({ ok: false, reason, chance: 0, why: [] });
+    if (!r) return never('You have not met them yet.');
+    return this.#ask(r, () => {
+      const reason = this.#refusal(r, o);
+      if (reason) return never(reason);
+      const all = this.#judge(r, o).at(o.money).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)), sum = all.reduce((n, w) => n + w.by, 0), why = all.slice(0, 4).map(w => ({ good: w.by > 0, text: w.text }));
+      return sum < LAUGH ? { ...never(tx`${r.info.ruler} would only laugh at that.`), why } : { ok: true, reason: '', chance: clamp(1 / (1 + Math.exp(-sum)), 0.03, 0.97), why };
+    });
+  }
+  /** A price they will probably take, to start from. The money in the offer does not count. */
+  fairMoney(id, offer) {
+    const r = this.get(id), o = offerOf({ ...offer, money: 0 });
+    return !r || !o || this.#closed(r) ? 0 : this.#ask(r, () => this.#moneyFor(r, o, LIKELY));
+  }
+  /** Makes an offer: { accepted, counter, text }. The answer comes from the saved random numbers, with exactly the chance that quote() names. */
+  propose(id, offer) {
+    const q = this.quote(id, offer), r = this.get(id), o = offerOf(offer), g = this.#game;
+    if (!q.ok) return { accepted: false, counter: null, text: q.reason };
+    const roll = r.random(), mood = r.random();
+    if (roll < q.chance) return { accepted: true, counter: null, text: this.#seal(r, o) };
+    for (const side of [o.out, o.in]) if (side) this.rests.push({ rival: id, good: side.good, until: g.day + REST });
+    const rude = q.chance < 0.1;
+    let counter = null;
+    if (rude) this.#like(r, -2);
+    else if (mood < 0.6) {
+      const c = { ...o, money: this.#ask(r, () => this.#moneyFor(r, o, SURE)) };
+      if (c.money < o.money) { counter = { id: this.nextId++, rival: id, ...c, until: g.day + REST }; this.counters.push(counter); }
+    }
+    g.settle();
+    return { accepted: false, counter: counter && this.dealOffers(id).find(c => c.id === `counter-${counter.id}`), text: rude ? tx`${r.info.ruler} is insulted by your offer.` : counter ? tx`${r.info.ruler} says no, but makes you another offer.` : tx`${r.info.ruler} says no.` };
+  }
+  /** Days until a rival talks about a good again, 0 when they do now. */
+  resting(id, good) { return Math.max(0, (this.rests.find(t => t.rival === id && t.good === good)?.until ?? 0) - this.#game.day); }
+
+  #tell(r, { out, in: into, money, days }) {
+    const name = r.info.name, sum = Math.abs(money);
+    return !out ? tx`${name} brings you ${into.n} ${into.good.toLowerCase()} a day for ${days} days. You pay $${sum} a day.`
+      : !into ? tx`${name} buys ${out.n} ${out.good.toLowerCase()} a day from you for ${days} days. You get $${sum} a day.`
+      : tx`You give ${name} ${out.n} ${out.good.toLowerCase()} a day and get ${into.n} ${into.good.toLowerCase()}, for ${days} days.${money > 0 ? tx` You also get $${sum} a day.` : money < 0 ? tx` You also pay $${sum} a day.` : ''}`;
+  }
+  /** What can be agreed on at once: simple deals at a fair price, and counter offers. */
   dealOffers(id) {
-    const r = this.get(id), g = this.#game, out = [];
-    if (!r || this.#closed(r)) return out;
-    const no = r.atWar ? 'You are at war.' : r.relation < -40 ? tx`${r.info.ruler} does not trade with you.` : r.deals.length >= DEALS_EACH ? 'All their ships are busy with your deals.' : '';
-    const kind = r.status === 'ally' ? 0.8 : 1 - r.relation / 500, gain = this.#marketGain(), mine = ownGoods(g);
-    for (const good of r.offers) if (!g.goods.includes(good)) {
-      const money = Math.max(5, Math.round((STAPLE[good] ?? 25) * 0.6 * kind + gain * 0.55 * kind));
-      const reason = no || needs(g.money, money);
-      out.push({ id: 'sell-' + good, kind: 'sell', good, money, days: DEAL_DAYS, ok: !reason, reason, text: tx`${r.info.name} brings you ${good.toLowerCase()} for ${DEAL_DAYS} days. You pay $${money} a day.` });
-    }
-    for (const good of mine) if (r.wants.includes(good)) {
-      const money = Math.round((STAPLE[good] ?? 25) * (2 - kind) * (1 + Math.max(0, r.moneyProduction) / 500));
-      const reason = no || (r.money < money ? tx`${r.info.name} cannot pay at the moment.` : '');
-      out.push({ id: 'buy-' + good, kind: 'buy', good, money, days: DEAL_DAYS, ok: !reason, reason, text: tx`${r.info.name} buys your ${good.toLowerCase()} for ${DEAL_DAYS} days. You get $${money} a day.` });
-    }
-    return out;
+    const r = this.get(id), g = this.#game;
+    if (!r || this.#closed(r)) return [];
+    return this.#ask(r, () => {
+      const out = [], kind = this.#kind(r), has = g.goods, mine = g.stock, theirs = r.stock;
+      const add = (id, o, counter) => { const reason = this.#refusal(r, o, counter); out.push({ id, ...o, ok: !reason, reason, text: this.#tell(r, o), ...(counter && { counter: true }) }); };
+      for (const c of this.counters) if (c.rival === id) add(`counter-${c.id}`, offerOf(c), true);
+      for (const { good, spare } of theirs) if (spare && !has.includes(good) && !this.#running(r, 'in', good)) {
+        const into = goods(good, Math.min(2, spare));
+        add('sell-' + good, { out: null, in: into, money: -Math.max(5, Math.round(this.#costOf(r, into, 10) * kind)), days: 10 });
+      }
+      for (const { good, spare } of mine) if (spare && r.wants.includes(good) && !this.deals.some(d => d.in?.good === good))
+        add('buy-' + good, { out: goods(good, 1), in: null, money: Math.round(this.#worthTo(r, goods(good, 1)) * (2 - kind)), days: 10 });
+      return out;
+    });
   }
   acceptDeal(id, offerId) {
-    const o = this.dealOffers(id).find(o => o.id === offerId), r = this.get(id), g = this.#game;
+    const o = this.dealOffers(id).find(o => o.id === offerId), r = this.get(id);
     if (!o?.ok) return false;
-    this.deals.push({ rival: id, kind: o.kind, good: o.good, money: o.money, since: g.day, until: g.day + o.days });
-    this.#like(r, 2); this.#hold();
-    this.#say('deal', r, o.text); g.settle();
+    if (o.counter) this.counters = this.counters.filter(c => `counter-${c.id}` !== offerId);
+    this.#seal(r, offerOf(o));
     return true;
   }
-  #delivers(d) { return ownGoods(this.#game).includes(d.good); }
-  #endDeals(r) { this.deals = this.deals.filter(d => d.rival !== r.id); this.#hold(); }
+  /** A deal begins. */
+  #seal(r, { out, in: into, money, days }) {
+    const g = this.#game, text = this.#tell(r, { out, in: into, money, days });
+    this.deals.push({ id: this.nextId++, rival: r.id, out, in: into, money, since: g.day, until: g.day + days });
+    this.#like(r, days > 5 ? 2 : 1); this.#hold();
+    this.#say('deal', r, text); g.settle();
+    return text;
+  }
+  /** Both sides of a trade at a glance: [{ good, mine, theirs, needs, rests }]. needs: units they would still like. */
+  market(id) {
+    const r = this.get(id), g = this.#game;
+    if (!r || this.#closed(r)) return [];
+    return this.#ask(r, () => ALL_GOODS.map((good, i) => ({ good, mine: g.stock[i], theirs: r.stock[i], needs: Math.max(0, this.#wish(r, good).n - this.#running(r, 'out', good)), rests: this.resting(id, good) }))
+      .filter(m => m.mine.made || m.mine.got || m.theirs.made || m.theirs.got || m.needs));
+  }
+
+  #endDeals(r) {
+    for (const list of ['deals', 'counters', 'rests']) this[list] = this[list].filter(d => d.rival !== r.id);
+    this.#hold();
+  }
+  /**
+   * What really changes hands a day: [{ d, out, in, money }]. When one side has less than it promised, the whole deal shrinks to that share, money and all:
+   * nobody pays for what does not come. Older deals are served first. Those from before goods had amounts run on as they did: whole, while the player makes any of it.
+   */
+  #carried() {
+    const mine = this.deals.some(d => d.out) ? { ...this.#game.made } : {}, theirs = Object.fromEntries(Object.entries(this.#supply).map(([id, has]) => [id, { ...has }]));
+    return this.deals.map(d => {
+      const has = theirs[d.rival];
+      if (d.old) {
+        if (d.out && !this.#game.made[d.out.good]) return { d, out: 0, in: 0, money: 0 };
+        for (const [side, all] of [[d.out, mine], [d.in, has]]) if (side) all[side.good] = Math.max(0, (all[side.good] ?? 0) - side.n);
+        return { d, out: d.out?.n ?? 0, in: d.in?.n ?? 0, money: d.money };
+      }
+      const share = Math.min(d.out ? (mine[d.out.good] ?? 0) / d.out.n : 1, d.in ? (has[d.in.good] ?? 0) / d.in.n : 1, 1);
+      const part = side => side ? Math.floor(side.n * share + 1e-9) : 0, out = part(d.out), into = part(d.in);
+      if (d.out && !out || d.in && !into) return { d, out: 0, in: 0, money: 0 };
+      if (out) mine[d.out.good] -= out;
+      if (into) has[d.in.good] -= into;
+      return { d, out, in: into, money: share < 1 ? Math.floor(d.money * share) : d.money };
+    });
+  }
   /** The day's payments. */
   #trade(lines) {
     const g = this.#game, over = [], broke = [];
     let sum = 0;
-    for (const d of this.deals) {
-      const r = this.get(d.rival);
-      if (d.kind === 'sell') {
-        if (g.money < d.money) { broke.push(d); continue; }
-        g.money -= d.money; r.money += d.money; sum -= d.money;
-      } else if (this.#delivers(d)) { const pay = Math.min(d.money, Math.floor(r.money)); g.money += pay; r.money -= pay; sum += pay; }
-      this.#admire(r, 0.1);
-      if (d.until <= g.day) over.push(d);
+    for (const { d, out, in: into, money } of this.#carried().sort((a, b) => b.money - a.money)) { // what comes in can pay for the rest
+      const r = this.get(d.rival), less = out < (d.out?.n ?? 0) || into < (d.in?.n ?? 0), pay = money > 0 ? Math.min(money, Math.floor(r.money)) : money;
+      if (g.money < -pay) { broke.push(d); continue; }
+      g.money += pay; r.money -= pay; sum += pay;
+      if ((less || pay < money) && !d.told) {
+        const good = (d.out && out < d.out.n ? d.out : d.in ?? d.out).good.toLowerCase();
+        d.told = true;
+        this.#say('dealShort', r, less ? tx`There is too little ${good} for the deal with ${r.info.name}. Only what comes is paid for.` : tx`${r.info.name} is short of money and pays you less for now.`);
+      }
+      if (out || into) this.#admire(r, 0.1);
+      if (d.until <= g.day) over.push({ d, r, kept: out || into });
     }
     if (sum) lines.push({ kind: 'trade', text: sum > 0 ? 'Rivals paid for your goods' : 'You paid for goods from abroad', tone: 'plain', weight: 1, money: sum });
-    this.deals = this.deals.filter(d => !over.includes(d) && !broke.includes(d));
-    for (const d of over) { const r = this.get(d.rival); this.#like(r, 4); this.#say('dealEnded', r, tx`The ${d.good.toLowerCase()} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.`, { good: d.good }); }
-    for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); this.#say('dealEnded', r, tx`You could not pay for the ${d.good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: d.good, broken: true }); }
+    this.deals = this.deals.filter(d => !over.some(o => o.d === d) && !broke.includes(d));
+    const nameOf = d => (d.out ?? d.in).good.toLowerCase();
+    for (const { d, r, kept } of over) {
+      if (kept) { this.#like(r, 4 * (d.until - d.since) / 10); r.trust = Math.min(10, r.trust + 1); }
+      this.#say('dealEnded', r, d.out && d.in ? tx`The swap of ${nameOf(d)} for ${d.in.good.toLowerCase()} with ${r.info.name} is done.` : kept ? tx`The ${nameOf(d)} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.` : tx`The ${nameOf(d)} deal with ${r.info.name} is over.`, { good: (d.out ?? d.in).good });
+    }
+    for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); r.trust = Math.max(-10, r.trust - 3); this.#say('dealEnded', r, tx`You could not pay for the ${(d.in ?? d.out).good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: (d.in ?? d.out).good, broken: true }); }
     if (over.length || broke.length) this.#hold();
   }
 
@@ -632,11 +872,13 @@ export class Rivals {
     }
     if (this.homeLost) return lines;
     this.visits = this.visits.filter(v => v.until > game.day);
+    this.rests = this.rests.filter(t => t.until > game.day); this.counters = this.counters.filter(c => c.until > game.day);
     this.#trade(lines);
     for (const r of this.kingdoms) r.night(game);
     this.#march(lines);
     if (this.homeLost) return lines;
     for (const r of this.kingdoms) { this.#feel(r, lines); if (r.independent) this.#plot(r, lines); }
+    this.#hold();
     return lines;
   }
 
@@ -646,7 +888,7 @@ export class Rivals {
     for (const d of this.deals) {
       // Back and forth, two days each way.
       const trip = Math.floor((day - d.since) / 2), leave = d.since + trip * 2, there = trip % 2 === 0;
-      out.push({ id: `deal-${d.rival}-${d.kind}-${d.good}`, kind: 'trade', from: there ? land(d.rival) : 'Home', to: there ? 'Home' : land(d.rival), color: color(d.rival), leave, until: leave + 2 });
+      out.push({ id: `deal-${d.id}`, kind: 'trade', from: there ? land(d.rival) : 'Home', to: there ? 'Home' : land(d.rival), color: color(d.rival), leave, until: leave + 2 });
     }
     for (const a of this.armies) {
       const base = a.own ? 'Home' : land(a.rival);
@@ -657,17 +899,25 @@ export class Rivals {
   }
 
   toJSON() {
-    const { awake, wokeDay, homeLost, deals, armies, visits, nextId, list } = this;
-    return { awake, wokeDay, homeLost, deals, armies, visits, nextId, list };
+    const { awake, wokeDay, homeLost, deals, counters, rests, armies, visits, nextId, list } = this;
+    return { awake, wokeDay, homeLost, deals, counters, rests, armies, visits, nextId, list };
   }
   // Nothing in a save is trusted: whatever does not fit together makes it unreadable.
   #load(s) {
     const bad = () => { throw new Error('Unreadable save'); };
     const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, day = n => int(n, -99, 1e9), num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
     const known = id => RIVALS.some(r => r.id === id), named = n => LANDS.some(l => l.name === n), flag = b => typeof b === 'boolean';
-    const all = (a, ok) => Array.isArray(a) && a.length < 1000 && a.every(v => v && typeof v === 'object' && ok(v)), good = g => GOODS.includes(g);
+    const all = (a, ok) => Array.isArray(a) && a.length < 1000 && a.every(v => v && typeof v === 'object' && ok(v));
+    // Before goods had amounts a deal was { kind, good, money }: 'sell' brought the player two units, 'buy' took one.
+    const old = d => d.kind !== undefined, { counters = [], rests = [] } = s ?? {}, today = this.#game.day;
+    const terms = o => { const c = offerOf(o); return c && (!c.out || !FOREIGN[c.out.good]) && (!c.in || (FOREIGN[c.in.good] ?? o.rival) === o.rival) && c.out?.good !== c.in?.good; };
+    const single = (a, id) => new Set(a.map(id)).size === a.length;
     if (!s || typeof s !== 'object' || !flag(s.awake) || !int(s.wokeDay, 0, 1e9) || !(s.homeLost === null || known(s.homeLost)) || !int(s.nextId, 1, 1e9) || !Array.isArray(s.list) || s.list.length !== RIVALS.length) bad();
-    if (!all(s.deals, d => known(d.rival) && ['sell', 'buy'].includes(d.kind) && good(d.good) && num(d.money, 0, 1e9) && day(d.since) && day(d.until)) ||
+    if (!all(s.deals, d => known(d.rival) && int(d.since, 1, today) && int(d.until, today + 1, d.since + 20) && (old(d) ? ['sell', 'buy'].includes(d.kind) && GOODS.includes(d.good) && num(d.money, 0, 1e9)
+        : terms({ ...d, days: TERMS[0] }) && int(d.id, 1, 1e9) && [d.told, d.old].every(b => b === undefined || b === true))) ||
+      !single(s.deals.filter(d => !old(d)), d => d.id) || RIVALS.some(r => s.deals.filter(d => d.rival === r.id).length > DEALS_EACH) ||
+      !all(counters, c => known(c.rival) && terms(c) && int(c.id, 1, 1e9) && int(c.until, today + 1, today + REST)) || !single(counters, c => c.id) ||
+      !all(rests, t => known(t.rival) && ALL_GOODS.includes(t.good) && int(t.until, today + 1, today + REST)) || !single(rests, t => t.rival + t.good) ||
       !all(s.armies, a => known(a.rival) && flag(a.own) && Object.hasOwn(MARCH, a.kind) && named(a.land) && int(a.soldiers, 1, 1e4) && int(a.id, 1, 1e9) && day(a.leave) && day(a.until) && int(a.back, 0, 1e9)) ||
       !all(s.visits, v => known(v.rival) && int(v.id, 1, 1e9) && day(v.leave) && day(v.until))) bad();
     const taken = new Set(this.#game.figures.map(f => key(f.x, f.y))), held = new Set();
@@ -679,22 +929,28 @@ export class Rivals {
       if (free !== v.lands.includes(info.land) || !free && v.lands.length || v.lands.some(n => !named(n) || n === 'Home' || held.has(n) || RIVALS.some(o => o !== info && o.land === n))) bad();
       for (const n of v.lands) { if (held.has(n)) bad(); held.add(n); }
       if (!num(v.money, 0, 1e12) || !num(v.love, 0, 100) || !int(v.day, 1, 1e9) || !int(v.seed, 1, 2147483646) || !num(v.relation, -100, 100) || !num(v.admiration, 0, 100) || !flag(v.atWar) || !int(v.soldiers, 0, 1e4) ||
-        ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
+        ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !num(v.trust ?? 0, -10, 10) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
         if (!l || !v.lands.includes(l.name) || taken.has(key(f.x, f.y)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.name || t.lays || !goodRoom(f) || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
         taken.add(key(f.x, f.y));
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
-      const { money, love, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins } = v;
-      Object.assign(r, { money, love, day: v.day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, lands: [...v.lands] });
+      const { money, love, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, trust = 0 } = v;
+      Object.assign(r, { money, love, day: v.day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, trust, lands: [...v.lands] });
       r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
       r.request = v.request && { money: v.request.money, until: v.request.until };
       return r;
     });
     this.awake = s.awake; this.wokeDay = s.wokeDay; this.homeLost = s.homeLost; this.nextId = s.nextId;
     const alive = id => this.awake && this.get(id).independent;
-    this.deals = s.deals.filter(d => alive(d.rival)).map(({ rival, kind, good, money, since, until }) => ({ rival, kind, good, money, since, until }));
+    this.deals = s.deals.filter(d => alive(d.rival)).map(d => {
+      const { rival, since, until } = d;
+      if (old(d)) return { id: this.nextId++, rival, ...(d.kind === 'sell' ? { out: null, in: goods(d.good, 2), money: 0 - Math.round(d.money) } : { out: goods(d.good, 1), in: null, money: Math.round(d.money) }), since, until, old: true };
+      return { id: d.id, rival, out: sideOf(d.out), in: sideOf(d.in), money: d.money, since, until, ...(d.told && { told: true }), ...(d.old && { old: true }) };
+    });
+    this.counters = counters.filter(c => alive(c.rival)).map(c => ({ id: c.id, rival: c.rival, ...offerOf(c), until: c.until }));
+    this.rests = rests.filter(t => alive(t.rival)).map(({ rival, good, until }) => ({ rival, good, until }));
     this.armies = s.armies.filter(a => a.own || alive(a.rival)).map(({ id, rival, own, kind, land, soldiers, leave, until, back }) => ({ id, rival, own, kind, land, soldiers, leave, until, back }));
     this.visits = s.visits.filter(v => alive(v.rival)).map(({ id, rival, leave, until }) => ({ id, rival, leave, until }));
     this.#hold();

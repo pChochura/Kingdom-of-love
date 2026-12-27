@@ -14,7 +14,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 | City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
-| Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
+| Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered, and the Great Wedding. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
 
 ## Money and love
 
@@ -31,6 +31,24 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
 - **Jobs.** Workplaces need people. With 30 people for 40 jobs, all of them earn 75%. Soldiers do not work.
+
+## Goods and comforts
+
+Every working building makes one unit of its goods a day for each of its levels. A farm makes one unit of truffles for every pig that digs. A merchant brings 8 units a day for as long as his goods last.
+
+Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not. The town of a rival that joined goes on looking after itself: its people ask you for nothing, and what it makes is yours.
+
+| Group | From rank | Goods | One unit a day is enough for |
+|---|---|---|---|
+| Food | City | Flour, fish, cheese | 5 people |
+| Comfort | Kingdom of Love | Timber, cloth, furniture | 9 people |
+| Luxury | Isles of Love | Honey, wine, pearls, truffles | 5 people |
+
+Goods are spare when the kingdom makes them itself and neither a deal nor its homes need them. What was bought is not sold on.
+
+**From abroad.** Only Rosmere has spices and only Ironholt has iron. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
+
+**The Great Wedding** begins with the Isles of Love and takes 10 nights. A night counts when all three groups are fully supplied and there are 3 units of spices and 3 of iron a day. Other nights only wait. The last rank needs it; whoever had that rank before keeps it.
 
 ## Influence
 
@@ -223,6 +241,30 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisher
 Kinds of goods above 7 count half on every trading voyage.
 
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
+
+## Trade with the rivals
+
+Every deal is so much a day, for 5, 10 or 20 days: you give goods, you get goods, or both, and money goes one way on top. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
+
+**Ready offers** are simple deals for 10 days at a fair price. They are accepted at once. **Your own offer** has a chance, and the percentage you see is the one that is used. What counts, the strongest first:
+
+- The price. For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each unit up to what they need is worth a little less, down to half; after that every unit is worth 40% less than the one before. Units count over all your deals, so slicing a deal gains nothing.
+- For what you buy, the first two units cost 30% of the base price each. More units, and spices and iron, cost more the more you earn (0.1% for every dollar a day) and the more of their stock you take. A kind your markets do not have yet also costs 55% of what it brings them.
+- Whether they need the good, or have enough of it. Whether they would have little left of theirs.
+- How much they like you. An ally says yes far more often, and ready offers are 20% better.
+- Deals you kept or broke before.
+- Queen Odile loves deals of 20 days. Lord Garrick does not, but he always wants stone, flour, fish and cheese.
+- How much of what they can pay the money is. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
+
+Base prices: timber 15, flour, fish 20, honey 25, cheese 30, cloth 35, wine, furniture 40, stone 45, truffles, iron 50, pearls, spices 60.
+
+The chance is never below 3% or above 97%; an absurd offer is not even considered. After a no, that rival does not talk about those goods for 3 days, not at the ready price either. Often they make a counter offer, which stands for 3 days. An offer with less than a 10% chance costs 2 relation when it is refused.
+
+A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation and some trust lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
+
+A deal brings 2 relation when it starts (1 for 5 days) and 2, 4 or 8 when it ends, if any goods came at the end.
+
+In the save a deal is `{ id, rival, out, in, money, since, until }`. Deals from before goods had amounts (`kind`, `good`) are read as 2 units bought or 1 unit sold and marked `old`: they run on unchanged until they end. Counter offers are in `counters`, goods at rest in `rests`, and `trust` stands with each rival.
 
 ## Soldiers and difficulty
 

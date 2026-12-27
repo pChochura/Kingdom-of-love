@@ -1,9 +1,10 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
-import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, GOODS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
+import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
 import { kindOf, woodQuality } from './kingdom.js';
 import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
+import { createCommerce } from './commerce.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
@@ -33,7 +34,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   const goalTick = h('span', { class: 'goal-tick' });
   loveBar.el.append(goalTick);
   const perDay = () => h('span', { class: 'per-day' }, ' a day');
-  const goalItems = Array.from({ length: 5 }, () => ({ mark: h('span', { class: 'mark' }), text: h('span') }));
+  const goalItems = Array.from({ length: 6 }, () => ({ mark: h('span', { class: 'mark' }), text: h('span') }));
   const goals = h('ul', { class: 'goals', 'aria-label': 'Needed for the next rank', hidden: true }, goalItems.map(g => (g.el = h('li', {}, g.mark, g.text))));
   const rankButton = h('button', { type: 'button', class: 'rank-btn', title: 'Ranks and moods', onclick: () => lastGame && showRanks(lastGame) }, el.rank, icon('info', 'rank-info'));
   const seasonIcon = icon('spring');
@@ -55,9 +56,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
       h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
       goals, missing, shortHands, goalLine, moreButton));
   const goalsCount = h('span', { class: 'tool-count' });
-  const kingdomButton = iconButton('tool', 'Kingdom: goals, people and army', 'flag', () => lastGame && showKingdom(lastGame));
+  const kingdomButton = iconButton('tool', 'Your kingdom: goals, people and goods', 'flag', () => lastGame && showKingdom(lastGame));
   kingdomButton.append(goalsCount);
-  const seaButton = iconButton('tool', 'Sea: ships, islands and rivals', 'ship', () => lastGame && showSea(lastGame));
+  const kingdomsButton = iconButton('tool kingdoms-btn', 'Kingdoms: your neighbours across the sea', 'crown', () => lastGame && showRivals(lastGame));
+  const seaButton = iconButton('tool', 'Sea: ships and islands', 'ship', () => lastGame && showSea(lastGame));
   const journalButton = iconButton('tool journal-btn', 'Journal', 'book', () => showJournal());
   let numbersOn = false;
   const numbersButton = iconButton('tool numbers-btn', 'Show what each building brings', 'tag', () => {
@@ -68,7 +70,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   const watch = createWatch({ root, thumb, openPanel, onFly, onOpen: openTrouble, onUpgrade });
   watch.listButton.classList.add('list-btn');
   const menuButton = iconButton('tool menu-tool', 'Menu', 'menu', () => showMenu());
-  const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, seaButton, watch.listButton, numbersButton, menuButton);
+  const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, kingdomsButton, seaButton, watch.listButton, numbersButton, menuButton);
   const hud = h('div', { class: 'top' }, hudBoard, wishNote, tools);
   const nextButton = button('btn-rose btn-big next-day', 'Next day', () => onNextDay?.(), 'moon');
   const nextMark = icon('alert', 'next-mark');
@@ -119,7 +121,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     if (final) {
       goalTick.style.left = next.love + '%';
       const state = [[pop >= next.population, tx`${next.population} people`], [game.love >= next.love, tx`${next.love}% love`], [tonight >= 0, 'Love not falling'],
-        next.islands && [game.settled.length >= next.islands, tx`${next.islands} islands`], next.rivals && [game.rivals.won >= next.rivals, tx`${next.rivals} rivals won over`]].filter(Boolean);
+        next.islands && [game.settled.length >= next.islands, tx`${next.islands} islands`], next.rivals && [game.rivals.won >= next.rivals, tx`${next.rivals} rivals won over`], next.wedding && [game.wedding?.days >= game.wedding?.goal, 'Great Wedding']].filter(Boolean);
       goalItems.forEach((g, i) => {
         g.el.hidden = !state[i];
         if (!state[i]) return;
@@ -132,7 +134,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     shortHands.hidden = staffing >= 1;
     if (staffing < 1) setText(shortHands, tx`Too few workers: ${percent(staffing)} of ${game.jobs} jobs filled`);
     setText(goalsCount, `${game.done.length}/${DEEDS.length}`);
-    seaButton.classList.toggle('calls', game.freeShips > 0);
+    seaButton.classList.toggle('calls', game.freeShips > 0); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
     const { saving } = game;
     goalLine.hidden = !saving; goalLine.classList.toggle('ready', !!saving?.ready);
     if (saving) {
@@ -228,11 +230,11 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
 
   // ---------- dialogs ----------
   const dialogs = new Set();
-  /** Opens a modal. actions: [{ label, cls, icon, run, focus, disabled }]; every action closes first, then runs. */
-  function openDialog({ title: heading, cls = '', body, actions: list = [], onDismiss, dismissible = true }) {
+  /** Opens a modal. actions: [{ label, cls, icon, run, focus, disabled }]; every action closes first, then runs. onBack: does something else than closing on Escape and Back. */
+  function openDialog({ title: heading, cls = '', body, actions: list = [], onDismiss, onBack, dismissible = true }) {
     const id = `dialog-${openDialog.n = (openDialog.n ?? 0) + 1}`;
     let acted = false;
-    const close = run => { acted = true; dialogs.delete(dialog); dialog.close(); layout(); run?.(); };
+    const close = run => { acted = true; dialogs.delete(dialog); dialog.close(); layout(); keepBack(); run?.(); };
     const buttons = list.map(a => button(a.cls ?? 'btn-wood', a.label, () => close(a.run), a.icon, { disabled: a.disabled, autofocus: a.focus }));
     const dialog = h('dialog', { class: `dialog board ${cls}`, 'aria-labelledby': id },
       dismissible && iconButton('dialog-close', 'Close', 'close', () => close(onDismiss)),
@@ -246,21 +248,47 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
       dialog.setAttribute('closedby', 'none');
       dialog.addEventListener('cancel', e => e.preventDefault());
     }
+    if (onBack) { // the browser would shut the whole dialog
+      dialog.setAttribute('closedby', 'none');
+      dialog.addEventListener('cancel', e => { if (e.target === dialog) { e.preventDefault(); onBack(); } });
+    }
     dialog.addEventListener('close', () => {
       // Browsers may force a dialog shut on a second Escape; one that needs an answer comes back.
       if (!acted && !dismissible) return dialog.showModal();
       dialogs.delete(dialog); dialog.remove();
       if (!acted) onDismiss?.();
-      layout(); pumpToasts();
+      layout(); keepBack(); pumpToasts();
     });
     dialog.shut = () => close();
-    dialogs.add(dialog); root.append(dialog); dialog.showModal(); layout();
+    dialog.back = onBack ?? (dismissible ? () => close(onDismiss) : null);
+    dialogs.add(dialog); root.append(dialog); dialog.showModal(); layout(); keepBack();
     if (!list.some(a => a.focus && !a.disabled)) dialog.querySelector('h2').focus();
     dialog.querySelector('.paper').scrollTop = 0;
     return dialog;
   }
   const outside = (dialog, e) => { const r = dialog.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
   const isModal = () => dialogs.size > 0 || !!title;
+
+  // The Back button of the browser or phone takes away what was opened last. For that the history holds one step for every dialog and every page of a panel.
+  const depth = () => [...dialogs].reduce((n, d) => n + (d === panel?.dialog ? panel.depth : 1), 0);
+  let steps = history.state?.step ?? 0, queued = false, leaving = false; // steps: how many the history holds; after a refresh some may be left over
+  function keepBack() {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { // one dialog often closes just before the next one opens
+      queued = false;
+      if (leaving) return;
+      const wanted = depth();
+      try { while (steps < wanted) history.pushState({ step: ++steps }, ''); } catch { /* some browsers allow only so many in a minute */ }
+      if (steps > wanted) { leaving = true; history.go(wanted - steps); }
+    });
+  }
+  addEventListener('popstate', e => {
+    steps = e.state?.step ?? 0;
+    if (!leaving) while (depth() > steps) { const { back } = [...dialogs].at(-1); if (!back) break; back(); }
+    leaving = false; keepBack();
+  });
+  keepBack();
 
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
@@ -435,13 +463,12 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     });
   }
 
-  /** Ships, voyages and islands. Opens itself again after every order, so several can be given in a row. */
   // ---------- panels: dialogs that stay open while orders are given ----------
   let panel = null;
   const flat = nodes => [nodes].flat(Infinity).filter(n => n !== null && n !== undefined && n !== false && n !== '');
-  /** A row of tabs with the usual keys. items: [{ id, label, calls }]; calls puts a small mark on it. */
+  /** A row of tabs with the usual keys. items: [{ id, label }]. */
   function tabList(label, items, controls, onSelect) {
-    const tabs = items.map(t => h('button', { type: 'button', role: 'tab', class: `tab ${t.calls ? 'calls' : ''}`, 'aria-controls': controls, onclick: () => select(t.id) }, t.label));
+    const tabs = items.map(t => h('button', { type: 'button', role: 'tab', class: 'tab', 'aria-controls': controls, onclick: () => select(t.id) }, t.label));
     const select = id => {
       const now = Math.max(0, items.findIndex(t => t.id === id));
       tabs.forEach((b, i) => { b.setAttribute('aria-selected', String(i === now)); b.tabIndex = i === now ? 0 : -1; });
@@ -456,28 +483,52 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     } }, tabs);
     return { box, tabs, select };
   }
-  /** render(game, tab) gives the content; it runs again after every change, and focus and scrolling stay where they were. Buttons are recognised by data-k. */
-  function openPanel({ title, cls = '', tabs, tab, render }) {
+  /**
+   * pages: { id: { title, back, render(game, nav, param) } }; back is the page above it. A panel with a single page only gives render.
+   * Every page has an arrow back to the one before. render runs again after every change, and focus and scrolling stay where they were. Buttons are recognised by data-k.
+   */
+  function openPanel({ title, cls = '', render, pages = { home: { title, render } }, start = 'home', param }) {
     panel?.dialog.shut();
-    const id = `panel-${openPanel.n = (openPanel.n ?? 0) + 1}`;
-    const content = h('div', { class: 'dialog-body', id, role: tabs && 'tabpanel' }), said = h('p', { class: 'panel-said', role: 'status', hidden: true });
-    const say = text => { setText(said, text); said.hidden = !text; };
-    let at = tab;
-    const update = () => {
-      const paper = content.closest('.paper'), scroll = paper?.scrollTop, focused = content.contains(document.activeElement) ? document.activeElement : null, key = focused?.dataset.k;
-      content.replaceChildren(...flat(render(lastGame, at)));
-      if (paper) paper.scrollTop = scroll;
-      if (!focused) return;
-      let to = key && content.querySelector(`[data-k="${CSS.escape(key)}"]`);
-      if (to?.disabled) to = to.parentElement.querySelector('button:not(:disabled)');
-      (to || self.dialog.querySelector('h2')).focus({ preventScroll: true });
+    const content = h('div', { class: 'dialog-body' }), said = h('p', { class: 'panel-said', role: 'status', hidden: true });
+    let saidTimer = 0;
+    const say = text => { clearTimeout(saidTimer); setText(said, text); said.hidden = !text; if (text) saidTimer = setTimeout(() => say(''), 4000 + text.length * 60); };
+    const trail = []; // the open page and those behind it, with where they were left
+    for (let id = start; id; id = pages[id].back) trail.unshift({ id, param });
+    const draw = () => {
+      const { id, param } = trail.at(-1), page = pages[id];
+      setText(heading, typeof page.title === 'function' ? page.title(param) : page.title);
+      arrow.hidden = trail.length < 2;
+      content.replaceChildren(...flat(page.render(lastGame, nav, param)));
     };
-    const list = tabs && tabList(title, tabs, id, to => { const other = at !== to; at = to; say(''); content.replaceChildren(...flat(render(lastGame, at))); if (other) content.closest('.paper').scrollTop = 0; });
-    const self = { update, say, dialog: openDialog({ title, cls: `dialog-panel ${cls}`, body: [list?.box, said, content] }) };
-    self.dialog.addEventListener('close', () => { if (panel === self) panel = null; });
+    const keyed = key => key && content.querySelector(`[data-k="${CSS.escape(key)}"]`);
+    const update = () => {
+      const scroll = paper.scrollTop, focused = content.contains(document.activeElement) ? document.activeElement : null, key = focused?.dataset.k;
+      draw(); paper.scrollTop = scroll;
+      if (!focused) return;
+      let to = keyed(key);
+      if (to?.disabled) to = to.parentElement.querySelector('button:not(:disabled)');
+      (to || heading).focus({ preventScroll: true });
+    };
+    const go = (id, param) => {
+      Object.assign(trail.at(-1), { scroll: paper.scrollTop, key: content.contains(document.activeElement) && document.activeElement.dataset.k });
+      trail.push({ id, param }); say(''); draw(); paper.scrollTop = 0; heading.focus({ preventScroll: true }); keepBack();
+    };
+    const back = () => {
+      if (trail.length < 2) return self.dialog.shut();
+      const left = trail.pop(), { scroll = 0, key = `go-${left.id}-${left.param ?? ''}` } = trail.at(-1);
+      say(''); draw(); paper.scrollTop = scroll; (keyed(key) || heading).focus({ preventScroll: true }); keepBack();
+    };
+    const nav = { go, back, update, say };
+    const self = { update, say, back, get depth() { return trail.length; }, dialog: openDialog({ title: title ?? '', cls: `dialog-panel ${Object.keys(pages).length > 1 ? 'paged' : ''} ${cls}`, body: content, onBack: back }) };
+    const heading = self.dialog.querySelector('h2'), paper = self.dialog.querySelector('.paper'), arrow = iconButton('panel-back', 'Go back', 'arrow', back);
+    const head = h('div', { class: 'panel-head' }, arrow); heading.before(head); head.append(heading); self.dialog.append(said);
+    self.dialog.addEventListener('close', () => { clearTimeout(saidTimer); if (panel === self) panel = null; });
     panel = self;
-    list ? list.select(tab) : update();
+    draw(); heading.focus();
   }
+  /** The way to another page: an icon, its name and the one thing worth knowing now. */
+  const pageLink = (nav, id, param, { mark, name, fact, bad, calls }) => h('li', {}, h('button', { type: 'button', class: `page-link ${calls ? 'calls' : ''}`, 'data-k': `go-${id}-${param ?? ''}`, onclick: e => { e.currentTarget.focus(); nav.go(id, param); } },
+    h('span', { class: 'page-mark' }, mark), h('span', { class: 'page-words' }, h('b', {}, name), h('span', { class: bad ? 'loss' : '' }, fact)), icon('arrow', 'page-arrow')));
   /** Runs an order and shows what it changed. */
   const order = run => () => { run(); panel?.update(); };
   const orderButton = (key, label, run, { disabled, cls = 'btn-wood', icon: i, title: hint } = {}) => button(`btn-small ${cls}`, label, order(run), i, { disabled, 'data-k': key, title: hint });
@@ -492,27 +543,37 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     o.love ? pair(o.love < 0 ? 'broken' : 'heart', h('b', { class: tone(o.love) }, signedLove(o.love))) : null, o.income > 0 && h('b', { class: 'gain' }, tx`×${dec(o.income)} money`),
     o.relation ? pair('hands', h('b', { class: tone(o.relation) }, tx`${sign(o.relation)}${dec(o.relation)} relation`)) : null, o.admiration ? pair('star', h('b', { class: tone(o.admiration) }, tx`${sign(o.admiration)}${dec(o.admiration)} admiration`)) : null);
 
-  // ---------- kingdom: goals, people, army ----------
-  function showKingdom(game, tab = 'goals') {
-    openPanel({
-      title: 'Your kingdom', tab, render: (g, at) => ({ goals: goalsTab, people: peopleTab, army: armyTab })[at](g),
-      tabs: [{ id: 'goals', label: 'Goals' }, { id: 'people', label: 'People' }, mayFight(game) && { id: 'army', label: 'Army', calls: game.rivals.threats.length > 0 }].filter(Boolean),
-    });
+  // ---------- your kingdom: goals, people, goods, army ----------
+  function showKingdom(game, start = 'home') {
+    openPanel({ start, pages: {
+      home: { title: 'Your kingdom', render: kingdomPage },
+      goals: { title: 'Goals', back: 'home', render: goalsPage },
+      people: { title: 'People', back: 'home', render: peoplePage },
+      goods: { title: 'Goods', back: 'home', render: commerce.goodsPage },
+      army: { title: 'Army', back: 'home', render: armyPage },
+    } });
   }
   const showGoals = game => showKingdom(game, 'goals');
-  const showArmy = game => showKingdom(game, mayFight(game) ? 'army' : 'goals');
+  const showArmy = game => showKingdom(game, mayFight(game) ? 'army' : 'home');
+  function kingdomPage(game, nav) {
+    const { threats } = game.rivals, link = (id, name, sign, fact, more) => pageLink(nav, id, undefined, { mark: icon(sign), name, fact, ...more });
+    return h('ul', { class: 'page-links' },
+      link('goals', 'Goals', 'star', tx`${game.done.length} of ${DEEDS.length} reached`),
+      link('people', 'People', 'people', game.staffing < 1 ? tx`Too few workers: ${percent(game.staffing)} of ${game.jobs} jobs filled` : tx`${people(game.population)}, all jobs filled`, { bad: game.staffing < 1 }),
+      link('goods', 'Goods', 'crate', commerce.goodsFact(game)),
+      mayFight(game) && link('army', 'Army', 'shield', threats.length ? comingText(threats) : game.soldierRoom ? tx`${num(game.soldiers)} of ${num(game.soldierRoom)} soldiers` : 'No barracks yet', { bad: threats.length > 0, calls: threats.length > 0 }));
+  }
 
-  function goalsTab(game) {
+  function goalsPage(game) {
     const next = RANKS[game.rank + 1], open = DEEDS.filter(d => !game.done.includes(d.id)), reached = DEEDS.filter(d => game.done.includes(d.id));
     const item = d => { const done = game.done.includes(d.id), have = Math.min(d.goal, d.have(game)), bar = meter('meter-leaf', d.name); bar.set(have / d.goal, tx`${num(have)} of ${num(d.goal)}`);
       return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, tx`${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
     return [h('p', { class: 'describe' }, next ? tx`Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'),
-      h('p', { class: 'hint' }, tx`Goods you make: ${game.goods.join(', ') || 'none yet'} (${game.goods.length} of ${GOODS.length}).`),
-      h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
+      commerce.wedding(game), h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
   }
 
   const CHORE_ICONS = { water: 'drop', harvest: 'sheaf', tend: 'leaf', haul: 'crate', repair: 'tools' };
-  function peopleTab(game) {
+  function peoplePage(game) {
     const pop = game.population, soldiers = game.soldiers, atWork = Math.min(game.jobs, Math.max(0, pop - soldiers)), idle = game.idle;
     const facts = [row('people', 'People', num(pop)), row('tools', 'At work', num(atWork), game.staffing < 1 ? tx`${num(game.jobs)} jobs wait, so workplaces earn less` : 'Every job is filled')];
     if (soldiers) facts.push(row('shield', 'Soldiers', num(soldiers), 'They cannot work'));
@@ -560,6 +621,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   const inDays = n => (n <= 0 ? 'tonight' : n === 1 ? 'tomorrow' : tx`in ${n} days`);
   const rivalName = id => RIVALS.find(r => r.id === id)?.name ?? id;
   const oddsWord = p => (p >= 0.9 ? 'Almost certain' : p >= 0.7 ? 'Very likely' : p >= 0.55 ? 'Likely' : p >= 0.45 ? 'Could go either way' : p >= 0.25 ? 'Risky' : 'Almost hopeless');
+  /** The next attack in a few words. */
+  const comingText = threats => { const t = [...threats].sort((a, b) => a.until - b.until)[0]; return tx`${rivalName(t.rival)} attacks ${inDays(t.until - lastGame.day)}`; };
   /** Attacks on their way to the player: who, where, how many, how long, and what helps. */
   function threatBox(game, id) {
     return game.rivals.threats.filter(t => !id || t.rival === id).map((t, i) => h('div', { class: 'threat' }, icon('shield'), h('div', {},
@@ -570,7 +633,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   let trainN = 1, dismissN = 1;
   const stepper = (key, label, value, max, set) => h('div', { class: 'stepper', role: 'group', 'aria-label': label },
     iconButton('', 'Fewer', 'minus', order(() => set(value - 1)), { disabled: value <= 1, 'data-k': `${key}-less` }), h('output', { 'aria-live': 'polite' }, String(value)), iconButton('', 'More', 'plus', order(() => set(value + 1)), { disabled: value >= max, 'data-k': `${key}-more` }));
-  function armyTab(game) {
+  function armyPage(game) {
     const { soldiers, soldierRoom: room = 0 } = game, free = Math.max(1, room - soldiers), upkeep = game.upkeep, away = game.away;
     trainN = clamp(trainN, 1, free); dismissN = clamp(dismissN, 1, Math.max(1, soldiers - away));
     const train = game.trainOffer(trainN), can = blockedBy(train);
@@ -585,36 +648,29 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
       h('ul', { class: 'defence' }, lands.map(name => { const d = game.defenceOf(name); return h('li', {}, h('span', {}, name), h('b', { class: d ? '' : 'loss' }, d ? num(d) : 'none')); }))];
   }
 
-  // ---------- sea: ships, islands, rivals ----------
-  function showSea(game, tab = 'ships') {
-    openPanel({
-      title: 'The sea', cls: 'dialog-sea', tab, render: (g, at) => ({ ships: shipsTab, islands: islandsTab, rivals: rivalsTab })[at](g),
-      tabs: [{ id: 'ships', label: 'Ships' }, { id: 'islands', label: 'Islands' }, { id: 'rivals', label: 'Rivals', calls: game.rivals.threats.length > 0 }].filter(Boolean),
-    });
-  }
-  function showRivals(game, id) { if (id) rivalShown = id; showSea(game, 'rivals'); }
+  // ---------- sea: ships and islands ----------
+  function showSea() { openPanel({ title: 'The sea', render: game => [shipsPart(game), h('h3', {}, 'Islands'), islandsPart(game)] }); }
   const visit = land => button('btn-small btn-plain', 'Look', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
   const shipsText = game => game.ships ? tx`You have ${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every island you settle keeps one ship busy with supplies.`
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
-  function shipsTab(game) {
+  function shipsPart(game) {
     return [h('p', { class: 'describe' }, shipsText(game)),
       game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(`${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`),
         VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))],
       h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', 'far', 'cruise'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
   }
-  function islandsTab(game) {
-    return [h('p', { class: 'describe' }, shipsText(game)), h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
+  function islandsPart(game) {
+    return h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
       const settled = game.isSettled(l), o = game.voyageOffer('settle', l), here = BUILDABLE.filter(t => TYPES[t].land === l.name).map(nameOf);
       return entry(l.name, [text(l.text), settled ? h('p', { class: 'offer' }, icon('people'), people(game.peopleOn(l))) : [offer(o), why(o.reason)], here.length > 0 && h('p', { class: 'unlocks' }, tx`Lets you build: ${here.join(', ')}`)],
         h('div', { class: 'sea-buttons' }, !settled && orderButton(`settle-${l.name}`, 'Settle', () => onSail?.('settle', l), { disabled: !!o.reason }), visit(l)), settled ? '' : o.reason ? 'blocked' : '');
-    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text('Where it all began.'), visit(LANDS[0])))];
+    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text('Where it all began.'), visit(LANDS[0])));
   }
 
-  const relationWord = n => (n <= -60 ? 'Hostile' : n < -20 ? 'Cold' : n <= 20 ? 'Neutral' : n < 60 ? 'Friendly' : 'Close friends');
+  // ---------- the kingdoms across the sea: trade, friendship, war ----------
   const admirationWord = n => (n < 20 ? 'Hardly any' : n < 40 ? 'Curious' : n < 60 ? 'Charmed' : n < 80 ? 'In awe' : 'Head over heels');
   const STATUS = { ally: 'Your ally', joined: 'Part of your kingdom', conquered: 'Conquered by you' };
-  let rivalShown = null;
-  const plan = { open: false, kind: 'raid', land: '', soldiers: Infinity };
+  const plan = { kind: 'raid', land: '', soldiers: Infinity };
   /** A meter from lo to hi with the fill starting at zero, so friend and foe go different ways. */
   function scale(label, value, lo, word, cls) {
     const at = n => (n - lo) / (100 - lo) * 100, from = at(Math.min(0, value)), to = at(Math.max(0, value));
@@ -622,53 +678,76 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     return h('div', { class: 'scale' }, h('span', {}, label), h('b', {}, `${tr(word)} (${sign(value).replace('+', '')}${dec(value)})`),
       h('div', { class: `meter scale-bar ${cls} ${value < 0 ? 'below' : ''} ${lo < 0 ? 'two-way' : ''}`, role: 'meter', 'aria-label': label, 'aria-valuemin': lo, 'aria-valuemax': 100, 'aria-valuenow': Math.round(value), 'aria-valuetext': word }, fill));
   }
-  function rivalsTab(game) {
+  const dot = color => { const s = h('span', { class: 'dot', 'aria-hidden': 'true' }); s.style.background = color; return s; };
+  const commerce = createCommerce({ onRival, entry, text, offer, why, orderButton, button, stepper, scale, cash, days });
+  /** id: the kingdom to start with; without one, both. */
+  function showRivals(game, id) {
+    const of = page => (game, nav, id) => page(game, nav, game.rivals.list.find(r => r.id === id));
+    openPanel({ start: id && game.rivals.awake ? 'kingdom' : 'home', param: id, pages: {
+      home: { title: 'Kingdoms', render: rivalsPage },
+      kingdom: { title: rivalName, back: 'home', render: of(rivalPage) },
+      trade: { title: id => tx`Trade with ${rivalName(id)}`, back: 'kingdom', render: commerce.tradePage },
+      propose: { title: ({ rival }) => tx`Offer to ${rivalName(rival)}`, back: 'trade', render: commerce.proposePage },
+      friendship: { title: id => tx`Friendship with ${rivalName(id)}`, back: 'kingdom', render: of(friendshipPage) },
+      war: { title: 'War', back: 'kingdom', render: of(warPage) },
+    } });
+  }
+  const independent = r => r.status !== 'joined' && r.status !== 'conquered';
+  /** How things stand between the player and a kingdom. */
+  const standing = r => STATUS[r.status] ?? r.attitude;
+  const dealsText = n => (n ? tx`${n} ${n === 1 ? 'deal' : 'deals'} running` : 'No deals running');
+  const dealsWith = (game, id) => game.rivals.deals.filter(d => d.rival === id).length;
+  function rivalsPage(game, nav) {
     const all = game.rivals;
     if (!all.awake) return [h('p', { class: 'describe' }, 'Two other kingdoms live far across the sea. They will notice you once you are a City.'),
       h('ul', { class: 'sea-list' }, RIVALS.map(r => entry(tx`${r.ruler} of ${r.name}`, text(r.text), dot(r.color))))];
-    const r = all.list.find(o => o.id === rivalShown) ?? all.list[0];
-    rivalShown = r.id;
-    return [h('div', { class: 'choices', role: 'group', 'aria-label': 'Rival' }, all.list.map(o => h('button', { type: 'button', class: 'choice', 'aria-pressed': String(o === r), 'data-k': `rival-${o.id}`, onclick: order(() => { rivalShown = o.id; plan.land = ''; }) }, dot(o.info.color), h('span', {}, o.info.name)))),
-      rivalPage(game, r)];
+    return h('ul', { class: 'page-links kingdoms' }, all.list.map(r => {
+      const threats = all.threats.filter(t => t.rival === r.id), mark = icon('crown'); mark.style.background = r.info.color;
+      return pageLink(nav, 'kingdom', r.id, { mark, name: r.info.name, calls: threats.length > 0, fact: [h('span', {}, r.info.ruler), h('span', { class: r.atWar ? 'loss' : '' }, standing(r)),
+        independent(r) && !r.atWar && h('span', {}, dealsText(dealsWith(game, r.id))), threats.length > 0 && h('span', { class: 'loss' }, comingText(threats))] });
+    }));
   }
-  const dot = color => { const s = h('span', { class: 'dot', 'aria-hidden': 'true' }); s.style.background = color; return s; };
-  function rivalPage(game, r) {
-    const all = game.rivals, { id, info } = r, act = (action, ...args) => onRival?.(action, id, ...args), rules = DIFFICULTIES[game.difficulty], land = LANDS.find(l => l.name === info.land);
+  function rivalPage(game, nav, r) {
+    const { id, info } = r, land = LANDS.find(l => l.name === info.land), threats = game.rivals.threats.some(t => t.rival === id), link = (page, name, sign, fact, more) => pageLink(nav, page, id, { mark: icon(sign), name, fact, ...more });
     const head = h('div', { class: 'rival-head' }, h('div', {}, h('b', { class: 'rival-ruler' }, info.ruler), h('span', { class: 'badge' }, info.character), h('p', {}, info.text)), land && visit(land));
-    if (r.status === 'joined' || r.status === 'conquered') return [head, h('p', { class: 'rival-state' }, icon('crown'), tx`${info.name} is ${STATUS[r.status]}.`)];
-    const row = (key, name, o, label, action, extra) => { const no = blockedBy(o); return entry(name, [text(o.text ?? extra), offer(o), why(no)], orderButton(key, label, () => act(action), { disabled: !!no }), no ? 'blocked' : ''); };
-    const running = all.deals.filter(d => d.rival === id), offers = r.atWar ? [] : all.dealOffers(id).sort((a, b) => (a.kind > b.kind) - (a.kind < b.kind));
-    const fight = rules.raids && r.status !== 'ally';
-    const war = o => entry('Declare war', [text(o.text ?? 'For when words have failed.'), offer({ love: -(o.loveCost ?? 0) }), why(o.reason)], orderButton('war', 'War', () => confirmWar(info, o, () => act('declareWar')), { cls: 'btn-plain', icon: 'swords', disabled: !!o.reason }), o.reason ? 'blocked' : '');
+    if (!independent(r)) return [head, h('p', { class: 'rival-state' }, icon('crown'), tx`${info.name} is ${STATUS[r.status]}.`)];
     return [head, threatBox(game, id),
-      r.atWar ? h('p', { class: 'rival-state war' }, icon('swords'), tx`You are at war with ${info.name}.`) : r.status === 'ally' && h('p', { class: 'rival-state' }, icon('hands'), tx`${info.name} is your ally.`),
-      scale('Relation', r.relation, -100, r.attitude ?? relationWord(r.relation), 'meter-leaf'), scale('Admiration for you', r.admiration, 0, admirationWord(r.admiration), 'meter-rose'),
-      h('p', { class: 'hint' }, game.rank > 4 ? tx`When it is full, ${info.name} joins your kingdom.` : 'It stops at 60 until you rule the Isles of Love. After that, a full bar makes them join you.'),
       h('p', { class: 'offer' }, h('span', {}, tx`${people(r.population)}, ${`${r.soldiers} ${r.soldiers === 1 ? 'soldier' : 'soldiers'}`}.`), r.wants?.length > 0 && h('span', {}, tx`Wants ${r.wants.join(', ').toLowerCase()}.`)),
-      // Deals are named from the rival's side: 'buy' is a rival buying from the player.
-      !r.atWar && [h('h3', {}, 'Deals'), h('p', { class: 'hint' }, 'Goods you buy count for markets, ships and warm homes.'),
-        running.length > 0 && h('ul', { class: 'defence' }, running.map(d => h('li', {}, h('span', {}, tx`You ${d.kind === 'buy' ? 'sell' : 'buy'} ${d.good.toLowerCase()}, ${days(Math.max(0, d.until - game.day))} left`), h('b', { class: d.kind === 'buy' ? 'gain' : '' }, tx`${d.kind === 'buy' ? '+' : '−'}${cash(Math.abs(d.money))} a day`)))),
-        offers.length ? h('ul', { class: 'sea-list' }, offers.map(o => { const no = blockedBy(o); return entry(o.kind === 'buy' ? tx`Sell ${o.good.toLowerCase()}` : tx`Buy ${o.good.toLowerCase()}`, [h('p', { class: 'offer' }, icon('coin'), h('b', { class: o.kind === 'buy' ? 'gain' : 'loss' }, tx`${o.kind === 'buy' ? '+' : '−'}${cash(Math.abs(o.money))} a day`), h('span', {}, tx`for ${days(o.days)}`)), why(no)], orderButton(`deal-${o.id}`, 'Agree', () => act('acceptDeal', o.id), { disabled: !!no }), no ? 'blocked' : ''); }))
-          : !running.length && h('p', { class: 'hint' }, 'No deals on offer today.')],
-      h('h3', {}, 'Between you'), h('ul', { class: 'sea-list' },
-        row('gift', 'Send a gift', all.giftOffer(id), 'Send', 'gift', 'A small kindness makes better friends.'),
-        !r.atWar && row('feast', 'Invite to a feast', all.feastOffer(id), 'Invite', 'feast', 'Let them see how loved your kingdom is.'),
-        !r.atWar && r.status !== 'ally' && row('ally', 'Alliance', { ...all.allyOffer(id), relation: 0 }, 'Propose', 'ally', 'Allies never attack each other.'),
-        r.atWar && row('peace', 'Make peace', all.peaceOffer(id), 'Offer', 'makePeace', 'The fighting stops at once.'),
-        !r.atWar && rules.raids && war(all.warOffer(id))),
-      fight && planner(game, r, rules, act)];
+      h('ul', { class: 'page-links' },
+        link('trade', 'Trade', 'crate', r.atWar ? 'Not while you are at war' : dealsText(dealsWith(game, id))),
+        link('friendship', 'Friendship', 'hands', tx`${standing(r)}, admiration ${dec(r.admiration)} of 100`),
+        mayFight(game) && link('war', 'War', 'swords', r.atWar ? 'You are at war' : r.status === 'ally' ? 'Allies never attack each other.' : 'You are at peace', { bad: r.atWar, calls: threats }))];
+  }
+  const stateOf = r => r.atWar ? h('p', { class: 'rival-state war' }, icon('swords'), tx`You are at war with ${r.info.name}.`) : r.status === 'ally' && h('p', { class: 'rival-state' }, icon('hands'), tx`${r.info.name} is your ally.`);
+  /** One thing to do with a kingdom: what it takes, what it brings, and the button. */
+  const rivalRow = (r, key, name, o, label, action, extra) => { const no = blockedBy(o); return entry(name, [text(o.text ?? extra), offer(o), why(no)], orderButton(key, label, () => onRival?.(action, r.id), { disabled: !!no }), no ? 'blocked' : ''); };
+  const peaceRow = (game, r) => r.atWar && rivalRow(r, 'peace', 'Make peace', game.rivals.peaceOffer(r.id), 'Offer', 'makePeace', 'The fighting stops at once.');
+  function friendshipPage(game, nav, r) {
+    const all = game.rivals, { id, info } = r;
+    return [stateOf(r), scale('Relation', r.relation, -100, r.attitude, 'meter-leaf'), scale('Admiration for you', r.admiration, 0, admirationWord(r.admiration), 'meter-rose'),
+      h('p', { class: 'hint' }, game.rank > 4 ? tx`When it is full, ${info.name} joins your kingdom.` : 'It stops at 60 until you rule the Isles of Love. After that, a full bar makes them join you.'),
+      h('ul', { class: 'sea-list' }, peaceRow(game, r),
+        rivalRow(r, 'gift', 'Send a gift', all.giftOffer(id), 'Send', 'gift', 'A small kindness makes better friends.'),
+        !r.atWar && rivalRow(r, 'feast', 'Invite to a feast', all.feastOffer(id), 'Invite', 'feast', 'Let them see how loved your kingdom is.'),
+        !r.atWar && r.status !== 'ally' && rivalRow(r, 'ally', 'Alliance', { ...all.allyOffer(id), relation: 0 }, 'Propose', 'ally', 'Allies never attack each other.'))];
+  }
+  function warPage(game, nav, r) {
+    const { id, info } = r, o = !r.atWar && game.rivals.warOffer(id);
+    return [threatBox(game, id), stateOf(r) || h('p', { class: 'rival-state' }, icon('hands'), tx`You are at peace with ${info.name}.`), h('ul', { class: 'sea-list' }, peaceRow(game, r),
+      o && entry('Declare war', [text(o.text ?? 'For when words have failed.'), offer({ love: -(o.loveCost ?? 0) }), why(o.reason)], orderButton('war', 'War', () => confirmWar(info, o, () => onRival?.('declareWar', id)), { cls: 'btn-plain', icon: 'swords', disabled: !!o.reason }), o.reason ? 'blocked' : '')),
+      r.status !== 'ally' && planner(game, r)];
   }
   function confirmWar(info, o, run) {
     openDialog({ title: tx`Declare war on ${info.name}?`, cls: 'dialog-destroy', body: h('p', { class: 'describe' }, tx`All deals with ${info.name} end and ${info.ruler} will send soldiers.${o.loveCost ? tx` It costs you ${o.loveCost}% love at once.` : ''}`),
       actions: [{ label: 'Keep the peace', cls: 'btn-plain', focus: true }, { label: 'Declare war', cls: 'btn-rose', icon: 'swords', run: order(run) }] });
   }
   /** Works out an attack before it is ordered. The slider changes only the words below it, never the whole panel. */
-  function planner(game, r, rules, act) {
-    const lands = r.lands ?? [r.info.land], most = Math.max(1, game.soldiers);
+  function planner(game, r) {
+    const rules = DIFFICULTIES[game.difficulty], lands = r.lands ?? [r.info.land], most = Math.max(1, game.soldiers);
     if (!lands.includes(plan.land)) plan.land = lands[0];
     if (!rules.invasions) plan.kind = 'raid';
     plan.soldiers = clamp(plan.soldiers, 1, most);
-    const out = h('div', { class: 'plan-out', role: 'status' }), count = h('output', { class: 'plan-count' }), send = button('btn-rose btn-small', 'Attack', order(() => act('attack', plan.kind, plan.land, plan.soldiers)), 'swords', { 'data-k': 'attack' });
+    const out = h('div', { class: 'plan-out', role: 'status' }), count = h('output', { class: 'plan-count' }), send = button('btn-rose btn-small', 'Attack', order(() => onRival?.('attack', r.id, plan.kind, plan.land, plan.soldiers)), 'swords', { 'data-k': 'attack' });
     const show = () => {
       const o = game.rivals.attackOffer(r.id, plan.kind, plan.land, plan.soldiers), no = blockedBy(o);
       setText(count, tx`${plan.soldiers} of ${num(game.soldiers)}`);
@@ -680,12 +759,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     const choice = (name, value, label) => h('label', { class: 'choice' }, h('input', { type: 'radio', name, checked: plan[name] === value, 'data-k': `${name}-${value}`, onchange: () => { plan[name] = value; show(); } }), h('span', {}, label));
     const slider = h('input', { type: 'range', min: 1, max: most, value: plan.soldiers, 'aria-label': 'Soldiers to send', 'data-k': 'soldiers', disabled: game.soldiers < 2, oninput: e => { plan.soldiers = +e.currentTarget.value; show(); } });
     show();
-    const box = h('details', { class: 'planner', open: plan.open || r.atWar, ontoggle: e => { plan.open = e.currentTarget.open; } }, h('summary', { 'data-k': 'planner' }, icon('swords'), 'Plan an attack'),
-      h('div', { class: 'plan' },
-        h('fieldset', { class: 'choices' }, h('legend', {}, 'What for'), choice('kind', 'raid', 'Raid: take money'), rules.invasions && choice('kind', 'invade', 'Invade: take the land')),
-        lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(name => choice('land', name, name))),
-        h('div', { class: 'plan-soldiers' }, h('span', {}, 'Soldiers'), count, slider), out, send));
-    return box;
+    return [h('h3', {}, 'Plan an attack'), h('div', { class: 'plan' },
+      h('fieldset', { class: 'choices' }, h('legend', {}, 'What for'), choice('kind', 'raid', 'Raid: take money'), rules.invasions && choice('kind', 'invade', 'Invade: take the land')),
+      lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(name => choice('land', name, name))),
+      h('div', { class: 'plan-soldiers' }, h('span', {}, 'Soldiers'), count, slider), out, send)];
   }
 
   // ---------- visitor, festival, seasons, journal, menu ----------
@@ -715,7 +792,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     const tile = (label, name, from) => h('button', { type: 'button', class: `menu-tile ${from.classList.contains('calls') ? 'calls' : ''}`, onclick: () => { panel?.dialog.shut(); from.click(); } }, icon(name), h('span', {}, label));
     openPanel({ title: 'Menu', render: () => h('div', { class: 'menu-list' },
       // On a small screen the city has the room, and these are found here.
-      h('div', { class: 'menu-tiles' }, tile('What next?', 'bulb', adviceButton), tile('Your kingdom', 'flag', kingdomButton), tile('The sea', 'ship', seaButton), tile('Journal', 'book', journalButton),
+      h('div', { class: 'menu-tiles' }, tile('What next?', 'bulb', adviceButton), tile('Your kingdom', 'flag', kingdomButton), tile('Kingdoms', 'crown', kingdomsButton), tile('The sea', 'ship', seaButton), tile('Journal', 'book', journalButton),
         tile('All buildings', 'list', watch.listButton), tile(numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', 'tag', numbersButton)),
       button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
       button('btn-wood', saverOn ? 'Battery saver is on' : 'Battery saver is off', () => onToggleSaver?.(), 'battery', { 'data-k': 'saver', 'aria-pressed': String(saverOn) }),
@@ -755,7 +832,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   }
   const showBadLink = () => openDialog({ title: 'This link does not work', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'No kingdom could be read from it. It may have been cut off on the way. Copy it again. Nothing has changed here.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
 
-  const needs = r => r.love ? tx`${r.population} people, ${r.love}% love, love not falling${r.islands ? tx`, all ${r.islands} islands settled` : ''}${r.rivals ? ', both rivals allied, joined or conquered' : ''}` : r.population ? people(r.population) : 'Where you start';
+  const needs = r => r.love ? tx`${r.population} people, ${r.love}% love, love not falling${r.islands ? tx`, all ${r.islands} islands settled` : ''}${r.rivals ? ', both rivals allied, joined or conquered' : ''}` + (r.wedding ? tr(', a Great Wedding') : '') : r.population ? people(r.population) : 'Where you start';
   function showRanks(game) {
     openDialog({
       title: 'Ranks and moods', cls: 'dialog-ranks',
@@ -1145,7 +1222,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     fresh = [];
     if (rank) return showRankCard(rank, lines);
     if (!lines.length) return;
-    if (panel) return panel.say(lines.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
+    const news = lines.filter(l => l.kind !== 'deal'); // the trade page says that itself
+    if (panel) return news.length && panel.say(news.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
     const [first, ...rest] = lines;
     showCard(`toast-${first.kind}`, [lineIcon(first), h('div', {}, h('p', { class: 'toast-title' }, first.text), h('p', { class: 'toast-line' }, first.detail && h('span', {}, first.detail), amounts(first), goThere(first)), rest.length > 0 && h('ul', { class: 'lines' }, rest.slice(0, 3).map(l => lineItem(l))))], 4200 + rest.length * 1200);
   }
@@ -1205,9 +1283,11 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
   /** Numbers no longer fly up after a day; the toggle shows them. Kept so that older callers do not fail. */
   const tip = () => {};
 
-  // Open dialogs handle Escape themselves; below them the newest panel goes first.
+  // Open dialogs handle Escape themselves, except panels, which go back a page; below them the newest panel goes first.
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || isModal()) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    if (panel && [...dialogs].at(-1) === panel.dialog) { e.preventDefault(); if (!e.repeat) panel.back(); return; } // held down it would go through all pages at once
+    if (isModal()) return;
     if (placing?.state.drawing) return; // Escape gives up the row first
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
