@@ -4,7 +4,7 @@ Build next to what you own, press Next day, keep love above 0. The numbers live 
 
 ## Ranks
 
-Population raises your rank. Ranks are never lost.
+Population raises your rank. Ranks are never lost. "Not falling" means that the coming night does not lower love, with everything that counts that night: the 6% limit and people who fix up homes.
 
 | Rank | Needs | Bonus | Unlocks |
 |---|---|---|---|

@@ -107,7 +107,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
     el.loveDay.className = `delta ${tone(tonight)}`;
     // The night takes less than what is missing: say how much that is, or new trees would seem to do nothing.
-    missing.hidden = game.loveChange <= game.loveProduction;
+    missing.hidden = tonight >= 0 || game.loveChange <= game.loveProduction;
     if (!missing.hidden) setText(missing, tx`Your people miss ${Math.round(-game.loveProduction)}% love a day. At most ${-game.loveChange}% fades a night.`);
     setText(el.popNext, next ? final ? tx`Goal is ${next.population}` : tx`${next.name} at ${next.population}` : 'Highest rank');
     popBar.el.hidden = !next;
@@ -118,7 +118,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onT
     goals.hidden = !final;
     if (final) {
       goalTick.style.left = next.love + '%';
-      const state = [[pop >= next.population, tx`${next.population} people`], [game.love >= next.love, tx`${next.love}% love`], [game.loveProduction >= 0, 'Love not falling'],
+      const state = [[pop >= next.population, tx`${next.population} people`], [game.love >= next.love, tx`${next.love}% love`], [tonight >= 0, 'Love not falling'],
         next.islands && [game.settled.length >= next.islands, tx`${next.islands} islands`], next.rivals && [game.rivals.won >= next.rivals, tx`${next.rivals} rivals won over`]].filter(Boolean);
       goalItems.forEach((g, i) => {
         g.el.hidden = !state[i];
