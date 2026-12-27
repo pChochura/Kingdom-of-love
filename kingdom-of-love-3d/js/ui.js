@@ -304,7 +304,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   function limitOf(game, f, info = game.upgradeInfo(f)) {
     const t = TYPES[f.type];
     if (t.maxLife && f.life <= 1 && !game.watered(f) && !game.wearOf(f)) return 'Drying out: needs water or a gardener';
-    if (game.jobsOf(f) && game.staffing < 1) return tx`Too few workers: ${percent(game.staffing)} of the jobs are filled`;
+    if (game.slowed(f)) return tx`Too few workers: ${percent(game.staffing)} of the jobs are filled`;
     if (t.money && !game.production(f).money) return 'Earns nothing here yet';
     return info.cost !== undefined && info.reason && !/^You need \$/.test(info.reason) ? info.reason : '';
   }
@@ -358,10 +358,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     else if (woodQuality(f.type) > 1) facts.push(row('leaf', 'Wood', `×${woodQuality(f.type)}`, 'Sawmills earn that much more from it than from a plain tree.'));
     if (!exists && trufflesFor(game, f.type)) facts.push(row('truffle', 'Truffles', h('span', { class: 'fact-hint' }, TRUFFLES[f.type]), null, 'truffles'));
     const jobs = game.jobsOf(f), reach = reachOf(f);
-    if (jobs) facts.push(row('tools', 'Jobs', String(jobs), !exists ? 'Filled by people anywhere in the kingdom' : game.staffing < 1 ? tx`Only ${percent(game.staffing)} filled, so it earns less` : 'All filled'));
+    if (jobs) facts.push(row('tools', 'Work here', people(jobs), !exists ? 'They come from anywhere in the kingdom' : game.staffing === 1 ? 'Every job is filled' : game.slowed(f) ? tx`Only ${percent(game.staffing)} filled, so it earns less` : tx`Only ${percent(game.staffing)} filled, but it brings as much love`));
     if (reach || FAR[t.via]) facts.push(row('reach', 'Reach', reach ? tiles(reach) : FAR[t.via], reach ? FAR[t.via] ?? 'In every direction' : null));
     if (t.good && (f.type !== 'Farm' || exists && game.makes(f))) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
-    if (cap) facts.push(row('people', 'Inhabitants', String(cap), tx`They use up ${dec(cap * game.drainEach)}% love a day`));
+    if (cap) facts.push(row('people', 'Live here', people(cap), tx`They use up ${dec(cap * game.drainEach)}% love a day`));
     if (lifeMax) facts.push(exists
       ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? !game.wearOf(f) ? 'Cared for, so it does not age' : f.type === 'Wheat' ? 'Cared for, but the mill still wears it down' : 'Cared for, but the sawmill still wears it down' : 'Ages without a well, a pond or a gardener')
       : row('leaf', 'Life', String(lifeMax), tx`Lives ${lifeMax * 5} days without water`));
@@ -930,20 +930,22 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain();
     let shown = game, locked = false; // whether what is still locked is shown too
     const cards = inOrder(BUILDABLE.filter(type => allowed(game, type))).map(type => {
-      const t = TYPES[type], about = tr(t.describe({ type, level: 1 })), cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
+      const t = TYPES[type], about = tr(t.describe({ type, level: 1 })), room = t.cap?.[0] ?? 0, work = t.jobs?.[0] ?? 0, folk = room ? tx`${people(room)} can live here.` : work ? tx`Workers it needs: ${work}.` : '', cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
       const badge = trufflesFor(game, type) && h('span', { class: 'card-truffles' }, icon('truffle'), h('span', {}, h('b', {}, 'Truffles'), ' ', h('span', {}, TRUFFLES[type])));
       const pick = h('button', { type: 'button', class: 'card-pick', onclick: () => {
         if (pick.getAttribute('aria-disabled') === 'true') return bump(note);
         closeBuild(); onPick?.(type);
       } }, thumb(type), h('span', { class: 'card-name' }, nameOf(type)), h('span', { class: 'card-about' }, about.split(/(?<=\.)\s/)[0]),
-        h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love))), badge, note, owned);
+        h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love)), folk && h('span', { class: 'card-folk' }, icon(room ? 'people' : 'tools'), room ? `+${room}` : String(work))), badge, note, owned);
       const save = h('button', { type: 'button', class: 'card-save', onclick: () => onSave?.(save.getAttribute('aria-pressed') === 'true' ? null : { type }) });
       const group = groupOf(type), kind = KINDS.find(([id]) => id === group)[1];
-      return { type, pick, cost, note, owned, about, category: group, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${type === 'Farm' ? '' : tr(t.good ?? '')} ${tr(ALSO[type] ?? '')} ${badge ? tr('Truffles') : ''} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
+      return { type, pick, cost, note, owned, about, folk, category: group, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${type === 'Farm' ? '' : tr(t.good ?? '')} ${tr(ALSO[type] ?? '')} ${badge ? tr('Truffles') : ''} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
         save, el: h('li', { class: 'card' }, pick, save, iconButton('card-info', tx`About ${nounOf(type, true)}`, 'info', () => showInfo(shown, { type, level: 1 }, false))) };
     });
     const update = g => {
       shown = g; setText(purse, cash(Math.floor(g.money)));
+      const wanted = Math.max(0, g.jobs + g.soldiers - g.population);
+      setText(hands, wanted ? tx`${wanted} missing` : tx`${g.idle} free`); hands.classList.toggle('bad', wanted > 0); hands.title = tr(wanted ? 'Workers missing. Build or raise houses.' : 'People without a job or a uniform');
       for (const c of cards) {
         const price = g.price(c.type), count = ownedOf(g, c.type), dearer = price > TYPES[c.type].cost[0], open = g.unlocked(c.type), short = price - g.money, state = !open ? 'locked' : short > 0 ? 'poor' : 'ready';
         const saving = g.goal?.kind === 'build' && g.goal.type === c.type;
@@ -955,10 +957,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
         c.cost.classList.toggle('dearer', dearer);
         setText(c.note, !open ? unlockText(c.type) : short > 0 ? tx`${cash(Math.ceil(short))} short` : '');
         c.pick.setAttribute('aria-disabled', String(state !== 'ready'));
-        c.pick.setAttribute('aria-label', tx`${nameOf(c.type)}, costs ${cash(price)}, ${count ? tx`${count} owned, ` : ''}${signedLove(TYPES[c.type].love)} love. ${!open ? `${unlockText(c.type)}.` : short > 0 ? tx`You need ${cash(Math.ceil(short))} more.` : ''} ${c.about}`);
+        c.pick.setAttribute('aria-label', tx`${nameOf(c.type)}, costs ${cash(price)}, ${count ? tx`${count} owned, ` : ''}${signedLove(TYPES[c.type].love)} love. ${!open ? `${unlockText(c.type)}.` : short > 0 ? tx`You need ${cash(Math.ceil(short))} more.` : ''} ${c.folk} ${c.about}`);
       }
     };
-    const purse = h('b'), said = h('p', { class: 'sr', role: 'status' }), list = h('div', { class: 'build-list', id: 'build-cards', role: 'tabpanel', 'aria-label': 'What you can build' });
+    const purse = h('b'), hands = h('span', { class: 'purse-hands' }), said = h('p', { class: 'sr', role: 'status' }), list = h('div', { class: 'build-list', id: 'build-cards', role: 'tabpanel', 'aria-label': 'What you can build' });
     const grid = found => h('ul', { class: 'cards' }, found.map(c => c.el));
     update(game);
     const kinds = KINDS.filter(([id]) => cards.some(c => c.open && c.category === id)), waiting = cards.filter(c => !c.open);
@@ -999,7 +1001,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       if (e.key === 'Enter' && plain(search.value)) { e.preventDefault(); list.querySelector('.card-pick')?.click(); }
     });
     const self = { update, dialog: openDialog({ title: 'Build', cls: 'dialog-build', onDismiss: () => { build = null; onClose?.(); },
-      body: [h('p', { class: 'build-purse' }, icon('coin'), h('span', { class: 'sr' }, 'You have '), purse), h('div', { class: 'build-search-box' }, icon('search'), search, wipe), tablist, said, list] }) };
+      body: [h('p', { class: 'build-purse' }, icon('coin'), h('span', { class: 'sr' }, 'You have '), purse, icon('people'), hands), h('div', { class: 'build-search-box' }, icon('search'), search, wipe), tablist, said, list] }) };
     build = self;
     select(kinds.some(([id]) => id === openBuild.kind) ? openBuild.kind : 'all');
     // With a keyboard you can type at once; on a touch screen this would bring up the keys over half the menu.

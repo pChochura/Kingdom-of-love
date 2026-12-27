@@ -1,5 +1,5 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
-import { variety, goodRoom, oldRoom, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
+import { variety, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -107,8 +107,6 @@ export class Rival extends Kingdom {
   unlocked(type) { return Boolean(TYPES[type].land) || RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
   /** Their towns grow outwards: they only build beside what they have. */
   obstacle(type, x, y) { return super.obstacle(type, x, y) || (this.isAvailable(x, y) ? '' : 'Too far from the town.'); }
-  /** They still make room for more people with every level of a church, granary, sawmill or mill: without it they would build more churches and grow much richer. */
-  capacity(f) { return oldRoom(f) ?? super.capacity(f); }
   /** What their merchants bring. */
   get brought() { return this.figures.some(f => f.type === 'Market' || f.type === 'Harbour') ? this.info.brings : []; }
   /** Kinds the player sells them, and what their merchants bring. */
@@ -753,7 +751,7 @@ export class Rivals {
   /** A land changes hands, with everything on it. */
   #hand(from, to, name) {
     const land = landNamed(name), there = f => landAt(f.x, f.y) === land, r = from === this.#game ? to : from;
-    if (to === this.#game) for (const f of from.figures) if (there(f) && f.level > 1 && oldRoom(f) > to.capacity({ type: f.type, level: 1 })) f.room = oldRoom(f); // who lives there stays
+    if (from === this.#game) for (const f of from.figures) if (there(f)) delete f.lodgers;
     to.figures.push(...from.figures.filter(there)); from.figures = from.figures.filter(f => !there(f));
     if (to === this.#game) r.lands = r.lands.filter(n => n !== name); else r.lands.push(name);
     // Without a bed a soldier goes home, except for those at sea.
@@ -934,7 +932,7 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !num(v.trust ?? 0, -10, 10) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || taken.has(key(f.x, f.y)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.name || t.lays || !goodRoom(f) || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        if (!l || !v.lands.includes(l.name) || taken.has(key(f.x, f.y)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.name || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
         taken.add(key(f.x, f.y));
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
