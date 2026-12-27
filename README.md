@@ -4,6 +4,8 @@
 
 A cosy, turn-based city builder. Place houses, trees, mills and churches on a small island, earn money every day, and keep your people's love from running out. Grow from a hamlet into a kingdom of islands, and win over two rivals by trade, friendship or war.
 
+**[▶ Play it now in your browser](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/)**
+
 This repository holds two versions of the game:
 
 | Version | Where | Made with |
@@ -15,7 +17,9 @@ This repository holds two versions of the game:
 
 ## Play the 3D version
 
-There is nothing to install or build. The browser only needs the files from a web server, and any will do:
+The quickest way is to [play it online](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/).
+
+To run your own copy, there is nothing to install or build. The browser only needs the files from a web server, and any will do:
 
 ```sh
 git clone https://github.com/pChochura/Kingdom-of-love.git
