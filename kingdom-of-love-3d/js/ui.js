@@ -303,7 +303,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   /** What holds a figure back at the moment, in a few words; '' when nothing does. */
   function limitOf(game, f, info = game.upgradeInfo(f)) {
     const t = TYPES[f.type];
-    if (t.maxLife && f.life <= 1 && !game.watered(f)) return 'Drying out: needs water or a gardener';
+    if (t.maxLife && f.life <= 1 && !game.watered(f) && !game.wearOf(f)) return 'Drying out: needs water or a gardener';
     if (game.jobsOf(f) && game.staffing < 1) return tx`Too few workers: ${percent(game.staffing)} of the jobs are filled`;
     if (t.money && !game.production(f).money) return 'Earns nothing here yet';
     return info.cost !== undefined && info.reason && !/^You need \$/.test(info.reason) ? info.reason : '';
@@ -330,7 +330,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
     const wear = game.wearOf(f);
     if (wear) {
-      const n = Math.floor(wear.loss), wheat = type === 'Wheat';
+      const n = wear.by.length, wheat = type === 'Wheat';
       const how = n > 1 ? wheat ? tx`Mills take ${n} lives a night from the weakest wheat.` : tx`Sawmills take ${n} lives a night from the weakest tree.` : wheat ? tr('The mill takes one life a night from the weakest wheat.') : tr('The sawmill takes one life a night from the weakest tree.');
       add('alert', 'Loses life', '', `${how} ${wear.days > 1 ? tx`It withers in ${wear.days} days.` : tr('It withers tonight.')}`);
     }

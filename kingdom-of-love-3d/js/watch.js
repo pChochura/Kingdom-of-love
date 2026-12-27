@@ -43,7 +43,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
   }
   function visit(t, press) {
     const list = figuresOf(t);
-    if (list.length) onFly?.(list.length > 1 ? list : list[0]);
+    if (list.length) onFly?.([...list, ...(t.also ?? [])]);
     else if (press && t.open) onOpen?.(t.open);
   }
   function close() {

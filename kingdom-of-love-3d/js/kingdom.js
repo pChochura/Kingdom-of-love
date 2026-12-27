@@ -45,7 +45,7 @@ export const DIFFICULTIES = {
   hard: { name: 'Hard', text: 'Less money, more worries. Lose your home and the game is over.', income: 0.9, drain: 1.1, raids: true, invasions: true, homeAtRisk: true, choices: true },
 };
 
-const near = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= 2;
+export const near = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= 2;
 const within = (a, b, r) => Math.abs(a.x - b.x) <= r && Math.abs(a.y - b.y) <= r;
 const tileKey = (x, y) => (y + 512) * 1024 + x + 512;
 export const signed = (n, d = 0) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(d);
@@ -1464,8 +1464,9 @@ export class Kingdom {
     return out;
   }
   wear(f, amount) { const max = this.maxLife(f); f.life = Math.min(max, Math.max(0, Math.round((Math.min(f.life, max) - amount) * 10) / 10)); }
-  /** One night of ageing and harvesting. helped: extra lives from people doing chores. Returns the wheat that grew or shrank. */
-  age(helped = new Map()) {
+  /** One night of ageing and harvesting. helped: extra lives from people doing chores. Returns the wheat that grew or shrank.
+   *  told: a Map to fill with what takes life from each plant: { loss: lives a night, by: the mills and sawmills, healed: by water }. */
+  age(helped = new Map(), told = new Map()) {
     const grown = new Set();
     this.batch(() => {
       const millLevel = Math.max(1, ...this.figures.filter(f => f.type === 'Mill').map(f => f.level)), farms = this.figures.filter(f => f.type === 'Farm' && f.level > 2);
@@ -1477,11 +1478,14 @@ export class Kingdom {
           const seed = farms.some(o => within(o, f, TYPES.Farm.reach(o))) ? 1 : 0, level = Math.min(t.cost.length, Math.min(millLevel, 1 + (water?.pond ?? 0)) + seed);
           if (level !== f.level) { f.level = level; grown.add(f); }
         }
-        if (t.maxLife && !t.perennial) this.wear(f, (helped.has(f) || this.watered(f) ? 0 : 0.2) - (water?.heals ? 1 : 0) - (helped.get(f) ?? 0));
+        if (t.maxLife && !t.perennial) {
+          const loss = (helped.has(f) || this.watered(f) ? 0 : 0.2) - (water?.heals ? 1 : 0) - (helped.get(f) ?? 0);
+          this.wear(f, loss); told.set(f, { loss, by: [], healed: Boolean(water?.heals) });
+        }
       }
       for (const f of this.figures) if (TYPES[f.type].harvests && !took(f, f.type === 'Mill' ? 'sow' : 'care')) {
         const weakest = this.uses(f).filter(p => TYPES[f.type].harvests(p) && alive(p)).sort((a, b) => a.life - b.life)[0];
-        if (weakest) this.wear(weakest, 1);
+        if (weakest) { this.wear(weakest, 1); const w = told.get(weakest); if (w) { w.loss++; w.by.push(f); } }
       }
     });
     return grown;
