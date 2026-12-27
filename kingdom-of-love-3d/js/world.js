@@ -570,7 +570,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const shipMeshes = shipParts.map(p => {
     const lit = p.material === glow, m = new THREE.InstancedMesh(p.geometry, lit ? lights : wood, MOST);
     if (!lit) p.geometry.setAttribute('aSail', sails);
-    m.castShadow = !lit; m.receiveShadow = true; m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4)); scene.add(m); return m;
+    m.castShadow = !lit; m.receiveShadow = false; /* their own shadow lags behind a moving ship and would jump about on its deck */ m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4)); scene.add(m); return m;
   });
   let jetties = null, jettyKey = '', fleet = [], guests = new Map(), today = 1, quays = new Map();
   const lanes = new Map();
@@ -885,6 +885,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function render(rate = 60) {
     watchSpeed(rate);
     sky.position.copy(camera.position);
+    // Seen from high up nothing is close by: a farther near plane tells apart surfaces that almost touch. Buildings stay below 3.5, and clouds fade out within 7.
+    const near = clamp((camera.position.y - 3.5) * 0.6, 0.5, 4);
+    if (near !== camera.near) { camera.near = near; camera.updateProjectionMatrix(); }
     // Figures move slowly, so their shadows need fewer pictures than they do; at night the light itself moves.
     const now = performance.now();
     if (now - shadowAt > 1000 / ((HANDHELD || saving) && !night ? 15 : 60) - 2) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }

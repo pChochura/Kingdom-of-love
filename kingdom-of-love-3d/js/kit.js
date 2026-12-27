@@ -58,13 +58,65 @@ export function heartShape(s = 1) {
 }
 export function group(...children) { const g = new THREE.Group(); g.add(...children); return g; }
 
-/** Makes a part bigger by a hair, by another amount than the parts before and after it. Parts that end at the same
- *  height would share a surface, and the two colours on it would flicker whenever the view moves. */
-function swell(g, nth) {
+// Two colours that lie in the same plane flicker whenever the view moves. So bake() looks at every part's flat faces
+// and makes the part bigger or smaller by a hair until none of them is closer than GAP to a face of an earlier part.
+const GAP = 0.0012, SWELLS = [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map(k => k * GAP); // smaller only if need be: that can open cracks
+
+/** Makes a part bigger by the same length along each of its sides. */
+function swell(g, by) {
   g.computeBoundingBox();
-  const { min, max } = g.boundingBox, by = 0.0008 * (nth % 6), grown = (a, b) => (b - a > 1e-6 ? 1 + by / (b - a) : 1);
+  const { min, max } = g.boundingBox, grown = (a, b) => (b - a > 1e-6 ? Math.max(0.5, 1 + by / (b - a)) : 1);
   const x = (min.x + max.x) / 2, y = (min.y + max.y) / 2, z = (min.z + max.z) / 2;
   g.translate(-x, -y, -z).scale(grown(min.x, max.x), grown(min.y, max.y), grown(min.z, max.z)).translate(x, y, z);
+}
+
+/** The faces of a part worth looking at: direction n, distance d, how far they move for each unit of swell, and their box. */
+function facesOf(g, matrix) {
+  g.computeBoundingBox();
+  const p = g.attributes.position, { min, max } = g.boundingBox, centre = min.clone().add(max).multiplyScalar(0.5), size = max.clone().sub(min), found = new Map();
+  const v = [0, 1, 2].map(() => new THREE.Vector3()), mid = new THREE.Vector3(), n = new THREE.Vector3(), side = new THREE.Vector3(), turn = new THREE.Matrix3().setFromMatrix4(matrix);
+  for (let i = 0; i < p.count; i += 3) {
+    mid.set(0, 0, 0);
+    v.forEach((q, j) => { q.fromBufferAttribute(p, i + j); mid.add(q); q.applyMatrix4(matrix); });
+    n.subVectors(v[1], v[0]).cross(side.subVectors(v[2], v[0]));
+    const area = n.length() / 2; if (area < 1e-7) continue;
+    n.divideScalar(area * 2); if (n.y < -0.5) continue; // nobody looks from below
+    mid.divideScalar(3).sub(centre); mid.set(size.x > 1e-6 ? mid.x / size.x : 0, size.y > 1e-6 ? mid.y / size.y : 0, size.z > 1e-6 ? mid.z / size.z : 0).applyMatrix3(turn);
+    const d = n.dot(v[0]), key = `${Math.round(n.x * 100)},${Math.round(n.y * 100)},${Math.round(n.z * 100)},${Math.round(d * 5000)}`;
+    let f = found.get(key); if (!f) found.set(key, f = { n: n.clone(), d, moves: n.dot(mid), area: 0, box: new THREE.Box3() });
+    f.area += area; v.forEach(q => f.box.expandByPoint(q));
+  }
+  return [...found.values()].filter(f => f.area > 1e-4);
+}
+
+/** Do two boxes share more than an edge? */
+function share(a, b) {
+  let wide = 0;
+  for (const k of ['x', 'y', 'z']) { const o = Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]); if (o < -2 * GAP) return false; if (o > 0.003) wide++; }
+  return wide > 1;
+}
+
+/** The smallest swell that keeps a part's faces clear of those already there. A face meant to lie in front stays in front. */
+function clearance(faces, colour, placed) {
+  const box = new THREE.Box3(); for (const f of faces) box.union(f.box);
+  const near = [], spot = new THREE.Vector3();
+  for (const p of placed) if (p.colour !== colour && p.box.intersectsBox(box)) for (const b of p.faces) for (const a of faces) {
+    if (Math.abs(a.d - b.d) > 0.05 || a.n.dot(b.n) < 0.9995 || !share(a.box, b.box)) continue;
+    // Measured in the middle of what they share, as they may be turned a little.
+    for (const k of ['x', 'y', 'z']) spot[k] = (Math.max(a.box.min[k], b.box.min[k]) + Math.min(a.box.max[k], b.box.max[k])) / 2;
+    const tilt = b.n.dot(spot) - a.n.dot(spot), apart = a.d - b.d + tilt; // before any swell
+    if (Math.abs(apart) < 0.02) near.push({ from: a.d - b.at + tilt, moves: a.moves, front: Math.abs(apart) < 1e-5 ? 0 : Math.sign(apart), area: Math.min(a.area, b.area) });
+  }
+  let best = 0, least = Infinity;
+  for (const by of near.length ? SWELLS : [0]) {
+    let bad = 0;
+    for (const c of near) { const gap = c.from + c.moves * by; if ((c.front ? gap * c.front : Math.abs(gap)) < GAP * 0.49) bad += c.area; }
+    if (bad < least - 1e-9) { least = bad; best = by; }
+    if (!bad) break;
+  }
+  for (const f of faces) f.at = f.d + f.moves * best;
+  placed.push({ colour, faces, box: box.expandByScalar(2 * GAP) });
+  return best;
 }
 
 /** Merge every static mesh under root into one mesh per material. Subtrees with userData.live = true
@@ -72,13 +124,14 @@ function swell(g, nth) {
 export function bake(root) {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert(), byMaterial = new Map(), live = [], dead = [];
-  let nth = 0;
+  const placed = [];
   const visit = o => {
     if (o !== root && o.userData.live) { live.push(o); return; }
     if (o.isMesh) {
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      swell(g, nth++);
-      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld));
+      const matrix = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld);
+      swell(g, clearance(facesOf(g, matrix), o.material === matte ? o.userData.color : o.material, placed));
+      g.applyMatrix4(matrix);
       for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
       if (!o.userData.smooth) g.computeVertexNormals();
       if (o.material === matte) {
