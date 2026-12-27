@@ -149,7 +149,9 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
+  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) ? 1 : 0); }
   world.setTiles(game, all);
+  world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate);
   world.setTraffic(game.rivals.traffic);
   people.sync(game, all);

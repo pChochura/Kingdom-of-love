@@ -35,7 +35,7 @@ export const SEASONS = [
   { id: 'spring', name: 'Spring', text: 'Nurseries and farms grow two plants at a time.' },
   { id: 'summer', name: 'Summer', text: 'Inns earn half more. Clover blooms.' },
   { id: 'autumn', name: 'Autumn', text: 'Harvest: mills, farms and vineyards earn half more. Heather blooms.' },
-  { id: 'winter', name: 'Winter', text: 'Nothing grows by itself. Without timber to burn, people cost a fifth more love.' },
+  { id: 'winter', name: 'Winter', text: 'Nothing grows by itself. Without timber to burn, people cost a fifth more love. Heated homes have bright windows and smoke.' },
 ];
 // income and drain multiply what the kingdom earns and what its people cost in love. choices: whether the player decides what a building becomes at level 4.
 export const DIFFICULTIES = {
@@ -1048,13 +1048,20 @@ export class Kingdom {
   }
   /** Love the people cost a day. */
   get drain() { return this.burden * (1 - this.relief); }
+  /** Homes without a warm stove: in winter those without timber, unless a full granary cares for them. */
+  get coldHomes() {
+    const cold = new Set();
+    if (this.season.id !== 'winter' || this.goods.includes('Timber')) return cold;
+    for (const f of this.figures) if (this.capacity(f)) cold.add(f);
+    for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) cold.delete(o);
+    return cold;
+  }
   /** What they would cost without any comforts. Winter is hard on homes without timber. */
   get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
     const towns = new Map(), add = (f, n) => { const land = landAt(f.x, f.y), key = land?.rival ? land : null, t = towns.get(key) ?? towns.set(key, { people: 0, cold: 0 }).get(key); t.people += this.capacity(f); t.cold += n; };
-    const warm = new Set(), icy = this.season.id === 'winter' && !this.goods.includes('Timber');
-    if (icy) for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) warm.add(o);
-    for (const f of this.figures) add(f, icy && !warm.has(f) ? this.capacity(f) * (COLD - 1) : 0);
+    const cold = this.coldHomes;
+    for (const f of this.figures) add(f, cold.has(f) ? this.capacity(f) * (COLD - 1) : 0);
     let sum = 0;
     for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - 40));
     return sum * this.rates.drain;

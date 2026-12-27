@@ -80,7 +80,7 @@ export const TEXTS = {
   'Nurseries and farms grow two plants at a time.': 'Szkółki i farmy sadzą po dwie rośliny naraz.',
   'Inns earn half more. Clover blooms.': 'Gospody zarabiają o połowę więcej. Kwitnie koniczyna.',
   'Harvest: mills, farms and vineyards earn half more. Heather blooms.': 'Żniwa: młyny, farmy i winnice zarabiają o połowę więcej. Kwitnie wrzos.',
-  'Nothing grows by itself. Without timber to burn, people cost a fifth more love.': 'Nic nie rośnie samo. Bez drewna na opał ludzie zużywają o jedną piątą więcej miłości.',
+  'Nothing grows by itself. Without timber to burn, people cost a fifth more love. Heated homes have bright windows and smoke.': 'Nic nie rośnie samo. Bez drewna na opał ludzie zużywają o jedną piątą więcej miłości. W ogrzanych domach świecą się okna, a nad dachami unosi się dym.',
   'Peaceful': 'Spokojny', 'Easy': 'Łatwy', 'Normal': 'Normalny', 'Hard': 'Trudny',
   'No fighting at all. Rivals only trade and visit.': 'Żadnych walk. Rywale tylko handlują i odwiedzają.',
   'Raiders may take money. Nobody loses land.': 'Najeźdźcy mogą zabrać pieniądze. Nikt nie traci ziemi.',
