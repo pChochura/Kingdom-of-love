@@ -1,0 +1,887 @@
+// Everything around the kingdom: island, sea, sky, light, the cycle of the day and the final picture.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HANDHELD, PALETTE as C, rngFrom, matte, glow, box, cyl, cone, prism, group, bake, setNight } from './kit.js';
+import { LANDS, SIZE, shoreSides, landAt } from './kingdom.js';
+import { scenery } from './models/nature.js';
+import { ship, rowboat } from './models/isles.js';
+import { createPicture } from './picture.js';
+import { LOOK, NOISE, rgb, dress } from './figures.js';
+
+const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
+const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75;
+const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
+
+/** Figures without windows or lanterns: they light no ground at night. */
+const UNLIT = new Set(['Tree', 'Conifer', 'Wheat', 'Road', 'Pond', 'Apiary', 'Vineyard', 'Canal', 'Wall', 'GreatOak']);
+/** Figures with a jetty of their own. */
+const JETTY = new Set(['Harbour', 'Fishery', 'Landing', 'Pearlery']);
+
+// Every land with its centre in the world. margin: how wide the shore is. hills: how high the wild parts rise.
+// meadow: colour the grass leans to, and how much. wild: how often each kind of plant grows, compared with home.
+const NATURE = {
+  Home: { margin: 1, hills: 1, phase: 0, meadow: ['#5f9e3f', 0], wild: {}, tries: 2600 },
+  Greenholm: { margin: 0.7, hills: 1.2, phase: 1.9, meadow: ['#4f9a4a', 0.35], wild: { flowers: 2, wildTree: 1.6, wildPine: 0.4 }, tries: 1200 },
+  Stonehook: { margin: 0.7, hills: 2.4, phase: 4.1, meadow: ['#a39a86', 0.72], wild: { rock: 6, grass: 0.5, flowers: 0.2, wildTree: 0.1, wildPine: 1.2 }, tries: 1100 },
+  'Coral Cay': { margin: 0.7, hills: 0.45, phase: 2.7, meadow: ['#ead9a4', 0.66], wild: { rock: 0.6, grass: 0.6, flowers: 1.3, wildTree: 0.4, wildPine: 0 }, tries: 900 },
+  Rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300 },
+  Ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300 },
+};
+const GEO = LANDS.map(l => ({ ...l, ...NATURE[l.name], half: l.size / 2, cx: l.x + (l.size - 1) / 2 - HOME, cz: l.y + (l.size - 1) / 2 - HOME }));
+
+const clamp = THREE.MathUtils.clamp, smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+
+// ---------- soft shadows ----------
+// Replaces three's PCF filter: finds how far away the blocker is, then blurs by that much, so shadows are crisp
+// at the foot of a wall and soft at the tip of a roof. shadowRadius carries the slope of the light (see aimLight).
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('#if defined( SHADOWMAP_TYPE_PCF )', `
+  #if defined( SHADOWMAP_TYPE_PCF )
+    const float RANGE = ${(SHADOW_FAR - SHADOW_NEAR).toFixed(1)}, SPAN = ${SHADOW_SPAN.toFixed(1)}, LOOKS = ${HANDHELD ? '5.0' : '8.0'}, TAPS = ${HANDHELD ? '6.0' : '12.0'};
+    float spin = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+    float blockers = 0.0, gap = 0.0;
+    for ( int i = 0; i < int( LOOKS ); i ++ ) {
+      float r = 0.11 * sqrt( ( float( i ) + 0.5 ) / LOOKS ), a = float( i ) * 2.39996 + spin;
+      float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + r * vec2( cos( a ), sin( a ) ) / SPAN ) );
+      float g = shadowCoord.z - d - r * shadowRadius / RANGE;
+      if ( g > 0.0 ) { blockers += 1.0; gap += g; }
+    }
+    float wide = blockers > 0.0 ? clamp( gap / blockers * RANGE * 0.07, 0.014, 0.11 ) : 0.014, lit = 0.0;
+    // Nothing in the way anywhere near: fully lit, which is most of the picture.
+    if ( blockers == 0.0 ) lit = TAPS;
+    else for ( int i = 0; i < int( TAPS ); i ++ ) {
+      float r = wide * sqrt( ( float( i ) + 0.5 ) / TAPS ), a = float( i ) * 2.39996 + spin;
+      lit += texture2DCompare( shadowMap, shadowCoord.xy + r * vec2( cos( a ), sin( a ) ) / SPAN, shadowCoord.z - r * shadowRadius / RANGE );
+    }
+    // The shadow map follows the player: let its border fade out instead of cutting shadows off.
+    vec2 rim = abs( shadowCoord.xy * 2.0 - 1.0 );
+    shadow = mix( lit / TAPS, 1.0, smoothstep( 0.93, 1.0, max( rim.x, rim.y ) ) );
+  #elif defined( SHADOWMAP_TYPE_PCF_STOCK )`);
+
+// ---------- shape of the island ----------
+const lobes = a => 0.5 + 0.22 * Math.sin(a * 3 + 0.6) + 0.17 * Math.sin(a * 5 + 2.1) + 0.11 * Math.sin(a * 8 + 4);
+const bumps = (x, z) => 0.5 + 0.28 * Math.sin(x * 0.9 + 1.7) * Math.cos(z * 0.8 + 0.4) + 0.22 * Math.sin(x * 1.7 - z * 1.3 + 2);
+/** Distance to the board of a land (0 on it) and to its shoreline (positive inland). */
+function survey(l, wx, wz) {
+  const x = wx - l.cx, z = wz - l.cz;
+  const off = Math.hypot(Math.max(Math.abs(x) - l.half, 0), Math.max(Math.abs(z) - l.half, 0)), a = Math.atan2(z, x);
+  const corner = Math.abs(Math.sin(a * 2)) ** 3; // tighter at the corners, so the outline turns round
+  return { off, a, inland: (1.55 + 2.45 * clamp(lobes(a + l.phase), 0, 1) * (1 - corner * 0.75)) * l.margin - off };
+}
+function heightAt(l, x, z) {
+  const { off, a, inland } = survey(l, x, z);
+  if (off === 0) return 0;
+  const cliff = smooth(0.1, 0.6, Math.sin(a * 2 + 1.3) * 0.45 - Math.sin(a) * 0.6);
+  const under = Math.min(0, inland + 0.4) * 0.6 - 0.07;
+  const beach = SEA + under + (0.07 - SEA) * smooth(-0.4, 1.35, inland), wall = SEA + under + (0.07 - SEA) * smooth(-0.12, 0.3, inland);
+  const front = smooth(-0.2, 0.75, Math.sin(a)), tall = THREE.MathUtils.lerp(1.15, 0.28, front) * l.hills;
+  return THREE.MathUtils.lerp(beach, wall, cliff) + tall * bumps(x, z) * smooth(0.1, 1.5, off) * smooth(THREE.MathUtils.lerp(0.7, 0.05, cliff), 2.1, inland);
+}
+
+function groundGeometry(l) {
+  const rim = [], corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  corners.forEach(([sx, sz], k) => {
+    const from = k * Math.PI / 2, [nx, nz] = corners[(k + 1) % 4];
+    for (let i = 0; i <= 14; i++) { const a = from + i / 14 * Math.PI / 2; rim.push([l.cx + sx * l.half, l.cz + sz * l.half, Math.cos(a), Math.sin(a)]); }
+    for (let i = 1; i < 44; i++) { const t = i / 44, a = from + Math.PI / 2; rim.push([l.cx + (sx + (nx - sx) * t) * l.half, l.cz + (sz + (nz - sz) * t) * l.half, Math.cos(a), Math.sin(a)]); }
+  });
+  // Rings follow the shoreline (margin = how far out it lies on each ray), closest together where the land drops.
+  const margin = rim.map(([x, z, dx, dz]) => { let a = 0, b = 6; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (survey(l, x + dx * m, z + dz * m).inland > 0) a = m; else b = m; } return a; });
+  const steps = [...Array.from({ length: 16 }, (_, i) => [i / 16, -0.42]), ...Array.from({ length: 14 }, (_, i) => [1, -0.42 + i * 0.045]), [1, 0.35], [1, 0.8], [1, 1.6], [1, 3.5]];
+  const rings = steps.length - 1, pos = [], index = [], n = rim.length;
+  for (const [k, more] of steps) for (let i = 0; i < n; i++) {
+    const [x, z, dx, dz] = rim[i], d = k < 1 ? (margin[i] + more) * k : margin[i] + more, px = x + dx * d, pz = z + dz * d;
+    pos.push(px, heightAt(l, px, pz), pz);
+  }
+  for (let j = 0; j < rings; j++) for (let i = 0; i < n; i++) {
+    const a = j * n + i, b = j * n + (i + 1) % n;
+    index.push(a, b, a + n, b, b + n, a + n);
+  }
+  const ring = new THREE.BufferGeometry();
+  ring.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ring.setIndex(index); ring.computeVertexNormals();
+  for (let i = 0; i < n; i++) ring.attributes.normal.setXYZ(i, 0, 1, 0); // meets the flat board without a crease
+  const board = new THREE.PlaneGeometry(l.size, l.size).rotateX(-Math.PI / 2).translate(l.cx, 0, l.cz); board.deleteAttribute('uv');
+  return mergeGeometries([ring, board]);
+}
+
+/** How far inland every spot of the sea chart is (negative = out at sea): for foam and shallows, and for ships to keep off the land. */
+const CHART = { x: -56, z: -42, w: 112, d: 64, per: 4 };
+function drawChart() {
+  const { x, z, w, d, per } = CHART, n = w * per, m = d * per, field = new Float32Array(n * m);
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const px = x + (i + 0.5) / per, pz = z + (j + 0.5) / per; let best = -99;
+    for (const l of GEO) {
+      // No shore is wider than four units, so most lands are out of the question before any trigonometry.
+      const dx = Math.max(Math.abs(px - l.cx) - l.half, 0), dz = Math.max(Math.abs(pz - l.cz) - l.half, 0);
+      if (4 * l.margin - Math.sqrt(dx * dx + dz * dz) > best) best = Math.max(best, survey(l, px, pz).inland);
+    }
+    field[j * n + i] = best;
+  }
+  const t = new THREE.DataTexture(Uint16Array.from(field, v => THREE.DataUtils.toHalfFloat(v)), n, m, THREE.RedFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const inland = (px, pz) => {
+    const u = clamp((px - x) * per - 0.5, 0, n - 1.001), v = clamp((pz - z) * per - 0.5, 0, m - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+    return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + n] * (1 - a) + field[k + n + 1] * a) * b;
+  };
+  return { texture: t, inland };
+}
+
+/** A standard material whose colour (and normal) come from GLSL that sees the world position as vWorld. */
+function painted(options, uniforms, { head = '', color, normal = '', shine = '', sheen = '' }) {
+  const m = new THREE.MeshStandardMaterial(options);
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, LOOK, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld, vUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vUp;\n${NOISE}\n${head}`)
+      .replace('#include <color_fragment>', color).replace('#include <normal_fragment_maps>', normal).replace('#include <emissivemap_fragment>', shine)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${sheen}`);
+  };
+  m.customProgramCacheKey = () => color; // or three would give land and sea the same program
+  return m;
+}
+
+const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
+  head: 'uniform sampler2D uTiles; uniform float uTime, uNight, uHalf; uniform vec2 uCentre; uniform vec4 uMeadow;',
+  color: /* glsl */`
+    vec2 p = vWorld.xz, local = p - uCentre, tile = local + uHalf;
+    float broad = fbm( p * 0.55 ), fine = noise( p * 9.0 ), blades = noise( vec2( p.x * 26.0, p.y * 11.0 ) );
+    // Meadow: broad patches, sunny and mossy, with a hint of blades.
+    vec3 grass = mix( ${rgb('#5f9e3f')}, ${rgb('#9cc552')}, smoothstep( 0.25, 0.75, broad ) );
+    grass = mix( grass, ${rgb('#c6cf62')}, 0.4 * smoothstep( 0.6, 0.85, noise( p * 0.9 + 11.0 ) ) );
+    grass = mix( grass, uMeadow.rgb * ( 0.8 + 0.4 * broad ), uMeadow.a );
+    // The year goes over it: fresh with fallen petals, then straw and leaves; snow comes last, over everything.
+    grass = mix( grass, grass * vec3( 0.92, 1.16, 0.72 ), uSpring );
+    grass = mix( grass, mix( ${rgb('#a88a3a')}, ${rgb('#d8b552')}, broad ), uAutumn * 0.72 );
+    grass *= 0.86 + 0.16 * fine + 0.12 * blades;
+    if ( uSpring + uAutumn > 0.0 ) { float litter = noise( p * 9.0 + 70.0 ), groves = smoothstep( 0.4, 0.65, noise( p * 0.8 + 30.0 ) );
+    grass = mix( grass, mix( ${rgb('#ffc3d3')}, ${rgb('#fff6ee')}, step( 0.5, noise( p * 5.0 ) ) ), uSpring * smoothstep( 0.80, 0.88, noise( p * 21.0 + 15.0 ) ) * groves * 0.7 );
+    grass = mix( grass, mix( ${rgb('#c8501f')}, ${rgb('#eda12c')}, fine ), uAutumn * smoothstep( 0.62, 0.72, litter ) * groves * 0.8 ); }
+    vec3 snow = mix( ${rgb('#d3e0f0')}, ${rgb('#f1f6fc')}, 0.25 + 0.6 * broad + 0.15 * fine );
+    // Shore: grass gives way to sand, then wet sand; steep ground is rock in layers.
+    float low = vWorld.y + ( broad - 0.5 ) * 0.22, steep = 1.0 - smoothstep( 0.55, 0.8, normalize( vUp ).y );
+    vec3 sand = mix( ${rgb('#ecd09a')}, ${rgb('#f7e4b8')}, fine * 0.6 + broad * 0.4 );
+    sand = mix( sand, ${rgb('#b98f5e')}, 1.0 - smoothstep( ${(SEA + 0.02).toFixed(2)}, ${(SEA + 0.13).toFixed(2)}, vWorld.y + ( fine - 0.5 ) * 0.04 ) );
+    float block = noise( p * 2.6 + floor( vWorld.y * 7.0 + broad * 2.0 ) * 5.3 ), crack = smoothstep( 0.0, 0.07, abs( noise( p * 3.4 + 20.0 ) - 0.5 ) );
+    vec3 rock = mix( ${rgb('#a98663')}, ${rgb('#ecd0a4')}, smoothstep( 0.25, 0.75, block ) ) * ( 0.6 + 0.4 * crack );
+    vec3 wild = mix( sand, grass, smoothstep( -0.17, -0.09, low ) );
+    wild = mix( wild, rock, steep * ( 1.0 - smoothstep( 0.0, 0.25, low ) ) );
+    wild = mix( wild, snow, uSnow * smoothstep( -0.34, -0.16, low ) * mix( 0.25, 1.0, smoothstep( 0.35, 0.6, normalize( vUp ).y ) ) );
+    // Kingdom: each tile raked in its own tone, soft lines between, a grassy lip around the whole.
+    vec2 inside = step( abs( local ), vec2( uHalf ) );
+    float field = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).r * inside.x * inside.y;
+    float edge = field + ( fbm( p * 2.6 ) - 0.5 ) * 0.42 * ( 1.0 - abs( field * 2.0 - 1.0 ) );
+    vec2 cell = floor( tile ), at = fract( tile ), side = min( at, 1.0 - at );
+    float own = hash( cell + 3.0 ), checker = mod( cell.x + cell.y, 2.0 );
+    vec3 earth = mix( ${rgb('#dcb27a')}, ${rgb('#ecc995')}, own * 0.55 + checker * 0.3 );
+    earth *= 0.93 + 0.1 * broad + 0.05 * fine;
+    float pebble = smoothstep( 0.86, 0.93, noise( p * 13.0 + 40.0 ) );
+    earth = mix( earth, ${rgb('#c4a07a')}, pebble * 0.5 );
+    earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), uSnow * ( 0.44 + 0.3 * smoothstep( 0.3, 0.7, broad ) + 0.1 * checker ) );
+    float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
+    earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
+    float faint = line * inside.x * inside.y;
+    wild *= 1.0 - 0.09 * faint;
+    wild *= 1.0 - 0.3 * smoothstep( 0.24, 0.47, edge );
+    earth *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.5, 0.66, edge ) );
+    diffuseColor.rgb = mix( wild, earth, smoothstep( 0.47, 0.51, edge ) ) * cloudShade( p, uTime );`,
+  // Lamplight from the windows pools on the ground around every building at night.
+  shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uNight * uNight * 0.6;`,
+});
+
+const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, uniforms, {
+  head: /* glsl */`uniform sampler2D uShore; uniform float uTime; uniform vec4 uSea;
+    // Rolling swell plus small ripples, as a slope.
+    vec2 slope( vec2 p, float t ) {
+      vec2 g = vec2( 0.0 ), d; float a, k;
+      d = vec2( 0.8, 0.6 );   k = 1.3; a = dot( p, d ) * k + t * 0.9; g += d * k * 0.030 * cos( a );
+      d = vec2( -0.5, 0.86 ); k = 2.3; a = dot( p, d ) * k + t * 1.3; g += d * k * 0.016 * cos( a );
+      d = vec2( 0.95, -0.3 ); k = 4.1; a = dot( p, d ) * k + t * 1.7; g += d * k * 0.008 * cos( a );
+      vec2 q = p * 1.7 + vec2( t * 0.25, -t * 0.18 ); float e = 0.08, n = fbm( q );
+      return g + vec2( fbm( q + vec2( e, 0 ) ) - n, fbm( q + vec2( 0, e ) ) - n ) / e * 0.16;
+    }`,
+  color: /* glsl */`
+    vec2 p = vWorld.xz; float away = length( vWorld - cameraPosition );
+    // Beyond the chart it only gets deeper.
+    vec2 chart = ( p - vec2( ${CHART.x.toFixed(1)}, ${CHART.z.toFixed(1)} ) ) / vec2( ${CHART.w.toFixed(1)}, ${CHART.d.toFixed(1)} );
+    float off = -texture2D( uShore, chart ).r + length( ( chart - clamp( chart, 0.0, 1.0 ) ) * vec2( ${CHART.w.toFixed(1)}, ${CHART.d.toFixed(1)} ) );
+    float wob = fbm( p * 0.9 + uTime * 0.05 ), deep = smoothstep( 0.0, 5.5, off + ( wob - 0.5 ) * 1.6 );
+    vec3 tint = mix( ${rgb('#8fe0cf')}, ${rgb('#35b0b8')}, smoothstep( 0.0, 1.3, off + ( wob - 0.5 ) * 0.5 ) );
+    tint = mix( tint, ${rgb('#1c7ea0')}, deep );
+    tint = mix( tint, ${rgb('#17688f')}, smoothstep( 6.0, 26.0, off + wob * 8.0 ) );
+    tint *= 0.93 + 0.14 * fbm( p * 0.35 - uTime * 0.03 );
+    tint = mix( tint, uSea.rgb * ( 0.7 + 0.45 * smoothstep( 6.0, 0.0, off ) ), uSea.a );
+    // Waves roll in, break into lace and fade; a constant thin line hugs the land.
+    float lace = noise( p * 5.0 + uTime * 0.12 ), roll = fract( off * 0.62 + uTime * 0.11 + wob * 0.9 );
+    float crest = smoothstep( 0.80, 0.97, roll ) * ( 1.0 - smoothstep( 0.97, 1.0, roll ) );
+    float foam = crest * ( 1.0 - smoothstep( 0.5, 2.3, off ) ) * smoothstep( 0.25, 0.6, lace );
+    foam = max( foam, 1.0 - smoothstep( 0.10, 0.24, off + ( lace - 0.5 ) * 0.22 + 0.05 * sin( uTime * 0.9 + wob * 9.0 ) ) );
+    diffuseColor.rgb = mix( tint, vec3( 0.93, 0.97, 0.95 ), foam * 0.88 ) * cloudShade( p, uTime );`,
+  normal: /* glsl */`
+    vec2 tilt = slope( vWorld.xz, uTime ) * ( 1.0 - foam * 0.7 ) / ( 1.0 + away * away * 0.0009 );
+    normal = normalize( ( viewMatrix * vec4( -tilt.x, 1.0, -tilt.y, 0.0 ) ).xyz );
+    roughnessFactor = mix( 0.2, 0.75, foam ) + clamp( away * 0.003, 0.0, 0.25 );`,
+  // A low sun straight ahead would turn the whole sea white: keep its path a glitter.
+  sheen: 'reflectedLight.directSpecular = 0.9 * ( 1.0 - exp( -reflectedLight.directSpecular * 0.3 ) );',
+});
+
+// ---------- sky ----------
+const SKY = {
+  vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position.z = gl_Position.w * 0.99999; }',
+  fragmentShader: /* glsl */`
+    varying vec3 vDir; uniform vec3 uZenith, uHorizon, uGlow, uSun, uMoon; uniform float uNight;
+    ${NOISE}
+    void main() {
+      vec3 d = normalize( vDir ); float up = max( d.y, 0.0 ), s = max( dot( d, uSun ), 0.0 ), m = dot( d, uMoon );
+      vec3 c = mix( uHorizon, uZenith, 1.0 - exp( -up * 3.6 ) );
+      c += uGlow * ( 0.22 * pow( s, 5.0 ) * ( 1.0 - up * 0.5 ) + 0.5 * pow( s, 60.0 ) + 9.0 * smoothstep( 0.9988, 0.9993, s ) ) * smoothstep( -0.05, 0.03, d.y );
+      float disc = smoothstep( 0.9982, 0.9985, m );
+      c += uNight * ( disc * vec3( 1.9, 2.0, 2.3 ) * ( 0.72 + 0.4 * noise( d.xy * 48.0 ) ) + vec3( 0.10, 0.14, 0.26 ) * pow( max( m, 0.0 ), 40.0 ) );
+      gl_FragColor = vec4( c, 1.0 );
+    }`,
+};
+
+function environmentMap(renderer) {
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, vertexShader: SKY.vertexShader,
+    fragmentShader: `varying vec3 vDir; void main() { vec3 d = normalize( vDir ); float sun = max( dot( d, normalize( vec3( -0.75, 0.55, 0.4 ) ) ), 0.0 );
+      vec3 c = d.y > 0.0 ? mix( ${rgb('#d3eaf4')}, ${rgb('#6aaee0')}, pow( d.y, 0.55 ) ) : mix( ${rgb('#c9b48a')}, ${rgb('#6d7a55')}, pow( -d.y, 0.5 ) );
+      gl_FragColor = vec4( c + vec3( 1.0, 0.75, 0.42 ) * ( pow( sun, 12.0 ) * 1.2 + pow( sun, 180.0 ) * 9.0 ), 1.0 ); }`,
+  }));
+  const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); scene.add(dome);
+  const map = pmrem.fromScene(scene, 0.02, 0.1, 50).texture;
+  pmrem.dispose(); dome.geometry.dispose(); dome.material.dispose();
+  return map;
+}
+
+// ---------- the day ----------
+// One night as keys over 0..1. Both ends are the resting afternoon. Light: colour then strength.
+const KEYS = [
+  { at: 0,    zenith: '#4f9fd8', horizon: '#aee0f6', glow: '#ffd9a0', light: '#ffd9a3', power: 3.5,  sky: '#a8c6ff', earth: '#c49a63', fill: 0.95, env: 0.42, night: 0,    exposure: 1.0 },
+  { at: 0.13, zenith: '#6a93c8', horizon: '#ffd3a0', glow: '#ffb060', light: '#ffb45e', power: 5.2,  sky: '#b3b4ee', earth: '#c98e5c', fill: 0.95, env: 0.38, night: 0.1,  exposure: 1.08},
+  { at: 0.24, zenith: '#51609f', horizon: '#ff9a68', glow: '#ff7a38', light: '#ff8440', power: 6.5,  sky: '#9a8ed8', earth: '#b8705a', fill: 1.0,  env: 0.30, night: 0.5,  exposure: 1.15 },
+  { at: 0.32, zenith: '#2b3470', horizon: '#a5668a', glow: '#c04a40', light: '#c87a88', power: 0,    sky: '#6f74c4', earth: '#6a5070', fill: 0.62, env: 0.16, night: 0.85, exposure: 1.05 },
+  { at: 0.42, zenith: '#0d1638', horizon: '#2c4478', glow: '#000000', light: '#86a6ff', power: 1.7,  sky: '#4a66d0', earth: '#363e78', fill: 0.62, env: 0.09, night: 1,    exposure: 1.08 },
+  { at: 0.62, zenith: '#0d1638', horizon: '#2e477c', glow: '#000000', light: '#86a6ff', power: 1.7,  sky: '#4a66d0', earth: '#363e78', fill: 0.62, env: 0.09, night: 1,    exposure: 1.08 },
+  { at: 0.70, zenith: '#33438a', horizon: '#c98a9a', glow: '#d86a50', light: '#ff9a80', power: 0,    sky: '#7f86d0', earth: '#7a5a70', fill: 0.62, env: 0.16, night: 0.75, exposure: 1.05 },
+  { at: 0.80, zenith: '#6a8cc8', horizon: '#ffc4a4', glow: '#ff9a60', light: '#ffa070', power: 5.0,  sky: '#a9a8ea', earth: '#c08a68', fill: 0.8,  env: 0.28, night: 0.3,  exposure: 1.02 },
+  { at: 1,    zenith: '#4f9fd8', horizon: '#aee0f6', glow: '#ffd9a0', light: '#ffd9a3', power: 3.5,  sky: '#a8c6ff', earth: '#c49a63', fill: 0.95, env: 0.42, night: 0,    exposure: 1.0 },
+];
+const COLORS = ['zenith', 'horizon', 'glow', 'light', 'sky', 'earth'], NUMBERS = ['power', 'fill', 'env', 'night', 'exposure'];
+for (const k of KEYS) for (const c of COLORS) k[c] = new THREE.Color(k[c]);
+/** Sun by azimuth (0 = +z, the front; negative = left) and height, in degrees: sets on the left, rises on the right. */
+const SUN = [[0, -58, 39], [0.13, -76, 20], [0.24, -92, 6], [0.32, -100, -6], [0.70, 104, -6], [0.80, 82, 12], [0.9, 10, 36], [1, -58, 39]];
+const direction = (az, el, out = new THREE.Vector3()) => out.setFromSphericalCoords(1, Math.PI / 2 - THREE.MathUtils.degToRad(el), THREE.MathUtils.degToRad(az));
+const MOON = direction(34, 44);
+
+/** What a season does: how much of each look, then what it multiplies the light, the skylight and the sky with, and the colour of the sea. */
+const season = (looks, light, sky, zenith, horizon, sea, seaAmount) => [...looks, ...light, ...sky, ...zenith, ...horizon, ...new THREE.Color(sea).toArray(), seaAmount];
+const YEAR = {
+  spring: season([1, 0, 0], [1, 1.02, 1.12], [1, 1.05, 1.05], [1.05, 1.08, 1.05], [1.1, 1.04, 1.02], '#4fcfc4', 0.16),
+  summer: season([0, 0, 0], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], '#35b0b8', 0),
+  autumn: season([0, 1, 0], [1.08, 0.94, 0.78], [1.05, 0.96, 0.9], [1.1, 0.92, 0.82], [1.4, 1, 0.78], '#3d7f8c', 0.3),
+  winter: season([0, 0, 1], [0.78, 0.9, 1.2], [0.82, 0.92, 1.02], [1.7, 1.2, 0.95], [1.75, 1.14, 1], '#9cc3d2', 0.5),
+};
+/** Things in the air: how many there are in the box around the view, which wraps so that it follows the player. */
+const FLAKES = 520, AIR = [38, 13, 38];
+
+function track(list, p, time) {
+  let i = 1; while (i < list.length - 1 && time(list[i]) < p) i++;
+  const a = list[i - 1], b = list[i];
+  return [a, b, clamp((p - time(a)) / (time(b) - time(a)), 0, 1)];
+}
+
+// ---------- plants, stones, clouds, birds ----------
+/** Baked models as instances: one InstancedMesh per mesh inside each model. */
+function flatten(model) {
+  const list = []; model.updateMatrixWorld(true);
+  model.traverse(o => { if (o.isMesh) list.push(o); });
+  return list;
+}
+function scatter(scene, model, places, material, castShadow) {
+  const dummy = new THREE.Matrix4(), meshes = flatten(model).map(part => {
+    const m = new THREE.InstancedMesh(part.geometry, part.material === matte ? material : part.material, places.length);
+    m.userData.local = part.matrixWorld.clone(); m.castShadow = castShadow; m.receiveShadow = true; scene.add(m);
+    return m;
+  });
+  const put = i => meshes.forEach(m => { m.setMatrixAt(i, dummy.multiplyMatrices(places[i].matrix, m.userData.local)); m.instanceMatrix.needsUpdate = true; });
+  const up = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+  places.forEach((p, i) => {
+    p.matrix = new THREE.Matrix4(); turn.setFromAxisAngle(up, p.turn);
+    p.grow = k => { size.setScalar(Math.max(p.size * k, 1e-4)); p.matrix.compose(p.pos, turn, size); put(i); };
+    p.grow(1);
+  });
+  meshes.forEach(m => m.computeBoundingSphere()); // at full size: plants only ever shrink from here
+}
+
+function plant(scene, material) {
+  const rng = rngFrom(77), kinds = {}, byLand = [], coast = [];
+  const variants = { grass: 3, flowers: 4, bush: 2, rock: 2, wildTree: 3, wildPine: 2 };
+  let land, byTile;
+  const add = (kind, x, z, size, tile) => {
+    const place = { pos: new THREE.Vector3(x, heightAt(land, x, z) - 0.01, z), turn: rng() * TAU, size };
+    ((kinds[kind] ??= Array.from({ length: variants[kind] }, () => []))[Math.floor(rng() * variants[kind])]).push(place);
+    (tile !== undefined ? byTile[tile] : coast).push(place);
+  };
+  const taken = [];
+  for (land of GEO) {
+  byLand.push(byTile = Array.from({ length: land.size ** 2 }, () => []));
+  const often = kind => land.wild[kind] ?? 1;
+  for (let ty = 0; ty < land.size; ty++) for (let tx = 0; tx < land.size; tx++) {
+    const tile = ty * land.size + tx, spot = (r = 0.4) => [land.x + tx - HOME + (rng() - 0.5) * 2 * r, land.y + ty - HOME + (rng() - 0.5) * 2 * r];
+    const wood = bumps(tx * 0.8 + 3, ty * 0.8 - 2); // trees gather in groves
+    for (let i = 0, n = (2 + Math.floor(rng() * 3)) * Math.min(1, often('grass')); i < n; i++) add('grass', ...spot(0.44), 0.8 + rng() * 0.6, tile);
+    if (rng() < 0.3 * often('flowers')) add('flowers', ...spot(), 0.8 + rng() * 0.4, tile);
+    if (rng() < 0.1) add('bush', ...spot(0.3), 0.7 + rng() * 0.4, tile);
+    if (rng() < 0.07 * often('rock')) add('rock', ...spot(0.3), 0.5 + rng() * 0.4, tile);
+    if (rng() < (wood > 0.68 ? 0.4 : 0.03) * often('wildTree')) add(rng() < 0.6 ? 'wildTree' : 'wildPine', ...spot(0.25), 0.6 + rng() * 0.2, tile);
+  }
+  const reach = land.size + 9 * land.margin;
+  for (let i = 0; i < land.tries; i++) {
+    const x = land.cx + (rng() - 0.5) * reach, z = land.cz + (rng() - 0.5) * reach, { off, a, inland } = survey(land, x, z), y = heightAt(land, x, z);
+    if (off < 0.35 || inland < -0.5) continue;
+    const front = Math.sin(a) > 0.45, dry = inland > 0.75 && y > -0.1, roll = rng();
+    const room = r => !taken.some(([tx, tz, tr]) => Math.hypot(tx - x, tz - z) < r + tr) && taken.push([x, z, r]);
+    if (!dry) { if (roll < 0.05 && room(0.25)) add('rock', x, z, 0.6 + rng() * 0.8); continue; }
+    if (land !== GEO[0] && rng() > often(['grass', 'flowers', 'bush', 'rock', 'wildTree'][[0.36, 0.43, 0.5, 0.53, 1].findIndex(k => roll < k)])) continue;
+    if (roll < 0.36) add('grass', x, z, 0.8 + rng() * 0.8);
+    else if (roll < 0.43) add('flowers', x, z, 0.8 + rng() * 0.5);
+    else if (roll < 0.5) { if (off > 0.5 && room(0.25)) add('bush', x, z, 0.8 + rng() * 0.6); }
+    else if (roll < 0.53) { if (off > 0.5 && room(0.25)) add('rock', x, z, 0.7 + rng() * 0.7); }
+    else if (!front && off > 0.6 && room(0.3)) add(bumps(x * 0.6, z * 0.6 + 4) > 0.5 && often('wildPine') ? 'wildPine' : 'wildTree', x, z, 0.8 + rng() * 0.45);
+  }
+  }
+  let seed = 3;
+  for (const [kind, lists] of Object.entries(kinds)) for (const places of lists)
+    if (places.length) scatter(scene, scenery[kind](seed += 7), places, material, kind !== 'grass' && kind !== 'flowers');
+  return { byLand, coast };
+}
+
+// ---------- jetties ----------
+/** Where the jetty of a shore tile runs: from the edge of the board out to water deep enough for a boat. */
+function jettyOf(x, y) {
+  const l = GEO[LANDS.indexOf(landAt(x, y))], from = [x - HOME, y - HOME];
+  return shoreSides(x, y).map(([dx, dz]) => {
+    let d = 0.5; while (survey(l, from[0] + dx * d, from[1] + dz * d).inland > -0.45) d += 0.05;
+    d += 0.55;
+    return { l, x: from[0], z: from[1], dx, dz, length: d, end: new THREE.Vector3(from[0] + dx * d, 0, from[1] + dz * d) };
+  }).sort((a, b) => a.length - b.length)[0];
+}
+function jettyModel(j, boat) {
+  const g = new THREE.Group(), turn = Math.atan2(j.dx, j.dz), STEP = 0.125;
+  const level = d => Math.max(heightAt(j.l, j.x + j.dx * d, j.z + j.dz * d) + 0.05, SEA + 0.27);
+  for (let d = 0.52, i = 0; d < j.length; d += STEP, i++) {
+    const px = j.x + j.dx * d, pz = j.z + j.dz * d, y = Math.max(level(d - 0.2), level(d), level(d + 0.2));
+    g.add(box(0.46 - (i % 3) * 0.015, 0.03, STEP - 0.012, i % 2 ? C.wood : C.woodLight, [px, y, pz], { rot: [0, turn, 0] }));
+    if (i % 5 === 4 || d + STEP >= j.length) for (const s of [-1, 1]) g.add(cyl(0.026, 0.03, y - SEA + 0.62, C.woodDark, [px + s * j.dz * 0.21, SEA - 0.5, pz - s * j.dx * 0.21], { sides: 6 }));
+  }
+  if (boat) { const b = rowboat(), d = j.length - 0.3; b.position.set(j.x + j.dx * d + j.dz * 0.4, SEA + 0.04, j.z + j.dz * d - j.dx * 0.4); b.rotation.y = turn - Math.PI / 2; b.scale.setScalar(1.25); g.add(b); }
+  return g;
+}
+
+function farIslands() {
+  const rng = rngFrom(12), sand = new THREE.Color('#e8d3a2'), leaf = new THREE.Color('#6da356'), dark = new THREE.Color('#4a8054'), c = new THREE.Color(), list = [];
+  for (let i = 0; i < 11; i++) {
+    const a = i / 11 * TAU + rng() * 0.45, w = 4 + rng() * 6, h = 1.8 + rng() * 4.2, twin = 0.4 + rng() * 0.5; let far = 44 + rng() * 38;
+    while (GEO.some(l => Math.hypot(Math.sin(a) * far - l.cx, Math.cos(a) * far - l.cz) < l.half + w * 1.3 + 14)) far += 4; // well away from every land and its ships
+    const g = new THREE.IcosahedronGeometry(1, 7), p = g.attributes.position, colors = new Float32Array(p.count * 3);
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k), b = 1 + 0.2 * Math.sin(x * 5 + i) * Math.cos(z * 4 + i * 2) + 0.07 * Math.sin(x * 11 + z * 9);
+      const peak = Math.max(0, y) ** 1.6 * b * (0.75 + twin * Math.max(0, Math.sin(x * 2.4 + i)));
+      p.setXYZ(k, x * w * b, y < 0 ? y : peak * h, z * w * 0.7 * b);
+    }
+    for (let k = 0; k < p.count; k += 3) {
+      const y = (p.getY(k) + p.getY(k + 1) + p.getY(k + 2)) / 3;
+      c.copy(y < 0.22 ? sand : leaf); if (y >= 0.22) c.lerp(dark, clamp(y / h + (rng() - 0.5) * 0.3, 0, 1));
+      for (let j = k; j < k + 3; j++) c.toArray(colors, j * 3);
+    }
+    g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(colors, 3)); g.computeVertexNormals();
+    g.rotateY(rng() * TAU).translate(Math.sin(a) * far, SEA, Math.cos(a) * far); list.push(g);
+  }
+  return new THREE.Mesh(mergeGeometries(list), dress(matte.clone(), 'matte'));
+}
+
+function sailboat() {
+  const hull = prism([[-0.3, 0.26], [-0.2, 0], [0.24, 0], [0.42, 0.28]], 0.24, C.wood);
+  return bake(group(hull, box(0.6, 0.03, 0.28, C.woodLight, [0.02, 0.24, 0]), cyl(0.018, 0.022, 0.95, C.woodDark, [0.04, 0.2, 0], { sides: 6 }),
+    prism([[0, 0], [-0.4, 0], [0, 0.72]], 0.014, C.cream, [0.02, 0.36, 0]), prism([[0, 0], [0.28, 0], [0, 0.56]], 0.014, C.roofRose, [0.07, 0.36, 0])));
+}
+
+/** The ship with colours of its own marked (aPaint: 1 sail and trim, 2 heart, 3 and 4 the arms of a warship, 4 in the colour of the sail). */
+function armed(root) {
+  const arms = [];
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) arms.push(cyl(0.075, 0.075, 0.025, '#ffffff', [side * 0.2, 0.22, -0.3 + i * 0.19], { sides: 8, rot: [0, 0, Math.PI / 2] }), cyl(0.026, 0.026, 0.045, C.iron, [side * 0.21, 0.21, -0.3 + i * 0.19], { sides: 6, rot: [0, 0, Math.PI / 2] }));
+  for (const [x, z] of [[-0.1, -0.2], [0.1, -0.24], [-0.11, 0.3], [0.09, 0.34]]) arms.push(cyl(0.009, 0.009, 0.5, C.woodDark, [x, 0.22, z], { sides: 5 }), cone(0.022, 0.08, C.stoneLight, [x, 0.72, z], { sides: 5 }));
+  const hull = flatten(root).find(o => o.material === matte), kit = flatten(bake(group(...arms)))[0].geometry, colour = new THREE.Color();
+  const same = (c, i, hex) => { colour.set(hex); return Math.abs(c.getX(i) - colour.r) + Math.abs(c.getY(i) - colour.g) + Math.abs(c.getZ(i) - colour.b) < 0.004; };
+  const mark = (g, of) => g.setAttribute('aPaint', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count }, (_, i) => of(g.attributes.color, i)), 1));
+  mark(hull.geometry, (c, i) => same(c, i, '#fbf0da') ? 1 : same(c, i, C.heart) ? 2 : 0);
+  mark(kit, (c, i) => same(c, i, '#ffffff') ? 4 : 3);
+  hull.geometry = mergeGeometries([hull.geometry, kit]);
+  return root;
+}
+
+/** The way for a ship between two spots: a search over the chart in steps of one unit, then the line is pulled tight between the shores. */
+function seaWay(inland, x0, z0, x1, z1) {
+  const { x, z, w, d } = CHART, CLEAR = 2.3, cost = new Float64Array(w * d).fill(Infinity), came = new Int32Array(w * d).fill(-1), heap = [];
+  const cell = (px, pz) => clamp(Math.floor(pz - z), 0, d - 1) * w + clamp(Math.floor(px - x), 0, w - 1), start = cell(x0, z0), goal = cell(x1, z1);
+  const push = (c, k) => { let i = heap.length; heap.push([c, k]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= c) break; heap[i] = heap[p]; heap[p] = [c, k]; i = p; } };
+  const pop = () => {
+    const top = heap[0], last = heap.pop(); if (!heap.length) return top;
+    let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; }
+    heap[i] = last; return top;
+  };
+  cost[start] = 0; push(0, start);
+  while (heap.length) {
+    const [c, k] = pop(); if (k === goal) break; if (c > cost[k]) continue;
+    const cx = k % w, cz = Math.floor(k / w);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = cx + dx, nz = cz + dz; if (!dx && !dz || nx < 0 || nz < 0 || nx >= w || nz >= d) continue;
+      const deep = -inland(x + nx + 0.5, z + nz + 0.5), n = nz * w + nx;
+      const step = c + Math.hypot(dx, dz) * (1 + 3 * Math.max(0, CLEAR - deep) + (deep < 0.9 ? 60 : 0)); // land is no way, unless there is no other
+      if (step < cost[n]) { cost[n] = step; came[n] = k; push(step, n); }
+    }
+  }
+  const way = []; for (let k = came[goal]; k !== start && k >= 0; k = came[k]) way.push([x + k % w + 0.5, z + Math.floor(k / w) + 0.5]);
+  way.push([x0, z0]); way.reverse(); way.push([x1, z1]);
+  for (let round = 0; round < 90; round++) for (let i = 1; i < way.length - 1; i++) {
+    const p = way[i]; p[0] += 0.5 * ((way[i - 1][0] + way[i + 1][0]) / 2 - p[0]); p[1] += 0.5 * ((way[i - 1][1] + way[i + 1][1]) / 2 - p[1]);
+    const over = inland(p[0], p[1]) + Math.min(CLEAR, 0.95 + 0.6 * Math.min(i, way.length - 1 - i)); if (over <= 0) continue;
+    const e = 0.3, gx = inland(p[0] + e, p[1]) - inland(p[0] - e, p[1]), gz = inland(p[0], p[1] + e) - inland(p[0], p[1] - e), g = Math.hypot(gx, gz) || 1;
+    p[0] -= gx / g * over; p[1] -= gz / g * over;
+  }
+  return way;
+}
+
+export function createWorld({ renderer, scene, camera, reducedMotion = false }) {
+  const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  camera.near = Math.max(camera.near, 0.5); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
+
+  const time = { value: 0 }, nightAmount = LOOK.uNight, uSea = { value: new THREE.Vector4() }, chart = drawChart();
+  scene.fog = new THREE.Fog('#aee0f6', 48, 150);
+  scene.environment = environmentMap(renderer);
+
+  // Light: one lamp is the sun by day and the moon by night. It is dark at the moment they change places.
+  const lamp = new THREE.DirectionalLight(); lamp.castShadow = true;
+  lamp.shadow.mapSize.setScalar(small || HANDHELD ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize));
+  Object.assign(lamp.shadow.camera, { left: -SHADOW_SPAN / 2, right: SHADOW_SPAN / 2, top: SHADOW_SPAN / 2, bottom: -SHADOW_SPAN / 2, near: SHADOW_NEAR, far: SHADOW_FAR });
+  lamp.shadow.bias = -0.0002; lamp.shadow.normalBias = 0.018;
+  const fill = new THREE.HemisphereLight();
+  scene.add(lamp, lamp.target, fill);
+
+  // Land and sea.
+  const boards = GEO.map(l => {
+    const n = l.size ** 2, data = new Uint8Array(n * 2), tiles = new THREE.DataTexture(data, l.size, l.size, THREE.RGFormat);
+    tiles.magFilter = tiles.minFilter = THREE.LinearFilter; tiles.unpackAlignment = 1; tiles.needsUpdate = true;
+    const ground = new THREE.Mesh(groundGeometry(l), groundMaterial({ uTiles: { value: tiles }, uTime: time, uNight: nightAmount,
+      uHalf: { value: l.half }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: new THREE.Vector4(...new THREE.Color(l.meadow[0]).toArray(), l.meadow[1]) } }));
+    ground.receiveShadow = true; scene.add(ground);
+    return { l, data, tiles, shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n) };
+  });
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ uShore: { value: chart.texture }, uSea, uTime: time }));
+  sea.position.y = SEA; sea.receiveShadow = true;
+  scene.add(sea, farIslands());
+
+  // Plants sway in the wind, more at the top.
+  const leafy = dress(matte.clone(), 'matte', { wild: true, uniforms: { uTime: time }, vertex: 'uniform float uTime;', sway: `
+    #ifdef USE_INSTANCING
+      vec2 root = instanceMatrix[3].xz; float gust = sin( uTime * 1.5 + root.x * 0.6 + root.y * 0.8 ) + 0.4 * sin( uTime * 3.7 + root.x * 2.0 );
+      transformed.xz += ${reducedMotion ? '0.0' : '1.0'} * vec2( 0.05, 0.02 ) * gust * position.y;
+    #endif` });
+  const { byLand, coast } = plant(scene, leafy);
+  boards.forEach((b, i) => { b.byTile = byLand[i]; });
+
+  // Sky.
+  const skyUniforms = { uNoise: LOOK.uNoise, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: direction(196, 30) }, uNight: nightAmount };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), new THREE.ShaderMaterial({ ...SKY, uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false }));
+  sky.frustumCulled = false;
+  const starRng = rngFrom(5), starAt = [], starSize = [];
+  for (let i = 0; i < 700; i++) { starAt.push(...direction(starRng() * 360, 2 + 84 * starRng() ** 1.5).multiplyScalar(98).toArray()); starSize.push(1 + 2.4 * starRng() ** 4); }
+  const starShape = new THREE.BufferGeometry();
+  starShape.setAttribute('position', new THREE.Float32BufferAttribute(starAt, 3)); starShape.setAttribute('size', new THREE.Float32BufferAttribute(starSize, 1));
+  const dots = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: skyUniforms.uNight, uTime: time, uScale: { value: 1 } } };
+  const stars = new THREE.Points(starShape, new THREE.ShaderMaterial({ ...dots,
+    vertexShader: 'attribute float size; uniform float uTime, uScale; varying float vShine; void main() { vShine = 0.75 + 0.25 * sin( uTime * 2.0 + position.x * 3.0 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position.z = gl_Position.w * 0.99998; gl_PointSize = size * uScale; }',
+    fragmentShader: 'uniform float uNight; varying float vShine; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vec3( 0.95, 0.97, 1.1 ) * vShine, uNight * uNight * ( 1.0 - r * r ) ); if ( r > 1.0 ) discard; }' }));
+  stars.frustumCulled = false; sky.add(stars); sky.renderOrder = -1; scene.add(sky);
+
+  // Fireflies over the meadow at night.
+  const flyRng = rngFrom(9), flyAt = [];
+  while (flyAt.length < 60 * 3) { const x = (flyRng() - 0.5) * 21, z = (flyRng() - 0.5) * 21, s = survey(GEO[0], x, z); if (s.off > 0.2 && s.inland > 0.7) flyAt.push(x, heightAt(GEO[0], x, z) + 0.25 + flyRng() * 0.6, z); }
+  const flyShape = new THREE.BufferGeometry(); flyShape.setAttribute('position', new THREE.Float32BufferAttribute(flyAt, 3));
+  const flies = new THREE.Points(flyShape, new THREE.ShaderMaterial({ ...dots,
+    vertexShader: 'uniform float uTime, uScale; varying float vShine; void main() { vec3 p = position; float k = p.x * 7.0 + p.z * 5.0; p += 0.25 * vec3( sin( uTime * 0.7 + k ), 0.5 * sin( uTime * 1.1 + k * 2.0 ), cos( uTime * 0.6 + k ) ); vShine = smoothstep( -0.3, 0.9, sin( uTime * 2.2 + k * 3.0 ) ); vec4 v = modelViewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = uScale * 90.0 / -v.z; }',
+    fragmentShader: 'uniform float uNight; varying float vShine; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( vec3( 2.6, 2.2, 0.6 ), uNight * vShine * pow( 1.0 - r, 2.0 ) ); }' }));
+  scene.add(flies);
+
+  // Petals, leaves or snowflakes: one cloud of points that wraps around the view.
+  const airRng = rngFrom(41), airShape = new THREE.BufferGeometry();
+  airShape.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: FLAKES * 3 }, (_, i) => airRng() * AIR[i % 3]), 3));
+  const air = new THREE.Points(airShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { uTime: time, uNight: nightAmount, uScale: { value: 1 }, uCentre: { value: new THREE.Vector2() }, uSpring: LOOK.uSpring, uAutumn: LOOK.uAutumn, uSnow: LOOK.uSnow },
+    vertexShader: /* glsl */`uniform float uTime, uScale, uSpring, uAutumn, uSnow; uniform vec2 uCentre; varying vec4 vPaint; varying float vSpin, vSnow;
+      void main() {
+        float own = fract( position.x * 7.31 + position.z * 3.17 ), most = max( uSpring, max( uAutumn, uSnow ) ), leaf = step( uSnow + 0.001, uAutumn );
+        vSnow = step( most, uSnow );
+        vec3 box = vec3( ${AIR.map(n => n.toFixed(1)).join()} ), p = position; float t = uTime;
+        p.y = mod( p.y - t * mix( 0.45, 0.8, vSnow ) * ( 0.7 + 0.6 * own ), box.y ) - 0.4;
+        p.xz += t * mix( vec2( 0.7, 0.25 ), vec2( 0.25, 0.1 ), vSnow ) + 0.45 * vec2( sin( t * 0.9 + own * 40.0 ), cos( t * 0.7 + own * 60.0 ) );
+        p.xz = mod( p.xz - uCentre, box.xz ) - box.xz * 0.5; vec2 rim = abs( p.xz ) / box.xz * 2.0; p.xz += uCentre;
+        vec3 petal = mix( ${rgb('#ffb9cd')}, ${rgb('#fff0f0')}, own ), gold = mix( ${rgb('#cf4f1e')}, ${rgb('#f4b52c')}, own );
+        vPaint.rgb = mix( mix( petal, gold, leaf ), vec3( 0.95, 0.98, 1.05 ), vSnow );
+        // Few petals, some leaves, all the snow.
+        vPaint.a = most * step( fract( own * 13.7 ), mix( mix( 0.16, 0.24, leaf ), 1.0, vSnow ) ) * ( 1.0 - smoothstep( 0.8, 1.0, max( rim.x, rim.y ) ) ) * smoothstep( box.y - 0.4, box.y - 3.0, p.y );
+        vSpin = t * ( 1.0 + own * 2.0 ) + own * 50.0;
+        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v;
+        gl_PointSize = vPaint.a < 0.01 ? 0.0 : max( 1427.0 * uScale * mix( mix( 0.10, 0.15, leaf ), 0.05 + 0.035 * own, vSnow ) / -v.z, 1.6 );
+      }`,
+    fragmentShader: /* glsl */`uniform float uNight; varying vec4 vPaint; varying float vSpin, vSnow;
+      void main() {
+        vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length( q ), c = cos( vSpin ), s = sin( vSpin );
+        q = vec2( q.x * c - q.y * s, ( q.x * s + q.y * c ) / ( 0.35 + 0.65 * abs( sin( vSpin * 1.3 ) ) ) );
+        float blade = 1.0 - smoothstep( 0.8, 1.0, abs( q.x ) + q.y * q.y * 3.0 ), a = vPaint.a * mix( blade, 1.0 - smoothstep( 0.35, 1.0, r ), vSnow );
+        if ( a < 0.02 ) discard;
+        gl_FragColor = vec4( vPaint.rgb * mix( 1.0, 0.32, uNight ), a * 0.92 );
+      }` }));
+  air.frustumCulled = false; air.visible = false; scene.add(air);
+
+  // Clouds circle the island beyond its shores and shrink away when they would come between the player and the board.
+  const cloudy = matte.clone(); cloudy.emissive = new THREE.Color('#9fb6d8');
+  const cloudRng = rngFrom(21), clouds = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + cloudRng() * 0.4, r: 18.5 + cloudRng() * 13, y: 3.8 + cloudRng() * 3.6, size: 0.9 + cloudRng() * 0.9, pace: 0.006 + cloudRng() * 0.006, show: 1, x: 0, z: 0 }));
+  for (const l of GEO.filter(l => l.rival)) for (const a of [0.8, 3.1, 5]) clouds.push({ ...clouds[clouds.length - 6], a, r: 10 + cloudRng() * 4, x: l.cx, z: l.cz });
+  const cloudMeshes = [4, 9, 15].map(seed => { const part = flatten(scenery.cloud(seed))[0], m = new THREE.InstancedMesh(part.geometry, cloudy, clouds.length / 3); m.userData.local = part.matrixWorld.clone(); m.frustumCulled = false; scene.add(m); return m; });
+
+  // Birds: one model, posed once per bird and frame, so the flock costs as many draws as one bird.
+  const feathers = matte.clone(), model = scenery.bird(3), birdParts = flatten(model), birds = Array.from({ length: 6 }, (_, i) => ({ a: i < 3 ? i * 0.16 : 3 + i * 0.7, r: i < 3 ? 10.5 + (i % 2) * 0.7 : 12 + i, y: 3.4 + i * 0.35, pace: i < 3 ? 0.17 : -0.1 - i * 0.01 }));
+  const birdMeshes = birdParts.map(p => { const m = new THREE.InstancedMesh(p.geometry, feathers, birds.length); m.frustumCulled = false; scene.add(m); return m; });
+
+  const boat = sailboat(); boat.scale.setScalar(1.35); scene.add(boat);
+
+  // ---------- jetties and ships ----------
+  const KNOTS = 1.1, EXITS = [[23, -30], [-22, -30], [24, 20], [-24, 20]], CREAM = new THREE.Color('#fbf0da'), MOST = 48;
+  const quayWood = dress(matte.clone(), 'matte'), lights = glow.clone(), shipParts = flatten(armed(ship()));
+  // Every ship paints its own sail and trim; an army also shows its shields and spears (aSail.a = 1).
+  const wood = dress(matte.clone(), 'matte', { vertex: 'attribute float aPaint; attribute vec4 aSail;', sway: `
+    if ( aPaint > 2.5 ) transformed *= aSail.a;
+    if ( aPaint == 1.0 || aPaint == 4.0 ) vColor.rgb = aSail.rgb;
+    if ( aPaint == 2.0 ) vColor.rgb = mix( vColor.rgb, vec3( 0.03, 0.025, 0.03 ), aSail.a );` });
+  const sails = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  const shipMeshes = shipParts.map(p => {
+    const lit = p.material === glow, m = new THREE.InstancedMesh(p.geometry, lit ? lights : wood, MOST);
+    if (!lit) p.geometry.setAttribute('aSail', sails);
+    m.castShadow = !lit; m.receiveShadow = true; m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4)); scene.add(m); return m;
+  });
+  let jetties = null, jettyKey = '', fleet = [], guests = new Map(), today = 1, quays = new Map();
+  const lanes = new Map();
+  /** A sea lane from one quay to another or out to the horizon: the shortest way that stays well clear of every shore, pulled smooth. */
+  function lane(from, to) {
+    const key = [from.x, from.z, to?.x, to?.z].map(v => v?.toFixed(1)).join();
+    if (lanes.has(key)) return lanes.get(key);
+    const wrap = a => Math.abs(a - TAU * Math.round(a / TAU)), bearing = Math.atan2(from.x, from.z);
+    const [ex, ez] = to ? [to.x, to.z] : EXITS.reduce((m, e) => wrap(Math.atan2(...e) - bearing) < wrap(Math.atan2(...m) - bearing) ? e : m);
+    const pts = seaWay(chart.inland, from.x, from.z, ex, ez).map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); curve.arcLengthDivisions = 300;
+    const found = { curve, length: curve.getLength() };
+    if (lanes.size > 60) lanes.delete(lanes.keys().next().value);
+    lanes.set(key, found);
+    return found;
+  }
+  /** Jetties for everything on the shore, and one ship for each the kingdom owns: ferries, voyages, and the rest at rest. */
+  function setShore(game, kingdoms, animate) {
+    const all = kingdoms.flatMap(k => k.figures.filter(f => JETTY.has(f.type))), built = game.figures.filter(f => JETTY.has(f.type)), key = all.map(f => f.type + f.x + ',' + f.y).sort().join();
+    if (key !== jettyKey) {
+      jettyKey = key;
+      if (jetties) { scene.remove(jetties); jetties.traverse(o => o.geometry?.dispose()); }
+      jetties = null;
+      const runs = all.map(f => ({ f, j: jettyOf(f.x, f.y) }));
+      if (runs.length) {
+        scene.add(jetties = bake(group(...runs.map(({ f, j }) => jettyModel(j, f.type === 'Fishery' || f.type === 'Pearlery')))));
+        jetties.traverse(o => { if (o.material === matte) o.material = quayWood; });
+      }
+      // Where ships from abroad put in: beside the harbour of a land, or its landing.
+      quays = new Map(all.filter(f => f.type === 'Landing' || f.type === 'Harbour').map(f => [landAt(f.x, f.y).name, f]));
+      for (const p of coast) {
+        const hidden = runs.some(({ j }) => { const ax = p.pos.x - j.x, az = p.pos.z - j.z, along = ax * j.dx + az * j.dz; return along > 0 && along < j.length && Math.abs(ax * j.dz - az * j.dx) < 0.5; });
+        if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; p.grow(hidden ? 0 : 1); }
+      }
+    }
+    const berths = built.filter(f => f.type === 'Harbour').flatMap(f => { const j = jettyOf(f.x, f.y); return Array.from({ length: game.ships ? f.level : 0 }, (_, i) => ({ j, id: f.x + ',' + f.y + '/' + i, side: i % 2 ? -1 : 1, out: Math.floor(i / 2) * 2 })); });
+    const old = new Map(fleet.map(s => [s.id, s])), next = [];
+    const jobs = [...game.settled.map(l => ({ id: 'ferry ' + l.name, land: l })), ...game.voyages.map(v => ({ id: v, voyage: v }))];
+    for (const [i, berth] of berths.slice(0, MOST).entries()) {
+      const job = jobs[i], id = job?.id ?? 'rest ' + berth.id, kept = old.get(id);
+      if (kept && kept.home === berth.j.x + ',' + berth.j.z) { next.push(kept); continue; }
+      const out = new THREE.Vector3(berth.j.dx, 0, berth.j.dz), dock = berth.j.end.clone().addScaledVector(out, berth.out - 0.1).add(new THREE.Vector3(berth.j.dz, 0, -berth.j.dx).multiplyScalar(0.8 * berth.side));
+      const s = { id, home: berth.j.x + ',' + berth.j.z, dock, yaw: Math.atan2(out.x, out.z), age: animate ? 0 : 1e6 + i * 17, bob: i * 1.7 };
+      if (job?.land) { const { x, y } = job.land.landing, j = jettyOf(x, y); s.lane = lane(dock, j.end.clone().add(new THREE.Vector3(j.dx * 0.5 + j.dz * 0.4, 0, j.dz * 0.5 - j.dx * 0.4))); s.back = true; }
+      else if (job) s.lane = lane(dock);
+      next.push(s);
+    }
+    fleet = next;
+  }
+  /** Where the nth foreign ship lies off a land. An army stays further out. */
+  function mooring(name, n, army) {
+    const l = LANDS.find(l => l.name === name), f = quays.get(name) ?? l.landing ?? { x: l.x + l.size - 1, y: l.y + l.size - 4 }, j = jettyOf(f.x, f.y);
+    const out = army ? 2.6 : 0.9, along = (n % 2 ? -1 : 1) * (1.9 + 1.1 * Math.floor(n / 2));
+    const p = j.end.clone(); p.x += j.dx * out + j.dz * along; p.z += j.dz * out - j.dx * along;
+    while (chart.inland(p.x, p.z) > -1.1) { p.x += j.dx * 0.25; p.z += j.dz * 0.25; }
+    return p;
+  }
+  /** Ships of the rivals and of visitors: [{ id, kind: 'trade'|'army'|'visitor', from, to, color, leave, until }]. Traders come and go,
+   *  an army is as far along as its days, a visitor sails in, stays, and leaves once it is no longer on the list. */
+  function setTraffic(list = []) {
+    const here = new Set(), known = name => LANDS.some(l => l.name === name);
+    list.forEach((o, i) => {
+      const id = o.kind + o.id; here.add(id);
+      const old = guests.get(id); if (old) Object.assign(old, { leave: o.leave, until: o.until, gone: false });
+      if (old && (old.to === o.to || !old.army)) return; // an army that turns for home gets a new way
+      const to = known(o.to) ? o.to : 'Home', army = o.kind === 'army', open = !known(o.from);
+      const n = [...guests.values()].filter(g => g.to === to && g.id !== id).length, dock = mooring(to, n, army);
+      const way = lane(open ? dock : mooring(o.from, i, false), open ? null : dock);
+      guests.set(id, { id, kind: o.kind, to, leave: o.leave, until: o.until, lane: way, open, color: new THREE.Color(o.color ?? '#c98f2c'), army, at: 0, size: 0, age: i * 23, bob: i * 2.3, gone: false });
+      if (old) Object.assign(guests.get(id), { size: 1, at: 0.04 });
+    });
+    for (const g of guests.values()) if (!here.has(g.id)) g.gone = true;
+  }
+  const seaAt = new THREE.Vector3(), heading = new THREE.Vector3();
+  let afloat = 0;
+  function float(t, x, z, yaw, size, bob, color, army) {
+    if (size < 0.01 || afloat === MOST) return;
+    m4.compose(at.set(x, SEA + 0.05 + Math.sin(t * 1.1 + bob) * 0.025, z), quat.setFromEuler(turn.set(Math.sin(t * 0.9 + bob) * 0.035, yaw, Math.sin(t * 1.2 + bob) * 0.045, 'YXZ')), one.setScalar(size)); turn.order = 'XYZ';
+    for (let i = 0; i < shipMeshes.length; i++) shipMeshes[i].setMatrixAt(afloat, m5.multiplyMatrices(m4, shipParts[i].matrixWorld));
+    sails.setXYZW(afloat++, color.r, color.g, color.b, army ? 1 : 0);
+  }
+  /** There and back again for ever, with a rest at both ends. Leaves the spot in seaAt and returns the heading. */
+  function shuttle(s, REST) {
+    const trip = s.lane.length / KNOTS, leg = trip + REST, k = s.age % (leg * 2), home = k < leg, at = home ? k : k - leg, u = clamp(at / trip, 0, 1), e = u * u * (3 - 2 * u);
+    s.lane.curve.getPointAt(home ? e : 1 - e, seaAt); s.lane.curve.getTangentAt(home ? e : 1 - e, heading);
+    // Turn round at the quay before setting off again.
+    return Math.atan2(heading.x, heading.z) + (home ? 0 : Math.PI) + (u === 1 ? Math.PI * smooth(1.5, REST, at - trip) : 0);
+  }
+  function moveFleet(t, dt) {
+    afloat = 0;
+    for (const s of fleet) {
+      s.age += dt;
+      let yaw = s.yaw, size = 0.95; seaAt.copy(s.dock);
+      if (s.back) yaw = shuttle(s, 5);
+      else if (s.lane) {
+        const u = clamp(s.age * KNOTS / s.lane.length, 0, 1), k = clamp(u * u * (2 - u), 0, 1);
+        s.lane.curve.getPointAt(k, seaAt); s.lane.curve.getTangentAt(k, heading);
+        yaw = Math.atan2(heading.x, heading.z); size *= 1 - smooth(0.8, 1, k);
+      }
+      float(t, seaAt.x, seaAt.z, yaw, size, s.bob, CREAM, false);
+    }
+    for (const g of guests.values()) {
+      g.age += dt; g.size = clamp(g.size + (g.gone && (g.kind !== 'visitor' || g.at < 0.02) ? -dt : dt), 0, 1);
+      if (g.gone && g.size === 0) { guests.delete(g.id); continue; }
+      let yaw;
+      if (g.kind === 'trade') yaw = shuttle(g, 7);
+      else {
+        const goal = g.gone ? (g.army ? g.at : 0) : g.army ? clamp((today - g.leave + 0.4) / Math.max(g.until - g.leave, 1), 0.08, 0.94) : 1;
+        // Overnight an army covers a day's way: it hurries after its goal, then drifts.
+        const pace = (g.army ? 2.4 : 1.6) * KNOTS * clamp(Math.abs(goal - g.at) * g.lane.length / 2, 0, 1) * dt / g.lane.length;
+        g.at = goal > g.at ? Math.min(goal, g.at + pace) : Math.max(goal, g.at - pace);
+        // A lane to the horizon starts at the quay, so it is sailed backwards.
+        const k = g.open ? 1 - g.at : g.at, back = g.open !== (g.gone && !g.army);
+        g.lane.curve.getPointAt(k, seaAt); g.lane.curve.getTangentAt(k, heading); yaw = Math.atan2(heading.x, heading.z) + (back ? Math.PI : 0);
+        if (g.open) g.show = smooth(0, 0.15, g.at);
+      }
+      const size = 0.95 * smooth(0, 1, g.size) * (g.show ?? 1);
+      if (!g.army) { float(t, seaAt.x, seaAt.z, yaw, size, g.bob, g.color, false); continue; }
+      // An army comes in a wedge of three.
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), { x, z } = seaAt;
+      for (let i = 0; i < 3; i++) { const side = i === 1 ? 0.8 : i === 2 ? -0.8 : 0, behind = i ? 0.95 : 0; float(t, x - fx * behind + fz * side, z - fz * behind - fx * side, yaw, size * (i ? 0.95 : 1.15), g.bob + i * 1.3, g.color, true); }
+    }
+    for (const m of shipMeshes) { m.count = afloat; m.instanceMatrix.needsUpdate = true; }
+    sails.needsUpdate = true;
+    lights.emissiveIntensity = glow.emissiveIntensity;
+  }
+
+  // ---------- picture ----------
+  const picture = createPicture(renderer, scene, camera);
+  // On slow graphics the picture is drawn at a lower resolution; the interface stays sharp.
+  let quality = 1, wide = 4, high = 4, frames = 0, since = 0;
+  function resize(width, height) {
+    wide = width; high = height; frames = 0;
+    // At most about three million pixels, whatever the screen claims; far fewer where they would warm somebody's hand.
+    const ratio = quality * Math.min(renderer.getPixelRatio(), HANDHELD ? 1.5 : small ? 1.75 : 2, Math.sqrt((HANDHELD ? 1.6e6 : 3e6) / Math.max(width * height, 1)));
+    picture.resize(width * ratio, height * ratio);
+    dots.uniforms.uScale.value = ratio * height / 900;
+    stars.material.uniforms.uScale.value = Math.max(1, ratio); flies.material.uniforms.uScale.value = air.material.uniforms.uScale.value = ratio * height / 900;
+  }
+  const view = renderer.getSize(new THREE.Vector2()); resize(view.x, view.y);
+
+  // ---------- time of day ----------
+  const now = {}; for (const c of COLORS) now[c] = new THREE.Color();
+  const sunAt = new THREE.Vector3(), restSun = direction(SUN[0][1], SUN[0][2]);
+  const look = new THREE.Vector3(), focus = new THREE.Vector3(), toSun = new THREE.Vector3(), right = new THREE.Vector3(), above = new THREE.Vector3();
+  /** Home has the shadow map to itself; near the islands it moves along, in whole texels so that edges do not crawl. */
+  function follow(x, z) {
+    look.set(x, 0, z);
+    const texel = SHADOW_SPAN / lamp.shadow.mapSize.x, whole = (v, n) => n.multiplyScalar(Math.round(v / texel) * texel);
+    toSun.copy(lamp.position).sub(lamp.target.position).normalize();
+    right.set(toSun.z, 0, -toSun.x).normalize(); above.crossVectors(toSun, right);
+    focus.copy(look).multiplyScalar(smooth(7, 16, look.length()));
+    const u = focus.dot(right), v = focus.dot(above);
+    lamp.target.position.copy(toSun).multiplyScalar(focus.dot(toSun)).add(whole(u, right)).add(whole(v, above));
+    lamp.position.copy(toSun).multiplyScalar(40).add(lamp.target.position);
+  }
+  function aimLight(dir) {
+    lamp.position.copy(dir).multiplyScalar(40).add(lamp.target.position);
+    const h = clamp(dir.y, 0.1, 0.99), slope = Math.sqrt(1 - h * h) / h;
+    lamp.shadow.radius = Math.max(slope, 1) * 1.25; // how fast depth changes across the blur: the filter's bias
+  }
+  // ---------- seasons ----------
+  const TINTED = [['light', 3], ['sky', 6], ['zenith', 9], ['horizon', 12]], TURN = 1.8;
+  const year = [...YEAR.summer]; let yearFrom = null, yearTo = YEAR.summer, yearAge = 0, moment = 0, mildness = 1;
+  function dressWorld(k) {
+    for (let i = 0; i < year.length; i++) year[i] = yearFrom ? THREE.MathUtils.lerp(yearFrom[i], yearTo[i], k) : yearTo[i];
+    LOOK.uSpring.value = year[0]; LOOK.uAutumn.value = year[1]; LOOK.uSnow.value = year[2]; uSea.value.fromArray(year, 15);
+    air.visible = !reducedMotion && Math.max(year[0], year[1], year[2]) > 0.02;
+  }
+  /** id: spring, summer, autumn or winter. animate: let it change over a second or two. */
+  function setSeason(id, animate = false) {
+    if (yearTo === YEAR[id]) return;
+    yearTo = YEAR[id]; yearFrom = animate && !reducedMotion ? [...year] : null; yearAge = 0;
+    if (!yearFrom) { dressWorld(1); setTime(moment, mildness); renderer.shadowMap.needsUpdate = true; }
+  }
+
+  /** p: 0..1 through one night. mild: how much of it to show (reduced motion dims without moving the sun). */
+  function setTime(p, mild = 1) {
+    moment = p; mildness = mild;
+    const [a, b, k] = track(KEYS, p, key => key.at);
+    for (const c of COLORS) now[c].lerpColors(a[c], b[c], k).lerp(KEYS[0][c], 1 - mild);
+    for (const n of NUMBERS) now[n] = THREE.MathUtils.lerp(KEYS[0][n], THREE.MathUtils.lerp(a[n], b[n], k), mild);
+    // By day the season colours light and sky; at night only a little of it is left.
+    const strong = 1 - now.night * 0.7;
+    for (const [c, i] of TINTED) { const v = now[c]; v.setRGB(v.r * (1 + (year[i] - 1) * strong), v.g * (1 + (year[i + 1] - 1) * strong), v.b * (1 + (year[i + 2] - 1) * strong)); }
+    const glare = 1 - 0.3 * year[2] * now.night; now.power *= glare; now.fill *= glare; // snow under the moon is bright enough
+    const [s, e, j] = track(SUN, p, key => key[0]);
+    direction(THREE.MathUtils.lerp(s[1], e[1], j), THREE.MathUtils.lerp(s[2], e[2], j), sunAt);
+    if (mild < 1) sunAt.copy(restSun);
+    aimLight(mild === 1 && p > 0.32 && p < 0.70 ? MOON : sunAt);
+    lamp.color.copy(now.light); lamp.intensity = now.power;
+    fill.color.copy(now.sky); fill.groundColor.copy(now.earth); fill.intensity = now.fill;
+    scene.environmentIntensity = now.env; scene.fog.color.copy(now.horizon); renderer.toneMappingExposure = now.exposure;
+    skyUniforms.uZenith.value.copy(now.zenith); skyUniforms.uHorizon.value.copy(now.horizon); skyUniforms.uGlow.value.copy(now.glow);
+    skyUniforms.uSun.value.copy(sunAt); skyUniforms.uNight.value = now.night; flies.visible = stars.visible = now.night > 0.02;
+    cloudy.emissiveIntensity = 0.5 * (1 - now.night * 0.88);
+    picture.glow.strength = 0.16 + now.night * 0.15; picture.glow.threshold = 1.15 - now.night * 0.35;
+    setNight(now.night);
+  }
+  dressWorld(1); setTime(0);
+
+  let night = null, started = 0;
+  const nightLength = (reducedMotion ? NIGHT_SECONDS_REDUCED : NIGHT_SECONDS) * 1000;
+  function playNight() {
+    if (night) return night;
+    started = performance.now();
+    // A timer ends the night, so a hidden tab that draws no frames still gets its morning.
+    night = new Promise(done => setTimeout(() => { night = null; setTime(0); renderer.shadowMap.needsUpdate = true; done(); }, nightLength));
+    return night;
+  }
+
+  // ---------- tiles ----------
+  let changing = false, first = true;
+  function showTile(b, i) {
+    b.data[i * 2] = Math.round(b.shown[i] * 255); b.tiles.needsUpdate = true;
+    const k = 1 - smooth(0, 0.6, b.shown[i]);
+    b.byTile[i].forEach(p => p.grow(k));
+  }
+  /** kingdoms: everybody whose land is raked and lit, the player first. */
+  function setTiles(game, kingdoms = [game]) {
+    today = game.day;
+    const lamps = kingdoms.flatMap(k => k.figures.filter(f => !UNLIT.has(f.type)));
+    for (const b of boards) {
+      const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => landAt(f.x, f.y).name === l.name);
+      for (let i = 0; i < shown.length; i++) {
+        const tx = i % l.size, ty = Math.floor(i / l.size), x = l.x + tx, y = l.y + ty, want = kingdoms.some(k => k.isAvailable(x, y)) ? 1 : 0;
+        data[i * 2 + 1] = 255 * Math.min(1, lit.reduce((sum, f) => { const d = (f.x - x) ** 2 + (f.y - y) ** 2; return d > 9 ? sum : sum + 0.75 * Math.exp(-d * 1.3); }, 0));
+        if (want === wanted[i]) continue;
+        wanted[i] = want; wait[i] = ((tx * 7 + ty * 13) % 5) * 0.05; changing = true;
+        if (first || reducedMotion) { shown[i] = want; showTile(b, i); }
+      }
+      b.tiles.needsUpdate = true;
+    }
+    setShore(game, kingdoms, !first);
+    first = false;
+  }
+
+  // ---------- each frame ----------
+  const flat = new THREE.Vector3(), one = new THREE.Vector3(), at = new THREE.Vector3(), turn = new THREE.Euler(), quat = new THREE.Quaternion(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4();
+  /** x, z: the spot on the ground the player looks at. */
+  function update(t, dt, x = 0, z = 0) {
+    follow(x, z);
+    const calm = reducedMotion ? 0.3 : 1; t *= calm; time.value = t;
+    if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(p); }
+    if (yearFrom) {
+      yearAge = Math.min(1, yearAge + dt / TURN); dressWorld(smooth(0, 1, yearAge));
+      if (yearAge === 1) yearFrom = null;
+      setTime(moment, mildness);
+    }
+    if (changing) {
+      changing = false;
+      for (const b of boards) for (let i = 0; i < b.shown.length; i++) {
+        const { shown, wanted, wait } = b;
+        if (shown[i] === wanted[i]) continue;
+        changing = true;
+        if ((wait[i] -= dt) > 0) continue;
+        shown[i] = wanted[i] > shown[i] ? Math.min(1, shown[i] + dt / 0.55) : Math.max(0, shown[i] - dt / 0.55);
+        showTile(b, i);
+      }
+    }
+    sea.position.set(x, SEA + Math.sin(t * 0.9) * 0.018, z); air.material.uniforms.uCentre.value.set(x, z);
+
+    clouds.forEach((c, i) => {
+      const a = c.a + t * c.pace; at.set(c.x + Math.sin(a) * c.r, c.y, c.z + Math.cos(a) * c.r);
+      // Where the line from the eye through the cloud meets the ground.
+      let hides = false; flat.copy(at).sub(camera.position);
+      if (flat.y < -0.01) { const k = -camera.position.y / flat.y; hides = k > 1 && Math.hypot(camera.position.x + flat.x * k - look.x, camera.position.z + flat.z * k - look.z) < 15; }
+      if (at.distanceTo(camera.position) < 7) hides = true;
+      c.show = clamp(c.show + (hides ? -dt : dt) * 2.2, 0.0001, 1);
+      const k = c.size * smooth(0, 1, c.show) + 1e-4, mesh = cloudMeshes[i % 3];
+      m4.compose(at, quat.setFromEuler(turn.set(0, a, 0)), one.setScalar(k)).multiply(mesh.userData.local);
+      mesh.setMatrixAt(Math.floor(i / 3), m4); mesh.instanceMatrix.needsUpdate = true;
+    });
+    birds.forEach((b, i) => {
+      const a = b.a + t * b.pace, dir = Math.sign(b.pace);
+      model.userData.tick?.(t * 0.55 + i * 0.37, dt); model.updateMatrixWorld(true);
+      at.set(Math.sin(a) * b.r, b.y + Math.sin(t * 0.5 + i) * 0.3, Math.cos(a) * b.r);
+      m4.compose(at, quat.setFromEuler(turn.set(0, a + dir * Math.PI / 2, -dir * 0.3, 'YXZ')), one.setScalar(1.7)); turn.order = 'XYZ';
+      birdMeshes.forEach((m, j) => { m.setMatrixAt(i, m5.multiplyMatrices(m4, birdParts[j].matrixWorld)); m.instanceMatrix.needsUpdate = true; });
+    });
+    const s = 0.7 - t * 0.03; boat.position.set(4 + Math.sin(s) * 9, SEA - 0.1 + Math.sin(t * 1.1) * 0.03, 17.5 + Math.cos(s) * 3);
+    boat.rotation.set(Math.sin(t * 0.8) * 0.06, Math.atan2(-Math.cos(s) * 9, Math.sin(s) * 3) - Math.PI / 2, Math.sin(t * 1.1 + 1) * 0.05);
+    moveFleet(t, dt);
+  }
+
+  let pace = 60, shadowAt = 0;
+  function watchSpeed(rate) {
+    const now = performance.now(), hoped = Math.min(60, rate);
+    if (frames === 0 || hoped !== pace || now - since > 8000) { frames = 1; since = now; pace = hoped; return; } // just started, another pace, or the tab was hidden
+    if (frames++ < 120) return;
+    const fps = 120000 / (now - since);
+    frames = 0;
+    if (fps < hoped * 0.87 && quality > 0.5) { quality *= 0.8; resize(wide, high); }
+  }
+  /** rate: how many pictures a second the caller means to draw. */
+  function render(rate = 60) {
+    watchSpeed(rate);
+    sky.position.copy(camera.position);
+    // Figures move slowly, so their shadows need fewer pictures than they do; at night the light itself moves.
+    const now = performance.now();
+    if (now - shadowAt > 1000 / (HANDHELD && !night ? 15 : 60) - 2) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }
+    picture.render();
+  }
+  /** Draws one hidden day and night so that every shader is ready before play. */
+  function warmUp() {
+    const flying = air.visible; air.visible = true;
+    for (const p of [0.5, 0]) { setTime(p); renderer.shadowMap.needsUpdate = true; sky.position.copy(camera.position); picture.render(); }
+    air.visible = flying;
+  }
+  /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
+  const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
+  const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
+  return { get night() { return now.night; }, islandAt, centreOf, setTiles, setSeason, setTraffic, playNight, update, render, resize, setTime, warmUp };
+}

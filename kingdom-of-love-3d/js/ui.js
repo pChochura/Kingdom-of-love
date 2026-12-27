@@ -1,0 +1,1121 @@
+// Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
+import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, GOODS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf, labelOf as nameOf } from './game.js';
+import { RIVALS } from './rivals.js';
+import { createWatch } from './watch.js';
+import { line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nounOf, ownedOf, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
+
+export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+  document.getElementById('loading')?.remove();
+  const root = h('div', { id: 'ui' });
+  document.body.append(root);
+
+  const thumb = (type, cls = '') => {
+    const src = thumbnails.get(type);
+    return src ? h('img', { class: `thumb ${cls}`, src, alt: '', draggable: 'false' }) : h('span', { class: `thumb thumb-empty ${cls}` }, icon('heart'));
+  };
+  const meter = (cls, label) => {
+    const fill = h('i'), el = h('div', { class: `meter ${cls}`, role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100 }, fill);
+    return { el, set(share, text) { const p = clamp(share * 100, 0, 100); fill.style.width = p + '%'; fill.hidden = p === 0; el.setAttribute('aria-valuenow', Math.round(p)); if (text) el.setAttribute('aria-valuetext', text); } };
+  };
+  const bump = el => el.animate?.(calm() ? [{ opacity: 0.4 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+
+  // ---------- HUD ----------
+  const el = {
+    rank: h('span', { class: 'rank-name' }), day: h('span', { class: 'day' }), season: h('span', { class: 'season-name' }),
+    money: h('b', { class: 'value' }), moneyDay: h('span', { class: 'delta' }),
+    pop: h('b', { class: 'value' }), popNext: h('span', { class: 'delta' }),
+    love: h('b', { class: 'value' }), loveDay: h('span', { class: 'delta' }), mood: h('span', { class: 'mood' }),
+    wishText: h('b', { class: 'wish-text' }), wishCount: h('span', { class: 'wish-count' }), wishDays: h('span', { class: 'wish-days' }), wishReward: h('span', { class: 'wish-reward' }),
+  };
+  const popBar = meter('meter-plum', 'People until the next rank'), loveBar = meter('meter-rose', 'Love'), wishBar = meter('meter-leaf', 'Wish');
+  const goalTick = h('span', { class: 'goal-tick' });
+  loveBar.el.append(goalTick);
+  const perDay = () => h('span', { class: 'per-day' }, ' a day');
+  const goalItems = Array.from({ length: 5 }, () => ({ mark: h('span', { class: 'mark' }), text: h('span') }));
+  const goals = h('ul', { class: 'goals', 'aria-label': 'Needed for the next rank', hidden: true }, goalItems.map(g => (g.el = h('li', {}, g.mark, g.text))));
+  const rankButton = h('button', { type: 'button', class: 'rank-btn', title: 'Ranks and moods', onclick: () => lastGame && showRanks(lastGame) }, el.rank, icon('info', 'rank-info'));
+  const seasonIcon = icon('spring');
+  const seasonButton = h('button', { type: 'button', class: 'season', onclick: () => lastGame && showSeasons(lastGame) }, seasonIcon, el.season, el.day);
+  const shortHands = h('p', { class: 'short-hands', hidden: true });
+  const wishNote = h('section', { class: 'wish', 'aria-label': 'Wish of the people', hidden: true },
+    h('div', { class: 'wish-head' }, h('span', { class: 'wish-label' }, 'The people wish'), el.wishDays),
+    el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
+  const goalText = h('span'), goalState = h('small');
+  const goalLine = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'Go there', onclick: () => onGoal?.() }, icon('coin'), h('span', {}, goalText, goalState)), iconButton('saving-stop', 'Stop saving for this', 'close', () => onSave?.(null)));
+  const hudBoard = h('section', { class: 'hud board', 'aria-label': 'Your kingdom' },
+    h('div', { class: 'hud-head' }, rankButton), seasonButton,
+    h('div', { class: 'paper hud-stats' },
+      h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
+      h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext), popBar.el),
+      h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
+      goals, shortHands, goalLine));
+  const goalsCount = h('span', { class: 'tool-count' });
+  const kingdomButton = iconButton('tool', 'Kingdom: goals, people and army', 'flag', () => lastGame && showKingdom(lastGame));
+  kingdomButton.append(goalsCount);
+  const seaButton = iconButton('tool', 'Sea: ships, islands and rivals', 'ship', () => lastGame && showSea(lastGame));
+  const journalButton = iconButton('tool journal-btn', 'Journal', 'book', () => showJournal());
+  let numbersOn = false;
+  const numbersButton = iconButton('tool numbers-btn', 'Show what each building brings', 'tag', () => {
+    numbersOn = !numbersOn; numbersButton.setAttribute('aria-pressed', String(numbersOn));
+    if (!numbersOn) showNumbers([]);
+    onNumbers?.(numbersOn);
+  }, { 'aria-pressed': 'false' });
+  const watch = createWatch({ root, thumb, openPanel, onFly, onOpen: openTrouble, onUpgrade });
+  watch.listButton.classList.add('list-btn');
+  const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, seaButton, watch.listButton, numbersButton, iconButton('tool', 'Menu', 'menu', () => showMenu()));
+  const hud = h('div', { class: 'top' }, hudBoard, wishNote, tools);
+  const nextButton = button('btn-rose btn-big next-day', 'Next day', () => onNextDay?.(), 'moon');
+  const nextMark = icon('alert', 'next-mark');
+  nextButton.append(nextMark);
+  const undoButton = iconButton('tool undo-btn', 'Undo', 'undo', () => onUndo?.(), { hidden: true });
+  const quick = h('div', { class: 'quick', role: 'group', 'aria-label': 'Build again', hidden: true });
+  const again = h('div', { class: 'again', hidden: true });
+  const adviceButton = button('btn-wood advice-btn', 'What next?', () => lastGame && showAdvice(), 'bulb', { title: 'What to do next', 'aria-label': 'What next?' });
+  const actions = h('div', { class: 'actions' }, again, h('div', { class: 'quick-row' }, adviceButton, quick, undoButton), onBuild && button('btn-wood btn-big', 'Build', () => onBuild(), 'hammer'), nextButton);
+  // Everything that waits for the player without calling: decisions as chips, and the note of the morning.
+  const chips = h('div', { class: 'chips' }), noteSpot = h('div', { class: 'note-spot', role: 'status' });
+  const side = h('aside', { class: 'side', 'aria-label': 'News' }, chips, noteSpot);
+  const tips = h('div', { class: 'tips', 'aria-hidden': 'true' });
+  const toasts = h('div', { class: 'toasts', role: 'status' });
+  root.append(tips, hud, side, actions, toasts);
+
+  let lastGame = null, seen = null, soundOn = true;
+  let hudBottom = 0, hudRight = 0;
+  const measure = () => { hudBottom = hud.offsetHeight + hud.offsetTop; hudRight = hud.offsetLeft + hud.offsetWidth; root.style.setProperty('--hud-bottom', hudBottom + 'px'); };
+  new ResizeObserver(measure).observe(hud);
+  let actionsTop = 92; // how much of the bottom the buttons take: the figure menu stays above them
+  new ResizeObserver(() => { if (actions.offsetHeight) root.style.setProperty('--actions', (actionsTop = actions.offsetHeight + 34) + 'px'); }).observe(actions);
+  const compact = matchMedia('(max-width: 899px)');
+
+  function refresh(game) {
+    lastGame = game;
+    const next = RANKS[game.rank + 1], final = next && next.love !== undefined, pop = game.population, love = lovePercent(game.love), mood = game.mood, season = game.season;
+    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.moneyProduction), pop: num(pop), love: love + '%', loveDay: signedLove(game.loveProduction), mood: mood.name, day: `Day ${game.day}`, rank: RANKS[game.rank].name };
+    for (const [key, value] of Object.entries(values)) {
+      setText(el[key], value);
+      if (seen && seen[key] !== value && key !== 'day') bump(el[key]);
+    }
+    seen = values;
+    if (seasonButton.dataset.season !== season.id) { seasonButton.dataset.season = season.id; seasonIcon.innerHTML = ICONS[season.id]; }
+    setText(el.season, `${season.name} ${game.seasonDay}/${SEASON_DAYS}`);
+    seasonButton.title = `Day ${game.seasonDay} of ${SEASON_DAYS} of ${season.name.toLowerCase()}. ${season.text}`;
+    seasonButton.setAttribute('aria-label', `Day ${game.day}. ${seasonButton.title}`);
+    el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
+    el.loveDay.className = `delta ${tone(game.loveProduction)}`;
+    el.loveDay.title = game.loveChange > game.loveProduction ? `Love fades by at most ${-game.loveChange}% a night` : '';
+    setText(el.popNext, next ? final ? `Goal is ${next.population}` : `${next.name} at ${next.population}` : 'Highest rank');
+    popBar.el.hidden = !next;
+    if (next) { const from = RANKS[game.rank].population; popBar.set((pop - from) / (next.population - from), `${pop} of ${next.population} people`); }
+    loveBar.set(game.love / 100, `${love}%, ${mood.name}`);
+    loveBar.el.classList.toggle('low', game.love < 20);
+    loveBar.el.classList.toggle('with-goal', !!final);
+    goals.hidden = !final;
+    if (final) {
+      goalTick.style.left = next.love + '%';
+      const state = [[pop >= next.population, `${next.population} people`], [game.love >= next.love, `${next.love}% love`], [game.loveProduction >= 0, 'Love not falling'],
+        next.islands && [game.settled.length >= next.islands, `${next.islands} islands`], next.rivals && [game.rivals.won >= next.rivals, `${next.rivals} rivals won over`]].filter(Boolean);
+      goalItems.forEach((g, i) => {
+        g.el.hidden = !state[i];
+        if (!state[i]) return;
+        const [done, text] = state[i];
+        if (g.done !== done) { g.done = done; g.mark.innerHTML = ICONS[done ? 'check' : 'ring']; g.el.classList.toggle('done', done); }
+        setText(g.text, text); g.el.setAttribute('aria-label', `${text}: ${done ? 'done' : 'not yet'}`);
+      });
+    }
+    const staffing = game.staffing;
+    shortHands.hidden = staffing >= 1;
+    if (staffing < 1) setText(shortHands, `Too few workers: ${percent(staffing)} of ${game.jobs} jobs filled`);
+    setText(goalsCount, `${game.done.length}/${DEEDS.length}`);
+    seaButton.classList.toggle('calls', game.freeShips > 0);
+    const { saving } = game;
+    goalLine.hidden = !saving; goalLine.classList.toggle('ready', !!saving?.ready);
+    if (saving) {
+      setText(goalText, saving.text);
+      setText(goalState, saving.ready ? 'You can pay for it now' : saving.reason || `${cash(saving.have)} of ${cash(saving.cost)}${saving.days ? `, about ${days(saving.days)}` : ''}`);
+    }
+    const wish = game.wish;
+    wishNote.hidden = !wish;
+    if (wish) {
+      const count = wish.kind === 'build' ? wish.count ?? 1 : wish.target, progress = game.wishProgress(wish);
+      const have = clamp(wish.kind === 'build' ? count - (wish.target - progress) : progress, 0, count), left = Math.max(0, wish.until - game.day);
+      setText(el.wishText, wishText(wish));
+      setText(el.wishCount, `${have} of ${count}${wish.kind === 'love' ? '%' : ''}`);
+      setText(el.wishDays, left === 1 ? 'Last day' : `${days(left)} left`);
+      el.wishDays.classList.toggle('loss', left <= 2);
+      el.wishReward.replaceChildren(...rewardParts(wish));
+      wishBar.set(have / count, el.wishCount.textContent);
+    }
+    updateChips(game);
+    build?.update(game);
+    updateQuick(game);
+    updateTonight(game);
+    updateUndo(game);
+    placing?.draw();
+    if (menu) game.figures.includes(menu.figure) ? menu.update(game) : hideFigureMenu();
+    panel?.update();
+    watch.refresh(game);
+  }
+  /** What would be lost tonight: a small mark on the button. It tells, it never asks. */
+  function updateTonight(game) {
+    const lost = game.tonight ?? [], text = lost.map(l => l.text.replace(/[^.!?]$/, '$&.')).join(' ');
+    nextMark.hidden = !lost.length;
+    nextButton.title = lost.length ? `Before you go on: ${text}` : '';
+    nextButton.setAttribute('aria-label', lost.length ? `Next day. Before you go on: ${text}` : 'Next day');
+  }
+  const undoWords = (b, step) => { b.title = step ? `Undo: ${step.text}` : 'Nothing to undo'; b.setAttribute('aria-label', b.title); };
+  function updateUndo(game) {
+    const step = game.undoable;
+    if (!step && document.activeElement === undoButton) buildButton?.focus({ preventScroll: true });
+    undoButton.hidden = !step; undoWords(undoButton, step);
+    if (undoCard && undoCard.count !== step?.count) { if (showing === undoCard.box) closeToast(); undoCard = null; }
+  }
+  // The types built last wait beside the Build button. A convenience, so it lives in browser storage.
+  const QUICK = 'kingdom-of-love-quick';
+  const recall = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const remember = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+  let recent = recall(QUICK);
+  recent = Array.isArray(recent) ? recent.filter(t => BUILDABLE.includes(t)).slice(0, 5) : [];
+  let quickKey = '';
+  function updateQuick(game) {
+    const list = recent.filter(t => allowed(game, t) && game.unlocked(t)).map(type => { const price = game.price(type); return { type, price, short: Math.ceil(price - game.money) }; });
+    const key = JSON.stringify(list.map(q => [q.type, q.price, Math.max(0, q.short)]));
+    if (key === quickKey) return;
+    quickKey = key; quick.hidden = !list.length;
+    quick.replaceChildren(...list.map(({ type, price, short }) => {
+      const cost = h('span', { class: 'quick-cost' }, cash(price)), poor = short > 0;
+      return h('button', { type: 'button', class: `quick-btn ${poor ? 'poor' : ''}`, title: poor ? `${nameOf(type)}: you need ${cash(short)} more` : `Build ${nounOf(type)}`, 'aria-disabled': String(poor),
+        'aria-label': `Build ${nounOf(type)}, ${cash(price)}${poor ? `. You need ${cash(short)} more.` : ''}`, onclick: () => (poor ? bump(cost) : onQuick?.(type)) }, thumb(type), cost);
+    }));
+  }
+  /** Where a trouble can be dealt with, when it is not a building on the map. */
+  function openTrouble(what) {
+    ({ visitor: showVisitor, wish: showWish, army: showArmy, sea: showSea, goal: () => onGoal?.(), people: g => showKingdom(g, 'people') })[what]?.(lastGame);
+  }
+  function showWish(game) {
+    const w = game.wish;
+    if (!w) return;
+    const left = w.until - game.day, build = w.kind === 'build';
+    openDialog({ title: 'The people wish', cls: 'dialog-wish', body: h('div', { class: 'dialog-body' },
+      h('p', { class: 'level' }, wishText(w)), h('p', { class: 'offer' }, rewardParts(w)),
+      h('p', { class: 'hint' }, `${left <= 1 ? 'This is the last day.' : `${days(left)} left.`} ${build ? '' : w.kind === 'grow' ? 'New or bigger houses bring more people.' : 'Plants, ponds and churches near houses raise love.'}`)),
+      actions: build ? [{ label: 'Later', cls: 'btn-plain' }, { label: `Build ${nounOf(w.type)}`, cls: 'btn-rose', icon: 'hammer', focus: true, run: () => onQuick?.(w.type) }] : [{ label: 'Close', focus: true }] });
+  }
+  /** Decisions that wait: a visitor, an attack on its way. They stay at the side until they are dealt with. */
+  let chipsKey = '';
+  function updateChips(game) {
+    const list = [], v = game.visitor, threats = [...(game.rivals.threats)].sort((a, b) => a.until - b.until), t = threats[0];
+    if (v) { const left = v.until - game.day; list.push({ icon: 'guest', short: left <= 1 ? 'Last day' : days(left), text: v.name, sub: left <= 1 ? 'Leaves tomorrow' : `Waits ${days(left)} for an answer`, run: () => showVisitor(lastGame) }); }
+    if (t) list.push({ icon: 'shield', short: t.until - game.day <= 1 ? 'Tomorrow' : days(t.until - game.day), cls: 'chip-threat', text: threats.length > 1 ? `${threats.length} attacks on the way` : `${rivalName(t.rival)} is coming`, sub: `${t.kind === 'invade' ? 'Invasion of' : 'Raid on'} ${t.land} ${inDays(t.until - game.day)}`, run: () => showArmy(lastGame) });
+    const key = JSON.stringify(list);
+    if (key === chipsKey) return;
+    chipsKey = key;
+    chips.replaceChildren(...list.map(c => h('button', { type: 'button', class: `chip ${c.cls ?? ''}`, 'aria-label': `${c.text}. ${c.sub}`, onclick: c.run }, icon(c.icon), h('b', { class: 'chip-short' }, c.short), h('span', { class: 'chip-long' }, h('b', {}, c.text), h('small', {}, c.sub)))));
+  }
+  const setBusy = busy => { nextButton.disabled = undoButton.disabled = busy; nextButton.classList.toggle('busy', busy); if (busy) { foldNote(); closeToast(); hideAgain(); } };
+  const setSound = on => { soundOn = !!on; panel?.update(); };
+  /** Removes a panel; if focus was inside it, focus moves to the Build button instead of getting lost. */
+  const buildButton = onBuild ? actions.children[2] : null;
+  const drop = box => { const had = box.contains(document.activeElement); box.remove(); layout(); if (had && !actions.hidden) buildButton?.focus({ preventScroll: true }); };
+  const layout = () => { const bar = !!placing; actions.hidden = bar; root.classList.toggle('has-panel', bar); root.classList.toggle('has-menu', !!menu); watch.hide(bar || isModal()); };
+
+  // ---------- dialogs ----------
+  const dialogs = new Set();
+  /** Opens a modal. actions: [{ label, cls, icon, run, focus, disabled }]; every action closes first, then runs. */
+  function openDialog({ title: heading, cls = '', body, actions: list = [], onDismiss, dismissible = true }) {
+    const id = `dialog-${openDialog.n = (openDialog.n ?? 0) + 1}`;
+    let acted = false;
+    const close = run => { acted = true; dialogs.delete(dialog); dialog.close(); layout(); run?.(); };
+    const buttons = list.map(a => button(a.cls ?? 'btn-wood', a.label, () => close(a.run), a.icon, { disabled: a.disabled, autofocus: a.focus }));
+    const dialog = h('dialog', { class: `dialog board ${cls}`, 'aria-labelledby': id },
+      dismissible && iconButton('dialog-close', 'Close', 'close', () => close(onDismiss)),
+      h('div', { class: 'paper dialog-paper' },
+        h('h2', { id, tabindex: -1 }, heading), body, buttons.length > 0 && h('div', { class: 'dialog-actions' }, buttons)));
+    if (dismissible) {
+      let downOutside = false;
+      dialog.addEventListener('pointerdown', e => { downOutside = e.target === dialog && outside(dialog, e); });
+      dialog.addEventListener('click', e => { if (downOutside && e.target === dialog && outside(dialog, e)) close(onDismiss); });
+    } else {
+      dialog.setAttribute('closedby', 'none');
+      dialog.addEventListener('cancel', e => e.preventDefault());
+    }
+    dialog.addEventListener('close', () => {
+      // Browsers may force a dialog shut on a second Escape; one that needs an answer comes back.
+      if (!acted && !dismissible) return dialog.showModal();
+      dialogs.delete(dialog); dialog.remove();
+      if (!acted) onDismiss?.();
+      layout(); pumpToasts();
+    });
+    dialog.shut = () => close();
+    dialogs.add(dialog); root.append(dialog); dialog.showModal(); layout();
+    if (!list.some(a => a.focus && !a.disabled)) dialog.querySelector('h2').focus();
+    dialog.querySelector('.paper').scrollTop = 0;
+    return dialog;
+  }
+  const outside = (dialog, e) => { const r = dialog.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  const isModal = () => dialogs.size > 0 || !!title;
+
+  const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
+  const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
+  const levelText = f => TYPES[f.type].noLevels ? 'Has no levels' : `Level ${f.level} of ${maxLevel(f.type)}`;
+  const lifeMeter = (game, f) => { const m = meter('meter-leaf', 'Life'), max = game.maxLife(f); m.set(f.life / max, `${dec(f.life)} of ${max}`); m.el.classList.toggle('low', f.life / max <= 0.34); return m.el; };
+
+  /** Every perk of a type: what it has, and what still waits at which level. */
+  function perkList(type, level, path) {
+    const all = TYPES[type].cost.map((_, i) => ({ at: i + 1, text: perkOf(type, i + 1, path) })).filter(p => p.text);
+    return all.length > 0 && [h('h3', {}, 'What its levels unlock'), h('ul', { class: 'perks' }, all.map(p => h('li', { class: p.at <= level ? 'done' : '' }, icon(p.at <= level ? 'check' : 'lock'), h('span', {}, h('b', {}, `Level ${p.at}: `), p.text, h('span', { class: 'sr' }, p.at <= level ? ' (reached)' : ' (still to come)')))))];
+  }
+  /** What holds a figure back at the moment, in a few words; '' when nothing does. */
+  function limitOf(game, f, info = game.upgradeInfo(f)) {
+    const t = TYPES[f.type];
+    if (t.maxLife && f.life <= 1 && !game.watered(f)) return 'Drying out: needs water or a gardener';
+    if (game.jobsOf(f) && game.staffing < 1) return `Too few workers: ${percent(game.staffing)} of the jobs are filled`;
+    if (t.money && !game.production(f).money) return 'Earns nothing here yet';
+    return info.cost !== undefined && info.reason && !/^You need \$/.test(info.reason) ? info.reason : '';
+  }
+
+  function showInfo(game, f, exists = true) {
+    const t = TYPES[f.type], facts = [], cap = t.cap?.[f.level - 1] ?? 0, lifeMax = t.maxLife?.(f) ?? 0, rank = rankFor(f.type), limit = exists && limitOf(game, f);
+    if (exists) {
+      const p = game.production(f), money = Math.round(p.money * game.incomeFactor);
+      if (p.money) facts.push(row('coin', 'Money a day', signedCash(money), game.mood.income !== 1 && `×${game.mood.income} while people are ${game.mood.name.toLowerCase()}`, tone(money)));
+      if (p.love) facts.push(row('heart', f.type === 'Road' ? 'Love a day, whole road' : 'Love a day', signedLove(p.love), null, tone(p.love)));
+    } else {
+      const price = game.price(f.type), owned = ownedOf(game, f.type);
+      facts.push(row('coin', 'Cost', cash(price), price > t.cost[0] && `You own ${owned}. Each one makes the next dearer; the first cost ${cash(t.cost[0])}.`), row('heart', 'Love when built', signedLove(t.love), null, tone(t.love)));
+      if (!game.unlocked(f.type)) facts.push(rank ? row('lock', 'Unlocks at', rank.name, `${rank.population} people`) : row('lock', 'Unlocks when you', `settle ${t.land}`));
+    }
+    const jobs = game.jobsOf(f), reach = reachOf(f);
+    if (jobs) facts.push(row('tools', 'Jobs', String(jobs), !exists ? 'Filled by people anywhere in the kingdom' : game.staffing < 1 ? `Only ${percent(game.staffing)} filled, so it earns less` : 'All filled'));
+    if (reach || FAR[t.via]) facts.push(row('reach', 'Reach', reach ? tiles(reach) : FAR[t.via], reach ? FAR[t.via] ?? 'In every direction' : null));
+    if (t.good) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
+    if (cap) facts.push(row('people', 'Inhabitants', String(cap), `They use up ${dec(cap * game.drainEach)}% love a day`));
+    if (lifeMax) facts.push(exists
+      ? row('leaf', 'Life', `${dec(f.life)} of ${lifeMax}`, game.watered(f) ? 'Cared for, so it does not age' : 'Ages without a well, a pond or a gardener')
+      : row('leaf', 'Life', String(lifeMax), `Lives ${lifeMax * 5} days without water`));
+    openDialog({
+      title: nameOf(f.type), cls: 'dialog-info',
+      body: h('div', { class: 'dialog-body' }, figureHead(f.type, levelText(f), exists && lifeMax > 0 && lifeMeter(game, f)), limit && h('p', { class: 'limit' }, icon('alert'), limit), h('p', { class: 'describe' }, t.describe(f)), facts.length > 0 && h('dl', { class: 'facts' }, facts), perkList(f.type, exists ? f.level : 0, f.path)),
+    });
+  }
+
+  /** What a second one would cost and bring on a spot as good as this one; null when there can be no second one. */
+  function copyOf(game, f) {
+    const t = TYPES[f.type];
+    if (t.fixed || t.unique || !game.unlocked(f.type)) return null;
+    const level = f.level; f.level = 1; const p = game.production(f); f.level = level;
+    const cost = game.price(f.type), money = Math.round(p.money * game.incomeFactor);
+    return { cost, money, love: p.love - (t.cap?.[0] ?? 0) * game.drainEach, people: t.cap?.[0] ?? 0, payback: money > 0 ? Math.ceil(cost / money) : null };
+  }
+  /** Why a figure cannot go up now, what it would bring, and saving up for it. Upgrades that can be paid need no dialog. */
+  function showUpgrade(game, f) {
+    const t = TYPES[f.type], info = game.upgradeInfo(f), { before, after } = info, income = game.incomeFactor, name = nameOf(f.type).toLowerCase();
+    let body;
+    if (!after) body = [figureHead(f.type, levelText(f)), h('p', { class: 'describe' }, info.reason)];
+    else {
+      const next = { ...f, level: f.level + 1 }, compare = [
+        ['coin', 'Money a day', Math.round(before.money * income), Math.round(after.money * income), cash],
+        ['heart', 'Love a day', before.love, after.love, n => (n < 0 ? '−' : '') + dec(n) + '%'],
+        ['people', 'Inhabitants', before.capacity, after.capacity, String],
+        ['tools', 'Jobs', before.jobs, after.jobs, String],
+        ['reach', 'Reach', reachOf(f), reachOf(next), tiles],
+        ['leaf', 'Longest life', game.maxLife(f), game.maxLife(next), String],
+      ].filter(([, , a, b], i) => (i < 2 ? a || b : a !== b)); // money and love always, the rest when it changes
+      const guests = after.capacity - before.capacity, money = Math.round(info.gain.money), love = info.gain.love; // what the whole kingdom gains, neighbours too
+      const payback = info.payback, copy = copyOf(game, f), { perk } = info;
+      const option = (title, cost, o, cls) => h('li', { class: cls }, h('b', {}, title), h('p', { class: 'option-cost' }, icon('coin'), cash(cost)),
+        h('p', { class: 'offer' }, o.money ? h('b', { class: tone(o.money) }, `${signedCash(o.money)} a day`) : null, Math.abs(o.love) >= 0.01 ? h('b', { class: tone(o.love) }, `${signedLove(o.love)} love a day`) : null, o.people > 0 && h('span', {}, `+${people(o.people)}`), !o.money && Math.abs(o.love) < 0.01 && !(o.people > 0) && h('span', {}, 'No daily income')),
+        h('p', {}, o.payback ? `Paid back in ${days(o.payback)}` : o.love > 0 ? 'Pays in love, not in money' : 'Does not pay for itself'));
+      body = [
+        figureHead(f.type, h('span', { class: 'level-step' }, `Level ${f.level}`, icon('arrow'), h('span', { class: 'sr' }, ' to '), `Level ${f.level + 1}`), h('p', { class: 'price' }, icon('coin'), cash(info.cost))),
+        perk && h('p', { class: 'perk-new' }, icon('star'), h('span', {}, h('b', {}, 'New: '), perk)),
+        compare.length > 0 && h('table', { class: 'compare' },
+          h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'What')), h('th', { scope: 'col' }, 'Now'), h('th', { scope: 'col' }, 'Next'))),
+          h('tbody', {}, compare.map(([i, label, a, b, format]) => h('tr', {}, h('th', { scope: 'row' }, icon(i), label), h('td', {}, format(a)), h('td', { class: tone(b - a) }, format(b)))))),
+        h('ul', { class: 'options', 'aria-label': 'Upgrade or build another one' }, option('This upgrade', info.cost, { money, love, people: guests, payback }, copy && payback && copy.payback && payback <= copy.payback ? 'better' : ''),
+          copy && option(`Another ${name}`, copy.cost, copy, payback && copy.payback && copy.payback < payback ? 'better' : '')),
+        copy && h('p', { class: 'hint' }, `Another one needs a free tile, and one as good as this to earn as much. It brings ${signedLove(t.love)} love once.`),
+        guests > 0 && h('p', { class: 'hint' }, `New neighbours bring ${signedLove(guests)} love once.`),
+        info.reason && h('p', { class: 'reason', role: 'note' }, info.reason),
+      ];
+    }
+    openDialog({
+      title: `Upgrade ${name}`, cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, body),
+      actions: after && noMoney(info.reason) ? [{ label: 'Not now', cls: 'btn-plain' }, { label: 'Save up for it', cls: 'btn-wood', icon: 'coin', focus: true, run: () => onSave?.({ figure: f }) }] : [{ label: 'Close', cls: 'btn-wood', focus: true }],
+    });
+  }
+  const noMoney = reason => /^You need \$/.test(reason);
+  const gainText = (money, love) => [Math.round(money) && `${signedCash(money)}`, Math.abs(love) >= 0.05 && `${signedLove(love)} love`].filter(Boolean).join(' and ');
+  /** What a building becomes at level 4: two ways, one tap. */
+  function showChoice(game, f, onChoose) {
+    const raise = f.level === 3, name = nameOf(f.type).toLowerCase(), cost = raise && game.upgradeInfo(f).cost;
+    const dialog = openDialog({
+      title: `What should this ${name} become?`, cls: 'dialog-choice', body: h('div', { class: 'dialog-body' },
+        figureHead(f.type, raise ? h('span', { class: 'level-step' }, 'Level 3', icon('arrow'), h('span', { class: 'sr' }, ' to '), 'Level 4') : levelText(f), raise && h('p', { class: 'price' }, icon('coin'), cash(cost))),
+        h('div', { class: 'ways' }, game.choices(f).map((c, i) => { const gain = gainText(c.money, c.love);
+          return h('button', { type: 'button', class: 'answer way', autofocus: i === 0, onclick: () => { dialog.shut(); onChoose(c.id); } }, h('b', {}, c.name), h('span', {}, c.text), h('strong', {}, gain ? `${gain} a day here now` : raise ? 'No more a day here yet' : 'As it is now')); })),
+        h('p', { class: 'hint' }, 'It stays that way for good. You can undo it until the day ends.')),
+      actions: [{ label: 'Decide later', cls: 'btn-plain' }],
+    });
+  }
+
+  /** Three ideas with a reason. Working them out takes a moment, so the dialog opens first. */
+  function showAdvice() {
+    let ideas = null;
+    openPanel({
+      title: 'What next?', cls: 'dialog-advice', render: game => {
+        if (!ideas) return h('p', { class: 'describe' }, 'Looking around…');
+        if (!ideas.length) return h('p', { class: 'describe' }, 'Nothing you could pay for soon would bring much. Press Next day and save up.');
+        return [h('p', { class: 'hint' }, 'Good things to do now. Nothing is bought until you say so.'), h('ul', { class: 'ideas' }, ideas.map(i => {
+          const saved = game.goal && game.goal.type === i.type && (i.figure ? game.goal.x === i.figure.x && game.goal.y === i.figure.y : game.goal.kind === 'build');
+          return h('li', {}, thumb(i.type), h('div', {}, h('b', {}, i.kind === 'build' ? `Build ${nounOf(i.type)}` : i.kind === 'choose' ? `Decide about ${nounOf(i.type).replace(/^an? /, 'your ')}` : `Upgrade ${nounOf(i.type).replace(/^an? /, 'this ')} to level ${i.figure.level + 1}`),
+            i.cost > 0 && h('span', { class: 'idea-cost' }, icon('coin'), cash(i.cost)), h('p', {}, i.reason), i.short > 0 && h('p', { class: 'why' }, `You need ${cash(i.short)} more.`)),
+            h('div', { class: 'idea-do' }, button('btn-small btn-rose', 'Show me', () => { panel?.dialog.shut(); onAdvice?.(i); }), i.short > 0 && orderButton(`save-${i.type}`, saved ? 'Saving' : 'Save up', () => onSave?.(saved ? null : i), { cls: 'btn-plain' })));
+        }))];
+      },
+    });
+    const mine = panel;
+    setTimeout(() => { ideas = lastGame.advice; if (panel === mine) mine.update(); }, 60);
+  }
+
+  /** One building goes without a question, because it can be taken back. Only the end of the kingdom is worth asking about. */
+  function showDestroy(game, f, onConfirm) {
+    const back = game.destroyInfo(f);
+    if (!back) return;
+    if (onUndo && game.love + back.love > 0) {
+      onConfirm?.();
+      if (!game.figures.includes(f)) showUndo(`${nameOf(f.type)} destroyed`);
+      return;
+    }
+    const facts = [row('coin', 'You get back', cash(back.money), null, tone(back.money))];
+    if (back.love) facts.push(row('heart', 'Love', signedLove(back.love), null, tone(back.love)));
+    if (back.capacity) facts.push(row('people', 'People who leave', num(back.capacity), null, 'loss'));
+    openDialog({
+      title: `Destroy this ${nameOf(f.type).toLowerCase()}?`, cls: 'dialog-destroy',
+      body: h('div', { class: 'dialog-body' }, figureHead(f.type, levelText(f)), h('dl', { class: 'facts' }, facts), game.love + back.love <= 0 && h('p', { class: 'reason' }, 'This uses up the last of the love and ends your kingdom.')),
+      actions: [{ label: 'Keep it', cls: 'btn-plain', focus: true }, { label: 'Destroy', cls: 'btn-rose', icon: 'destroy', run: onConfirm }],
+    });
+  }
+
+  /** Ships, voyages and islands. Opens itself again after every order, so several can be given in a row. */
+  // ---------- panels: dialogs that stay open while orders are given ----------
+  let panel = null;
+  const flat = nodes => [nodes].flat(Infinity).filter(n => n !== null && n !== undefined && n !== false && n !== '');
+  /** A row of tabs with the usual keys. items: [{ id, label, calls }]; calls puts a small mark on it. */
+  function tabList(label, items, controls, onSelect) {
+    const tabs = items.map(t => h('button', { type: 'button', role: 'tab', class: `tab ${t.calls ? 'calls' : ''}`, 'aria-controls': controls, onclick: () => select(t.id) }, t.label));
+    const select = id => {
+      const now = Math.max(0, items.findIndex(t => t.id === id));
+      tabs.forEach((b, i) => { b.setAttribute('aria-selected', String(i === now)); b.tabIndex = i === now ? 0 : -1; });
+      // Only sideways: scrollIntoView could move the page.
+      const b = tabs[now]; if (b.offsetWidth) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2;
+      onSelect(items[now].id);
+    };
+    const box = h('div', { class: 'tabs', role: 'tablist', 'aria-label': label, onkeydown: e => {
+      const now = tabs.indexOf(document.activeElement), to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (now < 0 || to === undefined) return;
+      const i = (to + tabs.length) % tabs.length; tabs[i].focus(); select(items[i].id); e.preventDefault();
+    } }, tabs);
+    return { box, tabs, select };
+  }
+  /** render(game, tab) gives the content; it runs again after every change, and focus and scrolling stay where they were. Buttons are recognised by data-k. */
+  function openPanel({ title, cls = '', tabs, tab, render }) {
+    panel?.dialog.shut();
+    const id = `panel-${openPanel.n = (openPanel.n ?? 0) + 1}`;
+    const content = h('div', { class: 'dialog-body', id, role: tabs && 'tabpanel' }), said = h('p', { class: 'panel-said', role: 'status', hidden: true });
+    const say = text => { setText(said, text); said.hidden = !text; };
+    let at = tab;
+    const update = () => {
+      const paper = content.closest('.paper'), scroll = paper?.scrollTop, focused = content.contains(document.activeElement) ? document.activeElement : null, key = focused?.dataset.k;
+      content.replaceChildren(...flat(render(lastGame, at)));
+      if (paper) paper.scrollTop = scroll;
+      if (!focused) return;
+      let to = key && content.querySelector(`[data-k="${CSS.escape(key)}"]`);
+      if (to?.disabled) to = to.parentElement.querySelector('button:not(:disabled)');
+      (to || self.dialog.querySelector('h2')).focus({ preventScroll: true });
+    };
+    const list = tabs && tabList(title, tabs, id, to => { const other = at !== to; at = to; say(''); content.replaceChildren(...flat(render(lastGame, at))); if (other) content.closest('.paper').scrollTop = 0; });
+    const self = { update, say, dialog: openDialog({ title, cls: `dialog-panel ${cls}`, body: [list?.box, said, content] }) };
+    self.dialog.addEventListener('close', () => { if (panel === self) panel = null; });
+    panel = self;
+    list ? list.select(tab) : update();
+  }
+  /** Runs an order and shows what it changed. */
+  const order = run => () => { run(); panel?.update(); };
+  const orderButton = (key, label, run, { disabled, cls = 'btn-wood', icon: i, title: hint } = {}) => button(`btn-small ${cls}`, label, order(run), i, { disabled, 'data-k': key, title: hint });
+  /** One row of a list: words on the left, what to do about it on the right. */
+  const entry = (name, lines, side, cls = '') => h('li', { class: cls }, h('div', {}, h('b', {}, name), lines), side);
+  const text = t => t && h('p', {}, t);
+  const why = reason => reason && h('p', { class: 'why' }, reason);
+  const blockedBy = o => o.reason || (o.ok === false ? 'Not possible now.' : '');
+  /** What something takes and brings, in one line of small signs. */
+  const pair = (name, ...words) => h('span', { class: 'pair' }, icon(name), words);
+  const offer = o => h('p', { class: 'offer' }, o.days > 0 && pair('moon', days(o.days)), o.cost > 0 && pair('coin', `costs ${cash(o.cost)}`), o.money > 0 && pair('coin', h('b', { class: 'gain' }, signedCash(o.money))),
+    o.love ? pair(o.love < 0 ? 'broken' : 'heart', h('b', { class: tone(o.love) }, signedLove(o.love))) : null, o.income > 0 && h('b', { class: 'gain' }, `×${dec(o.income)} money`),
+    o.relation ? pair('hands', h('b', { class: tone(o.relation) }, `${sign(o.relation)}${dec(o.relation)} relation`)) : null, o.admiration ? pair('star', h('b', { class: tone(o.admiration) }, `${sign(o.admiration)}${dec(o.admiration)} admiration`)) : null);
+
+  // ---------- kingdom: goals, people, army ----------
+  function showKingdom(game, tab = 'goals') {
+    openPanel({
+      title: 'Your kingdom', tab, render: (g, at) => ({ goals: goalsTab, people: peopleTab, army: armyTab })[at](g),
+      tabs: [{ id: 'goals', label: 'Goals' }, { id: 'people', label: 'People' }, mayFight(game) && { id: 'army', label: 'Army', calls: game.rivals.threats.length > 0 }].filter(Boolean),
+    });
+  }
+  const showGoals = game => showKingdom(game, 'goals');
+  const showArmy = game => showKingdom(game, mayFight(game) ? 'army' : 'goals');
+
+  function goalsTab(game) {
+    const next = RANKS[game.rank + 1], open = DEEDS.filter(d => !game.done.includes(d.id)), reached = DEEDS.filter(d => game.done.includes(d.id));
+    const item = d => { const done = game.done.includes(d.id), have = Math.min(d.goal, d.have(game)), bar = meter('meter-leaf', d.name); bar.set(have / d.goal, `${num(have)} of ${num(d.goal)}`);
+      return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, `${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
+    return [h('p', { class: 'describe' }, next ? `Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'),
+      h('p', { class: 'hint' }, `Goods you make: ${game.goods.join(', ') || 'none yet'} (${game.goods.length} of ${GOODS.length}).`),
+      h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
+  }
+
+  const CHORE_ICONS = { water: 'drop', harvest: 'sheaf', tend: 'leaf', haul: 'crate', repair: 'tools' };
+  function peopleTab(game) {
+    const pop = game.population, soldiers = game.soldiers, atWork = Math.min(game.jobs, Math.max(0, pop - soldiers)), idle = game.idle;
+    const facts = [row('people', 'People', num(pop)), row('tools', 'At work', num(atWork), game.staffing < 1 ? `${num(game.jobs)} jobs wait, so workplaces earn less` : 'Every job is filled')];
+    if (soldiers) facts.push(row('shield', 'Soldiers', num(soldiers), 'They cannot work'));
+    facts.push(row('hands', 'Free for chores', num(idle), 'Every 5 of them do one chore a day'));
+    const out = [h('dl', { class: 'facts' }, facts)];
+    const list = game.chorePriority, plan = game.plannedChores();
+    const give = (to, said) => { onChores?.(to); panel?.update(); panel?.say(said); };
+    const move = (kind, by) => { const to = list.filter(k => k !== kind), i = list.indexOf(kind) + by; to.splice(i, 0, kind); give(to, `${CHORES[kind].name} is now number ${i + 1}.`); };
+    out.push(h('h3', {}, 'What free hands do first'), h('p', { class: 'hint' }, `Drag a chore or use the arrows. ${plan.length ? `Tonight they do ${plan.length}.` : idle < 5 ? 'Right now nobody has time for chores.' : 'Tonight there is nothing to do.'}`));
+    const items = list.map((kind, i) => {
+      const c = CHORES[kind], tonight = plan.filter(p => p.kind === kind).length;
+      const grip = h('span', { class: 'grip', 'aria-hidden': 'true' }, icon(CHORE_ICONS[kind] ?? 'tools'), icon('grip'));
+      const li = h('li', { class: 'chore', 'data-kind': kind }, grip, h('div', {}, h('b', {}, c.name, tonight > 0 && h('span', { class: 'badge' }, `${tonight} tonight`)), h('p', {}, c.text)),
+        h('div', { class: 'chore-move' }, iconButton('', `${c.name} earlier`, 'up', () => move(kind, -1), { disabled: i === 0, 'data-k': `up-${kind}` }), iconButton('flip', `${c.name} later`, 'up', () => move(kind, 1), { disabled: i === list.length - 1, 'data-k': `down-${kind}` })));
+      grip.addEventListener('pointerdown', e => dragChore(e, grip, li, give));
+      return li;
+    });
+    out.push(h('ol', { class: 'sea-list chores' }, items), h('h3', {}, 'Withered plants'), h('label', { class: 'switch' },
+      h('input', { type: 'checkbox', role: 'switch', checked: game.replant, 'data-k': 'replant', onchange: e => { const on = e.currentTarget.checked; onReplant?.(on); panel?.say(on ? 'Withered plants will be planted again.' : 'Withered plants stay gone.'); } }),
+      h('span', {}, h('b', {}, 'Replant withered plants'), h('span', {}, `At night, for the usual price of each plant, while there is money. A tree costs ${cash(game.price('Tree'))} now.`))));
+    return out;
+  }
+  function dragChore(e, grip, li, give) {
+    if (e.button) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); li.classList.add('dragged');
+    const list = li.parentElement, before = [...list.children];
+    const over = ev => {
+      const other = [...list.children].find(o => { const r = o.getBoundingClientRect(); return o !== li && ev.clientY > r.top && ev.clientY < r.bottom; });
+      if (!other) return;
+      // Past its middle only, or rows of different height would swap back and forth.
+      const r = other.getBoundingClientRect(), down = li.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if (down ? ev.clientY > r.top + r.height / 2 : ev.clientY < r.top + r.height / 2) down ? other.after(li) : other.before(li);
+      grip.setPointerCapture(ev.pointerId); // moving the row let go of it
+    };
+    const end = ev => {
+      grip.removeEventListener('pointermove', over); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+      li.classList.remove('dragged');
+      const now = [...list.children];
+      if (ev.type === 'pointercancel') return list.replaceChildren(...before);
+      if (now.some((o, i) => o !== before[i])) give(now.map(o => o.dataset.kind), `${CHORES[li.dataset.kind].name} is now number ${now.indexOf(li) + 1}.`);
+    };
+    grip.addEventListener('pointermove', over); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  }
+
+  const inDays = n => (n <= 0 ? 'tonight' : n === 1 ? 'tomorrow' : `in ${n} days`);
+  const rivalName = id => RIVALS.find(r => r.id === id)?.name ?? id;
+  const oddsWord = p => (p >= 0.9 ? 'Almost certain' : p >= 0.7 ? 'Very likely' : p >= 0.55 ? 'Likely' : p >= 0.45 ? 'Could go either way' : p >= 0.25 ? 'Risky' : 'Almost hopeless');
+  /** Attacks on their way to the player: who, where, how many, how long, and what helps. */
+  function threatBox(game, id) {
+    return game.rivals.threats.filter(t => !id || t.rival === id).map((t, i) => h('div', { class: 'threat' }, icon('shield'), h('div', {},
+      h('b', {}, `${rivalName(t.rival)} ${t.kind === 'invade' ? 'wants to take' : 'wants to raid'} ${t.land}, ${inDays(t.until - game.day)}`),
+      h('p', {}, `${t.soldiers} ${t.soldiers === 1 ? 'soldier' : 'soldiers'} are coming.${` Your defence there is ${num(game.defenceOf(t.land))}.`}${` Their chance to win: ${percent(t.odds)}.`}`),
+      i === 0 && h('p', { class: 'hint' }, 'What helps: train soldiers, build a watchtower or walls there, or make peace.'))));
+  }
+  let trainN = 1, dismissN = 1;
+  const stepper = (key, label, value, max, set) => h('div', { class: 'stepper', role: 'group', 'aria-label': label },
+    iconButton('', 'Fewer', 'minus', order(() => set(value - 1)), { disabled: value <= 1, 'data-k': `${key}-less` }), h('output', { 'aria-live': 'polite' }, String(value)), iconButton('', 'More', 'plus', order(() => set(value + 1)), { disabled: value >= max, 'data-k': `${key}-more` }));
+  function armyTab(game) {
+    const { soldiers, soldierRoom: room = 0 } = game, free = Math.max(1, room - soldiers), upkeep = game.upkeep, away = game.away;
+    trainN = clamp(trainN, 1, free); dismissN = clamp(dismissN, 1, Math.max(1, soldiers - away));
+    const train = game.trainOffer(trainN), can = blockedBy(train);
+    const lands = game.lands.filter(name => name === 'Home' || game.figures.some(f => landAt(f.x, f.y)?.name === name));
+    return [threatBox(game),
+      h('dl', { class: 'facts' }, row('shield', 'Soldiers', `${num(soldiers)} of ${num(room)}`, room ? away ? `${num(away)} away at sea` : 'Room in your barracks' : 'Build barracks to house soldiers'),
+        upkeep > 0 && soldiers > 0 && row('coin', 'Upkeep a day', signedCash(-upkeep), 'Soldiers eat, but do not work', 'loss')),
+      h('ul', { class: 'sea-list' },
+        entry('Train', [offer({ cost: train.cost }), why(can)], h('div', { class: 'army-order' }, stepper('train', 'Soldiers to train', trainN, free, n => { trainN = n; }), orderButton('train', `Train ${trainN}`, () => onTrain?.(trainN), { disabled: !!can })), can ? 'blocked' : ''),
+        soldiers > away && entry('Send home', text('They go back to work.'), h('div', { class: 'army-order' }, stepper('dismiss', 'Soldiers to send home', dismissN, soldiers - away, n => { dismissN = n; }), orderButton('dismiss', `Dismiss ${dismissN}`, () => onDismiss?.(dismissN), { cls: 'btn-plain' })))),
+      h('h3', {}, 'Defence'), h('p', { class: 'hint' }, 'Soldiers at home, watchtowers and walls keep a land safe.'),
+      h('ul', { class: 'defence' }, lands.map(name => { const d = game.defenceOf(name); return h('li', {}, h('span', {}, name), h('b', { class: d ? '' : 'loss' }, d ? num(d) : 'none')); }))];
+  }
+
+  // ---------- sea: ships, islands, rivals ----------
+  function showSea(game, tab = 'ships') {
+    openPanel({
+      title: 'The sea', cls: 'dialog-sea', tab, render: (g, at) => ({ ships: shipsTab, islands: islandsTab, rivals: rivalsTab })[at](g),
+      tabs: [{ id: 'ships', label: 'Ships' }, { id: 'islands', label: 'Islands' }, { id: 'rivals', label: 'Rivals', calls: game.rivals.threats.length > 0 }].filter(Boolean),
+    });
+  }
+  function showRivals(game, id) { if (id) rivalShown = id; showSea(game, 'rivals'); }
+  const visit = land => button('btn-small btn-plain', 'Look', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
+  const shipsText = game => game.ships ? `You have ${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every island you settle keeps one ship busy with supplies.`
+    : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : `Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
+  function shipsTab(game) {
+    return [h('p', { class: 'describe' }, shipsText(game)),
+      game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? `Settlers to ${v.land}` : VOYAGES[v.kind].name, text(`${v.kind === 'settle' ? 'They arrive' : 'Back'} ${inDays(Math.max(1, v.until - game.day))}`),
+        VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))],
+      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', 'far', 'cruise'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
+  }
+  function islandsTab(game) {
+    return [h('p', { class: 'describe' }, shipsText(game)), h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
+      const settled = game.isSettled(l), o = game.voyageOffer('settle', l), here = BUILDABLE.filter(t => TYPES[t].land === l.name).map(nameOf);
+      return entry(l.name, [text(l.text), settled ? h('p', { class: 'offer' }, icon('people'), people(game.peopleOn(l))) : [offer(o), why(o.reason)], here.length > 0 && h('p', { class: 'unlocks' }, `Lets you build: ${here.join(', ')}`)],
+        h('div', { class: 'sea-buttons' }, !settled && orderButton(`settle-${l.name}`, 'Settle', () => onSail?.('settle', l), { disabled: !!o.reason }), visit(l)), settled ? '' : o.reason ? 'blocked' : '');
+    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text('Where it all began.'), visit(LANDS[0])))];
+  }
+
+  const relationWord = n => (n <= -60 ? 'Hostile' : n < -20 ? 'Cold' : n <= 20 ? 'Neutral' : n < 60 ? 'Friendly' : 'Close friends');
+  const admirationWord = n => (n < 20 ? 'Hardly any' : n < 40 ? 'Curious' : n < 60 ? 'Charmed' : n < 80 ? 'In awe' : 'Head over heels');
+  const STATUS = { ally: 'Your ally', joined: 'Part of your kingdom', conquered: 'Conquered by you' };
+  let rivalShown = null;
+  const plan = { open: false, kind: 'raid', land: '', soldiers: Infinity };
+  /** A meter from lo to hi with the fill starting at zero, so friend and foe go different ways. */
+  function scale(label, value, lo, word, cls) {
+    const at = n => (n - lo) / (100 - lo) * 100, from = at(Math.min(0, value)), to = at(Math.max(0, value));
+    const fill = h('i'); fill.style.left = from + '%'; fill.style.width = to - from + '%'; fill.hidden = value === 0;
+    return h('div', { class: 'scale' }, h('span', {}, label), h('b', {}, `${word} (${sign(value).replace('+', '')}${dec(value)})`),
+      h('div', { class: `meter scale-bar ${cls} ${value < 0 ? 'below' : ''} ${lo < 0 ? 'two-way' : ''}`, role: 'meter', 'aria-label': label, 'aria-valuemin': lo, 'aria-valuemax': 100, 'aria-valuenow': Math.round(value), 'aria-valuetext': word }, fill));
+  }
+  function rivalsTab(game) {
+    const all = game.rivals;
+    if (!all.awake) return [h('p', { class: 'describe' }, 'Two other kingdoms live far across the sea. They will notice you once you are a City.'),
+      h('ul', { class: 'sea-list' }, RIVALS.map(r => entry(`${r.ruler} of ${r.name}`, text(r.text), dot(r.color))))];
+    const r = all.list.find(o => o.id === rivalShown) ?? all.list[0];
+    rivalShown = r.id;
+    return [h('div', { class: 'choices', role: 'group', 'aria-label': 'Rival' }, all.list.map(o => h('button', { type: 'button', class: 'choice', 'aria-pressed': String(o === r), 'data-k': `rival-${o.id}`, onclick: order(() => { rivalShown = o.id; plan.land = ''; }) }, dot(o.info.color), h('span', {}, o.info.name)))),
+      rivalPage(game, r)];
+  }
+  const dot = color => { const s = h('span', { class: 'dot', 'aria-hidden': 'true' }); s.style.background = color; return s; };
+  function rivalPage(game, r) {
+    const all = game.rivals, { id, info } = r, act = (action, ...args) => onRival?.(action, id, ...args), rules = DIFFICULTIES[game.difficulty], land = LANDS.find(l => l.name === info.land);
+    const head = h('div', { class: 'rival-head' }, h('div', {}, h('b', { class: 'rival-ruler' }, info.ruler), h('span', { class: 'badge' }, info.character), h('p', {}, info.text)), land && visit(land));
+    if (r.status === 'joined' || r.status === 'conquered') return [head, h('p', { class: 'rival-state' }, icon('crown'), `${info.name} is ${STATUS[r.status][0].toLowerCase()}${STATUS[r.status].slice(1)}.`)];
+    const row = (key, name, o, label, action, extra) => { const no = blockedBy(o); return entry(name, [text(o.text ?? extra), offer(o), why(no)], orderButton(key, label, () => act(action), { disabled: !!no }), no ? 'blocked' : ''); };
+    const running = all.deals.filter(d => d.rival === id), offers = r.atWar ? [] : all.dealOffers(id).sort((a, b) => (a.kind > b.kind) - (a.kind < b.kind));
+    const fight = rules.raids && r.status !== 'ally';
+    const war = o => entry('Declare war', [text(o.text ?? 'For when words have failed.'), offer({ love: -(o.loveCost ?? 0) }), why(o.reason)], orderButton('war', 'War', () => confirmWar(info, o, () => act('declareWar')), { cls: 'btn-plain', icon: 'swords', disabled: !!o.reason }), o.reason ? 'blocked' : '');
+    return [head, threatBox(game, id),
+      r.atWar ? h('p', { class: 'rival-state war' }, icon('swords'), `You are at war with ${info.name}.`) : r.status === 'ally' && h('p', { class: 'rival-state' }, icon('hands'), `${info.name} is your ally.`),
+      scale('Relation', r.relation, -100, r.attitude ?? relationWord(r.relation), 'meter-leaf'), scale('Admiration for you', r.admiration, 0, admirationWord(r.admiration), 'meter-rose'),
+      h('p', { class: 'hint' }, game.rank > 4 ? `When it is full, ${info.name} joins your kingdom.` : 'It stops at 60 until you rule the Isles of Love. After that, a full bar makes them join you.'),
+      h('p', { class: 'offer' }, h('span', {}, `${people(r.population)}, ${r.soldiers} ${r.soldiers === 1 ? 'soldier' : 'soldiers'}.`), r.wants?.length > 0 && h('span', {}, `Wants ${r.wants.join(', ').toLowerCase()}.`)),
+      // Deals are named from the rival's side: 'buy' is a rival buying from the player.
+      !r.atWar && [h('h3', {}, 'Deals'), h('p', { class: 'hint' }, 'Goods you buy count for markets, ships and warm homes.'),
+        running.length > 0 && h('ul', { class: 'defence' }, running.map(d => h('li', {}, h('span', {}, `You ${d.kind === 'buy' ? 'sell' : 'buy'} ${d.good.toLowerCase()}, ${days(Math.max(0, d.until - game.day))} left`), h('b', { class: d.kind === 'buy' ? 'gain' : '' }, `${d.kind === 'buy' ? '+' : '−'}${cash(Math.abs(d.money))} a day`)))),
+        offers.length ? h('ul', { class: 'sea-list' }, offers.map(o => { const no = blockedBy(o); return entry(`${o.kind === 'buy' ? 'Sell' : 'Buy'} ${o.good.toLowerCase()}`, [h('p', { class: 'offer' }, icon('coin'), h('b', { class: o.kind === 'buy' ? 'gain' : 'loss' }, `${o.kind === 'buy' ? '+' : '−'}${cash(Math.abs(o.money))} a day`), h('span', {}, `for ${days(o.days)}`)), why(no)], orderButton(`deal-${o.id}`, 'Agree', () => act('acceptDeal', o.id), { disabled: !!no }), no ? 'blocked' : ''); }))
+          : !running.length && h('p', { class: 'hint' }, 'No deals on offer today.')],
+      h('h3', {}, 'Between you'), h('ul', { class: 'sea-list' },
+        row('gift', 'Send a gift', all.giftOffer(id), 'Send', 'gift', 'A small kindness makes better friends.'),
+        !r.atWar && row('feast', 'Invite to a feast', all.feastOffer(id), 'Invite', 'feast', 'Let them see how loved your kingdom is.'),
+        !r.atWar && r.status !== 'ally' && row('ally', 'Alliance', { ...all.allyOffer(id), relation: 0 }, 'Propose', 'ally', 'Allies never attack each other.'),
+        r.atWar && row('peace', 'Make peace', all.peaceOffer(id), 'Offer', 'makePeace', 'The fighting stops at once.'),
+        !r.atWar && rules.raids && war(all.warOffer(id))),
+      fight && planner(game, r, rules, act)];
+  }
+  function confirmWar(info, o, run) {
+    openDialog({ title: `Declare war on ${info.name}?`, cls: 'dialog-destroy', body: h('p', { class: 'describe' }, `All deals with ${info.name} end and ${info.ruler} will send soldiers.${o.loveCost ? ` It costs you ${o.loveCost}% love at once.` : ''}`),
+      actions: [{ label: 'Keep the peace', cls: 'btn-plain', focus: true }, { label: 'Declare war', cls: 'btn-rose', icon: 'swords', run: order(run) }] });
+  }
+  /** Works out an attack before it is ordered. The slider changes only the words below it, never the whole panel. */
+  function planner(game, r, rules, act) {
+    const lands = r.lands ?? [r.info.land], most = Math.max(1, game.soldiers);
+    if (!lands.includes(plan.land)) plan.land = lands[0];
+    if (!rules.invasions) plan.kind = 'raid';
+    plan.soldiers = clamp(plan.soldiers, 1, most);
+    const out = h('div', { class: 'plan-out', role: 'status' }), count = h('output', { class: 'plan-count' }), send = button('btn-rose btn-small', 'Attack', order(() => act('attack', plan.kind, plan.land, plan.soldiers)), 'swords', { 'data-k': 'attack' });
+    const show = () => {
+      const o = game.rivals.attackOffer(r.id, plan.kind, plan.land, plan.soldiers), no = blockedBy(o);
+      setText(count, `${plan.soldiers} of ${num(game.soldiers)}`);
+      send.disabled = !!no;
+      const bar = meter(o.odds >= 0.55 ? 'meter-leaf' : 'meter-rose', 'Chance to win'); bar.set(o.odds ?? 0, percent(o.odds ?? 0));
+      out.replaceChildren(h('p', {}, h('b', {}, `${oddsWord(o.odds ?? 0)}: ${percent(o.odds ?? 0)}`), ` Your strength ${num(o.attack ?? 0)}, their defence ${num(o.defence ?? 0)}.`), bar.el,
+        offer({ days: o.days, cost: o.cost, love: -Math.abs(o.loveCost ?? 0) }), ...flat([o.ships > 0 && !/ship/.test(no) && h('p', {}, `Needs ${o.ships} free ${o.ships === 1 ? 'ship' : 'ships'}.`), plan.kind === 'raid' ? o.loot > 0 && h('p', {}, `If you win: about ${cash(o.loot)}.`) : h('p', {}, `If you win: ${plan.land} is yours.`), why(no)]));
+    };
+    const choice = (name, value, label) => h('label', { class: 'choice' }, h('input', { type: 'radio', name, checked: plan[name] === value, 'data-k': `${name}-${value}`, onchange: () => { plan[name] = value; show(); } }), h('span', {}, label));
+    const slider = h('input', { type: 'range', min: 1, max: most, value: plan.soldiers, 'aria-label': 'Soldiers to send', 'data-k': 'soldiers', disabled: game.soldiers < 2, oninput: e => { plan.soldiers = +e.currentTarget.value; show(); } });
+    show();
+    const box = h('details', { class: 'planner', open: plan.open || r.atWar, ontoggle: e => { plan.open = e.currentTarget.open; } }, h('summary', { 'data-k': 'planner' }, icon('swords'), 'Plan an attack'),
+      h('div', { class: 'plan' },
+        h('fieldset', { class: 'choices' }, h('legend', {}, 'What for'), choice('kind', 'raid', 'Raid: take money'), rules.invasions && choice('kind', 'invade', 'Invade: take the land')),
+        lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(name => choice('land', name, name))),
+        h('div', { class: 'plan-soldiers' }, h('span', {}, 'Soldiers'), count, slider), out, send));
+    return box;
+  }
+
+  // ---------- visitor, festival, seasons, journal, menu ----------
+  function showVisitor(game) {
+    const v = game.visitor;
+    if (!v) return;
+    const left = v.until - game.day;
+    const dialog = openDialog({ title: v.name, cls: 'dialog-visitor', body: h('div', { class: 'dialog-body' },
+      h('div', { class: 'visitor-words' }, icon('guest'), h('p', { class: 'describe' }, v.text)),
+      h('ul', { class: 'answers' }, v.choices.map(c => { const no = blockedBy(c); return h('li', {}, h('button', { type: 'button', class: 'answer', disabled: !!no, onclick: () => { dialog.shut(); onVisitorAnswer?.(c.id); } }, h('b', {}, c.label), c.text && h('span', {}, c.text), no && h('span', { class: 'why' }, no))); })),
+      h('p', { class: 'hint' }, left <= 1 ? 'Leaves tomorrow. You can close this and decide later today.' : `Stays ${days(left)}. You can close this and decide later.`)) });
+  }
+  function showFestival(game) {
+    const on = game.festival, o = game.festivalOffer(), no = blockedBy(o);
+    openDialog({ title: on ? 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? `It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
+      h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null),
+      !on && no && h('p', { class: 'reason' }, no)),
+      actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
+  }
+  function showSeasons(game) {
+    openDialog({ title: `${game.season.name}, day ${game.seasonDay} of ${SEASON_DAYS}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, SEASONS.map(s =>
+      h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name), s.id === game.season.id && h('span', { class: 'badge' }, 'Now'), h('p', {}, s.text)))))) });
+  }
+  function showMenu() {
+    openPanel({ title: 'Menu', render: () => h('div', { class: 'menu-list' },
+      // On a phone these two have no room in the row at the top.
+      h('div', { class: 'menu-list only-phone' }, button('btn-wood', watch.listButton.getAttribute('aria-label') ?? 'All buildings', () => { panel?.dialog.shut(); watch.listButton.click(); }, 'list'),
+        button('btn-wood', numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', () => { panel?.dialog.shut(); numbersButton.click(); }, 'tag')),
+      button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
+      button('btn-wood', 'Ranks and moods', () => { panel?.dialog.shut(); showRanks(lastGame); }, 'info'),
+      button('btn-wood', 'Back to the title', () => { panel?.dialog.shut(); onMenu?.(); }, 'arrow')) });
+  }
+
+  const needs = r => r.love ? `${r.population} people, ${r.love}% love, love not falling${r.islands ? `, all ${r.islands} islands settled` : ''}${r.rivals ? ', both rivals allied, joined or conquered' : ''}` : r.population ? people(r.population) : 'Where you start';
+  function showRanks(game) {
+    openDialog({
+      title: 'Ranks and moods', cls: 'dialog-ranks',
+      body: h('div', { class: 'dialog-body' },
+        h('ol', { class: 'ranks' }, RANKS.map((r, i) => h('li', { class: i <= game.rank ? 'reached' : i === game.rank + 1 ? 'next' : '' },
+          r.win ? icon('crown', 'rank-mark') : icon(i <= game.rank ? 'check' : 'ring', 'rank-mark'),
+          h('div', {}, h('b', {}, r.name), i === game.rank && h('span', { class: 'badge' }, 'You are here'), h('p', {}, needs(r), r.reward > 0 && ` · ${cash(r.reward)} gift`), r.unlocks.length > 0 && h('p', { class: 'unlocks' }, r.unlocks.filter(t => allowed(game, t)).map(nameOf).join(', ')))))),
+        h('h3', {}, 'Love decides how well people work'),
+        h('ul', { class: 'moods' }, MOODS.map(m => h('li', { class: m === game.mood ? 'now' : '' }, h('b', {}, m.name), h('span', {}, m.love ? `from ${m.love}%` : 'below that'), h('span', { class: 'times' }, `×${m.income} money`))))),
+    });
+  }
+
+
+  // ---------- start and end ----------
+  let title = null;
+  function showTitle({ hasSave = false, onContinue: go = onContinue, onNew: start = onNew } = {}) {
+    foldNote(); closeToast(); fresh = [];
+    title?.remove(); closeBuild(); hidePlacing(); hideFigureMenu();
+    const primary = hasSave ? button('btn-rose btn-big', 'Continue', () => go?.(), 'love') : button('btn-rose btn-big', 'Start a new kingdom', () => showNew(start), 'love');
+    title = h('section', { class: 'title', tabindex: -1, 'aria-labelledby': 'game-title' },
+      h('div', { class: 'sign board' }, h('h1', { id: 'game-title' }, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', h('span', { class: 'sr' }, 'o'), icon('heart', 'title-heart'), 've'))),
+      h('div', { class: 'title-foot' }, h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
+        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, 'Your saved kingdom will be gone for good.')))));
+    root.append(title); root.classList.add('on-title'); layout();
+    title.focus({ preventScroll: true });
+  }
+  function hideTitle() {
+    if (!title) return;
+    const old = title; title = null; old.inert = true; root.classList.remove('on-title'); layout();
+    const gone = old.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 1 : 350, fill: 'forwards' });
+    gone ? gone.finished.then(() => old.remove(), () => old.remove()) : old.remove();
+    pumpToasts();
+  }
+
+  function showEnd(options) {
+    const { won, game, onContinue: go = onContinue } = options, rank = RANKS[game.rank], last = game.rank === RANKS.length - 1, next = RANKS[game.rank + 1], news = won ? wonLines : [];
+    const fallen = !won && game.homeLost; // hard: a rival took the home island
+    foldNote(); closeToast(); fresh = fresh.filter(e => e.kind !== 'rank');
+    closeBuild(); hidePlacing(); hideFigureMenu();
+    const facts = [['people', 'People', String(game.population)], ['heart', 'Love', `${lovePercent(game.love)}%`], ['coin', 'Money', cash(game.money)]];
+    const dialog = openDialog({
+      title: fallen ? 'Your home has fallen' : !won ? 'Love has run out' : rank.rivals ? 'The Crown of Hearts is yours' : rank.islands ? 'You united the Isles of Love' : 'You built the Kingdom of Love', cls: `dialog-end ${won ? 'won' : 'lost'}`, dismissible: false,
+      body: h('div', { class: 'dialog-body' }, icon(won ? 'crown' : 'broken', 'end-icon'),
+        h('p', { class: 'describe' }, won ? `It took you ${days(game.day)}. ${last ? 'Songs about it are sung on every shore.' : `Next: ${next.name}. ${needs(next)}.`}` : fallen ? `On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : `Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
+        h('dl', { class: 'end-facts' }, facts.map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))), news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))),
+      actions: won
+        ? [{ label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Keep playing', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }]
+        : [{ label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
+    });
+    if (won && !calm()) dialog.querySelector('.paper').prepend(confetti(18));
+  }
+  // Declining to start over after a win leads back to the win screen, so the choice is never lost.
+  const confirmEnd = options => showNew(options.onNew ?? onNew, 'Your Kingdom of Love will be gone for good.', () => showEnd(options));
+  /** How the rivals may behave is chosen once, for the whole kingdom. warning: what is lost by starting over. */
+  let difficulty = 'normal';
+  function showNew(start, warning, onBack) {
+    const choices = Object.entries(DIFFICULTIES).map(([key, d]) => h('label', { class: 'difficulty' }, h('input', { type: 'radio', name: 'difficulty', value: key, checked: key === difficulty, onchange: () => { difficulty = key; } }), h('span', {}, h('b', {}, d.name), h('span', {}, d.text))));
+    openDialog({
+      title: 'Start a new kingdom', cls: 'dialog-new', onDismiss: onBack,
+      body: h('div', { class: 'dialog-body' }, warning && h('p', { class: 'limit' }, icon('alert'), warning),
+        h('fieldset', { class: 'difficulties' }, h('legend', {}, 'Two rivals wake up when you become a City. How dangerous may they be?'), choices)),
+      actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => { clearJournal(); start?.(difficulty); } }],
+    });
+  }
+  const confetti = n => h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => {
+    const s = icon(i % 3 ? 'heart' : 'coin');
+    s.style.cssText = `left:${(i * 61.8) % 100}%;animation-delay:${(i * 0.37) % 1.9}s;animation-duration:${2.4 + (i * 0.53) % 1.6}s;--spin:${i % 2 ? 160 : -160}deg`;
+    return s;
+  }));
+
+  // ---------- build menu: the whole screen, by kind or by search ----------
+  let build = null;
+  const KINDS = [['Structure', 'Buildings'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence']];
+  const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function openBuild(game, { onPick, onClose } = {}) {
+    closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain();
+    let shown = game, locked = false; // whether what is still locked is shown too
+    const cards = BUILDABLE.filter(type => allowed(game, type)).map(type => {
+      const t = TYPES[type], about = t.describe({ type, level: 1 }), cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
+      const pick = h('button', { type: 'button', class: 'card-pick', onclick: () => {
+        if (pick.getAttribute('aria-disabled') === 'true') return bump(note);
+        closeBuild(); onPick?.(type);
+      } }, thumb(type), h('span', { class: 'card-name' }, nameOf(type)), h('span', { class: 'card-about' }, about.split(/(?<=\.)\s/)[0]),
+        h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love))), note, owned);
+      const save = h('button', { type: 'button', class: 'card-save', onclick: () => onSave?.(save.getAttribute('aria-pressed') === 'true' ? null : { type }) });
+      const kind = KINDS.find(([id]) => id === t.category)[1];
+      return { type, pick, cost, note, owned, about, category: t.category, name: ` ${plain(`${nameOf(type)} ${nounOf(type, true)}`)}`, words: ` ${plain(`${kind} ${t.good ?? ''} ${/earns? \$/i.test(about) ? 'money' : ''} ${about}`)}`,
+        save, el: h('li', { class: 'card' }, pick, save, iconButton('card-info', `About ${nounOf(type, true)}`, 'info', () => showInfo(shown, { type, level: 1 }, false))) };
+    });
+    const update = g => {
+      shown = g; setText(purse, cash(Math.floor(g.money)));
+      for (const c of cards) {
+        const price = g.price(c.type), count = ownedOf(g, c.type), dearer = price > TYPES[c.type].cost[0], open = g.unlocked(c.type), short = price - g.money, state = !open ? 'locked' : short > 0 ? 'poor' : 'ready';
+        const saving = g.goal?.kind === 'build' && g.goal.type === c.type;
+        c.open = open; c.el.className = `card ${state}`;
+        c.save.hidden = state !== 'poor'; setText(c.save, saving ? 'Saving for this' : 'Save up'); c.save.setAttribute('aria-pressed', String(saving)); c.save.setAttribute('aria-label', `${saving ? 'Stop saving up' : 'Save up'} for ${nounOf(c.type)}`);
+        c.cost.replaceChildren(icon(open ? 'coin' : 'lock'), cash(price));
+        c.owned.hidden = !count; setText(c.owned, `${count} owned`);
+        c.pick.title = dearer ? `The first cost ${cash(TYPES[c.type].cost[0])}. Every copy makes the next one dearer.` : '';
+        c.cost.classList.toggle('dearer', dearer);
+        setText(c.note, !open ? unlockText(c.type) : short > 0 ? `${cash(Math.ceil(short))} short` : '');
+        c.pick.setAttribute('aria-disabled', String(state !== 'ready'));
+        c.pick.setAttribute('aria-label', `${nameOf(c.type)}, costs ${cash(price)}, ${count ? `${count} owned, ` : ''}${signedLove(TYPES[c.type].love)} love. ${!open ? `${unlockText(c.type)}.` : short > 0 ? `You need ${cash(Math.ceil(short))} more.` : ''} ${c.about}`);
+      }
+    };
+    const purse = h('b'), said = h('p', { class: 'sr', role: 'status' }), list = h('div', { class: 'build-list', id: 'build-cards', role: 'tabpanel', 'aria-label': 'What you can build' });
+    const grid = found => h('ul', { class: 'cards' }, found.map(c => c.el));
+    update(game);
+    const kinds = KINDS.filter(([id]) => cards.some(c => c.open && c.category === id)), waiting = cards.filter(c => !c.open);
+    /** Every word has to start a word of the card. Cards that match by name come first. */
+    const find = query => {
+      const words = plain(query).split(' '), all = text => words.every(w => text.includes(` ${w}`));
+      const named = cards.filter(c => all(c.name));
+      return [...named, ...cards.filter(c => !named.includes(c) && all(c.name + c.words))];
+    };
+    const search = h('input', { type: 'search', class: 'build-search', placeholder: 'Search', 'aria-label': 'Search for something to build', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+    const wipe = iconButton('search-clear', 'Clear the search', 'close', () => { clear(); search.focus(); }, { hidden: true });
+    const render = kind => {
+      const query = search.value.trim(), searching = plain(query) !== '';
+      wipe.hidden = !search.value;
+      if (searching) {
+        // Who asks for something by name wants to know when it will come, so what is locked is told apart instead of left out.
+        const found = find(query), now = found.filter(c => c.open), later = found.filter(c => !c.open);
+        setText(said, `${now.length} found${later.length ? `, ${later.length} still locked` : ''}`);
+        if (found.length) list.replaceChildren(...flat([now.length && grid(now), later.length && h('section', {}, h('h3', {}, 'Still locked'), grid(later))]));
+        else list.replaceChildren(h('div', { class: 'build-none' }, h('p', {}, `Nothing matches “${query}”.`), button('btn-wood', 'Show everything', () => { clear(); search.focus(); })));
+      } else {
+        setText(said, '');
+        list.replaceChildren(...kinds.filter(([id]) => kind === 'all' || id === kind).map(([id, label]) => h('section', {}, h('h3', {}, label), grid(cards.filter(c => c.open && c.category === id)))));
+        if (waiting.length) list.append(h('div', { class: 'build-locked' }, button('btn-plain', locked ? 'Hide what is still locked' : `Show ${waiting.length} still locked`, () => { const top = list.scrollTop; locked = !locked; render(kind); list.scrollTop = top; list.querySelector('.build-locked .btn').focus({ preventScroll: true }); }, 'lock', { 'aria-expanded': String(locked) })), ...locked ? [grid(waiting)] : []);
+      }
+      list.scrollTop = 0;
+    };
+    // A search looks through everything, so picking a kind ends it.
+    const { box: tablist, select } = tabList('Kind of building', [['all', 'All'], ...kinds].map(([id, label]) => ({ id, label })), 'build-cards', id => { search.value = ''; openBuild.kind = id; render(id); });
+    const clear = () => select(openBuild.kind);
+    search.addEventListener('input', () => {
+      if (search.value && openBuild.kind !== 'all') { const typed = search.value; select('all'); search.value = typed; }
+      render(openBuild.kind);
+    });
+    search.addEventListener('keydown', e => {
+      if (e.isComposing) return;
+      if (e.key === 'Escape' && search.value) { e.preventDefault(); clear(); }
+      if (e.key === 'Enter' && plain(search.value)) { e.preventDefault(); list.querySelector('.card-pick')?.click(); }
+    });
+    const self = { update, dialog: openDialog({ title: 'Build', cls: 'dialog-build', onDismiss: () => { build = null; onClose?.(); },
+      body: [h('p', { class: 'build-purse' }, icon('coin'), h('span', { class: 'sr' }, 'You have '), purse), h('div', { class: 'build-search-box' }, icon('search'), search, wipe), tablist, said, list] }) };
+    build = self;
+    select(kinds.some(([id]) => id === openBuild.kind) ? openBuild.kind : 'all');
+    // With a keyboard you can type at once; on a touch screen this would bring up the keys over half the menu.
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) search.focus();
+  }
+  function closeBuild() { if (!build) return; const { dialog } = build; build = null; dialog.shut(); }
+
+  // ---------- a plan: a bar that says what to do, and the buttons beside the plan ----------
+  const TAP = matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Click' : 'Tap';
+  let placing = null;
+  /** onSpots: marks the best places; left out where no place is better than another. */
+  function showPlacing(type, { onConfirm, onClear, onDone, onSpots, rows = false, mode = 'build' } = {}) {
+    closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
+    const moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
+    const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' });
+    const spots = onSpots && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
+    const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
+    const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, no, go);
+    const dismiss = () => { hidePlacing(); onDone?.(); };
+    const draw = () => {
+      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, many = planned > 1, amount = planned ? sum : moving ? undefined : lastGame.price(type);
+      setText(name, many ? `${count} ${nounOf(type, count !== 1)}` : moving ? `Move the ${your}` : nameOf(type));
+      cost.hidden = amount === undefined; setText(price, cash(amount ?? 0));
+      const short = !!reason && planned > 0;
+      setText(status, note || (short ? many && count ? `The money lasts for ${count} of ${planned}. ${reason}` : reason
+        : drawing ? 'Let go when the row is right. Nothing is built yet.'
+        : !planned ? moving ? `${TAP} the tile it should move to.` : rows ? `${TAP} the tiles you want, or hold and drag to draw a row.` : `${TAP} a tile for your ${your}.`
+        : rows ? `Only a plan. ${TAP} more tiles, or a blue one to take it away.` : `Only a plan. ${TAP} another tile to move it.`));
+      placing.el.classList.toggle('bad', !!note || short);
+      if (spots) { spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
+      const hide = !planned || !!drawing;
+      if (buttons.hidden !== hide) buttons.hidden = hide;
+      const label = `${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
+      setText(go.lastElementChild, label); go.disabled = !count;
+      placing.w = 0; // measured again when it is moved
+    };
+    placing = { draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': `${moving ? 'Move' : 'Place'} ${noun}` },
+      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status), h('div', { class: 'placing-actions' }, spots, button('btn-wood', 'Cancel', dismiss)))) };
+    root.append(buttons, placing.el); layout(); draw();
+    placing.top = placing.el.offsetTop;
+  }
+  function setPlacing(state) { if (placing) { placing.state = state; placing.draw(); } }
+  /** Puts the buttons under the plan, where they never hide it. Called before every picture; it only measures after a change. */
+  function movePlacing(x, y) {
+    const p = placing;
+    if (!p || p.buttons.hidden || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!p.w) { p.w = p.buttons.offsetWidth; p.h = p.buttons.offsetHeight; p.top = p.el.offsetTop; }
+    const left = clamp(x - p.w / 2, 8, Math.max(8, innerWidth - p.w - 8)), top = clamp(y + 22, 8, p.top - p.h - 12), at = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+    if (at !== p.at) p.buttons.style.transform = p.at = at;
+  }
+  function hidePlacing() { if (!placing) return; const { el: bar, buttons } = placing; placing = null; buttons.remove(); drop(bar); }
+  /** After building: the way to one more of the same, for some seconds. */
+  let againTimer = 0;
+  function showAgain(type, run) {
+    recent = [type, ...recent.filter(t => t !== type)].slice(0, 5); remember(QUICK, recent); updateQuick(lastGame);
+    again.replaceChildren(button('btn-plain', `Build another ${nounOf(type).replace(/^an? /, '')}`, () => { hideAgain(); run(); }, 'plus'));
+    again.hidden = false;
+    clearTimeout(againTimer); againTimer = setTimeout(hideAgain, 8000);
+  }
+  function hideAgain() { clearTimeout(againTimer); again.hidden = true; again.replaceChildren(); }
+
+  // ---------- figure menu ----------
+  let menu = null;
+  /** at, of: which one of its kind it is. onStep(by): goes to the one before or after; from: the step that led here. */
+  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onChoose, onInfo, onShips, onDestroy, onMove, onClose } = {}) {
+    const where = menu && { x: menu.x, y: menu.y }, t = TYPES[figure.type];
+    hideFigureMenu(); hideAgain();
+    const name = h('b', { class: 'menu-name' }), level = h('span', { class: 'menu-level' }), life = h('div', { class: 'menu-life' }), limit = h('p', { class: 'menu-limit' }), limitText = h('span');
+    limit.append(icon('alert'), limitText);
+    const said = h('p', { class: 'menu-said', role: 'status', hidden: true }), brings = h('p'), next = h('p'), facts = h('div', { class: 'menu-facts' }, brings, next);
+    const cost = h('small', {}), action = (cls, label, i, run, extra) => h('button', { type: 'button', class: `menu-btn ${cls}`, onclick: () => run?.() }, icon(i), h('span', {}, label), extra);
+    const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = action('menu-destroy', 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
+    const dismiss = () => { hideFigureMenu(); onClose?.(); };
+    const many = nounOf(figure.type, true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
+    const back = step(-1, `The one before, of your ${many}`, 'back'), on = step(1, `The next one, of your ${many}`, '');
+    const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure.type) },
+      h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts,
+      h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
+        h('div', { class: 'menu-row menu-more' }, onMove && action('', 'Move', 'move', onMove), destroy)));
+    const update = g => {
+      const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = t.paths && figure.level > 3 && !figure.path, way = figure.path && t.paths.find(p => p.id === figure.path).name;
+      setText(limitText, held); limit.hidden = !held;
+      setText(name, nameOf(figure.type)); setText(level, [t.noLevels ? '' : `Level ${figure.level}`, of > 1 && `${at} of ${of}`, way].filter(Boolean).join(' · '));
+      const now = gainText(made.money * g.incomeFactor, made.love), more = info.cost !== undefined && gainText(info.gain.money, info.gain.love), room = info.gain?.people;
+      setText(brings, now ? `Brings ${now} a day` : ''); brings.hidden = !now;
+      setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths ? 'Level 4: you choose what it becomes' : `Level ${figure.level + 1}: ${[more && `${more} a day`, room > 0 && `room for ${room} more`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? `, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${info.perk}` : ''}`);
+      next.hidden = !next.textContent; facts.hidden = brings.hidden && next.hidden;
+      choose.hidden = !open;
+      up.hidden = info.cost === undefined; // no next level at all
+      if (!up.hidden) { setText(cost, cash(info.cost)); up.classList.toggle('blocked', !info.ok); up.title = info.reason || ''; }
+      destroy.hidden = !g.destroyInfo(figure);
+      life.hidden = !t.maxLife;
+      if (t.maxLife) life.replaceChildren(lifeMeter(g, figure), h('span', {}, `${dec(figure.life)} of ${g.maxLife(figure)}`), ...(g.watered(figure) ? [icon('drop')] : []));
+    };
+    menu = { figure, update, dismiss, said, el: box, x: where?.x ?? innerWidth / 2, y: where?.y ?? innerHeight / 2, w: 0, h: 0 };
+    if (compact.matches) foldNote(true); // no room for both
+    update(game); root.append(box); layout();
+    menu.sizes = new ResizeObserver(() => { if (menu?.el !== box) return; menu.w = box.offsetWidth; menu.h = box.offsetHeight; moveFigureMenu(menu.x, menu.y); });
+    menu.sizes.observe(box);
+    menu.w = box.offsetWidth; menu.h = box.offsetHeight;
+    moveFigureMenu(menu.x, menu.y);
+    if (from) (from < 0 ? back : on)?.focus({ preventScroll: true });
+  }
+  /** Says in the menu what an upgrade brought. The menu stays open for the next one. */
+  function tellUpgrade(figure, { money, love, people: room = 0 }) {
+    if (menu?.figure !== figure) return;
+    const got = [gainText(money, love) && `${gainText(money, love)} a day`, room > 0 && `room for ${room} more`].filter(Boolean).join(', ');
+    menu.said.replaceChildren(icon('check'), h('span', {}, `Now level ${figure.level}${got ? `: ${got}` : ''}`)); menu.said.hidden = false;
+  }
+  // Runs every frame: sizes are cached so nothing here forces a layout.
+  function moveFigureMenu(x, y) {
+    if (!menu || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    menu.x = x; menu.y = y;
+    // A phone on its side has no room under the board, but beside it there is.
+    const under = hudBottom + 8, beside = compact.matches && under + menu.h > innerHeight - actionsTop && innerWidth - hudRight - 16 >= menu.w;
+    const top = compact.matches && !beside ? under : 10, left = clamp(x - menu.w / 2, beside ? hudRight + 8 : 8, Math.max(8, innerWidth - menu.w - 8)), up = clamp(y - menu.h - 14, top, Math.max(top, innerHeight - menu.h - actionsTop));
+    const transform = `translate3d(${Math.round(left)}px, ${Math.round(up)}px, 0)`;
+    if (transform !== menu.last) menu.el.style.transform = menu.last = transform;
+  }
+  function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
+
+  // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
+  const LINE_ICONS = { deed: 'flag', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
+  /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
+  function lineOf(e) {
+    const w = e.wish, base = { kind: e.kind, tone: BAD.includes(e.kind) ? 'bad' : GOOD_NEWS.includes(e.kind) ? 'good' : 'plain', weight: BAD.includes(e.kind) ? 3 : 2 };
+    const told = {
+      rank: () => ({ text: `Your kingdom is now a ${e.rank}`, money: e.reward, weight: 3 }),
+      deed: () => ({ text: `Goal reached: ${e.deed.name}`, detail: e.deed.text, money: e.deed.money, love: e.deed.love }),
+      settled: () => ({ text: `${e.land} is settled`, land: e.land, weight: 3 }),
+      cruise: () => ({ text: 'The honeymoon ship is home', love: e.voyage?.love }),
+      storm: () => ({ text: 'A storm took half the cargo of a ship', love: -4 }),
+      wish: () => ({ text: `The people wish: ${wishText(w).toLowerCase()}`, weight: 1 }),
+      granted: () => ({ text: 'Wish granted', detail: wishText(w), money: w.money, love: w.love }),
+      expired: () => ({ text: 'A wish was forgotten', love: -4, weight: 2 }),
+      season: () => ({ text: `${(e.season?.name ?? lastGame?.season?.name) || 'A new season'} has begun`, weight: 1 }),
+      visitor: () => ({ text: `${e.visitor?.name ?? 'A visitor'} is waiting for you`, weight: 1 }),
+    }[e.kind]?.();
+    return told || e.text ? { ...base, ...told, ...(e.text && { text: e.text }) } : null;
+  }
+  const lineIcon = l => icon(l.kind === 'wish' && l.tone === 'bad' ? 'broken' : ICONS[l.icon] ? l.icon : LINE_ICONS[l.kind] ?? (l.tone === 'bad' ? 'alert' : l.tone === 'good' ? 'check' : 'dot'));
+  // Amounts already named in the words are not said twice.
+  const amounts = l => [l.money && !/\$/.test(l.text) ? h('span', { class: `reward ${tone(l.money)}` }, signedCash(l.money)) : null, l.love && !/%/.test(l.text) ? h('span', { class: `reward ${tone(l.love)}` }, icon(l.love < 0 ? 'broken' : 'heart'), signedLove(l.love)) : null];
+  const goThere = l => { const land = LANDS.find(o => o.name === (l.land?.name ?? l.land)); return land && land !== LANDS[0] && h('button', { type: 'button', class: 'link', onclick: () => { closeToast(); foldNote(); panel?.dialog.shut(); onVisit?.(land); } }, 'Look'); };
+  const lineItem = (l, more) => h('li', { class: `line line-${l.tone ?? 'plain'}` }, lineIcon(l), h('span', {}, l.text, more && l.detail && `: ${l.detail.toLowerCase()}`, amounts(l), more && goThere(l)));
+  const dayLine = r => h('p', { class: 'day-line' }, icon('coin'), h('b', { class: tone(r.money) }, signedCash(r.money)), icon('heart'), h('b', { class: tone(r.love) }, signedLove(r.love)));
+
+  // The journal is a convenience like the sound setting, so it lives in browser storage beside the save, not in it.
+  const JOURNAL = 'kingdom-of-love-journal', KEPT = 20;
+  let journal = [];
+  try { const kept = JSON.parse(localStorage.getItem(JOURNAL)); if (Array.isArray(kept)) journal = kept.filter(r => r && Number.isFinite(r.day) && Array.isArray(r.lines)); } catch { /* private window or damaged */ }
+  const keepJournal = () => { try { localStorage.setItem(JOURNAL, JSON.stringify(journal)); } catch { /* private window */ } };
+  const clearJournal = () => { journal = []; keepJournal(); journalButton.classList.remove('calls'); };
+
+  let note = null, noteTimer = 0, wonLines = [];
+  // What the report tells under another name; anything else an event says is told only once by its words.
+  const TOLD = { settled: 'ship', cruise: 'ship', storm: 'storm', expired: 'wish', season: 'season', visitor: 'visitor', lost: 'lost', raided: 'battle', invaded: 'battle', defended: 'battle' };
+  /** After a night: exactly one quiet note, or the card of a new rank with the same lines in it. Everything goes into the journal. */
+  function showReport(report, events = []) {
+    const told = report.lines ?? [], lines = [...told, ...events.filter(e => !['won', 'lost', 'left'].includes(e.kind) && !told.some(l => l.kind === (TOLD[e.kind] ?? e.kind) || l.text === e.text)).map(lineOf).filter(Boolean)].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
+    foldNote(); closeToast();
+    journal = [{ day: report.day, season: report.season?.name ?? report.season, money: report.money, love: report.love, population: report.population, lines: lines.map(({ kind, text, tone, weight, money, love, land, detail }) => ({ kind, text, tone, weight, money, love, land: land?.name ?? land, detail })) },
+      ...journal.filter(r => r.day < report.day)].slice(0, KEPT);
+    keepJournal();
+    if (lines.some(l => l.tone === 'bad' && (l.weight ?? 1) >= 2)) journalButton.classList.add('calls');
+    const rank = events.find(e => e.kind === 'rank');
+    if (events.some(e => e.kind === 'won')) { wonLines = lines.slice(0, 3); return; }
+    if (events.some(e => e.kind === 'lost')) return; // the end screen tells it
+    // Small everyday things are for the journal, and a visitor who just came already has a chip of their own.
+    const news = lines.filter(l => ((l.weight ?? 1) > 1 || l.kind === 'wish') && l.kind !== 'rank' && !(l.kind === 'visitor' && lastGame?.visitor && l.text.startsWith(lastGame.visitor.name)));
+    if (rank) return showRankCard(rank, news.slice(0, 3), report);
+    const left = news.length - 3;
+    note = h('section', { class: `note ${report.newSeason ? 'note-season' : ''}`, 'aria-label': `Morning of day ${report.day}` },
+      h('div', { class: 'note-head' }, h('b', {}, report.newSeason && lastGame?.season ? `${lastGame.season.name} begins` : 'Good morning'), iconButton('note-close', 'Put it in the journal', 'close', () => foldNote(true))),
+      dayLine(report), news.length > 0 && h('ul', { class: 'lines' }, news.slice(0, 3).map(l => lineItem(l))),
+      left > 0 && h('button', { type: 'button', class: 'link', onclick: () => showJournal() }, `${left} more in the journal`));
+    noteSpot.append(note);
+    waitThen(note, 6500 + Math.min(3, news.length) * 1500, () => foldNote());
+  }
+  /** Calls done after a while. Reading time does not run out under the pointer or with focus inside. */
+  function waitThen(box, time, done) {
+    const start = t => { clearTimeout(noteTimer); noteTimer = setTimeout(() => box.isConnected && done(), t); };
+    start(time);
+    for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, () => clearTimeout(noteTimer));
+    for (const e of ['pointerleave', 'focusout']) box.addEventListener(e, () => start(1800));
+  }
+  /** The note shrinks towards the journal button, so it is clear where it went. */
+  function foldNote(byHand) {
+    if (!note) return;
+    const old = note, a = old.getBoundingClientRect(), b = journalButton.getBoundingClientRect(), had = old.contains(document.activeElement); note = null;
+    clearTimeout(noteTimer);
+    if (had) journalButton.focus({ preventScroll: true });
+    if (calm() || !old.animate || !a.width || !b.width) return old.remove();
+    old.inert = true;
+    const to = `translate(${b.x + b.width / 2 - a.x - a.width / 2}px, ${b.y + b.height / 2 - a.y - a.height / 2}px) scale(.12)`;
+    const gone = old.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.2 }], { duration: byHand ? 260 : 420, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' });
+    gone.onfinish = gone.oncancel = () => old.remove();
+  }
+  function showJournal() {
+    foldNote(true); journalButton.classList.remove('calls');
+    openPanel({ title: 'Journal', cls: 'dialog-journal', render: () => journal.length ? h('ol', { class: 'journal' }, journal.map(r => h('li', {},
+      h('div', { class: 'journal-head' }, h('b', {}, `Day ${r.day}`), dayLine(r), r.population ? h('span', { class: 'reward' }, icon('people'), `${sign(r.population)}${num(r.population)}`) : null),
+      r.lines.length ? h('ul', { class: 'lines' }, r.lines.map(l => lineItem(l, true))) : h('p', { class: 'hint' }, 'A quiet day.')))) : h('p', { class: 'describe' }, 'Nothing written yet. Every morning adds a page.') });
+  }
+
+  // Toasts answer what the player just did. What happens at once becomes one card, and a newer card takes the place of an older one.
+  let fresh = [], showing = null;
+  function toast(event) {
+    if (!event || ['won', 'lost'].includes(event.kind)) return;
+    if (!fresh.length) setTimeout(pumpToasts, 0);
+    fresh.push(event);
+  }
+  function pumpToasts() {
+    if (!fresh.length || title || (dialogs.size && !panel)) return; // tried again when the dialog closes
+    const rank = fresh.find(e => e.kind === 'rank');
+    if (rank && panel) return;
+    const lines = fresh.filter(e => e !== rank).map(lineOf).filter(Boolean);
+    fresh = [];
+    if (rank) return showRankCard(rank, lines);
+    if (!lines.length) return;
+    if (panel) return panel.say(lines.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
+    const [first, ...rest] = lines;
+    showCard(`toast-${first.kind}`, [lineIcon(first), h('div', {}, h('p', { class: 'toast-title' }, first.text), h('p', { class: 'toast-line' }, first.detail && h('span', {}, first.detail), amounts(first), goThere(first)), rest.length > 0 && h('ul', { class: 'lines' }, rest.slice(0, 3).map(l => lineItem(l))))], 4200 + rest.length * 1200);
+  }
+  function showRankCard(event, lines, report) {
+    const rank = RANKS.find(r => r.name === event.rank);
+    showCard('toast-rank', [!calm() && confetti(12), icon('crown', 'toast-crown'), h('p', { class: 'toast-kicker' }, 'Your kingdom is now a'), h('p', { class: 'toast-title' }, event.rank),
+      event.reward > 0 && h('p', { class: 'toast-gift' }, icon('coin'), `${signedCash(event.reward)} gift`),
+      rank?.unlocks.length > 0 && h('div', { class: 'toast-unlocks' }, h('p', {}, 'You can now build'), h('ul', {}, rank.unlocks.filter(t => allowed(lastGame, t)).map(type => h('li', {}, thumb(type), h('span', {}, nameOf(type)))))),
+      (report || lines.length > 0) && h('div', { class: 'toast-day' }, report && dayLine(report), h('ul', { class: 'lines' }, lines.map(l => lineItem(l))))], 9000);
+  }
+  let cardTimer = 0;
+  const closeToast = () => { clearTimeout(cardTimer); showing?.remove(); showing = null; };
+  function showCard(cls, content, time) {
+    closeToast();
+    const box = showing = h('div', { class: `toast ${cls} board` }, h('div', { class: 'paper' }, content), iconButton('toast-close', 'Close', 'close', closeToast));
+    toasts.append(box);
+    const start = t => { clearTimeout(cardTimer); cardTimer = setTimeout(() => showing === box && closeToast(), t); };
+    start(time);
+    for (const e of ['pointerenter', 'focusin']) box.addEventListener(e, () => clearTimeout(cardTimer));
+    for (const e of ['pointerleave', 'focusout']) box.addEventListener(e, () => start(1800));
+  }
+
+  /** Says what is gone, with the way back. It leaves as soon as another step is the last one. */
+  let undoCard = null;
+  function showUndo(text) {
+    if (!lastGame.undoable) return;
+    showCard('toast-undo', [h('p', { class: 'toast-title' }, text), button('btn-wood btn-small', 'Undo', () => { closeToast(); onUndo?.(); }, 'undo')], 6000);
+    undoCard = { box: showing, count: lastGame.undoable.count };
+  }
+
+  // ---------- words over the board ----------
+  // Called every frame: elements are reused, words change only when they differ, and moving is a transform.
+  function pool(cls, most, look, apart) {
+    const used = [];
+    return list => {
+      const n = Math.min(list.length, most);
+      for (let i = 0; i < n; i++) {
+        const o = list[i];
+        let p = used[i];
+        if (!p) { p = used[i] = { el: h('span', { class: cls }), x: NaN, y: NaN, on: true, text: null, kind: null }; tips.append(p.el); }
+        const x = Math.round(o.x), y = Math.round(o.y + (o.kind === 'love' ? 23 : 0)); // money and love of one figure share a point
+        if (p.text !== o.text || p.kind !== (o.kind ?? o.good)) { p.text = o.text; p.kind = o.kind ?? o.good; look(p.el, o); }
+        if (p.x !== x || p.y !== y) { p.x = x; p.y = y; p.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`; }
+        // One label on top of another reads as neither: the later one steps back.
+        let on = true;
+        if (apart) for (let k = 0; k < i && on; k++) on = !used[k].on || Math.abs(used[k].x - x) > apart || Math.abs(used[k].y - y) > 20;
+        if (p.on !== on) { p.on = on; p.el.style.display = on ? '' : 'none'; }
+      }
+      for (let i = n; i < used.length; i++) if (used[i].on) { used[i].on = false; used[i].el.style.display = 'none'; }
+    };
+  }
+  const isBad = t => /^[−-]/.test(t);
+  /** What a figure reaches: [{ x, y, text, good }]. Above 40 they would only hide each other, so the rest stay away. */
+  const setLabels = pool('reach-label', 40, (e, o) => { e.textContent = o.text; e.classList.toggle('bad', !o.good); }, 46);
+  /** What every building brings: [{ x, y, kind: 'money' | 'love', text }], steady for as long as the player wants to see them. */
+  const showNumbers = pool('tip', 160, (e, o) => { const love = o.kind === 'love', bad = isBad(o.text); e.className = `tip ${love ? 'tip-love' : ''} ${bad ? 'bad' : ''}`; e.replaceChildren(icon(love ? (bad ? 'broken' : 'heart') : 'coin'), o.text); }, 46);
+  /** Numbers no longer fly up after a day; the toggle shows them. Kept so that older callers do not fail. */
+  const tip = () => {};
+
+  // Open dialogs handle Escape themselves; below them the newest panel goes first.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || isModal()) return;
+    if (placing?.state.drawing) return; // Escape gives up the row first
+    if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
+  });
+
+  return { refresh, setBusy, setSound, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, setArrows: watch.setArrows, coversWorld: () => !!build };
+}

@@ -1,0 +1,676 @@
+// The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
+import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, labelOf, countOf, signed, Kingdom } from './kingdom.js';
+import { Rivals } from './rivals.js';
+export * from './kingdom.js';
+
+const cash = n => `$${Math.round(n).toLocaleString('en-US')}`;
+const some = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const upper = text => text[0].toUpperCase() + text.slice(1);
+const soon = days => days <= 1 ? 'tonight' : days === 2 ? 'tomorrow night' : `in ${days} nights`;
+/** Extra lives for the plants people look after. */
+const helpOf = chores => new Map(chores.flatMap(({ kind, figure }) => kind === 'water' ? [[figure, 1]] : kind === 'tend' ? [[figure, 2]] : []));
+const pick = (g, list) => list[Math.floor(g.random() * list.length)];
+const smallestHome = g => g.figures.filter(f => f.type === 'House' && f.level < TYPES.House.cost.length).sort((a, b) => a.level - b.level)[0];
+
+// Who may come by. n: a day's income of the kingdom when they came; all sums are made from it, so what a choice says is what it does.
+// cost, love, money: paid, given or taken at once. boost: something that lasts. needs: why it cannot be chosen. act: anything else.
+const VISITORS = [
+  {
+    id: 'merchant', name: 'A travelling merchant', when: g => g.goods.length < GOODS.length, text: v => `"I have a warehouse full of ${v.good.toLowerCase()}. Shall we do business?"`,
+    choices: [
+      { id: 'buy', label: v => `Buy ${v.good.toLowerCase()}`, cost: 1.5, says: v => `You have ${v.good.toLowerCase()} for 10 days: markets, ships and winter homes count it.`, boost: v => ({ days: 10, good: v.good }) },
+      { id: 'sell', label: () => 'Sell your own goods', money: 1, love: -2, says: () => 'Your people miss them for a while.', needs: g => g.goods.length ? '' : 'You have no goods to sell.' },
+      { id: 'pass', label: () => 'No, thank you' },
+    ],
+  },
+  {
+    id: 'royals', name: 'A royal couple', when: g => g.love >= 40, text: () => '"We heard so much about your kingdom. We would love to dine here!"',
+    choices: [
+      { id: 'feast', label: () => 'Hold a feast', cost: 2.5, love: 14 },
+      { id: 'supper', label: () => 'Offer a simple supper', cost: 0.5, love: 4 },
+      { id: 'pass', label: () => 'Send them on', love: -3, says: () => 'They take it badly.' },
+    ],
+  },
+  {
+    id: 'refugees', name: 'A family without a home', when: smallestHome, text: () => '"A storm took our house. May we stay?"',
+    choices: [
+      { id: 'home', label: () => 'Let them build onto a house', love: -4, says: () => 'Your smallest house grows by one level, at no cost. It gets crowded for a while.', needs: g => smallestHome(g) ? '' : 'No house has room to grow.', act: g => { smallestHome(g).level++; } },
+      { id: 'help', label: () => 'Pay for their journey', cost: 0.8, love: 7 },
+      { id: 'pass', label: () => 'Turn them away', love: -3 },
+    ],
+  },
+  {
+    id: 'bard', name: 'A bard', text: () => '"A song for a bed? Or a whole week of songs for a purse?"',
+    choices: [
+      { id: 'week', label: () => 'Pay for a week of songs', cost: 1, says: () => '3% love a day for 7 days.', boost: () => ({ days: 7, love: 3 }) },
+      { id: 'song', label: () => 'One song for supper', love: 3 },
+      { id: 'pass', label: () => 'We like it quiet' },
+    ],
+  },
+  {
+    id: 'gardener', name: 'An old gardener', text: () => '"My cart is full of saplings, and my hands still know their work."',
+    choices: [
+      { id: 'plant', label: () => 'Plant the saplings', cost: 0.5, says: () => '4 conifers on free tiles beside what you have. You can build over them.', act: g => g.plantSaplings(4) },
+      { id: 'care', label: () => 'Look after our plants', cost: 0.2, says: () => 'Every plant is as good as new.', act: g => { for (const f of g.figures) if (TYPES[f.type].maxLife) f.life = g.maxLife(f); } },
+      { id: 'pass', label: () => 'Wish them a good day' },
+    ],
+  },
+  {
+    id: 'sailors', name: 'Shipwrecked sailors', when: g => g.settled.length || g.count('Harbour') || g.count('Fishery'), text: () => '"Our ship is on the rocks! Help us mend it, and we will not forget it."',
+    choices: [
+      { id: 'mend', label: () => 'Mend their ship', cost: 1, says: v => `They come back in 8 days with ${cash(v.n * 2)}.`, boost: v => ({ days: 8, money: v.n * 2 }) },
+      { id: 'host', label: () => 'Give them soup and blankets', cost: 0.2, love: 5 },
+      { id: 'salvage', label: () => 'Keep what washed ashore', money: 1, love: -6 },
+    ],
+  },
+  {
+    id: 'teacher', name: 'An old teacher', text: () => '"I taught half the world to read and to reckon. Is there a class for me here?"',
+    choices: [
+      { id: 'hire', label: () => 'Open a school for 12 days', cost: 1, says: () => 'Everything earns 15% more for 12 days.', boost: () => ({ days: 12, income: 0.15 }) },
+      { id: 'story', label: () => 'Ask for a story', love: 3 },
+      { id: 'pass', label: () => 'Not today' },
+    ],
+  },
+  {
+    id: 'matchmaker', name: 'A matchmaker', text: () => '"So many shy hearts here! Give me one evening."',
+    choices: [
+      { id: 'ball', label: () => 'Hold a ball', cost: 1.5, love: 9 },
+      { id: 'walk', label: () => 'Arrange a walk in the park', cost: 0.3, says: () => '1.5% love a day for 4 days.', boost: () => ({ days: 4, love: 1.5 }) },
+      { id: 'pass', label: () => 'Love finds its own way' },
+    ],
+  },
+  {
+    id: 'architect', name: 'An architect', text: () => '"What a charming town. May I improve it a little?"',
+    choices: [
+      { id: 'hire', label: () => 'Hire the architect', cost: 0.8, says: () => 'Upgrades cost 20% less for 5 days.', boost: () => ({ days: 5, upgrades: 0.2 }) },
+      { id: 'draw', label: () => 'Let them draw the town', love: 2 },
+      { id: 'pass', label: () => 'We like it as it is' },
+    ],
+  },
+  {
+    id: 'gambler', name: 'A cheerful gambler', text: () => '"Heads you win, tails I win. An honest coin, I swear!"',
+    choices: [
+      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => `Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.money += Math.round(v.n * 2.2); return won ? `You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
+      { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
+      { id: 'pass', label: () => 'Show them the road' },
+    ],
+  },
+];
+const VISIT_DAYS = 4;
+
+const FESTIVAL = { days: [4, 4, 6, 6], love: [0.08, 0.1, 0.12, 0.16], income: [0.1, 0.15, 0.2, 0.25], price: [3, 3, 3, 2], rest: 5 }; // love: for every inhabitant, price: in days of income
+// Everything that can go wrong, the worst first. See troubleOf and troubles.
+const WORRIES = ['love', 'dying', 'raid', 'money', 'wish', 'goal', 'workers', 'cold', 'dry', 'worn', 'idle', 'visitor', 'ship'];
+const FIELDWORK = ['Mill', 'Farm', 'Apiary', 'Vineyard'];
+
+export class Game extends Kingdom {
+  #events = [];
+  #steps = []; // what undo() can take back: [{ kept, events, text }], the last one at the end
+  #acting = false; // inside such a step
+
+  constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal') {
+    super(LANDS.filter(l => !l.rival).map(l => l.name), seed);
+    if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
+    this.version = 2; this.difficulty = difficulty;
+    this.money = 90;
+    this.rank = 0; this.wish = null; this.nextWishDay = 3;
+    this.voyages = []; this.voyagesDone = 0; this.done = []; // ships at sea, trips finished, ids of deeds
+    this.chorePriority = Object.keys(CHORES);
+    this.guest = null; this.nextVisitDay = 5; this.lastGuest = ''; // guest: { id, until, n, good? }, see visitor
+    this.boosts = []; // what visitors left behind: { from, until, love?, income?, upgrades?, good?, money? }
+    this.festival = null; this.nextFestivalDay = 1;
+    this.goal = null; // what the player saves up for: { kind: 'upgrade', type, x, y, level } | { kind: 'build', type, owned }, see saving
+    this.replant = false; // whether gardeners put back what withers
+    if (saved) this.#load(saved);
+    else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
+    this.rivals = new Rivals(this, saved?.rivals); // also decides who holds which land
+    if (saved && !this.homeLost && !this.figures.every(f => this.lands.includes(landAt(f.x, f.y).name))) throw new Error('Unreadable save');
+    this.recount();
+  }
+
+  /** For everything that wants to tell the player something; see takeEvents. */
+  emit(event) { this.#events.push(event); }
+  /**
+   * Everything since last asked: { kind: 'rank' | 'won' | 'lost' | 'wish' | 'granted' | 'expired' | 'deed' | 'settled' | 'cruise' | 'storm' | 'season' | 'visitor' | 'left',
+   * rank?, reward?, wish?, deed?, land?, voyage?, season?, visitor?, text? }, and what the rivals emit.
+   */
+  takeEvents() { return this.#events.splice(0); }
+  get rules() { return DIFFICULTIES[this.difficulty]; }
+  /** What there is to build in this game, also when still locked: no soldiers in a peaceful one. */
+  get buildable() { return BUILDABLE.filter(t => !TYPES[t].military || this.rules.raids); }
+  unlocked(type) {
+    const t = TYPES[type];
+    if (t.military && !this.rules.raids) return false;
+    return t.land ? this.settled.some(l => l.name === t.land) : RANKS.some((r, i) => i <= this.rank && r.unlocks.includes(type));
+  }
+  get won() { return Boolean(RANKS[this.rank].win); }
+  get homeLost() { return !this.lands.includes('Home'); }
+  get over() { return this.love <= 0 || this.homeLost; }
+
+  get rates() { return this.rules; }
+  /** The town of a rival comes with everything in it; that must not make the next house at home dear. */
+  countsForPrice(f) { return super.countsForPrice(f) && !landAt(f.x, f.y).rival; }
+  get extras() {
+    const e = { income: 1 + (this.festival?.income ?? 0), love: this.festival?.love ?? 0, upgrades: 0 };
+    for (const b of this.boosts) { e.income += b.income ?? 0; e.love += b.love ?? 0; e.upgrades = Math.max(e.upgrades, b.upgrades ?? 0); }
+    return e;
+  }
+  get bought() { return [...this.rivals?.goods ?? [], ...this.boosts.flatMap(b => b.good ?? [])]; }
+
+  // ---- taking things back: building, upgrading, destroying and moving, until something else happens
+  keep(touched) {
+    const { rank, wish, nextWishDay, done, goal } = this;
+    return { ...super.keep(touched), own: { rank, wish, nextWishDay, done: [...done], goal } };
+  }
+  restore(kept) { super.restore(kept); Object.assign(this, kept.own); }
+  /** text(result): what was done, or '' when nothing was. */
+  #step(touched, work, text) {
+    const kept = this.keep(touched), events = new Set(this.#events);
+    this.#acting = true;
+    let result; try { result = work(); } finally { this.#acting = false; }
+    const said = text(result);
+    if (said) this.#steps.push({ kept, events, text: said });
+    return result;
+  }
+  place(type, x, y) { return this.#step([], () => super.place(type, x, y), f => f && `Built ${countOf([f])}`); }
+  placeMany(type, tiles) { return this.#step([], () => super.placeMany(type, tiles), r => r.placed.length && `Built ${countOf(r.placed)}`); }
+  upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && `Upgraded ${countOf([f])}`); }
+  choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && `Decided about ${countOf([f])}`); }
+  destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && `Destroyed ${countOf([f])}`); }
+  move(f, x, y) {
+    return this.#step([f], () => {
+      const { goal } = this;
+      if (goal?.x === f.x && goal.y === f.y) this.goal = { ...goal, x, y }; // the savings go along
+      const ok = super.move(f, x, y);
+      if (!ok) this.goal = goal;
+      return ok;
+    }, ok => ok && `Moved ${countOf([f])}`);
+  }
+  /** What undo() would take back: null or { text, count }, count: how many steps there are. */
+  get undoable() { const last = this.#steps.at(-1); return last ? { text: last.text, count: this.#steps.length } : null; }
+  undo() {
+    const step = this.#steps.pop();
+    if (!step) return false;
+    this.restore(step.kept); this.recount();
+    this.#events = this.#events.filter(e => step.events.has(e));
+    return true;
+  }
+
+  // ---- ships: every settled island keeps one busy, until it feeds itself
+  get ships() { return this.figures.reduce((n, f) => n + (TYPES[f.type].ships?.[f.level - 1] ?? 0), 0); }
+  get ferries() { return this.settled.filter(l => this.figureAt(l.landing.x, l.landing.y).level < 4).length; }
+  get freeShips() { return this.ships - this.ferries - this.voyages.length - (this.rivals?.shipsAway ?? 0); }
+  #hasHarbour(path) { return this.figures.some(f => f.type === 'Harbour' && f.level > 3 && (f.path ?? 'trade') === path); }
+  /** What a voyage would cost and bring if it left now: { days, cost, money, love, reason }. land only for 'settle'. */
+  voyageOffer(kind, land) {
+    const v = VOYAGES[kind], goods = this.goods.length, best = Math.max(0, ...this.figures.filter(f => f.type === 'Harbour').map(f => f.level));
+    const o = { days: v.days, cost: 0, money: 0, love: 0 };
+    if (kind === 'settle') o.cost = SETTLE_COST[this.settled.length + this.voyages.filter(a => a.kind === 'settle').length] ?? SETTLE_COST[SETTLE_COST.length - 1];
+    // Every ship already out trading presses the price for the next one.
+    const calm = 1 + this.voyages.filter(a => VOYAGES[a.kind].repeats).length / 5;
+    if (kind === 'trade') o.money = Math.round(3 * (15 + 9 * goods) / calm);
+    if (kind === 'far') o.money = Math.round(8 * (30 + 15 * goods) / calm);
+    if (v.repeats) { if (best > 2) o.days--; if (this.#hasHarbour('trade')) o.money = Math.round(o.money * 1.25); }
+    if (kind === 'cruise') { const boats = this.#hasHarbour('cruise'); o.cost = Math.round((60 + 6 * this.population) * (boats ? 2 / 3 : 1)); o.love = boats ? 15 : 10; }
+    o.reason = land && !this.lands.includes(land.name) ? 'Someone else holds this island.' : land && this.isSettled(land) ? 'Already settled.' : this.voyages.some(a => land && a.land === land.name) ? 'Settlers are on their way.'
+      : !this.ships ? 'You need a harbour.' : this.freeShips < 1 ? 'All ships are busy.'
+      : goods < (v.goods ?? 0) ? `You need ${v.goods} ${v.goods === 1 ? 'kind' : 'kinds'} of goods.`
+      : this.money < o.cost ? `You need $${Math.ceil(o.cost - this.money)} more.` : '';
+    return o;
+  }
+  sail(kind, land) {
+    const o = this.voyageOffer(kind, land);
+    if (o.reason || kind === 'settle' && !ISLANDS.includes(land)) return null;
+    const v = { kind, until: this.day + o.days, money: o.money, love: o.love, again: Boolean(VOYAGES[kind].repeats), ...(land && { land: land.name, cost: o.cost }) };
+    this.money -= o.cost; this.voyages.push(v); this.settle();
+    return v;
+  }
+  /** Whether a trading ship sets out again when it comes home. */
+  setRepeat(v, again) { v.again = Boolean(again); }
+  #dock(tips, say) {
+    const home = this.figures.find(f => f.type === 'Harbour');
+    let earned = 0, ships = 0;
+    for (const v of this.voyages.filter(v => v.until <= this.day)) {
+      this.voyages.splice(this.voyages.indexOf(v), 1); this.voyagesDone++;
+      if (v.kind === 'settle') {
+        // The island may have fallen to someone else on the way; then the settlers turn back with their money.
+        if (!this.lands.includes(v.land)) { this.money += v.cost; say('ship', `Your settlers found ${v.land} taken and came home.`, 'bad', 3); continue; }
+        const { x, y } = ISLANDS.find(l => l.name === v.land).landing;
+        this.figures.push({ type: 'Landing', x, y, level: 1 }); this.addLove(TYPES.Landing.love);
+        this.emit({ kind: 'settled', land: v.land }); say('ship', `Settlers came ashore on ${v.land}.`, 'good', 3, { land: v.land });
+        continue;
+      }
+      let money = v.money;
+      if (v.kind === 'far' && this.random() < (this.count('Lighthouse') ? 0.1 : 0.3)) {
+        money = Math.round(money / 2); this.addLove(-4);
+        this.emit({ kind: 'storm', voyage: v }); say('storm', 'A storm took half the cargo of a ship.', 'bad', 3, { love: -4 });
+      }
+      this.money += money; this.addLove(v.love); earned += money;
+      if (money) ships++;
+      if (v.kind === 'cruise') { this.emit({ kind: 'cruise', voyage: v }); say('ship', 'The honeymoon couples are back, happier than ever.', 'good', 2, { love: v.love }); }
+      if (money && home) tips.push({ figure: home, kind: 'money', amount: money, text: signed(money) });
+      if (v.again) this.sail(v.kind);
+    }
+    if (earned) say('ship', `${ships === 1 ? 'A ship' : some(ships, 'ship')} came home with ${cash(earned)}.`, 'good', 2, { money: earned });
+  }
+
+  // Every change to the kingdom ends here, so ranks and wishes can never be missed.
+  settle() {
+    if (!this.#acting) this.#steps = []; // anything else than building: there is no way back past it
+    this.billet(); this.recount(); this.#checkGoal();
+    if (this.wish && this.wishProgress() >= this.wish.target) {
+      this.money += this.wish.money; this.addLove(this.wish.love);
+      this.emit({ kind: 'granted', wish: this.wish });
+      this.wish = null; this.nextWishDay = this.day + 2;
+    }
+    for (const d of DEEDS) if (!this.done.includes(d.id) && this.batch(() => d.have(this)) >= d.goal) {
+      this.done.push(d.id); this.money += d.money; this.addLove(d.love);
+      this.emit({ kind: 'deed', deed: d });
+    }
+    for (let next; !this.over && (next = RANKS[this.rank + 1]) && this.population >= next.population && this.love >= (next.love ?? 0) && (!next.steady || this.loveProduction >= 0)
+      && this.settled.length >= (next.islands ?? 0) && (this.rivals?.won ?? 0) >= (next.rivals ?? 0);) {
+      this.rank++; this.money += next.reward;
+      this.emit({ kind: this.won ? 'won' : 'rank', rank: next.name, reward: next.reward });
+    }
+    this.recount();
+  }
+
+  wishProgress(w = this.wish) {
+    return w.kind === 'build' ? this.count(w.type) : w.kind === 'grow' ? this.population : Math.floor(this.love);
+  }
+  #newWish() {
+    const until = this.day + 7, roll = this.random();
+    if (roll < 0.6) {
+      // Only wishes that a few days of income can answer.
+      const budget = this.money + 4 * this.moneyProduction;
+      const types = BUILDABLE.filter(t => !TYPES[t].military && !TYPES[t].unique && t !== 'Canal' && this.unlocked(t) && this.price(t) <= budget && this.hasRoomFor(t));
+      const type = pick(this, types) ?? 'Tree', cost = this.price(type), count = cost <= budget / 6 ? 2 : 1;
+      return { kind: 'build', type, count, target: this.count(type) + count, until, money: Math.round(cost * count * 0.6), love: 8 };
+    }
+    if (roll < 0.85 || this.love > 80)
+      return { kind: 'grow', target: this.population + Math.max(2, Math.round(this.population * 0.15)), until, money: 20 + Math.max(0, this.moneyProduction), love: 6 };
+    return { kind: 'love', target: Math.floor(this.love) + 10, until, money: 30 + 2 * Math.max(0, this.moneyProduction), love: 0 };
+  }
+
+  // ---- visitors
+  /** Who is waiting for an answer: null or { id, name, text, until, choices: [{ id, label, text, ok, reason }] }. */
+  get visitor() {
+    const v = this.guest, who = v && VISITORS.find(w => w.id === v.id);
+    if (!who) return null;
+    const choices = who.choices.map(c => {
+      const cost = Math.round((c.cost ?? 0) * v.n), money = Math.round((c.money ?? 0) * v.n);
+      const effects = [cost && `Costs ${cash(cost)}.`, money && `Brings ${cash(money)}.`, c.love && `${signed(c.love)}% love.`, c.says?.(v)].filter(Boolean).join(' ');
+      const reason = c.needs?.(this) || (this.money < cost ? `You need ${cash(Math.ceil(cost - this.money))} more.` : '');
+      return { id: c.id, label: c.label(v), text: effects || 'Nothing happens.', ok: !reason, reason };
+    });
+    return { id: v.id, name: who.name, text: who.text(v), until: v.until, choices };
+  }
+  answerVisitor(choiceId) {
+    const v = this.guest, seen = this.visitor?.choices.find(c => c.id === choiceId);
+    if (!seen?.ok) return false;
+    const c = VISITORS.find(w => w.id === v.id).choices.find(c => c.id === choiceId);
+    this.money += Math.round((c.money ?? 0) * v.n) - Math.round((c.cost ?? 0) * v.n); this.addLove(c.love ?? 0);
+    if (c.boost) { const { days, ...b } = c.boost(v); this.boosts.push({ from: v.id, until: this.day + days, ...b }); }
+    const text = c.act?.(this, v);
+    if (typeof text === 'string') this.emit({ kind: 'left', visitor: v.id, text });
+    this.#guestLeaves(); this.settle();
+    return true;
+  }
+  #guestLeaves() { this.lastGuest = this.guest.id; this.guest = null; this.nextVisitDay = this.day + 5 + Math.floor(this.random() * 5); }
+  #newGuest() {
+    const who = pick(this, VISITORS.filter(v => v.id !== this.lastGuest && (!v.when || v.when(this))));
+    this.guest = { id: who.id, until: this.day + VISIT_DAYS, n: Math.max(30, this.moneyProduction) };
+    if (who.id === 'merchant') { const goods = this.goods; this.guest.good = pick(this, GOODS.filter(g => !goods.includes(g))); }
+  }
+  plantSaplings(n) {
+    for (; n > 0; n--) {
+      const free = LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)])).filter(([x, y]) => !this.figureAt(x, y) && this.canPlace(x, y, 'Conifer'));
+      if (!free.length) return;
+      const [x, y] = pick(this, free), f = { type: 'Conifer', x, y, level: 1, grown: true };
+      f.life = this.maxLife(f); this.figures.push(f);
+    }
+  }
+
+  // ---- festivals
+  /** What a festival would cost and bring: { cost, days, love, income, reason }. love: per day, income: share on top. */
+  festivalOffer() {
+    const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
+    const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
+    const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? `People need a rest until day ${this.nextFestivalDay}.`
+      : this.money < cost ? `You need $${Math.ceil(cost - this.money)} more.` : '';
+    return { cost, days: FESTIVAL.days[i], love: Math.max(4, Math.round(this.population * FESTIVAL.love[i])), income: FESTIVAL.income[i], reason };
+  }
+  holdFestival() {
+    const { cost, days, love, income, reason } = this.festivalOffer();
+    if (reason) return false;
+    this.money -= cost; this.festival = { until: this.day + days, love, income }; this.nextFestivalDay = this.day + days + FESTIVAL.rest;
+    this.settle();
+    return true;
+  }
+
+  // ---- chores
+  setChorePriority(list) {
+    if (!Array.isArray(list) || list.length !== Object.keys(CHORES).length || !Object.keys(CHORES).every(k => list.includes(k))) return false;
+    this.chorePriority = [...list];
+    return true;
+  }
+  /** What people without a job will do in the coming night: [{ kind, figure }]. Every five of them do one thing, the first kinds on the list first. */
+  plannedChores() {
+    return this.batch(() => {
+      let hands = Math.floor(this.idle / 5);
+      const out = [], taken = new Set(), of = test => this.figures.filter(f => !taken.has(f) && test(f));
+      const byLife = (a, b) => a.life - b.life, byMoney = list => list.map(f => [f, this.production(f).money]).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([f]) => f);
+      const find = {
+        water: () => of(f => TYPES[f.type].maxLife && !this.watered(f)).sort(byLife),
+        tend: () => of(f => TYPES[f.type].maxLife && f.life <= 3).sort(byLife),
+        harvest: () => byMoney(of(f => FIELDWORK.includes(f.type))),
+        haul: () => byMoney(of(f => TYPES[f.type].good && !FIELDWORK.includes(f.type))),
+        repair: () => of(f => f.type === 'House').sort((a, b) => b.level - a.level),
+      };
+      for (const kind of this.chorePriority) {
+        if (!hands) break;
+        for (const figure of find[kind]().slice(0, hands)) { out.push({ kind, figure }); taken.add(figure); hands--; }
+      }
+      return out;
+    });
+  }
+
+  // ---- what goes wrong
+  /** How every plant comes through the coming night, chores and all: Map of plant -> life left. */
+  #morning() {
+    return this.once('morning', () => {
+      const plants = this.figures.filter(f => TYPES[f.type].maxLife), was = plants.map(f => [f.level, f.life]), help = helpOf(this.plannedChores());
+      this.day++;
+      try { this.age(help); return new Map(plants.map(f => [f, f.life])); }
+      finally { this.day--; plants.forEach((f, i) => { [f.level, f.life] = was[i]; }); }
+    });
+  }
+  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent }. dying: gone tomorrow; worn: harvested faster than it grows. */
+  troubleOf(f) {
+    return this.batch(() => {
+      const t = TYPES[f.type], say = (kind, short, text, urgent = false) => ({ kind, text, short, urgent });
+      if (t.maxLife) {
+        // What came by itself comes again, and so does a small plant when gardeners see to it.
+        if (f.grown || this.replant && f.level === 1) return null;
+        const left = this.#morning().get(f), loss = f.life - left, cut = loss >= 1, days = Math.ceil(f.life / loss - 1e-6), wheat = f.type === 'Wheat';
+        const help = cut ? `Raise the ${wheat ? 'mill' : 'sawmill'} beside it to level 4 and choose ${wheat ? 'sowers' : 'careful foresters'}, or plant more.` : 'Bring water: a well, a pond, or people without a job.';
+        if (left <= 0) return say('dying', 'Withers tonight', `It withers tonight. ${help}`, true);
+        if (loss <= 0 || days > 4) return null;
+        return say(cut ? 'worn' : 'dry', cut ? 'Worn down' : 'Dry', `${cut ? `The ${wheat ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
+      }
+      if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', `Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
+      const idle = (short, text) => say('idle', short, `It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
+      if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond or a canal.');
+      if (t.harvests && !beside(p => t.harvests(p) && p.life > 0)) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees beside it.');
+      if (f.type === 'Apiary' && !beside(p => TYPES[p.type].maxLife && p.life > 0)) return idle('No plants', 'Plant something beside it.');
+      if (f.type === 'Market' && !this.production(f).money) return idle('No customers', 'Bring goods to the kingdom, or lead a road to houses.');
+      if (f.type === 'Granary' && !this.production(f).love) return say('idle', 'Not connected', 'It does nothing yet. Lead a road from it to a sawmill or a mill.');
+      return null;
+    });
+  }
+  /** The same trouble close together is one trouble. */
+  #herds(figures) {
+    const left = new Set(figures), herds = [];
+    for (const f of left) {
+      left.delete(f);
+      const herd = [f], land = landAt(f.x, f.y);
+      for (const a of herd) for (const b of left) if (Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= 3 && landAt(b.x, b.y) === land) { left.delete(b); herd.push(b); }
+      herds.push(herd);
+    }
+    return herds;
+  }
+  get #wishWaits() { return this.wish && this.wishProgress() < this.wish.target; }
+  get #wishText() { const w = this.wish; return w.kind === 'build' ? `for ${countOf(Array(w.count).fill(w))}` : w.kind === 'grow' ? `for ${w.target} people` : `for ${w.target}% love`; }
+  /**
+   * What the player should look at, the most urgent first: [{ id, kind, text, urgent, figure or figures, land, open }]. kind: see WORRIES.
+   * open: where to see to it when it is not about a figure: 'visitor' | 'wish' | 'army' | 'sea' | 'people'.
+   */
+  get troubles() {
+    if (this.over) return [];
+    return this.batch(() => {
+      const out = [], byKind = new Map(), add = (kind, id, text, urgent, more) => out.push({ id: id ? `${kind}-${id}` : kind, kind, text, urgent, ...more });
+      for (const f of this.figures) {
+        const t = this.troubleOf(f);
+        if (t && t.kind !== 'workers') { const key = t.kind + t.short; (byKind.get(key) ?? byKind.set(key, []).get(key)).push([f, t]); }
+      }
+      for (const list of byKind.values()) {
+        const of = new Map(list);
+        for (const herd of this.#herds(of.keys())) {
+          const [f] = herd, { kind, short, text, urgent } = of.get(f), more = { land: landAt(f.x, f.y).name, ...(herd.length > 1 ? { figures: herd } : { figure: f }) };
+          add(kind, `${f.x},${f.y}`, herd.length > 1 ? `${upper(countOf(herd))}: ${short[0].toLowerCase()}${short.slice(1)}. ${text.slice(text.indexOf('. ') + 2)}` : `${labelOf(f.type)}: ${text[0].toLowerCase()}${text.slice(1)}`, urgent, more);
+        }
+      }
+      if (this.staffing < 0.95) add('workers', '', `Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
+      const fade = -this.loveChange, days = Math.ceil(this.love / fade);
+      if (fade > 0 && days <= 10) add('love', '', `Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
+      if (this.soldiers && this.money + this.moneyProduction < 0) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
+      if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
+      const wait = this.#wishWaits && this.wish.until - this.day;
+      if (wait && wait <= 2) add('wish', '', `The wish ${this.#wishText} ends ${soon(wait)}.`, wait <= 1, { open: 'wish' });
+      const { guest } = this, stay = guest && guest.until - this.day;
+      if (guest && stay <= 2) add('visitor', '', `${this.visitor.name} is waiting for an answer, until ${stay <= 1 ? 'tonight' : 'tomorrow night'}.`, false, { open: 'visitor' });
+      for (const a of this.rivals.threats) {
+        const left = a.until - this.day, who = this.rivals.get(a.rival).info.name;
+        add('raid', `${a.rival}-${a.land}-${a.until}`, `${who} ${a.kind === 'raid' ? 'raids' : 'invades'} ${a.land} ${soon(left)}: ${Math.round(a.odds * 100)}% chance that they win.`, a.odds >= 0.3, { open: 'army', land: a.land });
+      }
+      const { saving } = this;
+      if (saving?.ready) add('goal', '', `You have saved enough: ${saving.text}.`, false, { open: 'goal' });
+      if (this.freeShips > 0 && !this.voyageOffer('trade').reason) add('ship', '', this.freeShips === 1 ? 'A ship lies idle. Send it trading.' : `${this.freeShips} ships lie idle. Send them trading.`, false, { open: 'sea' });
+      return out.sort((a, b) => b.urgent - a.urgent || WORRIES.indexOf(a.kind) - WORRIES.indexOf(b.kind) || (b.figures?.length ?? 1) - (a.figures?.length ?? 1));
+    });
+  }
+  /** What is lost when the day ends now: [{ text, figure or figures, open }], most days nothing. */
+  get tonight() {
+    if (this.over) return [];
+    return this.batch(() => {
+      const out = [], dying = this.figures.filter(f => this.troubleOf(f)?.kind === 'dying'), tomorrow = this.day + 1;
+      if (dying.length) out.push({ text: `${upper(countOf(dying))} will wither.`.replace('buildings', 'plants'), ...(dying.length > 1 ? { figures: dying } : { figure: dying[0] }) });
+      const love = this.love + this.loveChange;
+      if (love <= 0) out.push({ text: 'Love runs out, and the game is over.', open: 'people' });
+      if (this.#wishWaits && this.wish.until <= tomorrow && !(this.wish.kind === 'love' && Math.floor(love) >= this.wish.target)) out.push({ text: `The wish ${this.#wishText} will be forgotten.`, open: 'wish' });
+      if (this.guest?.until <= tomorrow) out.push({ text: `${this.visitor.name} will leave without an answer.`, open: 'visitor' });
+      for (const a of this.rivals.threats) if (a.until <= tomorrow && a.odds >= 0.3) out.push({ text: `${this.rivals.get(a.rival).info.name} attacks ${a.land}: ${Math.round(a.odds * 100)}% chance that they win.`, open: 'army' });
+      if (this.soldiers && this.money + this.moneyProduction < 0) out.push({ text: 'There is no money to pay your soldiers.', open: 'army' });
+      return out;
+    });
+  }
+  /** Every figure in a row: [{ figure, land, money, love, trouble, upgrade: null | { cost, reason, money, love, payback } }]. money, love: a day; for an upgrade what the whole kingdom gains. */
+  ledger() { return this.batch(() => super.ledger().map(row => ({ ...row, trouble: this.troubleOf(row.figure) }))); }
+
+  // ---- saving up for something, and ideas for what to do next
+  /** Saves up for the next level of a figure, for something of a type, or with null for nothing any more. */
+  saveFor(what) {
+    const f = what?.figure, type = f?.type ?? what?.type;
+    this.goal = f ? { kind: 'upgrade', type, x: f.x, y: f.y, level: f.level } : type ? { kind: 'build', type, owned: this.count(type) } : null;
+  }
+  /** A goal ends when it is reached, or when there is nothing left to save for. */
+  #checkGoal() {
+    const { goal } = this;
+    if (!goal) return;
+    const f = goal.kind === 'upgrade' && this.figureAt(goal.x, goal.y), n = this.count(goal.type);
+    if (goal.kind === 'upgrade' ? f?.type !== goal.type || f.level !== goal.level : n > goal.owned) this.goal = null;
+    else if (goal.kind === 'build' && n < goal.owned) this.goal = { ...goal, owned: n };
+  }
+  /** How the saving goes: null or { text, type, figure?, cost, have, days, ready, reason }. days: at the income of today, or null. */
+  get saving() {
+    const { goal } = this;
+    if (!goal) return null;
+    const figure = goal.kind === 'upgrade' ? this.figureAt(goal.x, goal.y) : undefined, info = figure && this.upgradeInfo(figure), name = labelOf(goal.type);
+    const cost = figure ? info.cost : this.price(goal.type), left = cost - this.money, reason = info && !/^You need \$/.test(info.reason) ? info.reason : '';
+    return {
+      text: figure ? `${name} to level ${goal.level + 1}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
+      days: left <= 0 ? 0 : this.moneyProduction > 0 ? Math.ceil(left / this.moneyProduction) : null, ready: left <= 0 && !reason, reason,
+    };
+  }
+  /**
+   * The best things to do next, at most three: [{ kind: 'upgrade' | 'build' | 'choose', type, figure? or x, y, cost, short, reason }].
+   * short: money still missing. Only what a few days of income can pay is worth telling.
+   */
+  get advice() {
+    if (this.over) return [];
+    const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, falling = this.loveChange < 0 && this.love / -this.loveChange < 25;
+    const perLove = falling ? WORTH.love : this.love < 75 && this.day > 10 ? WORTH.love / 2 : WORTH.love / 8; // love is worth most while it is short
+    const people = (type, level) => (TYPES[type].cap?.[level - 1] ?? 0) - (TYPES[type].cap?.[level - 2] ?? 0);
+    const ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
+      const worth = money + love * perLove + guests * WORTH.person + saves * 8, days = cost / worth;
+      if (cost > budget || !(days > 0 && days < 60)) return;
+      const back = money > 0 ? Math.round(cost / money) : 0, words = [];
+      if (saves) words.push(`Saves ${saves === 1 ? 'a plant' : `${saves} plants`} from drying out.`);
+      if (money >= 1) words.push(`Brings ${cash(money)} a day${back > 0 && back < 100 ? ` and pays for itself in ${some(Math.max(1, back), 'day')}` : ''}.`);
+      if (love >= 0.1) words.push(`${falling ? 'Love is falling: this gives' : 'Gives'} ${Math.round(love * 10) / 10}% love a day.`);
+      if (guests > 0) words.push(`Room for ${guests === 1 ? 'one more person' : `${guests} more people`}.`);
+      if (words.length) ideas.push({ ...idea, cost, short: Math.max(0, Math.ceil(cost - this.money)), reason: words.join(' '), rank: days * (1 + 0.04 * income / worth) }); // small change is not worth a rich kingdom's time
+    };
+    for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || /^You need \$/.test(u.reason))) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
+    const dry = this.figures.filter(f => ['dry', 'dying'].includes(this.troubleOf(f)?.kind) && !this.watered(f));
+    for (const type of this.buildable) {
+      const t = TYPES[type], cost = this.price(type);
+      if (t.military || t.noLevels || !this.unlocked(type) || cost > budget || t.love < 0 && this.love + t.love < 25) continue;
+      const saved = s => type === 'Well' ? dry.filter(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= 1).length : 0;
+      let best = null, most = -Infinity;
+      for (const s of this.spots(type)) { const n = saved(s), v = s.money + s.love * perLove + n * 8; if (v > most) { most = v; best = { ...s, saves: n }; } }
+      if (best) add({ kind: 'build', type, x: best.x, y: best.y }, cost, best.money, best.love, people(type, 1), best.saves);
+    }
+    ideas.sort((a, b) => a.rank - b.rank);
+    // Three different things, and not only upgrades or only new buildings.
+    const sort = i => TYPES[i.type].category === 'Plant' ? 'plant' : i.type; // one plant is enough
+    const out = [], undecided = this.figures.find(f => f.level > 3 && !f.path && TYPES[f.type].paths), room = undecided ? 2 : 3;
+    for (const i of ideas) if (out.length < room && !out.some(o => sort(o) === sort(i)) && (out.length < room - 1 || out.some(o => o.kind !== i.kind) || !ideas.some(o => o.kind !== i.kind))) out.push(i);
+    if (undecided) out.push({ kind: 'choose', type: undecided.type, figure: undecided, cost: 0, short: 0, reason: 'It can become one of two things. You decide.' });
+    return out;
+  }
+
+  // ---- gardeners
+  setReplant(on) { this.replant = Boolean(on); }
+  /** Puts back plants that withered and that the player had planted, at the usual price. A plant that is put back cheers nobody up: withering must not pay. */
+  #putBack(died) {
+    const { money, love } = this;
+    let n = 0;
+    for (const f of died) if (!f.grown && !this.refusal(f.type, f.x, f.y)) { this.put(f.type, f.x, f.y); n++; }
+    this.love = love;
+    return { n, cost: money - this.money };
+  }
+
+  /** Returns { report, tips: [{figure, kind, amount, text}], died: [figure], grown: [figure], over }. */
+  nextDay() {
+    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores();
+    const say = (kind, text, tone = 'plain', weight = 1, more = {}) => lines.push({ kind, text, tone, weight, ...more });
+    this.#steps = [];
+    this.day++;
+    const newSeason = this.seasonDay === 1;
+    if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', `${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
+    const grown = this.growPlants(helpOf(chores));
+    this.#dock(tips, say);
+
+    const factor = this.incomeFactor, made = new Map(this.recount().map(p => [p.f, p]));
+    for (const [figure, p] of made) {
+      const money = Math.round(p.money * factor);
+      if (money) tips.push({ figure, kind: 'money', amount: money, text: signed(money) });
+      if (p.love) tips.push({ figure, kind: 'love', amount: p.love, text: signed(p.love, 1) });
+    }
+    let earned = 0, cheer = 0;
+    for (const { kind, figure } of chores) {
+      if (kind === 'harvest' || kind === 'haul') earned += (made.get(figure)?.money ?? 0) * factor / 4;
+      if (kind === 'repair') cheer += figure.level / 5;
+    }
+    earned = Math.round(earned);
+    if (chores.length) say('chores', `People without a job did ${some(chores.length, 'chore')}${earned ? ` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
+    this.money += this.moneyProduction + earned;
+    this.addLove(this.loveChange + cheer);
+    const died = this.clearDead();
+    const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? `A ${labelOf(died[0].type).toLowerCase()} withered` : `${died.length} plants withered`;
+    if (back.n) say('died', `${withered}. Gardeners planted ${back.n === died.length ? back.n === 1 ? 'a new one' : 'new ones' : `${back.n} again`} for ${cash(back.cost)}.`, 'plain', 2, { money: -back.cost });
+    else if (died.length) say('died', `${withered}.`, 'bad', 2, died.length === 1 ? { figure: died[0] } : {});
+    const fresh = grown.filter(f => f.grown && f.level === 1 && !died.includes(f)).length;
+    if (fresh) say('grown', `${some(fresh, 'plant')} came up by ${fresh === 1 ? 'itself' : 'themselves'} or got fresh care.`, 'good', 1);
+    if (this.money < 0) {
+      const leave = Math.min(this.soldiers - this.away, Math.ceil(this.soldiers / 5));
+      this.money = 0; this.soldiers -= leave;
+      say('upkeep', leave ? `There is no money for soldiers: ${leave} went home.` : 'The treasury is empty.', 'bad', 3);
+    }
+
+    for (const line of this.rivals.nextDay(this) ?? []) lines.push(line);
+    this.settle();
+    this.#endings(say);
+    if (this.staffing < 1 && !this.over) say('jobs', `Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
+    if (newSeason && this.season.id === 'winter' && !this.goods.includes('Timber')) say('cold', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.', 'bad', 3);
+    if (this.love > 0 && this.loveProduction < 0 && this.love < -6 * this.loveChange) say('love', `${this.loveChange > this.loveProduction ? `Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${-this.loveChange}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -this.loveChange), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
+    if (this.over) { this.emit({ kind: 'lost', reason: this.homeLost ? 'home' : 'love', text: this.homeLost ? 'Your home has fallen.' : 'There is no love left.' }); say('lost', this.homeLost ? 'Your home has fallen.' : 'There is no love left.', 'bad', 4); }
+
+    lines.sort((a, b) => b.weight - a.weight);
+    for (const l of lines) l.weight = Math.min(3, l.weight);
+    const report = { day: this.day, season: this.season.id, newSeason, money: Math.round(this.money - before.money), love: this.love - before.love, population: this.population - before.people, lines: lines.slice(0, 6) };
+    return { report, tips, died, grown, over: this.over };
+  }
+  /** What runs out or begins with the new day: festivals, visitors and their gifts, wishes. */
+  #endings(say) {
+    if (this.festival && this.day >= this.festival.until) { this.festival = null; say('festival', 'The festival is over. What a time that was!', 'plain', 2); }
+    for (const b of this.boosts.filter(b => this.day >= b.until)) {
+      this.boosts.splice(this.boosts.indexOf(b), 1);
+      if (b.money) { this.money += b.money; say('visitor', `The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
+      else if (b.good) say('visitor', `The merchant's ${b.good.toLowerCase()} is used up.`, 'plain', 1);
+    }
+    if (this.wish && this.day >= this.wish.until) {
+      this.emit({ kind: 'expired', wish: this.wish });
+      say('wish', 'A wish was forgotten.', 'bad', 2, { love: -4 });
+      this.wish = null; this.nextWishDay = this.day + 2;
+      this.addLove(-4);
+    } else if (!this.wish && this.day >= this.nextWishDay && !this.over) {
+      this.recount(); // the wish looks at the income of an ordinary day
+      this.wish = this.#newWish();
+      this.emit({ kind: 'wish', wish: this.wish });
+    }
+    if (this.guest && this.day >= this.guest.until) this.#guestLeaves(); // quietly
+    else if (!this.guest && this.rank > 0 && this.day >= this.nextVisitDay && !this.over) {
+      this.recount(); this.#newGuest();
+      const { visitor } = this;
+      this.emit({ kind: 'visitor', visitor: visitor.id, text: visitor.name }); say('visitor', `${visitor.name} came to see you.`, 'plain', 2);
+    }
+    this.recount();
+  }
+
+  toJSON() {
+    const { version, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals } = this;
+    return { version, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, replant, goal, rivals };
+  }
+  // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
+  #load(s) {
+    const ok = test => { if (!test) throw new Error('Unreadable save'); };
+    const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi, day = n => int(n, 1, 1e9);
+    const list = (a, most) => Array.isArray(a) && a.length <= most, take = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+    ok(s && s.version === 2 && typeof s.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, s.difficulty));
+    ok(day(s.day) && num(s.money, 0, 1e15) && num(s.love, 0, 100) && int(s.rank, 0, RANKS.length - 1) && day(s.nextWishDay) && int(s.seed, 1, 2147483646) && int(s.soldiers, 0, 1e5));
+    ok(list(s.figures, 1000) && s.figures.length);
+    const used = new Set(), once = key => !used.has(key) && Boolean(used.add(key));
+    for (const f of s.figures) {
+      ok(f && typeof f.type === 'string' && Object.hasOwn(TYPES, f.type) && Number.isInteger(f.x) && Number.isInteger(f.y));
+      const t = TYPES[f.type], l = landAt(f.x, f.y);
+      ok(l && once(`${f.x},${f.y}`) && int(f.level, 1, t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.name === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
+      ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
+      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && (f.path === undefined || f.level > 3 && t.paths?.some(p => p.id === f.path)));
+      ok(!t.military || DIFFICULTIES[s.difficulty].raids);
+    }
+    const w = s.wish;
+    ok(w === null || w && ['build', 'grow', 'love'].includes(w.kind) && int(w.target, 0, 1e6) && day(w.until) && num(w.money, 0, 1e12) && num(w.love, 0, 100) && (w.kind !== 'build' || BUILDABLE.includes(w.type) && int(w.count, 1, 9)));
+    ok(list(s.voyages, 100) && s.voyages.every(v => v && typeof v.kind === 'string' && Object.hasOwn(VOYAGES, v.kind) && day(v.until) && num(v.money, 0, 1e9) && num(v.love, 0, 100) && typeof v.again === 'boolean' && (v.kind === 'settle' ? ISLANDS.some(l => l.name === v.land) && num(v.cost, 0, 1e6) : v.land === undefined)));
+    ok(int(s.voyagesDone, 0, 1e9) && list(s.done, 100) && new Set(s.done).size === s.done.length && s.done.every(id => DEEDS.some(d => d.id === id)));
+    ok(this.setChorePriority(s.chorePriority));
+    const g = s.guest;
+    ok(g === null || g && VISITORS.some(v => v.id === g.id) && day(g.until) && num(g.n, 0, 1e9) && (g.id === 'merchant' ? GOODS.includes(g.good) : g.good === undefined));
+    ok(day(s.nextVisitDay) && (s.lastGuest === '' || VISITORS.some(v => v.id === s.lastGuest)));
+    ok(list(s.boosts, 50) && s.boosts.every(b => b && VISITORS.some(v => v.id === b.from) && day(b.until) && (b.good === undefined || GOODS.includes(b.good)) && [[b.love, 10], [b.income, 1], [b.upgrades, 0.5], [b.money, 1e9]].every(([n, most]) => n === undefined || num(n, 0, most))));
+    ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1));
+    ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
+    const a = s.goal ?? null; // nor savings
+    ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, 1000) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
+
+    Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'replant']));
+    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path']));
+    this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
+    this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);
+    this.voyages = s.voyages.map(v => take(v, ['kind', 'until', 'money', 'love', 'again', 'land', 'cost'])); this.done = [...s.done];
+    this.guest = g && take(g, ['id', 'until', 'n', 'good']);
+    this.boosts = s.boosts.map(b => take(b, ['from', 'until', 'love', 'income', 'upgrades', 'good', 'money']));
+    this.festival = s.festival && take(s.festival, ['until', 'love', 'income']);
+  }
+}
