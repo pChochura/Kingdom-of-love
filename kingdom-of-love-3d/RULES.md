@@ -19,7 +19,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 ## Money and love
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
-- **People** cost 0.5% love a day each, and 0.015% more for every person above 40: 80 people cost 1.1% each, 140 people 2%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
+- **People** cost 0.5% love a day each, and 0.015% more for every person above 40: 80 people cost 1.1% each, 140 people 2%, and it never gets more than 2%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
 - **Room.** Every level of a house or landing brings more people. A church has room for 5, a granary, sawmill or mill for 2, at every level. Those that were raised before this rule keep the room they had (`room` in the save). The rivals still go by the old rule, where these buildings bring more people at every level. When you win a land from them, its buildings keep the room they had, but it grows no more.
 - **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
@@ -195,7 +195,7 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 | Tend weak plants | A plant with 3 lives or less wins back 2 |
 | Bring in the harvest | A mill, farm, apiary or vineyard earns a quarter more |
 | Carry goods | A sawmill, fishery, quarry, pearlery, carpenter, weaver or shepherd hut earns a quarter more |
-| Fix up homes | A house adds 0.2% love per level |
+| Fix up homes | A house adds 0.2% love per level, all houses together at most 3% a night |
 
 ## Visitors and wishes
 

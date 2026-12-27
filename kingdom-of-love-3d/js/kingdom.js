@@ -23,10 +23,12 @@ export function shoreSides(x, y) {
 }
 const TILES = new Map(LANDS.map(l => [l, Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)])]));
 
-/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above 40, as a big town is harder to please. In winter COLD times that without timber to burn. */
-export const DRAIN = 0.5, CROWD = 0.015, COLD = 1.2;
+/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above 40, as a big town is harder to please, up to MOST_EACH (at 140 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
+export const DRAIN = 0.5, CROWD = 0.015, MOST_EACH = 2, COLD = 1.2;
 /** Love never fades by more than this in one night: there is always time to put things right. */
 export const MOST_FADE = 6;
+/** People who fix up homes give back at most this much in one night, or enough of them would make up for any shortage of love. */
+export const MOST_CHEER = 3;
 
 export const SEASON_DAYS = 10;
 export const SEASONS = [
@@ -527,7 +529,7 @@ export const CHORES = {
   tend: { name: 'Tend weak plants', text: 'A plant with 3 lives or less wins back 2.' },
   harvest: { name: 'Bring in the harvest', text: 'A mill, farm, apiary or vineyard earns a quarter more today.' },
   haul: { name: 'Carry goods', text: 'A sawmill, fishery, quarry, pearlery or workshop earns a quarter more today.' },
-  repair: { name: 'Fix up homes', text: 'A house adds 0.2% love per level today.' },
+  repair: { name: 'Fix up homes', text: 'A house adds 0.2% love per level today, all of them at most 3%.' },
 };
 
 // Goals to reach in any order. have: how far the kingdom is.
@@ -996,7 +998,7 @@ export class Kingdom {
     if (icy) for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) warm.add(o);
     for (const f of this.figures) add(f, icy && !warm.has(f) ? this.capacity(f) * (COLD - 1) : 0);
     let sum = 0;
-    for (const { people, cold } of towns.values()) sum += (people + cold) * (DRAIN + CROWD * Math.max(0, people - 40));
+    for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - 40));
     return sum * this.rates.drain;
   }
   /** What the next night does to love. */
