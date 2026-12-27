@@ -1,7 +1,8 @@
 // What needs the player: the attention button with its card, arrows at the edge of the view, and the list of all buildings.
 // Nothing here opens by itself.
+import { tr, tx } from './lang.js';
 import { TYPES, landAt, labelOf as nameOf } from './game.js';
-import { svg, line, h, icon, button, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nounOf, maxLevel } from './dom.js';
+import { svg, line, h, icon, button, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nounOf, maxLevel, plain } from './dom.js';
 
 const BELL = svg('<path d="M12 2.500c-4 0-6.500 3-6.500 7 0 4-1.200 5.500-2.500 7h18c-1.300-1.500-2.500-3-2.500-7 0-4-2.500-7-6.500-7z" fill="currentColor"/><path d="M9.300 18.500a2.800 2.800 0 0 0 5.400 0z" fill="currentColor"/>');
 const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="currentColor"/>' + line('M11 6.500h10M11 12h10M11 17.500h10'));
@@ -10,7 +11,6 @@ const KIND_ICONS = { dry: 'drop', dying: 'leaf', worn: 'tools', workers: 'people
 const OPEN_ICONS = { visitor: 'guest', wish: 'star', army: 'shield', sea: 'ship', people: 'people' };
 const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';
 const figuresOf = t => t.figures ?? (t.figure ? [t.figure] : []);
-const plain = words => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const own = (name, cls, label, run) => { const b = iconButton(`tool ${cls}`, label, 'info', run); b.firstElementChild.innerHTML = name; return b; };
 
 export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }) {
@@ -58,9 +58,9 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const name = t ? iconOf(t) : 'check';
     if (sign.dataset.name !== name) { sign.dataset.name = name; sign.replaceChildren(icon(name)); }
     setText(words, t ? t.text : 'All is well. Nothing needs you now.');
-    look.disabled = !t; look.title = !t ? '' : figuresOf(t).length ? 'Show it' : 'Open';
+    look.disabled = !t; look.title = !t ? '' : figuresOf(t).length ? tr('Show it') : tr('Open');
     steps.hidden = troubles.length < 2;
-    setText(place, `${at + 1} of ${troubles.length}`);
+    setText(place, tx`${at + 1} of ${troubles.length}`);
   }
 
   /** The rest of the interface is built after this part, so the pieces find their places at the first refresh. */
@@ -79,7 +79,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const urgent = troubles.some(t => t.urgent), n = troubles.length;
     count.hidden = !n; setText(count, n > 99 ? '99+' : String(n));
     attention.classList.toggle('urgent', urgent);
-    const label = n ? `${n} ${n === 1 ? 'thing needs' : 'things need'} you${urgent ? ', some of it soon' : ''}` : 'Nothing needs you';
+    const label = n ? tx`${n} ${n === 1 ? 'thing needs' : 'things need'} you${urgent ? ', some of it soon' : ''}` : tr('Nothing needs you');
     attention.title = label; attention.setAttribute('aria-label', label);
     if (other) open = false;
     const now = troubles.findIndex(t => t.id === id);
@@ -133,7 +133,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
       if (a.el.hidden) a.el.hidden = false;
       if (a.id !== o.id || a.text !== o.text) {
         const t = troubles.find(t => t.id === o.id);
-        a.id = o.id; a.text = o.text; a.el.title = o.text; a.el.setAttribute('aria-label', `Show: ${o.text}`);
+        a.id = o.id; a.text = o.text; a.el.title = o.text; a.el.setAttribute('aria-label', tx`Show: ${o.text}`);
         a.sign.replaceChildren(icon(t ? iconOf(t) : 'alert'));
       }
       const move = `translate3d(${Math.round(spot.x - 22)}px, ${Math.round(spot.y - 22)}px, 0)`, turn = `rotate(${o.angle.toFixed(2)}rad)`;
@@ -172,15 +172,15 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
         cell('name', h('button', { type: 'button', class: 'list-show', title: 'Show it on the map', 'data-k': `show ${key}`, onclick: show }, thumb(f.type), h('span', {}, h('b', {}, name), h('small', {}, land)))),
         n.cells, cell('trouble', trouble), cell('upgrade', up, note));
       return { el, update({ level, money, love, trouble: t, upgrade: u }) {
-        setText(n.level, TYPES[f.type].noLevels ? '–' : `${level} of ${maxLevel(f.type)}`);
+        setText(n.level, TYPES[f.type].noLevels ? '–' : tx`${level} of ${maxLevel(f.type)}`);
         bring(n, money, love);
-        setText(trouble, t ? t.short : ''); trouble.title = t ? t.text : ''; trouble.className = t?.urgent ? 'loss' : ''; el.classList.toggle('troubled', !!t);
+        setText(trouble, t ? t.short : ''); trouble.title = t ? tr(t.text) : ''; trouble.className = t?.urgent ? 'loss' : ''; el.classList.toggle('troubled', !!t);
         up.hidden = !u;
-        if (u) { up.disabled = !!u.reason; setText(price, cash(u.cost)); up.setAttribute('aria-label', `Upgrade this ${name.toLowerCase()} for ${cash(u.cost)}`); }
-        setText(note, noteOf(f, u)); note.title = u?.reason ?? '';
+        if (u) { up.disabled = !!u.reason; setText(price, cash(u.cost)); up.setAttribute('aria-label', tx`Upgrade this ${name.toLowerCase()} for ${cash(u.cost)}`); }
+        setText(note, noteOf(f, u)); note.title = tr(u?.reason ?? '');
       } };
     }
-    const noteOf = (f, u) => !u ? (TYPES[f.type].noLevels ? 'Has no levels' : 'Highest level') : u.reason || (u.payback ? `Pays back in ${days(u.payback).replace(' ', '\u00a0')}` : u.love >= 0.01 ? `${signedLove(u.love)} love a day` : 'Does not pay back');
+    const noteOf = (f, u) => !u ? (TYPES[f.type].noLevels ? 'Has no levels' : 'Highest level') : u.reason || (u.payback ? tx`Pays back in ${days(u.payback).replace(' ', '\u00a0')}` : u.love >= 0.01 ? tx`${signedLove(u.love)} love a day` : 'Does not pay back');
 
     const search = h('input', { type: 'search', class: 'build-search', placeholder: 'Search', 'aria-label': 'Search your buildings', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', 'data-k': 'search', oninput: () => draw(true),
       onkeydown: e => { if (e.key === 'Escape' && search.value && !e.isComposing) { e.preventDefault(); clear(); } } });
@@ -190,7 +190,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const filters = FILTERS.map(([id, label]) => choice(`filter ${id}`, label, () => { prefs.filter = id; }));
     const sortBy = key => { prefs.down = prefs.sort === key ? !prefs.down : FALLING.includes(key); prefs.sort = key; draw(); };
     const heads = COLUMNS.map(([key, label]) => h('div', { class: `list-${key}`, role: 'columnheader' }, h('button', { type: 'button', class: 'list-sort', 'data-k': `sort ${key}`, onclick: () => sortBy(key) }, label)));
-    const picked = h('select', { 'aria-label': 'Sort by', 'data-k': 'sort', onchange: () => { prefs.sort = null; sortBy(picked.value); } }, COLUMNS.map(([key, label]) => h('option', { value: key }, `By ${label.toLowerCase()}`)));
+    const picked = h('select', { 'aria-label': 'Sort by', 'data-k': 'sort', onchange: () => { prefs.sort = null; sortBy(picked.value); } }, COLUMNS.map(([key, label]) => h('option', { value: key }, tx`By ${label.toLowerCase()}`)));
     const flip = iconButton('list-flip', 'Turn the order around', 'up', () => sortBy(prefs.sort), { 'data-k': 'flip' });
     const sorting = h('div', { class: 'list-sorting' }, picked, flip);
     const body = h('div', { class: 'list-body', role: 'rowgroup' }), none = h('p', { class: 'list-none' }), found = h('p', { class: 'sr', role: 'status' });
@@ -202,7 +202,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
     const worry = e => (e.trouble ? e.trouble.urgent ? 0 : 1 : 2);
     const VALUE = { name: () => 0, level: e => e.level, money: e => e.money, love: e => e.love, trouble: worry, upgrade: pays };
     const order = (list, key, down) => { const v = new Map(list.map(e => [e, VALUE[key](e)])), d = down ? -1 : 1; return list.sort((a, b) => d * (v.get(a) - v.get(b) || (key === 'name' ? byName(a, b) : 0)) || byName(a, b)); };
-    const byName = (a, b) => nameOf(a.figure.type).localeCompare(nameOf(b.figure.type)) || a.place - b.place;
+    const byName = (a, b) => tr(nameOf(a.figure.type)).localeCompare(tr(nameOf(b.figure.type))) || a.place - b.place;
 
     function draw(top) {
       const query = plain(search.value), asked = query.split(' '), { filter, sort, down } = prefs, best = filter === 'best';
@@ -222,14 +222,14 @@ export function createWatch({ root, thumb, openPanel, onFly, onOpen, onUpgrade }
         if (focused?.isConnected) focused.focus({ preventScroll: true });
       }
       none.hidden = shown.length > 0;
-      setText(none, query ? `Nothing matches “${search.value.trim()}”.` : filter === 'problems' ? 'No problems. All is well.' : best ? 'No upgrade is within reach today.' : 'Nothing built yet.');
-      setText(found, query ? `${shown.length} found` : '');
+      setText(none, query ? tx`Nothing matches “${search.value.trim()}”.` : filter === 'problems' ? 'No problems. All is well.' : best ? 'No upgrade is within reach today.' : 'Nothing built yet.');
+      setText(found, query ? tx`${shown.length} found` : '');
 
       if (top) { const paper = el.closest('.paper'); if (paper) paper.scrollTop = 0; }
     }
     return { update(g) {
       const here = new Set(g.figures);
-      entries = g.ledger().map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${nameOf(e.figure.type)} ${nounOf(e.figure.type, true)} ${e.land?.name ?? e.land} ${e.trouble?.short ?? ''}`)}` }));
+      entries = g.ledger().map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${tr(nameOf(e.figure.type))} ${tr(nounOf(e.figure.type, true))} ${tr(e.land?.name ?? e.land)} ${tr(e.trouble?.short ?? '')}`)}` }));
       for (const f of rows.keys()) if (!here.has(f)) rows.delete(f);
       draw();
       return el;

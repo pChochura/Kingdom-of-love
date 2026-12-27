@@ -1,12 +1,13 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
 import { LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, DIFFICULTIES, SEASON_DAYS, labelOf, countOf, signed, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
+import { tx, tr } from './lang.js';
 export * from './kingdom.js';
 
 const cash = n => `$${Math.round(n).toLocaleString('en-US')}`;
 const some = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const upper = text => text[0].toUpperCase() + text.slice(1);
-const soon = days => days <= 1 ? 'tonight' : days === 2 ? 'tomorrow night' : `in ${days} nights`;
+const upper = text => text[0].toUpperCase() + text.slice(1), lower = text => text[0].toLowerCase() + text.slice(1);
+const soon = days => days <= 1 ? 'tonight' : days === 2 ? 'tomorrow night' : tx`in ${days} nights`;
 /** Extra lives for the plants people look after. */
 const helpOf = chores => new Map(chores.flatMap(({ kind, figure }) => kind === 'water' ? [[figure, 1]] : kind === 'tend' ? [[figure, 2]] : []));
 const pick = (g, list) => list[Math.floor(g.random() * list.length)];
@@ -16,9 +17,9 @@ const smallestHome = g => g.figures.filter(f => f.type === 'House' && f.level < 
 // cost, love, money: paid, given or taken at once. boost: something that lasts. needs: why it cannot be chosen. act: anything else.
 const VISITORS = [
   {
-    id: 'merchant', name: 'A travelling merchant', when: g => g.goods.length < GOODS.length, text: v => `"I have a warehouse full of ${v.good.toLowerCase()}. Shall we do business?"`,
+    id: 'merchant', name: 'A travelling merchant', when: g => g.goods.length < GOODS.length, text: v => tx`"I have a warehouse full of ${v.good.toLowerCase()}. Shall we do business?"`,
     choices: [
-      { id: 'buy', label: v => `Buy ${v.good.toLowerCase()}`, cost: 1.5, says: v => `You have ${v.good.toLowerCase()} for 10 days: markets, ships and winter homes count it.`, boost: v => ({ days: 10, good: v.good }) },
+      { id: 'buy', label: v => tx`Buy ${v.good.toLowerCase()}`, cost: 1.5, says: v => tx`You have ${v.good.toLowerCase()} for 10 days: markets, ships and winter homes count it.`, boost: v => ({ days: 10, good: v.good }) },
       { id: 'sell', label: () => 'Sell your own goods', money: 1, love: -2, says: () => 'Your people miss them for a while.', needs: g => g.goods.length ? '' : 'You have no goods to sell.' },
       { id: 'pass', label: () => 'No, thank you' },
     ],
@@ -58,7 +59,7 @@ const VISITORS = [
   {
     id: 'sailors', name: 'Shipwrecked sailors', when: g => g.settled.length || g.count('Harbour') || g.count('Fishery'), text: () => '"Our ship is on the rocks! Help us mend it, and we will not forget it."',
     choices: [
-      { id: 'mend', label: () => 'Mend their ship', cost: 1, says: v => `They come back in 8 days with ${cash(v.n * 2)}.`, boost: v => ({ days: 8, money: v.n * 2 }) },
+      { id: 'mend', label: () => 'Mend their ship', cost: 1, says: v => tx`They come back in 8 days with ${cash(v.n * 2)}.`, boost: v => ({ days: 8, money: v.n * 2 }) },
       { id: 'host', label: () => 'Give them soup and blankets', cost: 0.2, love: 5 },
       { id: 'salvage', label: () => 'Keep what washed ashore', money: 1, love: -6 },
     ],
@@ -90,7 +91,7 @@ const VISITORS = [
   {
     id: 'gambler', name: 'A cheerful gambler', text: () => '"Heads you win, tails I win. An honest coin, I swear!"',
     choices: [
-      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => `Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.money += Math.round(v.n * 2.2); return won ? `You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
+      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => tx`Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.money += Math.round(v.n * 2.2); return won ? tx`You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
       { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
       { id: 'pass', label: () => 'Show them the road' },
     ],
@@ -172,11 +173,11 @@ export class Game extends Kingdom {
     if (said) this.#steps.push({ kept, events, text: said });
     return result;
   }
-  place(type, x, y) { return this.#step([], () => super.place(type, x, y), f => f && `Built ${countOf([f])}`); }
-  placeMany(type, tiles) { return this.#step([], () => super.placeMany(type, tiles), r => r.placed.length && `Built ${countOf(r.placed)}`); }
-  upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && `Upgraded ${countOf([f])}`); }
-  choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && `Decided about ${countOf([f])}`); }
-  destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && `Destroyed ${countOf([f])}`); }
+  place(type, x, y) { return this.#step([], () => super.place(type, x, y), f => f && tx`Built ${countOf([f])}`); }
+  placeMany(type, tiles) { return this.#step([], () => super.placeMany(type, tiles), r => r.placed.length && tx`Built ${countOf(r.placed)}`); }
+  upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && tx`Upgraded ${countOf([f])}`); }
+  choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && tx`Decided about ${countOf([f])}`); }
+  destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && tx`Destroyed ${countOf([f])}`); }
   move(f, x, y) {
     return this.#step([f], () => {
       const { goal } = this;
@@ -184,7 +185,7 @@ export class Game extends Kingdom {
       const ok = super.move(f, x, y);
       if (!ok) this.goal = goal;
       return ok;
-    }, ok => ok && `Moved ${countOf([f])}`);
+    }, ok => ok && tx`Moved ${countOf([f])}`);
   }
   /** What undo() would take back: null or { text, count }, count: how many steps there are. */
   get undoable() { const last = this.#steps.at(-1); return last ? { text: last.text, count: this.#steps.length } : null; }
@@ -214,8 +215,8 @@ export class Game extends Kingdom {
     if (kind === 'cruise') { const boats = this.#hasHarbour('cruise'); o.cost = Math.round((60 + 6 * this.population) * (boats ? 2 / 3 : 1)); o.love = boats ? 15 : 10; }
     o.reason = land && !this.lands.includes(land.name) ? 'Someone else holds this island.' : land && this.isSettled(land) ? 'Already settled.' : this.voyages.some(a => land && a.land === land.name) ? 'Settlers are on their way.'
       : !this.ships ? 'You need a harbour.' : this.freeShips < 1 ? 'All ships are busy.'
-      : goods < (v.goods ?? 0) ? `You need ${v.goods} ${v.goods === 1 ? 'kind' : 'kinds'} of goods.`
-      : this.money < o.cost ? `You need $${Math.ceil(o.cost - this.money)} more.` : '';
+      : goods < (v.goods ?? 0) ? tx`You need ${v.goods} ${v.goods === 1 ? 'kind' : 'kinds'} of goods.`
+      : this.money < o.cost ? tx`You need $${Math.ceil(o.cost - this.money)} more.` : '';
     return o;
   }
   sail(kind, land) {
@@ -234,10 +235,10 @@ export class Game extends Kingdom {
       this.voyages.splice(this.voyages.indexOf(v), 1); this.voyagesDone++;
       if (v.kind === 'settle') {
         // The island may have fallen to someone else on the way; then the settlers turn back with their money.
-        if (!this.lands.includes(v.land)) { this.money += v.cost; say('ship', `Your settlers found ${v.land} taken and came home.`, 'bad', 3); continue; }
+        if (!this.lands.includes(v.land)) { this.money += v.cost; say('ship', tx`Your settlers found ${v.land} taken and came home.`, 'bad', 3); continue; }
         const { x, y } = ISLANDS.find(l => l.name === v.land).landing;
         this.figures.push({ type: 'Landing', x, y, level: 1 }); this.addLove(TYPES.Landing.love);
-        this.emit({ kind: 'settled', land: v.land }); say('ship', `Settlers came ashore on ${v.land}.`, 'good', 3, { land: v.land });
+        this.emit({ kind: 'settled', land: v.land }); say('ship', tx`Settlers came ashore on ${v.land}.`, 'good', 3, { land: v.land });
         continue;
       }
       let money = v.money;
@@ -251,7 +252,7 @@ export class Game extends Kingdom {
       if (money && home) tips.push({ figure: home, kind: 'money', amount: money, text: signed(money) });
       if (v.again) this.sail(v.kind);
     }
-    if (earned) say('ship', `${ships === 1 ? 'A ship' : some(ships, 'ship')} came home with ${cash(earned)}.`, 'good', 2, { money: earned });
+    if (earned) say('ship', tx`${ships === 1 ? 'A ship' : some(ships, 'ship')} came home with ${cash(earned)}.`, 'good', 2, { money: earned });
   }
 
   // Every change to the kingdom ends here, so ranks and wishes can never be missed.
@@ -299,8 +300,8 @@ export class Game extends Kingdom {
     if (!who) return null;
     const choices = who.choices.map(c => {
       const cost = Math.round((c.cost ?? 0) * v.n), money = Math.round((c.money ?? 0) * v.n);
-      const effects = [cost && `Costs ${cash(cost)}.`, money && `Brings ${cash(money)}.`, c.love && `${signed(c.love)}% love.`, c.says?.(v)].filter(Boolean).join(' ');
-      const reason = c.needs?.(this) || (this.money < cost ? `You need ${cash(Math.ceil(cost - this.money))} more.` : '');
+      const effects = [cost && tx`Costs ${cash(cost)}.`, money && tx`Brings ${cash(money)}.`, c.love && tx`${signed(c.love)}% love.`, tr(c.says?.(v))].filter(Boolean).join(' ');
+      const reason = c.needs?.(this) || (this.money < cost ? tx`You need ${cash(Math.ceil(cost - this.money))} more.` : '');
       return { id: c.id, label: c.label(v), text: effects || 'Nothing happens.', ok: !reason, reason };
     });
     return { id: v.id, name: who.name, text: who.text(v), until: v.until, choices };
@@ -336,8 +337,8 @@ export class Game extends Kingdom {
   festivalOffer() {
     const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
     const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
-    const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? `People need a rest until day ${this.nextFestivalDay}.`
-      : this.money < cost ? `You need $${Math.ceil(cost - this.money)} more.` : '';
+    const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
+      : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
     return { cost, days: FESTIVAL.days[i], love: Math.max(4, Math.round(this.population * FESTIVAL.love[i])), income: FESTIVAL.income[i], reason };
   }
   holdFestival() {
@@ -393,13 +394,13 @@ export class Game extends Kingdom {
         // What came by itself comes again, and so does a small plant when gardeners see to it.
         if (f.grown || this.replant && f.level === 1) return null;
         const left = this.#morning().get(f), loss = f.life - left, cut = loss >= 1, days = Math.ceil(f.life / loss - 1e-6), wheat = f.type === 'Wheat';
-        const help = cut ? `Raise the ${wheat ? 'mill' : 'sawmill'} beside it to level 4 and choose ${wheat ? 'sowers' : 'careful foresters'}, or plant more.` : 'Bring water: a well, a pond, or people without a job.';
-        if (left <= 0) return say('dying', 'Withers tonight', `It withers tonight. ${help}`, true);
+        const help = cut ? tx`Raise the ${wheat ? 'mill' : 'sawmill'} beside it to level 4 and choose ${wheat ? 'sowers' : 'careful foresters'}, or plant more.` : 'Bring water: a well, a pond, or people without a job.';
+        if (left <= 0) return say('dying', 'Withers tonight', tx`It withers tonight. ${help}`, true);
         if (loss <= 0 || days > 4) return null;
-        return say(cut ? 'worn' : 'dry', cut ? 'Worn down' : 'Dry', `${cut ? `The ${wheat ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
+        return say(cut ? 'worn' : 'dry', cut ? 'Worn down' : 'Dry', tx`${cut ? tx`The ${wheat ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
       }
-      if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', `Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
-      const idle = (short, text) => say('idle', short, `It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
+      if (this.jobsOf(f) && this.staffing < 0.95) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
+      const idle = (short, text) => say('idle', short, tx`It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
       if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond or a canal.');
       if (t.harvests && !beside(p => t.harvests(p) && p.life > 0)) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees beside it.');
       if (f.type === 'Apiary' && !beside(p => TYPES[p.type].maxLife && p.life > 0)) return idle('No plants', 'Plant something beside it.');
@@ -420,7 +421,7 @@ export class Game extends Kingdom {
     return herds;
   }
   get #wishWaits() { return this.wish && this.wishProgress() < this.wish.target; }
-  get #wishText() { const w = this.wish; return w.kind === 'build' ? `for ${countOf(Array(w.count).fill(w))}` : w.kind === 'grow' ? `for ${w.target} people` : `for ${w.target}% love`; }
+  get #wishText() { const w = this.wish; return w.kind === 'build' ? tx`for ${countOf(Array(w.count).fill(w))}` : w.kind === 'grow' ? tx`for ${w.target} people` : tx`for ${w.target}% love`; }
   /**
    * What the player should look at, the most urgent first: [{ id, kind, text, urgent, figure or figures, land, open }]. kind: see WORRIES.
    * open: where to see to it when it is not about a figure: 'visitor' | 'wish' | 'army' | 'sea' | 'people'.
@@ -437,25 +438,25 @@ export class Game extends Kingdom {
         const of = new Map(list);
         for (const herd of this.#herds(of.keys())) {
           const [f] = herd, { kind, short, text, urgent } = of.get(f), more = { land: landAt(f.x, f.y).name, ...(herd.length > 1 ? { figures: herd } : { figure: f }) };
-          add(kind, `${f.x},${f.y}`, herd.length > 1 ? `${upper(countOf(herd))}: ${short[0].toLowerCase()}${short.slice(1)}. ${text.slice(text.indexOf('. ') + 2)}` : `${labelOf(f.type)}: ${text[0].toLowerCase()}${text.slice(1)}`, urgent, more);
+          add(kind, `${f.x},${f.y}`, herd.length > 1 ? `${upper(tr(countOf(herd)))}: ${lower(tr(short))}. ${tr(text.slice(text.indexOf('. ') + 2))}` : `${tr(labelOf(f.type))}: ${lower(tr(text))}`, urgent, more);
         }
       }
-      if (this.staffing < 0.95) add('workers', '', `Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
+      if (this.staffing < 0.95) add('workers', '', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
       const fade = -this.loveChange, days = Math.ceil(this.love / fade);
-      if (fade > 0 && days <= 10) add('love', '', `Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
+      if (fade > 0 && days <= 10) add('love', '', tx`Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
       if (this.soldiers && this.money + this.moneyProduction < 0) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
       if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
       const wait = this.#wishWaits && this.wish.until - this.day;
-      if (wait && wait <= 2) add('wish', '', `The wish ${this.#wishText} ends ${soon(wait)}.`, wait <= 1, { open: 'wish' });
+      if (wait && wait <= 2) add('wish', '', tx`The wish ${this.#wishText} ends ${soon(wait)}.`, wait <= 1, { open: 'wish' });
       const { guest } = this, stay = guest && guest.until - this.day;
-      if (guest && stay <= 2) add('visitor', '', `${this.visitor.name} is waiting for an answer, until ${stay <= 1 ? 'tonight' : 'tomorrow night'}.`, false, { open: 'visitor' });
+      if (guest && stay <= 2) add('visitor', '', tx`${this.visitor.name} is waiting for an answer, until ${stay <= 1 ? 'tonight' : 'tomorrow night'}.`, false, { open: 'visitor' });
       for (const a of this.rivals.threats) {
         const left = a.until - this.day, who = this.rivals.get(a.rival).info.name;
-        add('raid', `${a.rival}-${a.land}-${a.until}`, `${who} ${a.kind === 'raid' ? 'raids' : 'invades'} ${a.land} ${soon(left)}: ${Math.round(a.odds * 100)}% chance that they win.`, a.odds >= 0.3, { open: 'army', land: a.land });
+        add('raid', `${a.rival}-${a.land}-${a.until}`, tx`${who} ${a.kind === 'raid' ? 'raids' : 'invades'} ${a.land} ${soon(left)}: ${Math.round(a.odds * 100)}% chance that they win.`, a.odds >= 0.3, { open: 'army', land: a.land });
       }
       const { saving } = this;
-      if (saving?.ready) add('goal', '', `You have saved enough: ${saving.text}.`, false, { open: 'goal' });
-      if (this.freeShips > 0 && !this.voyageOffer('trade').reason) add('ship', '', this.freeShips === 1 ? 'A ship lies idle. Send it trading.' : `${this.freeShips} ships lie idle. Send them trading.`, false, { open: 'sea' });
+      if (saving?.ready) add('goal', '', tx`You have saved enough: ${saving.text}.`, false, { open: 'goal' });
+      if (this.freeShips > 0 && !this.voyageOffer('trade').reason) add('ship', '', this.freeShips === 1 ? 'A ship lies idle. Send it trading.' : tx`${this.freeShips} ships lie idle. Send them trading.`, false, { open: 'sea' });
       return out.sort((a, b) => b.urgent - a.urgent || WORRIES.indexOf(a.kind) - WORRIES.indexOf(b.kind) || (b.figures?.length ?? 1) - (a.figures?.length ?? 1));
     });
   }
@@ -464,12 +465,12 @@ export class Game extends Kingdom {
     if (this.over) return [];
     return this.batch(() => {
       const out = [], dying = this.figures.filter(f => this.troubleOf(f)?.kind === 'dying'), tomorrow = this.day + 1;
-      if (dying.length) out.push({ text: `${upper(countOf(dying))} will wither.`.replace('buildings', 'plants'), ...(dying.length > 1 ? { figures: dying } : { figure: dying[0] }) });
+      if (dying.length) out.push({ text: tx`${upper(countOf(dying).replace('buildings', 'plants'))} will wither.`, ...(dying.length > 1 ? { figures: dying } : { figure: dying[0] }) });
       const love = this.love + this.loveChange;
       if (love <= 0) out.push({ text: 'Love runs out, and the game is over.', open: 'people' });
-      if (this.#wishWaits && this.wish.until <= tomorrow && !(this.wish.kind === 'love' && Math.floor(love) >= this.wish.target)) out.push({ text: `The wish ${this.#wishText} will be forgotten.`, open: 'wish' });
-      if (this.guest?.until <= tomorrow) out.push({ text: `${this.visitor.name} will leave without an answer.`, open: 'visitor' });
-      for (const a of this.rivals.threats) if (a.until <= tomorrow && a.odds >= 0.3) out.push({ text: `${this.rivals.get(a.rival).info.name} attacks ${a.land}: ${Math.round(a.odds * 100)}% chance that they win.`, open: 'army' });
+      if (this.#wishWaits && this.wish.until <= tomorrow && !(this.wish.kind === 'love' && Math.floor(love) >= this.wish.target)) out.push({ text: tx`The wish ${this.#wishText} will be forgotten.`, open: 'wish' });
+      if (this.guest?.until <= tomorrow) out.push({ text: tx`${this.visitor.name} will leave without an answer.`, open: 'visitor' });
+      for (const a of this.rivals.threats) if (a.until <= tomorrow && a.odds >= 0.3) out.push({ text: tx`${this.rivals.get(a.rival).info.name} attacks ${a.land}: ${Math.round(a.odds * 100)}% chance that they win.`, open: 'army' });
       if (this.soldiers && this.money + this.moneyProduction < 0) out.push({ text: 'There is no money to pay your soldiers.', open: 'army' });
       return out;
     });
@@ -498,7 +499,7 @@ export class Game extends Kingdom {
     const figure = goal.kind === 'upgrade' ? this.figureAt(goal.x, goal.y) : undefined, info = figure && this.upgradeInfo(figure), name = labelOf(goal.type);
     const cost = figure ? info.cost : this.price(goal.type), left = cost - this.money, reason = info && !/^You need \$/.test(info.reason) ? info.reason : '';
     return {
-      text: figure ? `${name} to level ${goal.level + 1}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
+      text: figure ? tx`${name} to level ${goal.level + 1}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
       days: left <= 0 ? 0 : this.moneyProduction > 0 ? Math.ceil(left / this.moneyProduction) : null, ready: left <= 0 && !reason, reason,
     };
   }
@@ -515,10 +516,10 @@ export class Game extends Kingdom {
       const worth = money + love * perLove + guests * WORTH.person + saves * 8, days = cost / worth;
       if (cost > budget || !(days > 0 && days < 60)) return;
       const back = money > 0 ? Math.round(cost / money) : 0, words = [];
-      if (saves) words.push(`Saves ${saves === 1 ? 'a plant' : `${saves} plants`} from drying out.`);
-      if (money >= 1) words.push(`Brings ${cash(money)} a day${back > 0 && back < 100 ? ` and pays for itself in ${some(Math.max(1, back), 'day')}` : ''}.`);
-      if (love >= 0.1) words.push(`${falling ? 'Love is falling: this gives' : 'Gives'} ${Math.round(love * 10) / 10}% love a day.`);
-      if (guests > 0) words.push(`Room for ${guests === 1 ? 'one more person' : `${guests} more people`}.`);
+      if (saves) words.push(tx`Saves ${saves === 1 ? 'a plant' : tx`${saves} plants`} from drying out.`);
+      if (money >= 1) words.push(tx`Brings ${cash(money)} a day${back > 0 && back < 100 ? tx` and pays for itself in ${some(Math.max(1, back), 'day')}` : ''}.`);
+      if (love >= 0.1) words.push(tx`${falling ? 'Love is falling: this gives' : 'Gives'} ${Math.round(love * 10) / 10}% love a day.`);
+      if (guests > 0) words.push(tx`Room for ${guests === 1 ? 'one more person' : tx`${guests} more people`}.`);
       if (words.length) ideas.push({ ...idea, cost, short: Math.max(0, Math.ceil(cost - this.money)), reason: words.join(' '), rank: days * (1 + 0.04 * income / worth) }); // small change is not worth a rich kingdom's time
     };
     for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || /^You need \$/.test(u.reason))) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
@@ -558,7 +559,7 @@ export class Game extends Kingdom {
     this.#steps = [];
     this.day++;
     const newSeason = this.seasonDay === 1;
-    if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', `${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
+    if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', tx`${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
     const grown = this.growPlants(helpOf(chores));
     this.#dock(tips, say);
 
@@ -574,27 +575,27 @@ export class Game extends Kingdom {
       if (kind === 'repair') cheer += figure.level / 5;
     }
     earned = Math.round(earned);
-    if (chores.length) say('chores', `People without a job did ${some(chores.length, 'chore')}${earned ? ` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
+    if (chores.length) say('chores', tx`People without a job did ${some(chores.length, 'chore')}${earned ? tx` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
     this.money += this.moneyProduction + earned;
     this.addLove(this.loveChange + cheer);
     const died = this.clearDead();
-    const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? `A ${labelOf(died[0].type).toLowerCase()} withered` : `${died.length} plants withered`;
-    if (back.n) say('died', `${withered}. Gardeners planted ${back.n === died.length ? back.n === 1 ? 'a new one' : 'new ones' : `${back.n} again`} for ${cash(back.cost)}.`, 'plain', 2, { money: -back.cost });
+    const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? tx`A ${labelOf(died[0].type).toLowerCase()} withered` : tx`${died.length} plants withered`;
+    if (back.n) say('died', tx`${withered}. Gardeners planted ${back.n === died.length ? back.n === 1 ? 'a new one' : 'new ones' : tx`${back.n} again`} for ${cash(back.cost)}.`, 'plain', 2, { money: -back.cost });
     else if (died.length) say('died', `${withered}.`, 'bad', 2, died.length === 1 ? { figure: died[0] } : {});
     const fresh = grown.filter(f => f.grown && f.level === 1 && !died.includes(f)).length;
-    if (fresh) say('grown', `${some(fresh, 'plant')} came up by ${fresh === 1 ? 'itself' : 'themselves'} or got fresh care.`, 'good', 1);
+    if (fresh) say('grown', tx`${some(fresh, 'plant')} came up by ${fresh === 1 ? 'itself' : 'themselves'} or got fresh care.`, 'good', 1);
     if (this.money < 0) {
       const leave = Math.min(this.soldiers - this.away, Math.ceil(this.soldiers / 5));
       this.money = 0; this.soldiers -= leave;
-      say('upkeep', leave ? `There is no money for soldiers: ${leave} went home.` : 'The treasury is empty.', 'bad', 3);
+      say('upkeep', leave ? tx`There is no money for soldiers: ${leave} went home.` : 'The treasury is empty.', 'bad', 3);
     }
 
     for (const line of this.rivals.nextDay(this) ?? []) lines.push(line);
     this.settle();
     this.#endings(say);
-    if (this.staffing < 1 && !this.over) say('jobs', `Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
+    if (this.staffing < 1 && !this.over) say('jobs', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
     if (newSeason && this.season.id === 'winter' && !this.goods.includes('Timber')) say('cold', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.', 'bad', 3);
-    if (this.love > 0 && this.loveProduction < 0 && this.love < -6 * this.loveChange) say('love', `${this.loveChange > this.loveProduction ? `Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${-this.loveChange}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -this.loveChange), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
+    if (this.love > 0 && this.loveProduction < 0 && this.love < -6 * this.loveChange) say('love', tx`${this.loveChange > this.loveProduction ? tx`Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${-this.loveChange}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -this.loveChange), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
     if (this.over) { this.emit({ kind: 'lost', reason: this.homeLost ? 'home' : 'love', text: this.homeLost ? 'Your home has fallen.' : 'There is no love left.' }); say('lost', this.homeLost ? 'Your home has fallen.' : 'There is no love left.', 'bad', 4); }
 
     lines.sort((a, b) => b.weight - a.weight);
@@ -607,8 +608,8 @@ export class Game extends Kingdom {
     if (this.festival && this.day >= this.festival.until) { this.festival = null; say('festival', 'The festival is over. What a time that was!', 'plain', 2); }
     for (const b of this.boosts.filter(b => this.day >= b.until)) {
       this.boosts.splice(this.boosts.indexOf(b), 1);
-      if (b.money) { this.money += b.money; say('visitor', `The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
-      else if (b.good) say('visitor', `The merchant's ${b.good.toLowerCase()} is used up.`, 'plain', 1);
+      if (b.money) { this.money += b.money; say('visitor', tx`The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
+      else if (b.good) say('visitor', tx`The merchant's ${b.good.toLowerCase()} is used up.`, 'plain', 1);
     }
     if (this.wish && this.day >= this.wish.until) {
       this.emit({ kind: 'expired', wish: this.wish });
@@ -624,7 +625,7 @@ export class Game extends Kingdom {
     else if (!this.guest && this.rank > 0 && this.day >= this.nextVisitDay && !this.over) {
       this.recount(); this.#newGuest();
       const { visitor } = this;
-      this.emit({ kind: 'visitor', visitor: visitor.id, text: visitor.name }); say('visitor', `${visitor.name} came to see you.`, 'plain', 2);
+      this.emit({ kind: 'visitor', visitor: visitor.id, text: visitor.name }); say('visitor', tx`${visitor.name} came to see you.`, 'plain', 2);
     }
     this.recount();
   }

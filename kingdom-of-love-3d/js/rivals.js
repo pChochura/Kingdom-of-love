@@ -1,5 +1,6 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
 import { LANDS, TYPES, RANKS, GOODS, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
+import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
 export const RIVALS = [
@@ -51,9 +52,9 @@ const GRACE = 15; // days after waking without any attack
 const MARCH = { raid: 2, invade: 3 };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const key = (x, y) => (y + 512) * 1024 + x + 512;
-const needs = (have, cost) => have < cost ? `You need $${Math.ceil(cost - have)} more.` : '';
-const people = n => n === 1 ? '1 soldier' : `${n} soldiers`;
-const list = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+const needs = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
+const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
+const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const CITY = RANKS.find(r => r.name === 'City').population;
 /** Goods a kingdom makes itself, without what it bought. */
 const ownGoods = k => k.batch(() => GOODS.filter(g => k.figures.some(f => TYPES[f.type].good === g && k.production(f).money > 0)));
@@ -273,7 +274,7 @@ export class Rivals {
   /** War makes people sad, but never so sad that a single battle ends the game. */
   #grieve(n) { const g = this.#game, less = Math.round(Math.min(n, Math.max(0, g.love - 15)) * 10) / 10; g.addLove(-less); return less; }
   /** Why nothing can be arranged with this rival at all. */
-  #closed(r) { return !this.awake ? 'You have not met them yet.' : r.status === 'joined' ? `${r.info.name} is part of your kingdom.` : r.status === 'conquered' ? `You conquered ${r.info.name}.` : ''; }
+  #closed(r) { return !this.awake ? 'You have not met them yet.' : r.status === 'joined' ? tx`${r.info.name} is part of your kingdom.` : r.status === 'conquered' ? tx`You conquered ${r.info.name}.` : ''; }
 
   wake() {
     if (this.awake) return;
@@ -285,7 +286,7 @@ export class Rivals {
       if (!this.rules.raids) r.relation = Math.max(r.relation, 5);
     }
     this.#hold();
-    this.#say('rivalsAwake', this.list[0], `The fog has lifted. Two kingdoms lie across the sea: ${list(this.list.map(r => `${r.info.name} of ${r.info.ruler}`))}.`);
+    this.#say('rivalsAwake', this.list[0], tx`The fog has lifted. Two kingdoms lie across the sea: ${list(this.list.map(r => tx`${r.info.name} of ${r.info.ruler}`))}.`);
   }
 
   // ---- trade
@@ -297,17 +298,17 @@ export class Rivals {
   dealOffers(id) {
     const r = this.get(id), g = this.#game, out = [];
     if (!r || this.#closed(r)) return out;
-    const no = r.atWar ? 'You are at war.' : r.relation < -40 ? `${r.info.ruler} does not trade with you.` : r.deals.length >= DEALS_EACH ? 'All their ships are busy with your deals.' : '';
+    const no = r.atWar ? 'You are at war.' : r.relation < -40 ? tx`${r.info.ruler} does not trade with you.` : r.deals.length >= DEALS_EACH ? 'All their ships are busy with your deals.' : '';
     const kind = r.status === 'ally' ? 0.8 : 1 - r.relation / 500, gain = this.#marketGain(), mine = ownGoods(g);
     for (const good of r.offers) if (!g.goods.includes(good)) {
       const money = Math.max(5, Math.round((STAPLE[good] ?? 25) * 0.6 * kind + gain * 0.55 * kind));
       const reason = no || needs(g.money, money);
-      out.push({ id: 'sell-' + good, kind: 'sell', good, money, days: DEAL_DAYS, ok: !reason, reason, text: `${r.info.name} brings you ${good.toLowerCase()} for ${DEAL_DAYS} days. You pay $${money} a day.` });
+      out.push({ id: 'sell-' + good, kind: 'sell', good, money, days: DEAL_DAYS, ok: !reason, reason, text: tx`${r.info.name} brings you ${good.toLowerCase()} for ${DEAL_DAYS} days. You pay $${money} a day.` });
     }
     for (const good of mine) if (r.wants.includes(good)) {
       const money = Math.round((STAPLE[good] ?? 25) * (2 - kind) * (1 + Math.max(0, r.moneyProduction) / 500));
-      const reason = no || (r.money < money ? `${r.info.name} cannot pay at the moment.` : '');
-      out.push({ id: 'buy-' + good, kind: 'buy', good, money, days: DEAL_DAYS, ok: !reason, reason, text: `${r.info.name} buys your ${good.toLowerCase()} for ${DEAL_DAYS} days. You get $${money} a day.` });
+      const reason = no || (r.money < money ? tx`${r.info.name} cannot pay at the moment.` : '');
+      out.push({ id: 'buy-' + good, kind: 'buy', good, money, days: DEAL_DAYS, ok: !reason, reason, text: tx`${r.info.name} buys your ${good.toLowerCase()} for ${DEAL_DAYS} days. You get $${money} a day.` });
     }
     return out;
   }
@@ -336,8 +337,8 @@ export class Rivals {
     }
     if (sum) lines.push({ kind: 'trade', text: sum > 0 ? 'Rivals paid for your goods' : 'You paid for goods from abroad', tone: 'plain', weight: 1, money: sum });
     this.deals = this.deals.filter(d => !over.includes(d) && !broke.includes(d));
-    for (const d of over) { const r = this.get(d.rival); this.#like(r, 4); this.#say('dealEnded', r, `The ${d.good.toLowerCase()} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.`, { good: d.good }); }
-    for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); this.#say('dealEnded', r, `You could not pay for the ${d.good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: d.good, broken: true }); }
+    for (const d of over) { const r = this.get(d.rival); this.#like(r, 4); this.#say('dealEnded', r, tx`The ${d.good.toLowerCase()} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.`, { good: d.good }); }
+    for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); this.#say('dealEnded', r, tx`You could not pay for the ${d.good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: d.good, broken: true }); }
     if (over.length || broke.length) this.#hold();
   }
 
@@ -345,50 +346,50 @@ export class Rivals {
   giftOffer(id) {
     const r = this.get(id), g = this.#game, wait = r.lastGift + 5 - g.day;
     const cost = r.request?.money ?? Math.max(80, Math.round(g.moneyProduction / 10) * 10), relation = r.request ? 16 : 10;
-    const reason = this.#closed(r) || (r.atWar ? 'Make peace first.' : !r.request && wait > 0 ? `They still enjoy your last gift. Try again in ${wait} ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
-    return { ok: !reason, reason, cost, relation, admiration: 3, text: r.request ? `Send $${cost} to help ${r.info.name}.` : `Send ${r.info.ruler} a gift.` };
+    const reason = this.#closed(r) || (r.atWar ? 'Make peace first.' : !r.request && wait > 0 ? tx`They still enjoy your last gift. Try again in ${wait} ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
+    return { ok: !reason, reason, cost, relation, admiration: 3, text: r.request ? tx`Send $${cost} to help ${r.info.name}.` : tx`Send ${r.info.ruler} a gift.` };
   }
   gift(id) {
     const o = this.giftOffer(id), r = this.get(id), g = this.#game;
     if (!o.ok) return false;
     g.money -= o.cost; r.money += o.cost; r.lastGift = g.day;
     this.#like(r, o.relation); this.#admire(r, o.admiration);
-    this.#say('relation', r, r.request ? `${r.info.ruler} will not forget that you helped.` : `${r.info.ruler} loves your gift.`);
+    this.#say('relation', r, r.request ? tx`${r.info.ruler} will not forget that you helped.` : tx`${r.info.ruler} loves your gift.`);
     r.request = null; g.settle();
     return true;
   }
   feastOffer(id) {
     const r = this.get(id), g = this.#game, wait = r.lastFeast + 10 - g.day, cost = 100 + 5 * r.population + Math.round(Math.max(0, g.moneyProduction) * 2 / 10) * 10;
     const reason = this.#closed(r) || (r.atWar ? 'Make peace first.' : r.relation < -40 ? 'They would not come.' : g.love < 50 ? 'Your own people are not in the mood. Reach 50% love.'
-      : wait > 0 ? `Everyone is still tired from the last one. Try again in ${wait} ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
-    return { ok: !reason, reason, cost, relation: 5, admiration: 10, love: 3, text: `Invite the people of ${r.info.name} to a feast.` };
+      : wait > 0 ? tx`Everyone is still tired from the last one. Try again in ${wait} ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
+    return { ok: !reason, reason, cost, relation: 5, admiration: 10, love: 3, text: tx`Invite the people of ${r.info.name} to a feast.` };
   }
   feast(id) {
     const o = this.feastOffer(id), r = this.get(id), g = this.#game;
     if (!o.ok) return false;
     g.money -= o.cost; g.addLove(o.love); r.lastFeast = g.day;
     this.#like(r, o.relation); this.#admire(r, o.admiration); this.#visit(r);
-    this.#say('relation', r, `The people of ${r.info.name} danced in your streets until morning.`);
+    this.#say('relation', r, tx`The people of ${r.info.name} danced in your streets until morning.`);
     g.settle();
     return true;
   }
   #visit(r) { const { day } = this.#game; this.visits.push({ id: this.nextId++, rival: r.id, leave: day, until: day + 2 }); }
   allyOffer(id) {
     const r = this.get(id), g = this.#game, cost = Math.max(500, Math.round(g.moneyProduction * 3 / 10) * 10);
-    const reason = this.#closed(r) || (r.status === 'ally' ? 'You are allies.' : r.atWar ? 'Make peace first.' : r.relation < 70 ? `Relation has to reach 70. It is ${Math.floor(r.relation)}.` : needs(g.money, cost));
-    return { ok: !reason, reason, cost, relation: 70, text: `Allies never attack, trade at better prices and help defend you.` };
+    const reason = this.#closed(r) || (r.status === 'ally' ? 'You are allies.' : r.atWar ? 'Make peace first.' : r.relation < 70 ? tx`Relation has to reach 70. It is ${Math.floor(r.relation)}.` : needs(g.money, cost));
+    return { ok: !reason, reason, cost, relation: 70, text: tx`Allies never attack, trade at better prices and help defend you.` };
   }
   ally(id) {
     const o = this.allyOffer(id), r = this.get(id), g = this.#game;
     if (!o.ok) return false;
     g.money -= o.cost; r.status = 'ally'; r.request = null; this.#like(r, 10); this.#recall(r);
-    this.#say('allied', r, `${r.info.name} is now your ally.`); g.settle();
+    this.#say('allied', r, tx`${r.info.name} is now your ally.`); g.settle();
     return true;
   }
 
   // ---- war and peace
   warOffer(id) {
-    const r = this.get(id), reason = this.#closed(r) || (!this.rules.raids ? 'Nobody fights in this kingdom.' : r.atWar ? 'You are at war already.' : r.truce > this.#game.day ? `You agreed on a truce until day ${r.truce}.` : '');
+    const r = this.get(id), reason = this.#closed(r) || (!this.rules.raids ? 'Nobody fights in this kingdom.' : r.atWar ? 'You are at war already.' : r.truce > this.#game.day ? tx`You agreed on a truce until day ${r.truce}.` : '');
     return { ok: !reason, reason, loveCost: r.status === 'ally' ? 12 : 6, text: 'War ends all deals. Other rulers will not like it either.' };
   }
   declareWar(id) {
@@ -397,7 +398,7 @@ export class Rivals {
     this.#grieve(o.loveCost);
     for (const other of this.kingdoms) if (other !== r) this.#like(other, r.status === 'ally' ? -20 : -8);
     const deals = r.deals.length;
-    this.#war(r, `You declared war on ${r.info.name}.${deals ? ' All deals with them are off.' : ''}`, -60 - 5 * deals);
+    this.#war(r, tx`You declared war on ${r.info.name}.${deals ? ' All deals with them are off.' : ''}`, -60 - 5 * deals);
     this.#game.settle();
     return true;
   }
@@ -411,14 +412,14 @@ export class Rivals {
   peaceOffer(id) {
     const r = this.get(id), g = this.#game, wait = r.warSince + 3 - g.day;
     const cost = Math.round(clamp(this.#might(r) / this.#might(g), 0.4, 2) * Math.max(150, g.moneyProduction) / 10) * 10;
-    const reason = this.#closed(r) || (!r.atWar ? 'You are not at war.' : wait > 0 ? `They are too angry to talk for ${wait} more ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
-    return { ok: !reason, reason, cost, text: `Pay $${cost} and end the war. Neither side attacks for 15 days.` };
+    const reason = this.#closed(r) || (!r.atWar ? 'You are not at war.' : wait > 0 ? tx`They are too angry to talk for ${wait} more ${wait === 1 ? 'day' : 'days'}.` : needs(g.money, cost));
+    return { ok: !reason, reason, cost, text: tx`Pay $${cost} and end the war. Neither side attacks for 15 days.` };
   }
   makePeace(id) {
     const o = this.peaceOffer(id), r = this.get(id), g = this.#game;
     if (!o.ok) return false;
     g.money -= o.cost; r.money += o.cost;
-    this.#peace(r, `You made peace with ${r.info.name}.`); g.settle();
+    this.#peace(r, tx`You made peace with ${r.info.name}.`); g.settle();
     return true;
   }
   #peace(r, text) {
@@ -439,9 +440,9 @@ export class Rivals {
     const r = this.get(id), g = this.#game, n = Math.floor(soldiers), valid = Object.hasOwn(MARCH, kind), days = MARCH[kind] ?? 0, ships = Math.max(1, Math.ceil(n / CREW) || 1), idle = g.soldiers - (g.away ?? 0);
     const holds = r.lands.includes(landName), attack = strength(g, Math.max(0, n || 0)), defence = holds ? this.#wallOf(r, landName) : 0;
     const reason = this.#closed(r) || (!this.rules.raids ? 'Nobody fights in this kingdom.' : !valid ? 'Choose a raid or an invasion.' : kind === 'invade' && !this.rules.invasions ? 'Nobody takes land in this kingdom. You can raid.'
-      : r.status === 'ally' ? 'You are allies.' : !r.atWar ? 'Declare war first.' : !holds ? `${r.info.name} does not hold ${landName}.`
-      : !(n >= 1) ? 'Send at least one soldier.' : n > idle ? idle ? `Only ${people(idle)} can go.` : 'You have no soldiers at home.'
-      : g.freeShips < ships ? `You need ${ships} free ${ships === 1 ? 'ship' : 'ships'}.` : this.armies.some(a => a.own && a.rival === id && !a.back) ? 'An army is already on its way there.' : '');
+      : r.status === 'ally' ? 'You are allies.' : !r.atWar ? 'Declare war first.' : !holds ? tx`${r.info.name} does not hold ${landName}.`
+      : !(n >= 1) ? 'Send at least one soldier.' : n > idle ? idle ? tx`Only ${people(idle)} can go.` : 'You have no soldiers at home.'
+      : g.freeShips < ships ? tx`You need ${ships} free ${ships === 1 ? 'ship' : 'ships'}.` : this.armies.some(a => a.own && a.rival === id && !a.back) ? 'An army is already on its way there.' : '');
     return { ok: !reason, reason, days, ships, attack, defence, odds: holds ? oddsOf(attack, defence) : 0, loot: kind === 'raid' && holds ? this.#loot(r, n) : 0, loveCost: kind === 'raid' ? 3 : 6 };
   }
   #loot(k, soldiers) { return Math.max(0, Math.round(Math.min(k.money * 0.25 + Math.max(0, k.moneyProduction) * 1.5, soldiers * 60 + 100) || 0)); }
@@ -463,7 +464,7 @@ export class Rivals {
     const g = this.#game, { invasions, homeAtRisk } = this.rules;
     if (!this.rules.raids || r.status !== 'free' || g.day < this.wokeDay + GRACE || r.truce > g.day) return;
     if (!r.atWar) {
-      if (r.relation <= r.mind.angry && g.day >= r.nextAttack) this.#war(r, `${r.info.ruler} has had enough and declares war on you. Make peace, or get ready.`, r.relation);
+      if (r.relation <= r.mind.angry && g.day >= r.nextAttack) this.#war(r, tx`${r.info.ruler} has had enough and declares war on you. Make peace, or get ready.`, r.relation);
       return;
     }
     if (g.day < r.nextAttack || this.armies.some(a => !a.own && a.rival === r.id)) return;
@@ -486,7 +487,7 @@ export class Rivals {
     const days = p.kind === 'raid' ? 3 : p.name === 'Home' ? 6 : 4;
     this.armies.push({ id: this.nextId++, rival: r.id, own: false, kind: p.kind, land: p.name, soldiers: n, leave: g.day, until: g.day + days, back: 0 });
     r.nextAttack = g.day + days + 8 + Math.floor(r.random() * 6); this.#hold();
-    const t = this.threats.at(-1), text = `${r.info.name} sends ${people(n)} to ${p.kind === 'raid' ? 'raid' : 'take'} ${p.name}. They arrive in ${days} days, with a ${Math.round(t.odds * 100)}% chance to win.`;
+    const t = this.threats.at(-1), text = tx`${r.info.name} sends ${people(n)} to ${p.kind === 'raid' ? 'raid' : 'take'} ${p.name}. They arrive in ${days} days, with a ${Math.round(t.odds * 100)}% chance to win.`;
     this.#say('threat', r, text, { threat: t });
     lines.push({ kind: 'threat', text, tone: 'bad', weight: 3, land: p.name });
   }
@@ -540,36 +541,36 @@ export class Rivals {
       if (won && raid) {
         loot = this.#loot(r, a.soldiers + lost); g.money += loot; r.money = Math.max(0, r.money - loot);
         const hit = this.#damage(r, r, a.land, 2);
-        text = `Your raid on ${a.land} won $${loot}.${hit.length ? ' Some of their buildings were damaged.' : ''}`;
-      } else text = won ? `Your soldiers took ${a.land}.` : `Your attack on ${a.land} was beaten back.`;
-      text += lost ? ` You lost ${people(lost)}.` : ' Everyone came through.';
+        text = tx`Your raid on ${a.land} won $${loot}.${hit.length ? ' Some of their buildings were damaged.' : ''}`;
+      } else text = won ? tx`Your soldiers took ${a.land}.` : tx`Your attack on ${a.land} was beaten back.`;
+      text += lost ? tx` You lost ${people(lost)}.` : ' Everyone came through.';
       this.#like(r, -8); if (lost) this.#grieve(Math.min(4, lost * 0.5));
       this.#say('battle', r, text, { won, losses: lost, loot, land: a.land });
       line(text, won ? 'good' : 'bad', loot ? { money: loot } : {});
       if (won && !raid) {
-        if (a.land === r.info.land) { this.#merge(r, 'conquered'); this.#say('conquered', r, `${r.info.name} is yours. ${r.info.ruler} sailed away.`, { land: a.land }); }
+        if (a.land === r.info.land) { this.#merge(r, 'conquered'); this.#say('conquered', r, tx`${r.info.name} is yours. ${r.info.ruler} sailed away.`, { land: a.land }); }
         else this.#hand(r, g, a.land);
       }
     } else if (!won) {
-      const text = `${a.land} held out against ${r.info.name}.${theirs ? ` You lost ${people(theirs)}.` : ' You lost nobody.'}`;
+      const text = tx`${a.land} held out against ${r.info.name}.${theirs ? tx` You lost ${people(theirs)}.` : ' You lost nobody.'}`;
       r.nextAttack += 5; g.addLove(2);
       this.#say('defended', r, text, { land: a.land, losses: theirs }); line(text, 'good');
     } else if (raid) {
       loot = Math.round(Math.min(Math.max(0, g.money) * 0.25, Math.max(80, 1.5 * g.moneyProduction)));
       g.money -= loot; r.money += loot;
       const hit = this.rules.invasions ? this.#damage(r, g, a.land, 1 + Math.floor(r.random() * 2)) : []; // on easy they only want money
-      const love = this.#grieve(4), text = `${r.info.name} raided ${a.land} and took $${loot}.${hit.length ? ` ${hit.length === 1 ? 'One building' : hit.length + ' buildings'} lost a level.` : ''}`;
+      const love = this.#grieve(4), text = tx`${r.info.name} raided ${a.land} and took $${loot}.${hit.length ? tx` ${hit.length === 1 ? 'One building' : hit.length + ' buildings'} lost a level.` : ''}`;
       this.#say('raided', r, text, { land: a.land, money: -loot, losses: theirs, figures: hit }); line(text, 'bad', { money: -loot, love: -love });
       r.wins++;
     } else {
       const love = this.#grieve(8);
       if (a.land === 'Home') { this.homeLost = r.id; this.#hold(); } else this.#hand(g, r, a.land);
-      const text = a.land === 'Home' ? `${r.info.name} has taken your home. The kingdom is lost.` : `${r.info.name} took ${a.land}, with everything on it. An army can win it back.`;
+      const text = a.land === 'Home' ? tx`${r.info.name} has taken your home. The kingdom is lost.` : tx`${r.info.name} took ${a.land}, with everything on it. An army can win it back.`;
       this.#say('invaded', r, text, { land: a.land, losses: theirs }); line(text, 'bad', { love: -love });
       r.wins += 2;
     }
     // They have what they came for: a lost war ends instead of grinding the player down.
-    if (!a.own && r.wins >= 2 && r.atWar && !this.homeLost) { this.#peace(r, `${r.info.ruler} is satisfied and offers peace.`); r.wins = 0; }
+    if (!a.own && r.wins >= 2 && r.atWar && !this.homeLost) { this.#peace(r, tx`${r.info.ruler} is satisfied and offers peace.`); r.wins = 0; }
   }
   #march(lines) {
     const g = this.#game;
@@ -593,25 +594,25 @@ export class Rivals {
       if (r.relation >= -10 && r.random() < 0.05 + g.love / 1500) {
         const spent = 10 + Math.round(g.love * 0.4);
         this.#visit(r); this.#admire(r, 2); g.money += spent;
-        lines.push({ kind: 'guests', text: `Guests from ${r.info.name} enjoyed your town`, tone: 'good', weight: 1, money: spent });
+        lines.push({ kind: 'guests', text: tx`Guests from ${r.info.name} enjoyed your town`, tone: 'good', weight: 1, money: spent });
       }
     }
     if (r.request && r.request.until <= g.day) {
       r.request = null; r.relation = clamp(r.relation - 10, -100, 100);
-      this.#say('relation', r, `${r.info.ruler} asked for help and got none. That will be remembered.`);
+      this.#say('relation', r, tx`${r.info.ruler} asked for help and got none. That will be remembered.`);
     } else if (!r.request && !r.atWar && g.day >= r.nextRequest) {
       r.nextRequest = g.day + 18 + Math.floor(r.random() * 10);
       const money = Math.max(60, Math.round(g.moneyProduction * 0.35 / 10) * 10);
       r.request = { money, until: g.day + 6 };
-      this.#say('relation', r, r.info.character === 'warlord' ? `${r.info.ruler} asks for $${money} to feed his soldiers. Send a gift within 6 days.` : `${r.info.ruler} asks for $${money} to mend her storm damage. Send a gift within 6 days.`, { request: true });
+      this.#say('relation', r, r.info.character === 'warlord' ? tx`${r.info.ruler} asks for $${money} to feed his soldiers. Send a gift within 6 days.` : tx`${r.info.ruler} asks for $${money} to mend her storm damage. Send a gift within 6 days.`, { request: true });
     }
     if (!r.atWar && before !== r.attitude && before !== 'At war') {
       const worse = r.relation < (ATTITUDES.find(a => a.name === before)?.from ?? 0);
-      this.#say('relation', r, worse ? r.attitude === 'Hostile' ? `${r.info.ruler} has turned hostile. A gift could still calm things down.` : `${r.info.ruler} feels ignored and grows cooler. A gift or a deal would help.` : `${r.info.ruler} thinks better of you now.`);
+      this.#say('relation', r, worse ? r.attitude === 'Hostile' ? tx`${r.info.ruler} has turned hostile. A gift could still calm things down.` : tx`${r.info.ruler} feels ignored and grows cooler. A gift or a deal would help.` : tx`${r.info.ruler} thinks better of you now.`);
     }
-    if (r.atWar && g.day > r.warSince + 25 && !this.armies.some(a => a.rival === r.id && !a.back)) this.#peace(r, `The war with ${r.info.name} has died down. Both sides are tired.`);
+    if (r.atWar && g.day > r.warSince + 25 && !this.armies.some(a => a.rival === r.id && !a.back)) this.#peace(r, tx`The war with ${r.info.name} has died down. Both sides are tired.`);
     if (r.admiration >= 100 && g.rank >= ISLES && !r.atWar && r.relation >= 0 && g.love >= 75) {
-      const text = `The people of ${r.info.name} love your kingdom so much that they join it.`;
+      const text = tx`The people of ${r.info.name} love your kingdom so much that they join it.`;
       this.#merge(r, 'joined'); this.#say('joined', r, text);
       lines.push({ kind: 'joined', text, tone: 'good', weight: 3, land: r.info.land });
     }

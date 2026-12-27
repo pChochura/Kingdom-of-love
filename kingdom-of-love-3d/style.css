@@ -306,7 +306,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 15px 5px; border: 0; border-radius: 13px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--paper-line); font-weight: 700; cursor: pointer; } .choice[aria-pressed=true], .choice:has(:checked) { background: #fffaf0; box-shadow: inset 0 0 0 3px var(--ink); }
 .choice input, .difficulty input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--rose); }
 .dot { flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.500px var(--ink); }
-.rival-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .rival-ruler { font: 800 23px/1.2 var(--display); }
+.rival-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .rival-ruler { display: inline-block; font: 800 23px/1.2 var(--display); } .rival-ruler::first-letter { text-transform: uppercase; }
 .rival-state { display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-radius: 10px; background: #e4efc9; color: #2c5a1b; font-weight: 700; } .rival-state .icon { width: 24px; height: 24px; } .rival-state.war { background: #f9d9d3; color: #8a1a33; }
 .scale { display: grid; grid-template-columns: 1fr auto; } .scale .meter { grid-column: 1 / -1; } .scale-bar i { position: absolute; top: 0; } .scale-bar.below i { background: var(--loss); } .two-way::after { content: ""; position: absolute; left: 50%; top: -3px; width: 3px; height: 17px; margin-left: -1.500px; border-radius: 2px; background: var(--ink); }
 .planner { border-top: 2px dotted var(--paper-line); } .planner summary { display: flex; align-items: center; gap: 9px; min-height: 48px; font: 600 19px/1.2 var(--display); cursor: pointer; list-style: none; border-radius: 10px; } .planner summary::-webkit-details-marker { display: none; }
@@ -427,3 +427,6 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
   .menu-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
   .menu-facts, .menu-said { margin-bottom: 6px; padding-block: 4px 5px; font-size: 14px; }
 }
+
+/* Polish words are longer: beside the journal there is just enough room on the narrowest phones. */
+@media (max-width: 389px) { :lang(pl) .actions .btn-big { padding-inline: 12px; font-size: 17px; } }

@@ -62,8 +62,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   function undo() {
     if (stroke) return giveUp();
-    if (!game().undo()) return play('selectError');
-    play('pickFigure'); changed();
+    if (!game().undo()) return play('error');
+    play('cancel'); changed();
   }
 
   // ---- One figure
@@ -83,12 +83,12 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     ui.showFigureMenu(game(), f, {
       at: all.indexOf(f) + 1, of: all.length, onStep: all.length > 1 ? step : undefined, from,
       onUpgrade: () => upgrade(f),
-      onChoose: () => ui.showChoice(game(), f, path => { if (!game().choose(f, path)) return play('selectError'); play('upgrade'); changed(); }),
+      onChoose: () => ui.showChoice(game(), f, path => { if (!game().choose(f, path)) return play('error'); play('upgrade'); changed(); }),
       onInfo: () => ui.showInfo(game(), f, true),
       onShips: TYPES[f.type].ships && (() => ui.showSea(game())),
       onDestroy: () => ui.showDestroy(game(), f, () => {
-        if (!game().destroy(f)) return play('selectError');
-        play('pickFigure'); stop(); changed();
+        if (!game().destroy(f)) return play('error');
+        play('destroy'); stop(); changed();
       }),
       onMove: TYPES[f.type].fixed ? undefined : () => take({ kind: 'move', type: f.type, level: f.level, figure: f }),
       onClose: stop,
@@ -100,7 +100,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function upgrade(f) {
     const info = game().upgradeInfo(f), raise = path => {
       const gain = path ? game().choices(f).find(c => c.id === path) : info.gain;
-      if (!game().upgrade(f, path)) return play('selectError');
+      if (!game().upgrade(f, path)) return play('error');
       play('upgrade'); changed();
       ui.tellUpgrade(f, gain);
     };
@@ -115,7 +115,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { type } = mode, moving = mode.kind === 'move';
     ui.showPlacing(type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: confirm, onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
     if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
-    play('pickFigure'); draw();
+    play('select'); draw();
   }
   const startPlacing = (type, tile) => take({ kind: 'place', type, level: 1 }, tile);
   const planned = t => ({ type: mode.type, level: mode.level, x: t.x, y: t.y, ...(mode.figure?.path && { path: mode.figure.path }) });
@@ -145,16 +145,16 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function point(t) {
     const at = inRows() ? mode.tiles.findIndex(o => same(o, t)) : -1;
     mode.note = at < 0 ? why(t) : '';
-    if (mode.note) { play('selectError'); ground.pulse([t]); return draw(); }
+    if (mode.note) { play('error'); ground.pulse([t]); return draw(); }
     if (at >= 0) mode.tiles.splice(at, 1); else if (inRows()) mode.tiles.push(t); else mode.tiles = [t];
-    play('select'); draw();
+    play('plan'); draw();
   }
-  function clear() { mode.tiles = []; mode.note = ''; play('pickFigure'); draw(); }
+  function clear() { mode.tiles = []; mode.note = ''; play('cancel'); draw(); }
   function confirm() {
     if (stroke || !mode.tiles.length) return;
     const { kind, type, figure, tiles } = mode;
-    if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('selectError'); }
-    stop(); play('upgrade'); changed();
+    if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
+    stop(); play('build'); changed();
     if (kind === 'place' && !TYPES[type].unique) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
   }
   /** Marks the three best places, or takes the marks away again. */
@@ -206,7 +206,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { moved, walk } = stroke, all = drawn();
     stroke = null;
     if (!moved) return point(walk[0]);
-    mode.tiles = all; play('select'); draw();
+    mode.tiles = all; play('plan'); draw();
   }
 
   // ---- Fingers, mouse and keys

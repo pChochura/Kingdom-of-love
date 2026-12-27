@@ -12,6 +12,8 @@ import { createPeople } from './people.js';
 import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createTools } from './tools.js';
+import { createSound } from './sound.js';
+import { language, setLanguage, tr } from './lang.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
@@ -39,7 +41,7 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } },
 };
-const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound';
+const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   const saved = store.get(SAVE);
   if (!saved) return null;
@@ -47,13 +49,10 @@ function loadGame() {
 }
 
 // ---- Sound
-let soundOn = store.get(SOUND) ?? true;
-const sounds = Object.fromEntries(['select', 'selectError', 'pickFigure', 'upgrade', 'nextDay'].map(n => [n, new Audio(`sounds/${n}.wav`)]));
-function play(name) {
-  if (!soundOn) return;
-  sounds[name].currentTime = 0;
-  sounds[name].play().catch(() => {});
-}
+const sound = createSound(store.get(SOUND) ?? true), play = (name, wait) => sound.play(name, wait);
+// What news sounds like; one sound is enough for all of it.
+const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
+const newsSound = events => ['rank', 'bad', 'good'].find(s => events.some(e => s === 'rank' ? e.kind === 'rank' : (s === 'bad' ? GROANS : CHEERS).has(e.kind)));
 
 // ---- Scene
 const canvas = document.getElementById('scene');
@@ -209,7 +208,9 @@ function changed({ report } = {}) {
   if (numbers) countNumbers();
   const events = game.takeEvents();
   if (report) ui.showReport(report, events); else events.forEach(e => ui.toast(e));
-  if (events.some(e => e.kind === 'won')) end(true);
+  const news = newsSound(events), won = events.some(e => e.kind === 'won');
+  if (news && !won && !game.over) play(news, report ? 0 : 0.4);
+  if (won) end(true);
   if (game.over) end(false);
 }
 function countNumbers() {
@@ -219,6 +220,7 @@ function countNumbers() {
 }
 function end(won) {
   tools.stop();
+  play(won ? 'won' : 'lost', 0.3);
   ui.showEnd({ won, game, onNew: newGame, onContinue: () => {} });
 }
 function newGame(difficulty) {
@@ -232,7 +234,7 @@ async function nextDay() {
   busy = true;
   tools.stop(); ui.closeBuild();
   ui.setBusy(true);
-  play('nextDay');
+  play('night');
   const night = world.playNight();
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay();
@@ -313,6 +315,7 @@ function photograph() {
 const thumbnails = photograph();
 resize();
 resetCamera();
+document.documentElement.lang = language; document.title = tr('Kingdom of Love');
 addEventListener('resize', resize);
 // Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
 const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
@@ -326,7 +329,7 @@ ground.clear();
 showPlans([]);
 
 /** After an order from a dialog: shows what came of it. */
-function act(worked) { if (!worked) return play('selectError'); play('upgrade'); changed(); }
+function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
 const ui = createUI({
   thumbnails,
@@ -340,8 +343,14 @@ const ui = createUI({
   onGoal: () => { const { saving } = game; if (busy || !saving) return; saving.figure ? tools.visit(saving.figure) : tools.startPlacing(saving.type); },
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); save(); },
-  onToggleSound: () => { soundOn = !soundOn; store.set(SOUND, soundOn); ui.setSound(soundOn); play('select'); },
-  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('selectError'); play('upgrade'); changed(); },
+  onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
+  onLanguage: id => {
+    if (busy) return;
+    setLanguage(id);
+    try { sessionStorage.setItem(RESUME, playing ? '1' : ''); } catch { /* then it starts at the title */ }
+    location.reload(); // every word is made anew; the kingdom is saved after each change
+  },
+  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); changed(); },
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); save(); },
@@ -360,24 +369,29 @@ const tools = createTools({
   inView: ({ x, y }) => { const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
 const { select, startPlacing } = tools; // the browser tests use these
+let playing = false; // not at the title
 function startPlay() {
+  playing = true;
   ui.hideTitle();
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
 }
 function showTitle(hasSave) {
+  playing = false;
   tools.stop(); ui.closeBuild();
   controls.enabled = false;
   controls.autoRotate = !reducedMotion;
   ui.showTitle({ hasSave, onContinue: startPlay, onNew: newGame });
 }
 
-ui.setSound(soundOn);
+ui.setSound(sound.on);
 sync(false);
 ui.refresh(game);
 findUrgent();
-showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
+let resume = false; // back from a change of language: go on where the player was
+try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
+resume ? startPlay() : showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
 const RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second

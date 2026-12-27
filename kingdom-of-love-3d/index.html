@@ -32,9 +32,21 @@
 // Classic script on purpose: it must work when the modules do not. createUI() removes #loading.
 (function () {
   var box = document.getElementById('loading'), text = document.getElementById('loading-text'), retry = document.getElementById('loading-retry'), failed = false;
+  // The words for when the modules, and lang.js with them, do not come. The key is the one of lang.js.
+  var PL = {
+    'Waking the kingdom…': 'Królestwo się budzi…', 'Try again': 'Spróbuj ponownie',
+    'This game needs 3D graphics (WebGL 2), and this browser has it switched off. Turn on hardware acceleration or try another browser.': 'Ta gra potrzebuje grafiki 3D (WebGL 2), a w tej przeglądarce jest ona wyłączona. Włącz akcelerację sprzętową albo użyj innej przeglądarki.',
+    'The game has to be opened through a web server, not as a file.': 'Grę trzeba otworzyć przez serwer WWW, a nie jako plik.',
+    'The game could not load. Check your connection and try again.': 'Nie udało się wczytać gry. Sprawdź połączenie i spróbuj ponownie.',
+    'Still loading. This can take a moment on a slow connection.': 'Wciąż wczytuję. Przy wolnym połączeniu to może chwilę potrwać.'
+  }, chosen = null;
+  try { chosen = localStorage.getItem('kingdom-of-love-language'); } catch (e) {}
+  var polish = (chosen || navigator.language || '').indexOf('pl') === 0;
+  function say(words) { return polish && PL[words] || words; }
+  text.textContent = say(text.textContent); retry.textContent = say(retry.textContent);
   function fail(message) {
     if (failed || !document.getElementById('loading')) return;
-    failed = true; box.className = 'failed'; box.setAttribute('role', 'alert'); text.textContent = message; retry.hidden = false;
+    failed = true; box.className = 'failed'; box.setAttribute('role', 'alert'); text.textContent = say(message); retry.hidden = false;
   }
   retry.onclick = function () { location.reload(); };
   var gl = null;
@@ -47,7 +59,7 @@
   }
   addEventListener('error', broken, true);
   addEventListener('unhandledrejection', broken);
-  setTimeout(function () { if (!failed && document.getElementById('loading')) text.textContent = 'Still loading. This can take a moment on a slow connection.'; }, 12000);
+  setTimeout(function () { if (!failed && document.getElementById('loading')) text.textContent = say('Still loading. This can take a moment on a slow connection.'); }, 12000);
 })();
 </script>
 <script type="module">

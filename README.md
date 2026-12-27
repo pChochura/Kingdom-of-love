@@ -19,6 +19,8 @@ This repository holds two versions of the game:
 
 The quickest way is to [play it online](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/).
 
+The game speaks English and Polish (*gra jest też po polsku*). It starts in the language of your browser, and you can change it on the title screen or in the menu while you play.
+
 To install it on a phone, open that page and then:
 
 - **Android (Chrome):** menu, then *Add to Home screen* or *Install app*
@@ -89,6 +91,8 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothi
 - **World:** `world.js`, `figures.js`, `people.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
 - **Models:** `models/`, built from the primitives in `kit.js`
 - **Interface:** `ui.js`, `watch.js`, `tools.js`, `dom.js`
+- **Language:** `lang.js` translates, `pl.js` holds the Polish texts
+- **Sound:** `sound.js` makes every sound in code, without audio files
 - **Start:** `main.js` joins them all
 
 ## The 2019 original
