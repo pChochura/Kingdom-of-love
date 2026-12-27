@@ -102,6 +102,8 @@ export const SOLDIER_COST = 40, SOLDIER_UPKEEP = 2;
 const isTree = f => f.type === 'Tree' || f.type === 'Conifer';
 const isPlant = f => Boolean(TYPES[f.type].maxLife);
 const alive = f => f.life > 0;
+/** The wood a sawmill finds here, in levels of a tree. A nursery always has young trees to spare, so cutting never wears it down. */
+const woodOf = f => isTree(f) ? (alive(f) ? f.level : 0) : f.type === 'Nursery' ? 2 * f.level : 0;
 /** Buildings stand on roads; roads themselves do not count. */
 const isBuilding = f => TYPES[f.type].road && f.type !== 'Road';
 const isWorkplace = f => Boolean(TYPES[f.type].jobs || TYPES[f.type].harvests);
@@ -129,7 +131,7 @@ const farmEarns = f => at(farmMoney, f) * (took(f, 'stall') ? 4 / 3 : 1), honeyE
 const fishEarns = f => at(fishMoney, f) * (took(f, 'nets') ? 1.4 : 1), wineEarns = f => at(wineMoney, f) * (took(f, 'cellar') ? 1.25 : 1), pearlEarns = f => at(pearlMoney, f) * (took(f, 'deep') ? 1.25 : 1);
 const customerPays = f => at(customerMoney, f) * (took(f, 'evening') ? 1.5 : 1);
 const towerHolds = f => at(towerDefence, f) + (took(f, 'bastion') ? 8 : 0);
-const granaryGives = f => at(granaryLove, f) * (took(f, 'pantry') ? 1.4 : 1);
+export const granaryGives = f => at(granaryLove, f) * (took(f, 'pantry') ? 1.4 : 1);
 const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as green for houses up to 2 tiles away.' };
 
 // work: what a figure makes a day, as add(figure, money, love) for itself and for every figure that gives or takes something. The only place
@@ -157,8 +159,8 @@ export const TYPES = {
     harvests: isTree, good: 'Timber', reach: f => at(wideReach, f),
     perks: { 8: 'Quiet saws: houses no longer mind it.' },
     paths: [{ id: 'care', name: 'Careful foresters', text: 'It replants what it cuts and no longer wears trees down.' }, { id: 'saws', name: 'Big saws', text: 'It earns a quarter more, but goes on cutting into the weakest tree.' }],
-    work: (g, f, add) => { for (const p of g.around(f, at(wideReach, f))) if (isTree(p) && alive(p)) add(p, sawEarns(f) * p.level / g.sharers(f.type, p), 0); },
-    describe: f => tx`Earns $${short(sawEarns(f))} a day per level of every tree ${tiles(at(wideReach, f))}.${took(f, 'care') ? '' : ' Cuts into the weakest one.'} Sawmills share the trees between them. Timber keeps homes warm in winter.` +
+    work: (g, f, add) => { for (const p of g.around(f, at(wideReach, f))) if (woodOf(p)) add(p, sawEarns(f) * woodOf(p) / g.sharers(f.type, p), 0); },
+    describe: f => tx`Earns $${short(sawEarns(f))} a day per level of every tree ${tiles(at(wideReach, f))}.${took(f, 'care') ? '' : ' Cuts into the weakest one.'} A nursery counts as a tree of twice its level and never wears down. Sawmills share the wood between them. Timber keeps homes warm in winter.` +
       (f.level > 3 ? tx` Trees there can grow to level ${f.level}.` : ''),
   },
   Tree: {
@@ -187,7 +189,7 @@ export const TYPES = {
   },
   Wheat: {
     category: 'Plant', love: 1, dearer: PLANT, cost: [25, 40, 50, 65, 75, 85, 100, 110], reach: () => 1, maxLife: f => 4 + f.level, selfGrows: true,
-    describe: () => 'Feeds mills and farms. Grows by itself where water from a pond or canal reaches it. Loses one life every 5 days unless watered.',
+    describe: () => 'Feeds mills and the animals of farms. Grows by itself where water from a pond or canal reaches it. Loses one life every 5 days unless watered.',
   },
   Pond: {
     category: 'Structure', love: 8, road: false, via: 'canal', cost: [225, 150, 160, 260, 180, 190, 200, 350], cap: Array(8).fill(0), reach: f => at(pondReach, f),
@@ -206,10 +208,13 @@ export const TYPES = {
   },
   Granary: {
     category: 'Structure', love: 7, road: true, via: 'road', cost: [350, 400, 420, 450, 450, 450, 500, 500], cap: [2, 3, 4, 4, 5, 5, 6, 6],
-    paths: [{ id: 'cellars', name: 'Wide cellars', text: 'Farms and fisheries on its roads count too.' }, { id: 'pantry', name: 'Rich pantry', text: 'Sawmills and mills on its roads bring two fifths more love.' }],
+    paths: [{ id: 'cellars', name: 'Wide cellars', text: 'Fisheries and apiaries on its roads count too.' }, { id: 'pantry', name: 'Rich pantry', text: 'Mills, farms and wheat bring two fifths more love.' }],
     perks: { 8: 'Full stores: homes on its road stay warm in winter.' },
-    work: (g, f, add) => { for (const o of g.connected(f)) if (o.type === 'Sawmill' || o.type === 'Mill' || took(f, 'cellars') && (o.type === 'Farm' || o.type === 'Fishery')) add(o, 0, granaryGives(f)); },
-    describe: f => tx`Raises love by ${short(granaryGives(f))}% a day for every sawmill${took(f, 'cellars') ? ', mill, farm or fishery' : ' or mill'} connected by road.`,
+    work: (g, f, add) => {
+      for (const o of g.connected(f)) if (o.type === 'Mill' || o.type === 'Farm' || took(f, 'cellars') && (o.type === 'Fishery' || o.type === 'Apiary')) add(o, 0, granaryGives(f));
+      for (const o of g.around(f, 2)) if (o.type === 'Wheat' && alive(o)) add(o, 0, granaryGives(f) / 4);
+    },
+    describe: f => tx`Stores grain. Raises love by ${short(granaryGives(f))}% a day for every mill${took(f, 'cellars') ? ', farm, fishery or apiary' : ' or farm'} connected by road, and by a quarter of that for every wheat field up to 2 tiles away.`,
   },
   Conifer: {
     category: 'Plant', love: 3, dearer: PLANT, cost: [30, 65, 65, 85, 90, 95, 110, 120], reach: f => f.level > 7 ? 2 : 1, maxLife: () => 10,
@@ -245,15 +250,15 @@ export const TYPES = {
     paths: [{ id: 'glass', name: 'Glasshouse', text: 'It works in winter too.' }, { id: 'orchard', name: 'Orchard', text: 'It sells fruit: $0.50 a day per level of every tree it reaches.' }],
     work: (g, f, add) => { if (took(f, 'orchard')) for (const p of g.around(f, at(growReach, f))) if (isTree(p) && alive(p)) add(p, p.level / 2 / g.sharers(f.type, p), 0); },
     sows: { every: f => at(growDays, f), type: f => f.level > 2 ? 'Conifer' : 'Tree', tends: isTree, tend: (g, f, p) => { if (p.level > f.level) return false; p.level++; p.life = g.maxLife(p); return true; } },
-    describe: f => tx`${every(f)} plants a ${f.level > 2 ? 'conifer' : 'tree'} on a free tile up to ${at(growReach, f)} tiles away. With no room left, it raises a tree there by one level, up to level ${f.level + 1}. Trees around it do not age, and you can raise them to level ${2 * f.level > 3 ? 2 * f.level : 3}. You can build over what it planted.${took(f, 'orchard') ? ' Its fruit earns $0.50 a day per level of these trees; nurseries share them.' : ''}`,
+    describe: f => tx`${every(f)} plants a ${f.level > 2 ? 'conifer' : 'tree'} on a free tile up to ${at(growReach, f)} tiles away. With no room left, it raises a tree there by one level, up to level ${f.level + 1}. Trees around it do not age, and you can raise them to level ${2 * f.level > 3 ? 2 * f.level : 3}. You can build over what it planted. Sawmills use it as wood, and it never wears down.${took(f, 'orchard') ? ' Its fruit earns $0.50 a day per level of these trees; nurseries share them.' : ''}`,
   },
   Farm: {
     category: 'Structure', love: 3, road: true, cost: [150, 160, 350, 450], jobs: [1, 2, 2, 3], reach: f => at(growReach, f), season: { autumn: 1.5 },
-    perks: { 3: 'Better seed: its wheat grows one level higher.' },
-    paths: [{ id: 'glass', name: 'Glasshouse', text: 'It works in winter too.' }, { id: 'stall', name: 'Farm stall', text: 'Its wheat earns a third more.' }],
+    perks: { 3: 'Good manure: its wheat grows one level higher.' },
+    paths: [{ id: 'glass', name: 'Warm barn', text: 'It works in winter too.' }, { id: 'stall', name: 'Wool and ham', text: 'Its animals earn a third more.' }], // the ids are older than the animals
     work: (g, f, add) => { for (const p of g.around(f, at(growReach, f))) if (p.type === 'Wheat' && alive(p)) add(p, farmEarns(f) * p.level, 0); },
     sows: { every: f => at(growDays, f), type: () => 'Wheat', tends: p => p.type === 'Wheat', tend: (g, f, p) => { if (p.life >= g.maxLife(p)) return false; p.life = g.maxLife(p); return true; } },
-    describe: f => tx`${every(f)} sows wheat on a free tile up to ${at(growReach, f)} tiles away, or makes the weakest wheat there fresh again. Wheat around it does not age. Earns $${short(farmEarns(f))} a day per level of that wheat, half more in autumn. You can build over what it sowed.`,
+    describe: f => tx`Its sheep and pigs eat wheat: they earn $${short(farmEarns(f))} a day per level of all wheat up to ${at(growReach, f)} tiles away, half more in autumn. ${every(f)} sows wheat on a free tile there, or makes the weakest fresh again. Wheat around it does not age. You can build over what it sowed.`,
   },
   Apiary: {
     category: 'Structure', love: 5, road: true, cost: [160, 130, 250, 350], jobs: [1, 1, 2, 2], good: 'Honey', reach: f => at(growReach, f),
@@ -424,7 +429,7 @@ export const DEEDS = [
 // Whose work changes, wherever they stand, when one of these is built or raised. What is up to NEAR tiles away is always looked at.
 const NEAR = 3, WATER = ['Well', 'Pond', 'Canal'];
 const STIRS = {
-  Sawmill: ['Sawmill'], Nursery: ['Nursery'], Mill: ['Mill'], Market: ['Market'], Library: ['Library'], Inn: ['Inn'], Well: ['Mill'], Pond: ['Mill'], Canal: ['Mill'],
+  Sawmill: ['Sawmill'], Nursery: ['Nursery', 'Sawmill'], Mill: ['Mill'], Market: ['Market'], Library: ['Library'], Inn: ['Inn'], Well: ['Mill'], Pond: ['Mill'], Canal: ['Mill'],
   Lighthouse: ['Fishery', 'Pearlery'], GreatOak: ['Tree', 'Conifer', 'House'], Guildhall: Object.keys(TYPES).filter(t => TYPES[t].jobs || TYPES[t].harvests),
 };
 const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library'], FOR_PEOPLE = ['Market', 'Library'];
@@ -914,7 +919,7 @@ export class Kingdom {
     const roads = built && t.road, stirred = new Set([...STIRS[type] ?? [], ...roads ? ALONG_ROADS : t.cap ? FOR_PEOPLE : []]);
     for (const k of [landAt(f.x, f.y), type, 'population', 'jobs', 'staffing']) known.delete(k);
     if (plant || wet || t.good || gone) known.delete('goods');
-    if (type === 'Sawmill' || isTree(f)) known.delete('Sawmill shares');
+    if (type === 'Sawmill' || type === 'Nursery' || isTree(f)) known.delete('Sawmill shares');
     if (type === 'Nursery' || isTree(f)) known.delete('Nursery shares');
     if (type === 'Mill' || type === 'Wheat') known.delete('Mill shares');
     if (roads || type === 'Market') { known.delete('networks'); known.delete('Market shares'); }

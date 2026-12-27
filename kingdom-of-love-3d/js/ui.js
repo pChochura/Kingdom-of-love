@@ -43,13 +43,16 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
   const goalText = h('span'), goalState = h('small');
   const goalLine = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'Go there', onclick: () => onGoal?.() }, icon('coin'), h('span', {}, goalText, goalState)), iconButton('saving-stop', 'Stop saving for this', 'close', () => onSave?.(null)));
+  // On a small screen the board is one thin strip, so that the city has the room. A tap on it shows the rest: rank, season, goals and wish.
+  const moreButton = h('button', { type: 'button', class: 'hud-more', 'aria-label': 'Goals, season and wish', 'aria-expanded': 'false', onclick: () => openBoard(!root.classList.contains('board-open')) });
+  const openBoard = on => { root.classList.toggle('board-open', on); moreButton.setAttribute('aria-expanded', String(on)); };
   const hudBoard = h('section', { class: 'hud board', 'aria-label': 'Your kingdom' },
     h('div', { class: 'hud-head' }, rankButton), seasonButton,
     h('div', { class: 'paper hud-stats' },
       h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
       h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext), popBar.el),
       h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
-      goals, shortHands, goalLine));
+      goals, shortHands, goalLine, moreButton));
   const goalsCount = h('span', { class: 'tool-count' });
   const kingdomButton = iconButton('tool', 'Kingdom: goals, people and army', 'flag', () => lastGame && showKingdom(lastGame));
   kingdomButton.append(goalsCount);
@@ -63,7 +66,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   }, { 'aria-pressed': 'false' });
   const watch = createWatch({ root, thumb, openPanel, onFly, onOpen: openTrouble, onUpgrade });
   watch.listButton.classList.add('list-btn');
-  const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, seaButton, watch.listButton, numbersButton, iconButton('tool', 'Menu', 'menu', () => showMenu()));
+  const menuButton = iconButton('tool menu-tool', 'Menu', 'menu', () => showMenu());
+  const tools = h('div', { class: 'tools' }, watch.button, journalButton, kingdomButton, seaButton, watch.listButton, numbersButton, menuButton);
   const hud = h('div', { class: 'top' }, hudBoard, wishNote, tools);
   const nextButton = button('btn-rose btn-big next-day', 'Next day', () => onNextDay?.(), 'moon');
   const nextMark = icon('alert', 'next-mark');
@@ -81,9 +85,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   root.append(tips, hud, side, actions, toasts);
 
   let lastGame = null, seen = null, soundOn = true;
-  let hudBottom = 0, hudRight = 0;
-  const measure = () => { hudBottom = hud.offsetHeight + hud.offsetTop; hudRight = hud.offsetLeft + hud.offsetWidth; root.style.setProperty('--hud-bottom', hudBottom + 'px'); };
-  new ResizeObserver(measure).observe(hud);
+  new ResizeObserver(() => root.style.setProperty('--hud-bottom', hud.offsetHeight + hud.offsetTop + 'px')).observe(hud);
   let actionsTop = 92; // how much of the bottom the buttons take: the figure menu stays above them
   new ResizeObserver(() => { if (actions.offsetHeight) root.style.setProperty('--actions', (actionsTop = actions.offsetHeight + 34) + 'px'); }).observe(actions);
   const compact = matchMedia('(max-width: 899px)');
@@ -217,7 +219,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   /** Removes a panel; if focus was inside it, focus moves to the Build button instead of getting lost. */
   const buildButton = onBuild ? actions.children[2] : null;
   const drop = box => { const had = box.contains(document.activeElement); box.remove(); layout(); if (had && !actions.hidden) buildButton?.focus({ preventScroll: true }); };
-  const layout = () => { const bar = !!placing; actions.hidden = bar; root.classList.toggle('has-panel', bar); root.classList.toggle('has-menu', !!menu); watch.hide(bar || isModal()); };
+  const layout = () => { const bar = !!placing; actions.hidden = bar; root.classList.toggle('has-panel', bar); root.classList.toggle('has-menu', !!menu); if (bar || menu) openBoard(false); watch.hide(bar || isModal()); };
 
   // ---------- dialogs ----------
   const dialogs = new Set();
@@ -674,10 +676,11 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   /** Each language is offered in its own words. */
   const languageButtons = cls => Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => button(cls, name, () => onLanguage?.(id), 'globe', { lang: id }));
   function showMenu() {
+    const tile = (label, name, from) => h('button', { type: 'button', class: `menu-tile ${from.classList.contains('calls') ? 'calls' : ''}`, onclick: () => { panel?.dialog.shut(); from.click(); } }, icon(name), h('span', {}, label));
     openPanel({ title: 'Menu', render: () => h('div', { class: 'menu-list' },
-      // On a phone these two have no room in the row at the top.
-      h('div', { class: 'menu-list only-phone' }, button('btn-wood', watch.listButton.getAttribute('aria-label') ?? 'All buildings', () => { panel?.dialog.shut(); watch.listButton.click(); }, 'list'),
-        button('btn-wood', numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', () => { panel?.dialog.shut(); numbersButton.click(); }, 'tag')),
+      // On a small screen the city has the room, and these are found here.
+      h('div', { class: 'menu-tiles' }, tile('What next?', 'bulb', adviceButton), tile('Your kingdom', 'flag', kingdomButton), tile('The sea', 'ship', seaButton), tile('Journal', 'book', journalButton),
+        tile('All buildings', 'list', watch.listButton), tile(numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', 'tag', numbersButton)),
       button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
       ...languageButtons('btn-wood'),
       button('btn-wood', 'Ranks and moods', () => { panel?.dialog.shut(); showRanks(lastGame); }, 'info'),
@@ -844,39 +847,40 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   /** onSpots: marks the best places; left out where no place is better than another. */
   function showPlacing(type, { onConfirm, onClear, onDone, onSpots, rows = false, mode = 'build' } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
-    const moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
+    const slim = compact.matches, moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
     const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' });
     const spots = onSpots && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
     const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
-    const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, no, go);
+    const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, go);
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
       const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, many = planned > 1, amount = planned ? sum : moving ? undefined : lastGame.price(type);
       setText(name, many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
-      cost.hidden = amount === undefined; setText(price, cash(amount ?? 0));
+      cost.hidden = amount === undefined || slim && planned > 0; setText(price, cash(amount ?? 0));
       const short = !!reason && planned > 0;
       setText(status, note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
         : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? tx`${TAP} the tiles you want, or hold and drag to draw a row.` : tx`${TAP} a tile for your ${your}.`
-        : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
+        : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
       placing.el.classList.toggle('bad', !!note || short);
-      if (spots) { spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
+      if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
       const label = tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       placing.w = 0; // measured again when it is moved
     };
-    placing = { draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': moving ? tx`Move ${noun}` : tx`Place ${noun}` },
-      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status), h('div', { class: 'placing-actions' }, spots, button('btn-wood', 'Cancel', dismiss)))) };
-    root.append(buttons, placing.el); layout(); draw();
+    placing = { slim, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': moving ? tx`Move ${noun}` : tx`Place ${noun}` },
+      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status), h('div', { class: 'placing-actions' }, spots, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', 'Cancel', dismiss)))) };
+    if (!slim) root.append(buttons);
+    root.append(placing.el); layout(); draw();
     placing.top = placing.el.offsetTop;
   }
   function setPlacing(state) { if (placing) { placing.state = state; placing.draw(); } }
-  /** Puts the buttons under the plan, where they never hide it. Called before every picture; it only measures after a change. */
+  /** With room to spare the buttons stand under the plan, where they never hide it. Called before every picture; it only measures after a change. */
   function movePlacing(x, y) {
     const p = placing;
-    if (!p || p.buttons.hidden || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!p || p.slim || p.buttons.hidden || !Number.isFinite(x) || !Number.isFinite(y)) return;
     if (!p.w) { p.w = p.buttons.offsetWidth; p.h = p.buttons.offsetHeight; p.top = p.el.offsetTop; }
     const left = clamp(x - p.w / 2, 8, Math.max(8, innerWidth - p.w - 8)), top = clamp(y + 22, 8, p.top - p.h - 12), at = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
     if (at !== p.at) p.buttons.style.transform = p.at = at;
@@ -928,7 +932,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
     menu = { figure, update, dismiss, said, el: box, x: where?.x ?? innerWidth / 2, y: where?.y ?? innerHeight / 2, w: 0, h: 0 };
     if (compact.matches) foldNote(true); // no room for both
     update(game); root.append(box); layout();
-    menu.sizes = new ResizeObserver(() => { if (menu?.el !== box) return; menu.w = box.offsetWidth; menu.h = box.offsetHeight; moveFigureMenu(menu.x, menu.y); });
+    menu.sizes = new ResizeObserver(() => { if (menu?.el !== box) return; menu.w = box.offsetWidth; menu.h = box.offsetHeight; root.style.setProperty('--sheet', menu.h + 'px'); moveFigureMenu(menu.x, menu.y); });
     menu.sizes.observe(box);
     menu.w = box.offsetWidth; menu.h = box.offsetHeight;
     moveFigureMenu(menu.x, menu.y);
@@ -944,10 +948,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   function moveFigureMenu(x, y) {
     if (!menu || !Number.isFinite(x) || !Number.isFinite(y)) return;
     menu.x = x; menu.y = y;
-    // A phone on its side has no room under the board, but beside it there is.
-    const under = hudBottom + 8, beside = compact.matches && under + menu.h > innerHeight - actionsTop && innerWidth - hudRight - 16 >= menu.w;
-    const top = compact.matches && !beside ? under : 10, left = clamp(x - menu.w / 2, beside ? hudRight + 8 : 8, Math.max(8, innerWidth - menu.w - 8)), up = clamp(y - menu.h - 14, top, Math.max(top, innerHeight - menu.h - actionsTop));
-    const transform = `translate3d(${Math.round(left)}px, ${Math.round(up)}px, 0)`;
+    const left = clamp(x - menu.w / 2, 8, Math.max(8, innerWidth - menu.w - 8)), up = clamp(y - menu.h - 14, 10, Math.max(10, innerHeight - menu.h - actionsTop));
+    const transform = compact.matches ? 'none' : `translate3d(${Math.round(left)}px, ${Math.round(up)}px, 0)`; // on a small screen it is a sheet at the bottom
     if (transform !== menu.last) menu.el.style.transform = menu.last = transform;
   }
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
@@ -1021,13 +1023,13 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   /** The note shrinks towards the journal button, so it is clear where it went. */
   function foldNote(byHand) {
     if (!note) return;
-    const old = note, a = old.getBoundingClientRect(), b = journalButton.getBoundingClientRect(), had = old.contains(document.activeElement); note = null;
+    const old = note, a = old.getBoundingClientRect(), to = compact.matches ? menuButton : journalButton, b = to.getBoundingClientRect(), had = old.contains(document.activeElement); note = null;
     clearTimeout(noteTimer);
-    if (had) journalButton.focus({ preventScroll: true });
+    if (had) to.focus({ preventScroll: true });
     if (calm() || !old.animate || !a.width || !b.width) return old.remove();
     old.inert = true;
-    const to = `translate(${b.x + b.width / 2 - a.x - a.width / 2}px, ${b.y + b.height / 2 - a.y - a.height / 2}px) scale(.12)`;
-    const gone = old.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.2 }], { duration: byHand ? 260 : 420, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' });
+    const path = `translate(${b.x + b.width / 2 - a.x - a.width / 2}px, ${b.y + b.height / 2 - a.y - a.height / 2}px) scale(.12)`;
+    const gone = old.animate([{ transform: 'none', opacity: 1 }, { transform: path, opacity: 0.2 }], { duration: byHand ? 260 : 420, easing: 'cubic-bezier(.5, 0, .8, .6)', fill: 'forwards' });
     gone.onfinish = gone.oncancel = () => old.remove();
   }
   function showJournal() {
@@ -1120,5 +1122,5 @@ export function createUI({ thumbnails = new Map(), onNextDay, onToggleSound, onL
   });
 
   return { refresh, setBusy, setSound, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
-    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, setArrows: watch.setArrows, coversWorld: () => !!build };
+    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

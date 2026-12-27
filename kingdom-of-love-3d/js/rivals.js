@@ -25,7 +25,7 @@ const CHARACTERS = {
 // What a tile is worth to a figure, by its neighbours. Keeps homes in the green and noise away from them.
 const LIKES = {
   House: { Tree: 2, Conifer: 2, Pond: 2, Plaza: 2, House: 0.4, Sawmill: -4, Mill: -4, Quarry: -4, Barracks: -1 },
-  Sawmill: { Tree: 2, Conifer: 2, House: -2.5, Mill: 1 },
+  Sawmill: { Tree: 2, Conifer: 2, Nursery: 2, House: -2.5, Mill: 1 },
   Mill: { Wheat: 2, Well: 3, Pond: 3, House: -2.5, Sawmill: 1 },
   Tree: { House: 1, Sawmill: 1.5, Well: 1, Pond: 1, Tree: 0.3 },
   Conifer: { House: 1, Sawmill: 1.5, Well: 1, Pond: 1, Tree: 0.3 },
@@ -34,7 +34,7 @@ const LIKES = {
   Pond: { Road: -3, House: 1, Wheat: 1, Mill: 1.5, Tree: 0.5 },
   Farm: { Wheat: 1.5, Mill: 1, House: -0.3 },
   Apiary: { Tree: 1, Conifer: 1, Wheat: 1 },
-  Nursery: { Tree: 1, Conifer: 1 },
+  Nursery: { Tree: 1, Conifer: 1, Sawmill: 1.5 },
   Barracks: { House: -1, Barracks: 1, Watchtower: 1 },
   Watchtower: { Watchtower: -4, Wall: 1, Landing: 2 },
 };
