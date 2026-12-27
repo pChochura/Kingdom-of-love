@@ -651,6 +651,7 @@ export class Kingdom {
     const land = landAt(f.x, f.y);
     return this.once(land, () => this.figures.filter(o => landAt(o.x, o.y) === land));
   }
+  /** Trodden ground: a tile with something on it or beside it. The player can build anywhere; rivals only build here, and plants only spread here. */
   isAvailable(x, y) { return Boolean(landAt(x, y)) && (Boolean(this.figureAt(x, y)) || this.around({ x, y }, 1).length > 0); }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. */
   obstacle(type, x, y) {
@@ -660,7 +661,6 @@ export class Kingdom {
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown) return 'Something already stands here.';
-    if (!this.isAvailable(x, y)) return 'Build next to what you already have.';
     if (t?.land && t.land !== l.name) return tx`This only works on ${t.land}.`;
     if (t?.shore && !shoreSides(x, y).length) return 'This needs a tile at the edge of the land.';
     if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
@@ -961,6 +961,8 @@ export class Kingdom {
   hearsBells(f) { return this.once('bells', () => this.figures.filter(o => o.type === 'Church' && took(o, 'bells'))).some(o => within(o, f, 3)); }
   oakBonus(f) { const oak = this.landmark('GreatOak', f); return oak ? at(oakLove, oak) : 1; }
 
+  /** Whether anything can be built on a land: it is ours, and somebody lives there. */
+  isOpen(land) { return this.lands.includes(land.name) && (!land.landing || this.isSettled(land)); }
   /** 1 while the flower on this tile blooms. */
   bloomMask(x, y) { const f = this.figureAt(x, y); return f && inBloom(this, f) ? 1 : 0; }
   /** 1 while a pig digs for truffles under the walnut on this tile. */

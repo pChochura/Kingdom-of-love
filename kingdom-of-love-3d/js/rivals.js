@@ -105,6 +105,8 @@ export class Rival extends Kingdom {
   get independent() { return this.status === 'free' || this.status === 'ally'; }
   /** The same ranks as the player's, and a City from the start. */
   unlocked(type) { return Boolean(TYPES[type].land) || RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
+  /** Their towns grow outwards: they only build beside what they have. */
+  obstacle(type, x, y) { return super.obstacle(type, x, y) || (this.isAvailable(x, y) ? '' : 'Too far from the town.'); }
   /** They still make room for more people with every level of a church, granary, sawmill or mill: without it they would build more churches and grow much richer. */
   capacity(f) { return oldRoom(f) ?? super.capacity(f); }
   /** What their merchants bring. */

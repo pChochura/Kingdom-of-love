@@ -247,7 +247,7 @@ export const TEXTS = {
   // ---- why something cannot be done, and what it would bring
   'You need ${0} more.': 'Brakuje ci ${0}.', 'You need {0} more.': 'Brakuje ci {0}.', '{0}{1}% love': '{0}{1}% miłości', '{0}% love': '{0}% miłości',
   'There is only water here.': 'Tu jest tylko woda.', '{0} belongs to someone else.': '{0} należy do kogoś innego.', 'Nobody lives on {0} yet.': '{0} nie jest jeszcze zasiedlona.',
-  'Something already stands here.': 'Coś już tu stoi.', 'Build next to what you already have.': 'Buduj obok tego, co już masz.', 'This only works on {0}.': 'To działa tylko w miejscu: {0}.',
+  'Something already stands here.': 'Coś już tu stoi.', 'This only works on {0}.': 'To działa tylko w miejscu: {0}.',
   'This needs a tile at the edge of the land.': 'Potrzebne jest pole na brzegu.', '{0} already has one.': '{0} już to ma.', '+{0} defence': '+{0} obrony', 'watered': 'podlane', 'cared for': 'zadbane', 'counts here': 'liczy się',
   'You cannot build this yet.': 'Jeszcze nie możesz tego zbudować.', 'This cannot be upgraded.': 'Tego nie da się ulepszyć.',
   'Wheat grows by itself where pond water reaches it.': 'Pszenica rośnie sama tam, gdzie sięga woda ze stawu.', 'Already at its highest level.': 'To już najwyższy poziom.',

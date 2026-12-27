@@ -1,6 +1,6 @@
 # Rules
 
-Build next to what you own, press Next day, keep love above 0. The numbers live in `js/kingdom.js` (every kingdom) and `js/game.js` (the player's); the rivals think in `js/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
+Build anywhere on your island, press Next day, keep love above 0. The numbers live in `js/kingdom.js` (every kingdom) and `js/game.js` (the player's); the rivals think in `js/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
 
 ## Ranks
 
@@ -26,6 +26,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 - **Destroying** gives back half of what you paid for that very figure.
 - **Moving** costs a twentieth of what it takes to build a figure up to its level, at least $5. It keeps its level and life. The new place follows the same rules as building. The monument and the landings stay.
 - **Undo** takes back building, upgrading, destroying and moving of the same day, with every reward they brought. Anything else you do, and the next day, make them final.
+- **Where.** Any free tile of your island will do, and of every island you have settled or won. The grass turns into trodden ground around what you build, but that is only its look. The rivals still build beside what they have, and nurseries and farms only sow beside something.
 - **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, trees, conifers and wheat can be planned many at a time.
 - **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.

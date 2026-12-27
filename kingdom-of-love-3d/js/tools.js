@@ -30,10 +30,10 @@ function walkTo(walk, to) {
 /**
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y): only the tile, on land or not. covered(x, y): a panel is there.
- * showPlans(figures): draws figures that do not stand yet. scaleOf(f, scale): sizes the body a figure of the kingdom has.
+ * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
-export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, inView, flyTo }) {
+export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure? }: tiles: the plan, best: the good spots while they are shown
   let mode = null;
   let stroke = null; // { id, to, walk, moved, dirty }: a row that is being drawn
@@ -46,7 +46,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const was = mode; mode = stroke = null;
     ground.spots(); ground.tiles(); ground.ways(); influence.hide(); figures3D.highlight();
     if (was?.kind === 'figure') ui.hideFigureMenu();
-    if (was?.tiles) { veil(); showPlans([]); ui.hidePlacing(); }
+    if (was?.tiles) { veil(); showPlans([]); showLand(false); ui.hidePlacing(); }
   }
   /** What would make way, a plant or an old road, is out of sight while a model stands on its tile. */
   let veiled = new Set();
@@ -149,7 +149,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), news = tiles.map(planned), at = new Set(tiles.map(keyOf));
     const others = game().figures.filter(o => o !== figure && !at.has(keyOf(o)));
     pretend([...others, ...news], () => showPlans(news)); // they look as they will when built: roads joined to each other
-    veil(tiles);
+    veil(tiles); showLand(true, tiles);
     ground.tiles([...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: 'gold' }] : [])]);
     if (news.length === 1 && !stroke) {
       const coverage = pretend(game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
