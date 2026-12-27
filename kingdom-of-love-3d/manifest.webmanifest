@@ -1,0 +1,17 @@
+{
+  "name": "Kingdom of Love",
+  "short_name": "Kingdom",
+  "description": "A cosy 3D city builder. Grow a hamlet into a kingdom of islands where people love to live.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a9d3dc",
+  "theme_color": "#d99a4e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

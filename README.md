@@ -19,6 +19,13 @@ This repository holds two versions of the game:
 
 The quickest way is to [play it online](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/).
 
+To install it on a phone, open that page and then:
+
+- **Android (Chrome):** menu, then *Add to Home screen* or *Install app*
+- **iPhone and iPad (Safari):** Share, then *Add to Home Screen*
+
+After the first visit it also starts without a connection.
+
 To run your own copy, there is nothing to install or build. The browser only needs the files from a web server, and any will do:
 
 ```sh
@@ -29,7 +36,7 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because browsers do not load JavaScript modules that way.
 
-You need a browser with WebGL 2, and an internet connection: three.js and the fonts come from a CDN. The game saves itself in the browser.
+You need a browser with WebGL 2, and an internet connection for the first visit: three.js and the fonts come from a CDN. The game saves itself in the browser.
 
 ## What is in it
 
