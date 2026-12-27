@@ -1,0 +1,56 @@
+/* The Goods page, the Trade page and the proposal. Colours, buttons and meters come from style.css. */
+/* ---------- goods ---------- */
+.comforts { display: grid; gap: 10px; }
+.comfort { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; padding: 10px 13px 11px; border-radius: 12px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); }
+.comfort > b { font: 600 19px/1.2 var(--display); } .comfort-share { font-weight: 700; } .comfort p { grid-column: 1 / -1; margin-top: 5px; font-size: 15px; line-height: 1.35; color: var(--ink-soft); }
+.goods-spare { flex: none; white-space: nowrap; } .sea-list .goods-spare { font: 700 16px/1.3 var(--text); } .goods-spare:not(.gain) { color: var(--ink-soft); font-weight: 400 !important; }
+.wedding { display: flex; gap: 12px; padding: 11px 13px 12px; border-radius: 12px; background: #fbe4e0; } .wedding > .icon { width: 30px; height: 30px; margin-top: 2px; } .wedding > div { flex: 1; min-width: 0; } .wedding h3 { margin: 0; }
+.wedding p, .missing { font-size: 15px; line-height: 1.4; } .wedding p + *, .missing { margin-top: 5px; } .missing { padding-left: 18px; list-style: disc; } .mark-line { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- deals ---------- */
+.deals { display: grid; gap: 10px; } .deals > li, .deal-card { display: grid; gap: 7px; padding: 10px 13px 11px; border-radius: 12px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); }
+.deals .why, .deal-card .why { color: var(--loss); font-weight: 700; font-size: 15px; }
+.terms { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .terms > div { display: grid; align-content: start; min-width: 0; } .terms > div + div { padding-left: 14px; border-left: 2px dotted var(--paper-line); }
+.terms span:first-child:not(.icon) { font-size: 14px; color: var(--ink-soft); } .terms b { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; } .terms-money { display: flex; align-items: center; gap: 5px; } .terms-money .icon { width: 18px; height: 18px; }
+.deal-foot { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--ink-soft); } .deal-foot > .icon { width: 17px; height: 17px; } .deal-foot > span:not(.icon) { flex: 1; min-width: 0; } .deal-foot .btn { margin-bottom: 4px; color: var(--ink); } .deal-foot .btn:disabled { color: #6a5334; }
+.deal-note { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; } .past { opacity: .72; }
+
+/* ---------- what both sides have ---------- */
+.market-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .market-head h3 { margin: 0; } .market-head .btn { margin-bottom: 4px; }
+.market li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 9px 0 13px; border-top: 2px dotted var(--paper-line); }
+.market li > b { font: 600 19px/1.2 var(--display); } .market .btn { min-width: 98px; }
+.market-cell { font-size: 15px; font-weight: 700; line-height: 1.25; } .market-cell small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-soft); } .market-cell:not(.gain, .need) { font-weight: 400; color: var(--ink-soft); } .market-cell.need { color: #96500a; }
+.market-rest { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--ink-soft); } .market-rest .icon { width: 17px; height: 17px; }
+
+/* ---------- the proposal ---------- */
+/* A column, not a grid: only so does the line with the chance stay at the bottom edge while the rest scrolls. */
+.barter { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.barter .off { visibility: hidden; }
+.barter-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 9px 13px 10px; border-radius: 12px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); } .barter-side b { font: 600 19px/1.2 var(--display); }
+.barter-row { display: flex; align-items: center; gap: 10px; }
+.barter-choose { flex: 1; min-width: 0; position: relative; } .barter-chosen { position: absolute; inset: 0 34px 0 13px; display: block; font-weight: 700; line-height: 46px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.barter-pick { display: block; width: 100%; height: 46px; padding: 0 34px 0 13px; border: 0; border-radius: 13px; appearance: none; color: transparent; font: 700 16px/1.2 var(--text); cursor: pointer;
+  background: var(--paper-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23402504' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") right 11px center / 16px no-repeat; box-shadow: inset 0 0 0 2px var(--paper-line); }
+.barter-pick :is(option, optgroup) { color: var(--ink); background: #fffaf0; } .barter-pick option:disabled { color: #a58a63; }
+.barter .icon-btn[aria-disabled=true] { opacity: .3; cursor: default; background: none; }
+.barter-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; } .barter-money { font-size: 18px; font-weight: 700; }
+.barter-slide { display: flex; align-items: center; gap: 4px; margin: 0 -8px; } .barter-slide input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--rose); cursor: pointer; }
+.barter-under { display: grid; } .barter-ends { display: flex; justify-content: space-between; margin-top: -10px; padding: 0 38px; font-size: 14px; color: var(--ink-soft); }
+.barter-fair { justify-self: center; min-height: 44px; margin: -10px 0 -8px; } .barter-ends:not([hidden]) + .barter-fair { margin-top: -5px; } .barter-fair[aria-disabled=true] { color: var(--ink-soft); font-weight: 400; text-decoration: none; cursor: default; }
+.barter-why { display: grid; gap: 6px; } .reasons { display: grid; align-content: start; gap: 5px; } .reasons li { display: flex; gap: 8px; line-height: 1.35; } .reasons li > span:last-child { color: var(--ink); }
+.mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #dcebbf; } .loss > .mark { background: #f9d9d3; } .mark .icon { width: 14px; height: 14px; }
+.barter-foot { flex-wrap: nowrap; align-items: center; justify-content: space-between; margin-top: -4px; padding-top: 16px; } .barter-foot .btn.btn { flex: none; margin-bottom: 4px; }
+.barter-say { flex: 1; min-width: 0; min-height: 52px; display: grid; align-items: center; } .barter-odds { display: flex; align-items: center; gap: 12px; } .barter-odds > div { flex: 1; min-width: 0; } .barter-odds b { display: block; font-size: 15px; line-height: 1.2; }
+.barter-chance { min-width: 2.2em; font: 800 32px/1 var(--display); } .barter-not { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--loss); }
+.barter-odds .meter i { transition: width .15s; }
+
+.barter-answer { display: flex; align-items: center; gap: 12px; padding: 11px 13px 12px; border-radius: 12px; } .barter-answer > .icon { width: 32px; height: 32px; } .barter-answer b { font: 800 21px/1.2 var(--display); } .barter-answer b::first-letter { text-transform: uppercase; }
+.barter-answer.yes { background: #e4efc9; color: #2c5a1b; } .barter-answer.no { background: #fbe3b4; } .barter-answer:focus-visible { outline: none; box-shadow: none; }
+.barter-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; margin: 4px 0 6px; }
+
+@media (max-width: 520px) {
+  .terms { gap: 8px; } .terms > div + div { padding-left: 10px; } .terms b { font-size: 16px; }
+  .market li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 8px; } .market li > b { grid-column: 1 / 3; } .market .btn { grid-column: 3; grid-row: 1 / span 2; min-width: 86px; padding-inline: 11px; }
+  .barter-buttons .btn { flex: 1 1 auto; } .barter-foot { gap: 10px; } .barter-foot .btn.btn { padding-inline: 14px; } .barter-chance { font-size: 28px; } .barter-odds { gap: 8px; }
+  .barter-days { gap: 8px; } .barter-days .choice { flex: 1; justify-content: center; gap: 5px; padding-inline: 5px; white-space: nowrap; }
+}
