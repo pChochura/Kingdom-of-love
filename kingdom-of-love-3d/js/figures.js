@@ -1,0 +1,186 @@
+// Draws every figure of the kingdom. Equal figures share one model, and all models share a few
+// BatchedMeshes (one per material), so a full board costs a handful of draw calls.
+// Also here: what the seasons and the highlight do to the shared materials, for figures and wild plants alike.
+import * as THREE from 'three';
+import { matte, water, rngFrom } from './kit.js';
+
+/** Random values for the shaders. One smooth texture read replaces four hashes per noise sample. */
+function noiseTexture() {
+  const rng = rngFrom(31), data = Uint8Array.from({ length: 256 * 256 }, () => rng() * 256), t = new THREE.DataTexture(data, 256, 256, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+/** Shared by every material: how much of each season there is (summer is what is left), and how strongly highlighted figures shine. */
+export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uPulse: { value: 1 } };
+export const NOISE = /* glsl */`
+  uniform sampler2D uNoise; uniform float uSpring, uAutumn, uSnow;
+  float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+  float noise( vec2 p ) {
+    vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+    return texture2D( uNoise, ( i + f + 0.5 ) / 256.0 ).r;
+  }
+  float fbm( vec2 p ) { return noise( p ) * 0.55 + noise( p * 2.1 + 7.3 ) * 0.3 + noise( p * 4.3 + 3.1 ) * 0.15; }
+  float cloudShade( vec2 p, float t ) { return 1.0 - 0.2 * smoothstep( 0.52, 0.74, fbm( p * 0.085 + vec2( t * 0.02, t * 0.007 ) ) ); }
+`;
+/** A palette colour as a linear GLSL constant. */
+export const rgb = hex => `vec3(${new THREE.Color(hex).toArray().map(n => n.toFixed(4)).join()})`;
+
+// Leaves are told from everything else by their colour: green, but not the bluish green of pines, which stay green all year.
+const DRESS = {
+  matte: /* glsl */`{
+    vec3 c = diffuseColor.rgb; float crown = CROWN;
+    TURNED
+    diffuseColor.rgb = c;
+    if ( uSpring + uAutumn + uSnow > 0.0 ) { // nothing to do in summer
+    float own = hash( floor( vRoot * 8.0 ) + 5.0 ), patchy = noise( vSpot.xz * 7.0 + vSpot.y * 9.0 );
+    float leaf = smoothstep( 0.0, 0.04, c.g - max( c.r, c.b ) * 1.02 ) * smoothstep( 0.40, 0.30, c.b / max( c.g, 0.001 ) );
+    c = mix( c, c * vec3( 1.12, 1.16, 0.8 ), uSpring * leaf );
+    vec3 bloom = mix( ${rgb('#ffb3c8')}, ${rgb('#ffe6ec')}, step( 0.5, fract( own * 7.0 ) ) );
+    c = mix( c, bloom, uSpring * leaf * crown * step( 0.42, own ) * ( 0.35 + 0.65 * smoothstep( 0.25, 0.5, patchy ) ) );
+    vec3 gold = mix( mix( ${rgb('#c9481f')}, ${rgb('#e98a1f')}, smoothstep( 0.1, 0.5, own ) ), ${rgb('#f2bd2e')}, smoothstep( 0.45, 0.9, own ) );
+    gold = mix( ${rgb('#c9a548')}, gold * ( 0.8 + 0.4 * patchy ), crown );
+    c = mix( c, gold * clamp( 0.45 + c.g * 1.5, 0.5, 1.15 ), uAutumn * leaf * 0.92 );
+    c = mix( c, mix( c, ${rgb('#8b8263')}, 0.45 ), uSnow * leaf );
+    WILD
+    // Snow lies on whatever faces the sky, thinner on the ground, so that roads and fields can still be read.
+    float up = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+    float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * uSnow * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
+    diffuseColor.rgb = mix( c, ${rgb('#e6eef8')}, cover ); roughnessFactor = mix( roughnessFactor, 0.95, cover ); } }`,
+  water: `diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), uSnow * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, uSnow );`,
+  plain: '',
+};
+/** Teaches a (cloned) material the seasons. kind: matte, water or plain. wild: plants outside the kingdom.
+ *  lit: can be highlighted. sway: GLSL that moves the vertices. */
+export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
+  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('FLAT', wild ? '0.9' : '0.24').replace('CROWN', wild ? 'smoothstep( 0.2, 0.34, vHigh )' : 'smoothstep( 0.36, 0.5, vHigh )')
+    // Some wild trees are painted golden: that is for autumn only.
+    .replace('TURNED', wild ? `c = mix( c, ${rgb('#8fbd4c')} * ( 0.6 + 0.55 * c.g ), crown * smoothstep( 0.3, 0.42, c.r - c.b ) * step( 0.1, c.g - c.b ) );` : '');
+  material.onBeforeCompile = s => {
+    Object.assign(s.uniforms, LOOK, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh;\n${lit ? 'varying vec3 vLit;' : ''}\n${vertex}`)
+      // The colour of an instance is not paint here but light: see highlight().
+      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= batchingColor.xyz;', 'vLit = batchingColor;'))
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { mat4 stand = modelMatrix;
+        #if defined( USE_BATCHING )
+          stand = stand * batchingMatrix;
+        #elif defined( USE_INSTANCING )
+          stand = stand * instanceMatrix;
+        #endif
+        vSpot = ( stand * vec4( transformed, 1.0 ) ).xyz; vRoot = stand[3].xz; vHigh = vSpot.y - ${wild ? 'stand[3].y' : '0.0'}; }
+        ${sway}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh; uniform float uPulse;\n${lit ? 'varying vec3 vLit;' : ''}\n${NOISE}`)
+      .replace('#include <normal_fragment_maps>', look)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${lit ? `{ float edge = 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 ), lit = max( vLit.r, max( vLit.g, vLit.b ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vLit, 0.17 * lit );
+          totalEmissiveRadiance += vLit * ( 0.045 + 0.6 * edge * edge * edge ) * uPulse; }` : ''}`);
+  };
+  material.customProgramCacheKey = () => 'dress' + kind + wild + lit + sway + vertex;
+  return material;
+}
+
+export function createFigures(scene) {
+  const batches = new Map(), models = new Map(), figures = new Set();
+  const m4 = new THREE.Matrix4(), spot = new THREE.Vector3(), size = new THREE.Vector3(), upright = new THREE.Quaternion();
+  const DARK = new THREE.Color(0, 0, 0); let shining = new Map(); // 'x,z' -> colour of light
+  const spotKey = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
+  const ray = new THREE.Ray(), hits = [], raycaster = new THREE.Raycaster();
+
+  function batchFor(mesh) {
+    const key = mesh.material.uuid + mesh.castShadow;
+    if (!batches.has(key)) {
+      // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
+      const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : 'plain', { lit: true }));
+      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: false, sortObjects: false });
+      b.userData = { source: mesh.material, instances: 0, room: 60000 };
+      scene.add(b); batches.set(key, b);
+    }
+    return batches.get(key);
+  }
+  function upload(part) {
+    const b = part.batch, need = part.mesh.geometry.attributes.position.count;
+    if (b.unusedVertexCount < need) {
+      // Make room: first by forgetting models nobody uses, then by growing.
+      for (const [key, m] of models) if (!m.users && !m.building) {
+        for (const p of m.parts) p.batch.deleteGeometry(p.geometry);
+        m.root.traverse(o => o.geometry?.dispose()); models.delete(key);
+      }
+      for (const other of batches.values()) other.optimize();
+      if (b.unusedVertexCount < need) b.setGeometrySize(b.userData.room = Math.max(b.userData.room * 2, b.userData.room + need), 0);
+    }
+    part.geometry = b.addGeometry(part.mesh.geometry);
+  }
+  function modelFor(key, build) {
+    if (models.has(key)) return models.get(key);
+    const root = build(), model = { root, parts: [], users: 0, building: true, box: null };
+    models.set(key, model);
+    root.updateMatrixWorld(true);
+    root.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      let live = false; for (let o = mesh; o && o !== root; o = o.parent) live ||= Boolean(o.userData.live);
+      const part = { mesh, live, batch: batchFor(mesh) };
+      upload(part); model.parts.push(part);
+    });
+    root.userData.tick?.(0, 0); root.updateMatrixWorld(true);
+    model.box = new THREE.Box3().setFromObject(root).expandByScalar(0.03);
+    model.building = false;
+    return model;
+  }
+
+  const pose = f => m4.compose(spot.set(f.x, f.y, f.z), upright, size.setScalar(Math.max(f.scale, 1e-3)));
+  function place(f, liveOnly = false) {
+    pose(f);
+    f.model.parts.forEach((p, i) => { if (!liveOnly || p.live) p.batch.setMatrixAt(f.ids[i], local.multiplyMatrices(m4, p.mesh.matrixWorld)); });
+  }
+  const local = new THREE.Matrix4();
+
+  /** key names the look: figures with the same key share the model that build() returns. */
+  function add(key, build, x, z) {
+    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null };
+    model.users++;
+    for (const p of model.parts) {
+      const info = p.batch.userData;
+      if (info.instances === p.batch.maxInstanceCount) p.batch.setInstanceCount(info.instances * 2);
+      info.instances++;
+      f.ids.push(p.batch.addInstance(p.geometry));
+    }
+    figures.add(f); place(f); shine(f, shining.get(spotKey(x, z)) ?? DARK);
+    return f;
+  }
+  function remove(f) {
+    if (!figures.delete(f)) return;
+    f.model.users--;
+    f.model.parts.forEach((p, i) => { p.batch.deleteInstance(f.ids[i]); p.batch.userData.instances--; });
+  }
+  function shine(f, colour) {
+    if (f.light === colour) return;
+    f.light = colour; f.model.parts.forEach((p, i) => p.batch.setColorAt(f.ids[i], colour));
+  }
+  /** Lights up the figures at some spots and no others: Map of spot(x, z) -> THREE.Color. Costs no extra drawing. */
+  function highlight(spots = new Map()) {
+    shining = spots;
+    for (const f of figures) shine(f, spots.get(spotKey(f.x, f.z)) ?? DARK);
+  }
+  /** Moves or scales a figure: set(f, { x, y, z, scale }). */
+  function set(f, change) { Object.assign(f, change); place(f); }
+
+  function update(t, dt) {
+    for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
+    for (const f of figures) if (f.model.root.userData.tick) place(f, true);
+    for (const b of batches.values()) b.material.emissiveIntensity = b.userData.source.emissiveIntensity; // night lights
+  }
+  /** The nearest figure on a ray, or null. */
+  function pick(worldRay) {
+    let best = null, near = Infinity;
+    for (const f of figures) {
+      ray.copy(worldRay); ray.origin.sub(spot.set(f.x, f.y, f.z));
+      if (!ray.intersectsBox(f.model.box)) continue;
+      raycaster.ray.copy(ray); hits.length = 0;
+      raycaster.intersectObject(f.model.root, true, hits);
+      if (hits.length && hits[0].distance < near) { near = hits[0].distance; best = f; }
+    }
+    return best;
+  }
+  return { add, remove, set, update, pick, highlight, spot: spotKey };
+}
