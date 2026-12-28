@@ -55,10 +55,10 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (was?.figure === looked && looked) { looked = null; onLooked(); }
     if (was?.tiles) { veil(); showPlans([]); showLand(false); ui.hidePlacing(); }
   }
-  /** What would make way, a plant or an old road, is out of sight while a model stands on its tile. */
+  /** What would make way, a plant, an old road or two that swap, is out of sight while a model stands on its tile. */
   let veiled = new Set();
-  function veil(tiles = []) {
-    const old = new Set(TYPES[mode?.type]?.onTop ? [] : tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== mode?.figure));
+  function veil(figures = []) {
+    const old = new Set(figures);
     for (const f of veiled) if (!old.has(f)) scaleOf(f, 1);
     for (const f of old) scaleOf(f, 0);
     veiled = old;
@@ -150,33 +150,34 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     play('select'); draw();
   }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
-  const planned = t => ({ ...laid(mode.type, mode.level), x: t.x, y: t.y, ...(mode.figure?.path && { path: mode.figure.path }) });
+  const planned = t => ({ ...(mode.figure ?? laid(mode.type, mode.level)), x: t.x, y: t.y });
   /** Why this tile cannot be part of the plan; '' when it can. Being short of money is no reason to forbid planning. */
   function why(t, tiles = mode.tiles) {
     if (raising()) { const f = game().figureAt(t.x, t.y); return f && isTree(f) ? '' : 'There is no tree of yours here.'; }
     if (mode.kind === 'move') { const { reason } = game().moveOffer(mode.figure, t.x, t.y); return noMoney(reason) ? '' : reason; }
     return pretend(inRows() ? [...game().figures, ...tiles.map(planned)] : game().figures, () => game().obstacle(mode.type, t.x, t.y));
   }
-  /** What the plan costs, how much of it can be built, and why not all of it: { cost, count, reason, tiles: [{ x, y, ok }] }. */
+  /** What the plan costs, how much of it can be built, and why not all of it: { cost, count, reason, tiles: [{ x, y, ok }], swap }. swap: what trades places with the figure that moves. */
   function offer(tiles) {
     if (mode.kind === 'place') return game().planMany(mode.type, tiles);
-    const [t] = tiles, { cost, reason } = t ? game().moveOffer(mode.figure, t.x, t.y) : { reason: '' };
-    return { cost, count: t && !reason ? 1 : 0, reason, tiles: t ? [{ ...t, ok: !reason }] : [] };
+    const [t] = tiles, { cost, reason, swap } = t ? game().moveOffer(mode.figure, t.x, t.y) : { reason: '' };
+    return { cost, swap, count: t && !reason ? 1 : 0, reason, tiles: t ? [{ ...t, ok: !reason }] : [] };
   }
   /** Shows the plan as it is now. */
   function draw() {
     if (raising()) return drawRaise();
-    const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), news = tiles.map(planned), at = new Set(tiles.map(keyOf));
+    const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), { swap } = plan, news = tiles.map(planned), at = new Set(tiles.map(keyOf));
+    if (swap) news.push({ ...swap, x: figure.x, y: figure.y });
     const over = Boolean(TYPES[mode.type].onTop), others = game().figures.filter(o => o !== figure && !(at.has(keyOf(o)) && Boolean(TYPES[o.type].onTop) === over));
     pretend([...others, ...news], () => showPlans(news)); // they look as they will when built: roads joined to each other
-    veil(tiles); showLand(true, tiles);
-    const dry = WATER.includes(mode.type) ? pretend([...others, ...news], () => game().thirsty) : [];
-    ground.tiles([...dry.map(({ x, y }) => ({ x, y, look: 'dry' })), ...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: 'gold' }] : [])]);
-    if (news.length === 1 && !stroke) {
-      const coverage = pretend(game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
+    veil(swap ? [figure, swap] : over ? [] : tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== figure)); showLand(true, tiles);
+    const wets = WATER.includes(mode.type) || swap && WATER.includes(swap.type), dry = wets ? pretend([...others, ...news], () => game().thirsty) : [];
+    ground.tiles([...dry.map(({ x, y }) => ({ x, y, look: 'dry' })), ...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: swap ? plan.tiles[0].ok ? 'plan' : 'bad' : 'gold' }] : [])]);
+    if (tiles.length === 1 && !stroke) {
+      const coverage = pretend(swap ? [...others, news[1]] : game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
       ground.ways(pretend([...others, ...news], () => waysOf(news[0], coverage))); influence.show(coverage, { ...tiles[0], ok: true });
     } else { ground.ways(); influence.hide(); }
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: WATER.includes(mode.type) ? dry.length : null });
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap });
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {

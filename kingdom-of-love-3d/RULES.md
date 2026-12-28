@@ -27,6 +27,7 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
 - **Moving** costs a twentieth of what it takes to build a figure up to its level, at least $5. It keeps its level and life. The new place follows the same rules as building. The monument and the landings stay.
+- **Swapping.** Choosing a tile with another building or plant as the new place makes the two trade places, when each may stand where the other one did. That costs as much as doing it by hand over a free tile: the cheaper one moves twice, the other one once. One undo takes it back.
 - **Undo** takes back building, upgrading, destroying and moving of the same day, with every reward they brought. Anything else you do, and the next day, make them final.
 - **Where.** Any free tile of your island will do, and of every island you have settled or won. The grass turns into trodden ground around what you build, but that is only its look. The rivals still build beside what they have, and nurseries and farms only sow beside something.
 - **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, sprinklers, trees, conifers and wheat can be planned many at a time.

@@ -1306,18 +1306,34 @@ export class Kingdom {
   }
 
   // ---- moving
-  /** { cost, reason } for moving a figure as it is. The fee is a twentieth of what it takes to build one like it. */
+  /** A twentieth of what it takes to build one like it. */
+  #moveFee(f) {
+    const t = TYPES[f.type];
+    return t.keepsake ? 0 : Math.max(5, nice((f.type === 'Road' ? ROAD_COST[f.level - 1] : t.cost.slice(0, f.level).reduce((a, b) => a + b, 0)) / 20));
+  }
+  /**
+   * { cost, reason, swap } for moving a figure as it is. swap: what stands there and would take its place, or null.
+   * A swap costs what it would by hand over a free tile: the cheaper one moves twice, the other one once.
+   */
   moveOffer(f, x, y) {
-    const cost = TYPES[f.type].keepsake ? 0 : Math.max(5, nice((f.type === 'Road' ? ROAD_COST[f.level - 1] : TYPES[f.type].cost.slice(0, f.level).reduce((a, b) => a + b, 0)) / 20));
-    const reason = TYPES[f.type].fixed ? tx`The ${labelOf(f.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.' : !this.figures.includes(f) ? 'It is gone.'
-      : this.trial(() => { this.figures.splice(this.figures.indexOf(f), 1); return this.obstacle(f.type, x, y); }) || lack(this.money, cost);
-    return { cost, reason };
+    const there = this.#under(f.type, x, y), swap = there && there !== f && !there.grown ? there : null, fee = this.#moveFee(f), other = swap ? this.#moveFee(swap) : 0;
+    const cost = swap ? fee + other + Math.min(fee, other) : fee, fixed = [f, swap].find(o => o && TYPES[o.type].fixed);
+    const reason = !this.figures.includes(f) ? 'It is gone.' : fixed ? tx`The ${labelOf(fixed.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.'
+      : swap && swap.type === f.type && swap.level === f.level && swap.path === f.path ? 'Both are the same, so a swap would change nothing.'
+      : this.trial(() => {
+        this.figures = this.figures.filter(o => o !== f && o !== swap);
+        const back = !this.obstacle(f.type, x, y) && swap && this.obstacle(swap.type, f.x, f.y);
+        return back ? tx`${labelOf(swap.type)} cannot go to the other place. ${back}` : this.obstacle(f.type, x, y);
+      }) || lack(this.money, cost);
+    return { cost, reason, swap };
   }
   move(f, x, y) {
-    const { cost, reason } = this.moveOffer(f, x, y), grown = this.#under(f.type, x, y);
+    const { cost, reason, swap } = this.moveOffer(f, x, y), grown = this.#under(f.type, x, y);
     if (reason) return false;
-    this.money -= cost; f.x = x; f.y = y;
-    this.figures = this.figures.filter(o => o !== grown); // a new list, so that nobody goes on with the old places
+    this.money -= cost;
+    if (swap) { swap.x = f.x; swap.y = f.y; }
+    f.x = x; f.y = y;
+    this.figures = this.figures.filter(o => swap || o !== grown); // a new list, so that nobody goes on with the old places
     this.settle();
     return true;
   }
