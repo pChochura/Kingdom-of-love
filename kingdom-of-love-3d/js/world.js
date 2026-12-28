@@ -18,16 +18,22 @@ const UNLIT = new Set(['Tree', 'Conifer', 'Wheat', 'Road', 'Pond', 'Apiary', 'Vi
 const JETTY = new Set(['Harbour', 'Fishery', 'Landing', 'Pearlery']);
 
 // Every land with its centre in the world. margin: how wide the shore is. hills: how high the wild parts rise.
-// meadow: colour the grass leans to, and how much. wild: how often each kind of plant grows, compared with home.
+// meadow: colour the grass leans to, and how much. wild: how often each kind of plant grows, compared with home. tries: how many plants to try outside the tiles of a land of this size.
 const NATURE = {
-  Home: { margin: 1, hills: 1, phase: 0, meadow: ['#5f9e3f', 0], wild: {}, tries: 2600 },
-  Greenholm: { margin: 0.7, hills: 1.2, phase: 1.9, meadow: ['#4f9a4a', 0.35], wild: { flowers: 2, wildTree: 1.6, wildPine: 0.4 }, tries: 1200 },
-  Stonehook: { margin: 0.7, hills: 2.4, phase: 4.1, meadow: ['#a39a86', 0.72], wild: { rock: 6, grass: 0.5, flowers: 0.2, wildTree: 0.1, wildPine: 1.2 }, tries: 1100 },
-  'Coral Cay': { margin: 0.7, hills: 0.45, phase: 2.7, meadow: ['#ead9a4', 0.66], wild: { rock: 0.6, grass: 0.6, flowers: 1.3, wildTree: 0.4, wildPine: 0 }, tries: 900 },
-  Rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300 },
-  Ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300 },
+  home: { margin: 1, hills: 1, phase: 0, meadow: ['#5f9e3f', 0], wild: {}, tries: 2600, of: 15 },
+  rich: { margin: 0.7, hills: 1.2, phase: 1.9, meadow: ['#4f9a4a', 0.35], wild: { flowers: 2, wildTree: 1.6, wildPine: 0.4 }, tries: 1200, of: 7 },
+  rock: { margin: 0.7, hills: 2.4, phase: 4.1, meadow: ['#a39a86', 0.72], wild: { rock: 6, grass: 0.5, flowers: 0.2, wildTree: 0.1, wildPine: 1.2 }, tries: 1100, of: 6 },
+  coral: { margin: 0.7, hills: 0.45, phase: 2.7, meadow: ['#ead9a4', 0.66], wild: { rock: 0.6, grass: 0.6, flowers: 1.3, wildTree: 0.4, wildPine: 0 }, tries: 900, of: 5 },
+  plain: { margin: 0.7, hills: 0.9, phase: 5.3, meadow: ['#8fbf4e', 0.25], wild: { flowers: 1.8, wildTree: 0.8, wildPine: 0.6 }, tries: 1000, of: 7 },
+  rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300, of: 9 },
+  ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300, of: 9 },
+  old: { margin: 0.7, hills: 1.1, phase: 0.4, meadow: ['#93a05c', 0.4], wild: { grass: 0.35, flowers: 0.5, rock: 2, wildTree: 0.6 }, tries: 800, of: 15 },
 };
-const GEO = LANDS.map(l => ({ ...l, ...NATURE[l.name], half: l.size / 2, cx: l.x + (l.size - 1) / 2 - HOME, cz: l.y + (l.size - 1) / 2 - HOME }));
+const natureOf = l => l.kind ?? l.rival ?? (l.old ? 'old' : 'home');
+const GEO = LANDS.map((l, i) => {
+  const n = NATURE[natureOf(l)], margin = l.size < 5 ? 0.55 : n.margin, alike = LANDS.slice(0, i).filter(o => natureOf(o) === natureOf(l)).length; // a tiny island has a narrow shore, and no two of a kind look the same
+  return { ...l, ...n, margin, phase: n.phase + alike * 1.3, tries: Math.round(n.tries * ((l.size + 9 * margin) / (n.of + 9 * n.margin)) ** 2), half: l.size / 2, cx: l.x + (l.size - 1) / 2 - HOME, cz: l.y + (l.size - 1) / 2 - HOME };
+});
 
 const clamp = THREE.MathUtils.clamp, smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 
@@ -78,11 +84,13 @@ function heightAt(l, x, z) {
 }
 
 function groundGeometry(l) {
+  // Many islands share the triangles that a few would have.
+  const many = GEO.length > 6, bend = many && l.size < 9 ? 8 : 14, side = many ? clamp(l.size * 4, 12, 44) : 44;
   const rim = [], corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   corners.forEach(([sx, sz], k) => {
     const from = k * Math.PI / 2, [nx, nz] = corners[(k + 1) % 4];
-    for (let i = 0; i <= 14; i++) { const a = from + i / 14 * Math.PI / 2; rim.push([l.cx + sx * l.half, l.cz + sz * l.half, Math.cos(a), Math.sin(a)]); }
-    for (let i = 1; i < 44; i++) { const t = i / 44, a = from + Math.PI / 2; rim.push([l.cx + (sx + (nx - sx) * t) * l.half, l.cz + (sz + (nz - sz) * t) * l.half, Math.cos(a), Math.sin(a)]); }
+    for (let i = 0; i <= bend; i++) { const a = from + i / bend * Math.PI / 2; rim.push([l.cx + sx * l.half, l.cz + sz * l.half, Math.cos(a), Math.sin(a)]); }
+    for (let i = 1; i < side; i++) { const t = i / side, a = from + Math.PI / 2; rim.push([l.cx + (sx + (nx - sx) * t) * l.half, l.cz + (sz + (nz - sz) * t) * l.half, Math.cos(a), Math.sin(a)]); }
   });
   // Rings follow the shoreline (margin = how far out it lies on each ray), closest together where the land drops.
   const margin = rim.map(([x, z, dx, dz]) => { let a = 0, b = 6; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (survey(l, x + dx * m, z + dz * m).inland > 0) a = m; else b = m; } return a; });
@@ -104,7 +112,8 @@ function groundGeometry(l) {
 }
 
 /** How far inland every spot of the sea chart is (negative = out at sea): for foam and shallows, and for ships to keep off the land. */
-const CHART = { x: -56, z: -42, w: 112, d: 64, per: 4 };
+const NORTH = Math.min(-42, Math.floor(Math.min(...GEO.map(l => l.cz - l.half)) - 5)), SOUTH = Math.max(22, Math.ceil(Math.max(...GEO.map(l => l.cz + l.half)) + 5));
+const CHART = { x: -56, z: NORTH, w: 112, d: SOUTH - NORTH, per: 4 };
 function drawChart() {
   const { x, z, w, d, per } = CHART, n = w * per, m = d * per, field = new Float32Array(n * m);
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
@@ -421,6 +430,15 @@ function armed(root) {
   return root;
 }
 
+/** The spot closest to this one with nothing but sea around it: ships come out of the haze there. */
+function openSea(inland, [px, pz]) {
+  const { x, z, w, d } = CHART, open = (i, j) => inland(i, j) < -4;
+  if (open(px, pz)) return [px, pz];
+  let best = [px, pz], least = Infinity;
+  for (let i = x + 2; i < x + w - 2; i++) for (let j = z + 2; j < z + d - 2; j++) { const far = Math.hypot(i - px, j - pz); if (far < least && open(i, j)) { least = far; best = [i, j]; } }
+  return best;
+}
+
 /** The way for a ship between two spots: a search over the chart in steps of one unit, then the line is pulled tight between the shores. */
 function seaWay(inland, x0, z0, x1, z1) {
   const { x, z, w, d } = CHART, CLEAR = 2.3, cost = new Float64Array(w * d).fill(Infinity), came = new Int32Array(w * d).fill(-1), heap = [];
@@ -509,7 +527,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
 
   // Fireflies over the meadow at night.
   const flyRng = rngFrom(9), flyAt = [];
-  while (flyAt.length < 60 * 3) { const x = (flyRng() - 0.5) * 21, z = (flyRng() - 0.5) * 21, s = survey(GEO[0], x, z); if (s.off > 0.2 && s.inland > 0.7) flyAt.push(x, heightAt(GEO[0], x, z) + 0.25 + flyRng() * 0.6, z); }
+  const meadow = GEO[0].size + 6;
+  while (flyAt.length < 60 * 3) { const x = (flyRng() - 0.5) * meadow, z = (flyRng() - 0.5) * meadow, s = survey(GEO[0], x, z); if (s.off > 0.2 && s.inland > 0.7) flyAt.push(x, heightAt(GEO[0], x, z) + 0.25 + flyRng() * 0.6, z); }
   const flyShape = new THREE.BufferGeometry(); flyShape.setAttribute('position', new THREE.Float32BufferAttribute(flyAt, 3));
   const flies = new THREE.Points(flyShape, new THREE.ShaderMaterial({ ...dots,
     vertexShader: 'uniform float uTime, uScale; varying float vShine; void main() { vec3 p = position; float k = p.x * 7.0 + p.z * 5.0; p += 0.25 * vec3( sin( uTime * 0.7 + k ), 0.5 * sin( uTime * 1.1 + k * 2.0 ), cos( uTime * 0.6 + k ) ); vShine = smoothstep( -0.3, 0.9, sin( uTime * 2.2 + k * 3.0 ) ); vec4 v = modelViewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = uScale * 90.0 / -v.z; }',
@@ -582,7 +601,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const boat = sailboat(); boat.scale.setScalar(1.35); scene.add(boat);
 
   // ---------- jetties and ships ----------
-  const KNOTS = 1.1, EXITS = [[23, -30], [-22, -30], [24, 20], [-24, 20]], CREAM = new THREE.Color('#fbf0da'), MOST = 48;
+  const KNOTS = 1.1, EXITS = [[23, -30], [-22, -30], [24, 20], [-24, 20]].map(e => openSea(chart.inland, e)), CREAM = new THREE.Color('#fbf0da'), MOST = 48;
   const quayWood = dress(matte.clone(), 'matte'), lights = glow.clone(), shipParts = flatten(armed(ship()));
   // Every ship paints its own sail and trim; an army also shows its shields and spears (aSail.a = 1).
   const wood = dress(matte.clone(), 'matte', { vertex: 'attribute float aPaint; attribute vec4 aSail;', sway: `

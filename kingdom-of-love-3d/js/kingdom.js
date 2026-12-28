@@ -1,27 +1,11 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
 import { tx, tr } from './lang.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
+import { LANDS, ISLANDS, TILES, landAt, shoreSides, onStart } from './lands.js';
+export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
+/** The home of the classic map. Tiles and the centre of the world are counted from it on every map; how large a home really is stands in LANDS[0]. */
 export const SIZE = 15;
-/** All land, in one grid of tiles. The home island is first; the others open up once a ship brings settlers to their landing. */
-export const LANDS = [
-  { name: 'Home', x: 0, y: 0, size: SIZE },
-  { name: 'Greenholm', x: 25, y: 0, size: 7, landing: { x: 25, y: 3 }, text: 'Rich soil. Plants never age here, and grapes grow.' },
-  { name: 'Stonehook', x: -16, y: -2, size: 6, landing: { x: -11, y: 1 }, text: 'Bare rock. The only place for a quarry.' },
-  { name: 'Coral Cay', x: 8, y: -16, size: 5, landing: { x: 10, y: -12 }, text: 'Warm shallows. Divers find pearls here.' },
-  // Home of the rivals. Nobody can settle these; see rivals.js.
-  { name: 'Rosmere', x: 43, y: -19, size: 9, landing: { x: 43, y: -15 }, rival: 'rosmere', text: 'Merchants with full purses.' },
-  { name: 'Ironholt', x: -37, y: -23, size: 9, landing: { x: -29, y: -19 }, rival: 'ironholt', text: 'Soldiers with sharp swords.' },
-];
-/** What the player can settle. */
-export const ISLANDS = LANDS.filter(l => l.landing && !l.rival);
-export const landAt = (x, y) => LANDS.find(l => x >= l.x && y >= l.y && x < l.x + l.size && y < l.y + l.size);
 const SIDES = [[-1, 0], [0, -1], [1, 0], [0, 1]]; // bits 1, 2, 4, 8 of the masks
-/** Which sides of a tile face the sea, as [dx, dy]. */
-export function shoreSides(x, y) {
-  const l = landAt(x, y);
-  return l ? SIDES.filter(([dx, dy]) => landAt(x + dx, y + dy) !== l) : [];
-}
-const TILES = new Map(LANDS.map(l => [l, Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)])]));
 
 /** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
 export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2;
@@ -31,7 +15,7 @@ export const MOST_FADE = 6;
 export const MOST_CHEER = 3;
 
 export const SEASON_DAYS = 10;
-/** days: how long each lasts. A year is all of them. */
+/** days: how long each lasts on this map, see lands.js. A year is all of them. */
 export const SEASONS = [
   { id: 'spring', name: 'Spring', days: SEASON_DAYS, text: 'Nurseries and farms grow two plants at a time.' },
   { id: 'summer', name: 'Summer', days: SEASON_DAYS, text: 'Inns earn half more. Clover blooms.' },
@@ -53,14 +37,15 @@ export const signed = (n, d = 0) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(
 const at = (arr, f) => arr[f.level - 1];
 
 // Population earns ranks, ranks unlock figures. The last three are the goals: they also need love, and love that is not falling.
+// How many people and islands they ask for goes by the land, see lands.js; here stand the numbers of the classic map.
 export const RANKS = [
   { name: 'Hamlet', population: 0, reward: 0, unlocks: ['House', 'Tree', 'Road', 'Well', 'Sawmill'] },
   { name: 'Village', population: 8, reward: 60, unlocks: ['Wheat', 'Mill', 'Conifer', 'Fishery', 'Nursery'] },
   { name: 'Town', population: 20, reward: 200, unlocks: ['Pond', 'Canal', 'PavedRoad', 'Granary', 'Farm', 'Pasture', 'Apiary', 'Clover', 'Wildflowers', 'Cherry', 'Harbour'] },
   { name: 'City', population: 40, reward: 600, unlocks: ['Church', 'Library', 'Market', 'Inn', 'CartRoad', 'Stable', 'Walnut', 'Heather', 'Carpenter', 'Weaver', 'ShepherdHut', 'Lighthouse', 'Plaza', 'Barracks', 'Watchtower', 'Wall'] },
   { name: 'Kingdom of Love', population: 80, love: 80, steady: true, win: true, reward: 1000, unlocks: ['GreatOak', 'Guildhall'] },
-  { name: 'Isles of Love', population: 140, love: 85, steady: true, islands: ISLANDS.length, win: true, reward: 3000, unlocks: [] },
-  { name: 'Crown of Hearts', population: 280, love: 85, steady: true, islands: ISLANDS.length, rivals: 2, wedding: true, win: true, reward: 0, unlocks: [] },
+  { name: 'Isles of Love', population: 140, love: 85, steady: true, islands: 3, win: true, reward: 3000, unlocks: [] },
+  { name: 'Crown of Hearts', population: 280, love: 85, steady: true, islands: 3, rivals: 2, wedding: true, win: true, reward: 0, unlocks: [] },
 ];
 // How the people feel decides how well they work.
 export const MOODS = [
@@ -167,7 +152,7 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 //   where that is written down: production() adds it up, coverage() shows it.
 // reach: how many tiles around it count. via: how it reaches further ('road', 'land', 'canal'; else by reach). perks: what levels unlock.
 // jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
-// sows: grows plants there by itself. shore, land: where it may stand. unique: one per land. love: one-off love on building.
+// sows: grows plants there by itself. shore: only at the edge of the land. land: only on islands of this kind. unique: one per land. love: one-off love on building.
 // paths: at level 4 a building becomes one of two things, for good; see took().
 // season: what the money is multiplied by in a season. cost: the first one, then every upgrade.
 export const TYPES = {
@@ -413,26 +398,26 @@ export const TYPES = {
     category: 'Structure', love: 8, road: true, via: 'land', cost: [600, 400, 850, 650], jobs: [2, 4, 6, 8], season: { summer: 1.5 },
     perks: { 3: 'Wedding parties: 3% love a day.' },
     paths: [{ id: 'kitchen', name: 'Famous kitchen', text: 'One other inn on its island no longer takes its guests.' }, { id: 'suites', name: 'Honeymoon suites', text: '3% more love a day.' }],
-    work: (g, f, add) => { split(add, f, at(innMoney, f) * g.love * (1 + g.settled.length / 2), 0, sameOnLand(g, f), took(f, 'kitchen')); if (f.level > 2) add(f, 0, took(f, 'suites') ? 6 : 3); },
-    describe: f => tx`Guests come for the love: earns $${at(innMoney, f)} a day for every 1% of it, and half as much again for every island you settled. Half more in summer. Inns on one island share the guests.`,
+    work: (g, f, add) => { split(add, f, at(innMoney, f) * g.love * (1 + Math.min(g.settled.length, 3) / 2), 0, sameOnLand(g, f), took(f, 'kitchen')); if (f.level > 2) add(f, 0, took(f, 'suites') ? 6 : 3); },
+    describe: f => tx`Guests come for the love: earns $${at(innMoney, f)} a day for every 1% of it, and half as much again for every island you settled, up to three. Half more in summer. Inns on one island share the guests.`,
   },
   // ---- only on one of the islands
   Vineyard: {
-    category: 'Island', love: 6, road: true, land: 'Greenholm', cost: [350, 345, 400, 520], jobs: [2, 3, 5, 7], good: 'Wine', reach: () => 1, season: { autumn: 1.5 },
+    category: 'Island', love: 6, road: true, land: 'rich', cost: [350, 345, 400, 520], jobs: [2, 3, 5, 7], good: 'Wine', reach: () => 1, season: { autumn: 1.5 },
     perks: { 3: 'Shares the sun with one vineyard less.' },
     paths: [{ id: 'weddings', name: 'Wedding wine', text: 'Twice the love.' }, { id: 'cellar', name: 'Old cellar', text: 'Its wine sells for a quarter more.' }],
     work: (g, f, add) => { split(add, f, wineEarns(f), 0, sameKind(g, f, 1), f.level > 2); add(f, 0, f.level / 2 * (took(f, 'weddings') ? 2 : 1)); },
     describe: f => tx`Earns $${short(wineEarns(f))} and raises love by ${f.level / 2 * (took(f, 'weddings') ? 2 : 1)}% a day. Half more money in autumn. Vineyards beside each other share the sun, and the money.`,
   },
   Quarry: {
-    category: 'Island', love: -8, road: true, land: 'Stonehook', cost: [500, 550, 700, 850], jobs: [3, 5, 7, 9], good: 'Stone', reach: () => 1,
+    category: 'Island', love: -8, road: true, land: 'rock', cost: [500, 550, 700, 850], jobs: [3, 5, 7, 9], good: 'Stone', reach: () => 1,
     perks: { 3: 'Careful blasting: houses no longer mind it.' },
     paths: [{ id: 'pit', name: 'Deeper pit', text: 'One quarry beside it no longer takes its rock.' }, { id: 'sculptors', name: 'Sculptors', text: 'Statues for every square: 3% love a day.' }],
     work: (g, f, add) => { split(add, f, at(stoneMoney, f), 0, sameKind(g, f, 1), took(f, 'pit')); if (took(f, 'sculptors')) add(f, 0, 3); },
     describe: f => tx`Earns $${at(stoneMoney, f)} a day. Quarries beside each other share the rock${f.level < 3 ? ', and houses beside one suffer from the noise' : ''}.`,
   },
   Pearlery: {
-    category: 'Island', love: 6, road: true, land: 'Coral Cay', shore: true, cost: [450, 520, 635, 745], jobs: [2, 4, 6, 8], good: 'Pearls', reach: () => 2,
+    category: 'Island', love: 6, road: true, land: 'coral', shore: true, cost: [450, 520, 635, 745], jobs: [2, 4, 6, 8], good: 'Pearls', reach: () => 2,
     perks: { 3: 'Deeper dives: one pearlery nearby no longer takes its pearls.' },
     paths: [{ id: 'rings', name: 'Wedding rings', text: 'Pearls for every couple: 3% love a day.' }, { id: 'deep', name: 'Big pearls', text: 'It earns a quarter more.' }],
     work: (g, f, add) => { split(add, f, pearlEarns(f) * g.lightBonus(f), 0, sameKind(g, f, 2), f.level > 2); if (took(f, 'rings')) add(f, 0, 3); },
@@ -490,6 +475,8 @@ export const goodRoom = ({ type, room }) => room === undefined || Object.hasOwn(
 export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed).sort((a, b) => TYPES[a].cost[0] - TYPES[b].cost[0]);
 /** How many people live there. lodgers: those who moved in when homes and workplaces were told apart, on top of what its level has room for. */
 export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers ?? 0);
+/** The islands where a type can stand that needs a special one. */
+export const placesFor = type => ISLANDS.filter(l => l.kind === TYPES[type].land).map(l => l.name);
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -533,7 +520,7 @@ export const VOYAGES = {
   far: { name: 'Trade across the ocean', days: 8, goods: 3, repeats: true, text: 'Pays far better, but a storm can take half the cargo and 4% love.' },
   cruise: { name: 'Honeymoon cruise', days: 4, text: 'Couples come home happier than they left.' },
 };
-export const SETTLE_COST = [400, 2000, 6000];
+export const SETTLE_COST = [400, 2000, 6000]; // on the classic map, see lands.js
 
 // What people without a job do: every five of them do one chore a day.
 export const CHORES = {
@@ -559,10 +546,20 @@ export const DEEDS = [
   { id: 'truffles', name: 'Truffle hunters', text: 'Let the pigs of a farm find truffles under a walnut tree', goal: 1, money: 300, love: 5, have: g => g.dawning && g.figures.some(f => f.type === 'Farm' && g.digs(f).length) ? 1 : 0 },
   { id: 'income', name: 'Full coffers', text: 'Earn $2,000 a day', goal: 2000, money: 0, love: 10, have: g => g.moneyProduction },
   { id: 'landmark', name: 'Talk of the town', text: 'Build a landmark', goal: 1, money: 500, love: 5, have: g => g.figures.filter(f => TYPES[f.type].unique).length },
-  { id: 'islands', name: 'Island hopper', text: 'Settle every island', goal: ISLANDS.length, money: 1500, love: 10, have: g => g.settled.length },
+  { id: 'islands', name: 'Island hopper', text: 'Settle every island', goal: 3, money: 1500, love: 10, have: g => g.settled.length },
   { id: 'all-goods', name: 'A bit of everything', text: tx`Have ${VARIETY} kinds of goods`, goal: VARIETY, money: 3000, love: 10, have: g => g.goods.length },
   { id: 'adored', name: 'Truly adored', text: 'Reach 100% love', goal: 100, money: 1000, love: 0, have: g => Math.floor(g.love) },
 ];
+
+// What another map changes: goals, seasons and prices. The arrays and what is in them stay the same objects.
+const PLAIN = RANKS.map(r => ({ ...r }));
+onStart(({ ranks, seasons, settle }) => {
+  const early = ranks.flatMap(r => r.early ?? []); // comes with this rank instead of a later one
+  RANKS.forEach((r, i) => { const { early: more = [], ...goals } = ranks[i], { unlocks } = PLAIN[i]; Object.assign(r, PLAIN[i], goals, { unlocks: early.length ? [...unlocks.filter(t => !early.includes(t)), ...more] : unlocks }); });
+  for (const s of SEASONS) s.days = seasons[s.id];
+  SETTLE_COST.splice(0, SETTLE_COST.length, ...settle);
+  DEEDS.find(d => d.id === 'islands').goal = ISLANDS.length;
+});
 
 // Whose work changes, wherever they stand, when one of these is built or raised. What is up to NEAR tiles away is always looked at.
 const NEAR = 3, WATER = ['Well', 'Pond', 'Canal'];
@@ -664,11 +661,12 @@ export class Kingdom {
   obstacle(type, x, y) {
     const l = landAt(x, y), t = TYPES[type], there = this.figureAt(x, y);
     if (!l) return 'There is only water here.';
+    if (l.old) return 'This is the old kingdom. Nobody builds here.';
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown) return 'Something already stands here.';
-    if (t?.land && t.land !== l.name) return tx`This only works on ${t.land}.`;
+    if (t?.land && t.land !== l.kind) return tx`This only works on ${placesFor(type).join(', ')}.`;
     if (t?.shore && !shoreSides(x, y).length) return 'This needs a tile at the edge of the land.';
     if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
     return '';
@@ -685,7 +683,7 @@ export class Kingdom {
   }
 
   // ---- islands, work and goods
-  isSettled(land) { return this.figureAt(land.landing.x, land.landing.y)?.type === 'Landing'; }
+  isSettled(land) { return Boolean(land.landing) && this.figureAt(land.landing.x, land.landing.y)?.type === 'Landing'; }
   get settled() { return ISLANDS.filter(l => this.isSettled(l)); }
   peopleOn(land) { return this.figures.reduce((n, f) => landAt(f.x, f.y) === land ? n + this.capacity(f) : n, 0); }
   jobsOf(f) {
@@ -955,9 +953,9 @@ export class Kingdom {
     });
   }
   waterAt(f) { return this.#waters().at.get(tileKey(f.x, f.y))?.level ?? 0; }
-  /** Plants that are cared for do not age: flowers that rest and come back, wheat beside clover, everything near water, around a nursery or farm of their kind, under a great oak, and on Greenholm. */
+  /** Plants that are cared for do not age: flowers that rest and come back, wheat beside clover, everything near water, around a nursery or farm of their kind, under a great oak, and on rich soil. */
   watered(f) {
-    if (TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.name === 'Greenholm' || this.landmark('GreatOak', f)) return true;
+    if (TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
     return this.once('growers', () => this.figures.filter(o => TYPES[o.type].sows)).some(o => within(o, f, TYPES[o.type].reach(o)) && TYPES[o.type].sows.tends(f));
   }
   lightBonus(f) {

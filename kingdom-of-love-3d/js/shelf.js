@@ -1,6 +1,7 @@
 // Every kingdom of this browser. The one being played stands under the old key, as it always did; the others wait on the shelf, each under a key of its own.
 // Nothing here ever deletes a kingdom by itself: a kingdom is written to the shelf and read back before another one takes its place.
 import { Game, RANKS } from './game.js';
+import { apart } from './lands.js';
 
 const SAVE = 'kingdom-of-love', JOURNAL = 'kingdom-of-love-journal', SHELF = 'kingdom-of-love-shelf-';
 const NOW = 'kingdom-of-love-now', SEEN = 'kingdom-of-love-seen'; // { id, name } of the kingdom being played, and when it was played last
@@ -15,7 +16,7 @@ const roomy = () => { const ok = put(SHELF + 'room', ' '.repeat(SPARE)); drop(SH
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const nameFrom = name => typeof name === 'string' ? name.trim().slice(0, LONGEST_NAME) : '';
 /** Throws when a save cannot be played. */
-const gameOf = save => new Game(save);
+const gameOf = save => Game.check(save);
 
 /** Whether this browser keeps anything at all; one that is only full does. */
 export const keeps = () => { if (put(SHELF + 'room', '1')) { drop(SHELF + 'room'); return true; } try { return localStorage.length > 0; } catch { return false; } };
@@ -52,7 +53,8 @@ export const seen = () => { const at = Number(raw(SEEN)); return at > 0 ? at : n
 const keysOf = () => { try { return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k?.startsWith(SHELF) && k !== SHELF + 'room'); } catch { return []; } };
 const entryOf = id => { const e = parsed(raw(SHELF + id)); return e && typeof e === 'object' && e.save ? e : null; };
 function factsOf(save) {
-  try { const g = gameOf(save); return { difficulty: g.difficulty, start: save.start ?? null, year: g.year, day: g.day, people: g.population, rank: RANKS[g.rank].name }; } catch { return { day: null }; }
+  // The length of a year and the names of the ranks belong to its map.
+  try { return apart(() => { const g = new Game(save); return { difficulty: g.difficulty, start: save.start ?? null, year: g.year, day: g.day, people: g.population, rank: RANKS[g.rank].name }; }); } catch { return { day: null }; }
 }
 const count = n => Number.isFinite(n) ? n : 0;
 /** What stands on the shelf, played last first: [{ id, name, difficulty, start, year, day, people, rank, retired, picture, at, damaged }]. damaged: it cannot be read, but it is not thrown away. */

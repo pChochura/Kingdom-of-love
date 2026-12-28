@@ -15,6 +15,7 @@ import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr } from './lang.js';
 import * as shelf from './shelf.js';
+import { apart as aside, sameStart, startNow } from './lands.js';
 import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
@@ -81,7 +82,7 @@ Object.assign(controls, { enableDamping: !reducedMotion, dampingFactor: 0.08, mi
 controls.listenToKeyEvents(window);
 
 function resetCamera() {
-  const far = innerWidth < innerHeight ? 25 : 18;
+  const far = (innerWidth < innerHeight ? 25 : 18) * clampTo(LANDS[0].size / SIZE, [0.8, 1.3]); // a small home from closer by
   controls.target.set(0, 0, 0.5);
   camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(controls.target);
 }
@@ -196,7 +197,7 @@ function findUrgent() {
   arrowsAt = 'new'; // told again, also when there are none left
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
-const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > HALF + 2 && !toScreen(0, 0, 0).visible;
+const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
 /** Tells the interface in which direction the urgent ones out of view are, and the first island; angle: radians, 0 to the right, clockwise. */
 function pointAway() {
   const away = isAway();
@@ -257,14 +258,14 @@ function countNumbers() {
 function end(won) {
   tools.stop();
   play(won ? 'won' : 'lost', 0.3);
-  ui.showEnd({ won, game, onNew: difficulty => startNew({ difficulty }), onContinue: () => {} });
+  ui.showEnd({ won, game, onNew: (difficulty, start) => startNew({ difficulty, start }), onContinue: () => {} });
 }
 /** Whether this browser really holds the kingdom as it is now. */
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
   let brought;
-  try { brought = new Game(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
+  try { brought = Game.check(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
   ui.askBring(brought, worthKeeping() && game, () => settleIn({ save: brought }));
 }
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
@@ -278,9 +279,7 @@ addEventListener('hashchange', openLink);
 const worthKeeping = () => !game.over && game.day + game.figures.length > 2;
 /** The only way a new kingdom begins. The one being played goes to the shelf. */
 function startNew({ difficulty, start, old } = {}) {
-  const fresh = JSON.parse(JSON.stringify(new Game(null, undefined, difficulty)));
-  if (start) fresh.start = old ? { ...start, old } : start;
-  settleIn({ save: fresh });
+  settleIn({ save: JSON.parse(JSON.stringify(aside(() => new Game(null, undefined, difficulty, old ? { id: 'classic', ...start, old } : start)))) });
 }
 /** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
 function settleIn(next) {
@@ -293,6 +292,7 @@ function settleIn(next) {
     return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
   }
   // A private window: nothing would be left after loading anew.
+  if (!sameStart(next.save.start, startNow())) return ui.showNotKept();
   const enter = () => { swapGame(new Game(JSON.parse(JSON.stringify(next.save)))); ui.clearJournal(); save(); startPlay(); };
   worthKeeping() ? ui.askUnkept(() => ui.showMove(true), enter) : enter();
 }

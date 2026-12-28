@@ -1,0 +1,19 @@
+/* The page where a kingdom begins, see js/starts.js */
+.dialog-new { width: min(760px, calc(100% - 24px)); }
+.starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; } .starts legend { padding: 0 0 10px; }
+.start { display: flex; flex-direction: column; overflow: hidden; border-radius: 13px; background: #fffaf0; box-shadow: 0 0 0 2px var(--paper-line); cursor: pointer; }
+.start:has(:checked) { background: #ffeef0; box-shadow: 0 0 0 3px var(--rose); }
+.start:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; } .start :focus-visible { outline: none; box-shadow: none; }
+.start input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--rose); }
+.start-map { display: block; line-height: 0; } .start-map .map { width: 100%; height: auto; }
+.start-words { padding: 7px 12px 11px; line-height: 1.3; } .start-words b { display: flex; gap: 7px; } .start-words span { font-size: 15px; color: var(--ink-soft); }
+.start-facts { font-size: 16px; }
+.start-random { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .start-random[hidden] { display: none; } .start-random .hint { flex-basis: 100%; } .start-random .hint:empty { display: none; }
+.start-code-box { display: flex; align-items: center; gap: 9px; } .start-code { width: 104px; font-weight: 700; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+.dialog-new .difficulties { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dialog-new .difficulties legend { padding-bottom: 10px; }
+.dialog-new .dialog-actions { position: sticky; bottom: calc(-1 * var(--pb)); margin: 6px calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 12px var(--px) var(--pb); background: var(--paper); border-radius: 0 0 13px 13px; box-shadow: 0 -8px 12px -10px rgb(64 37 4 / .35); }
+@media (max-width: 620px) {
+  .starts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .dialog-new .difficulties { grid-template-columns: minmax(0, 1fr); }
+  .start-words { padding: 6px 9px 9px; } .start-words span { font-size: 14px; }
+  .dialog-new { --pb: 14px; } .dialog-new .dialog-paper { --pb: 14px; }
+}

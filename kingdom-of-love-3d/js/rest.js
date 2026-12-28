@@ -3,6 +3,7 @@ import { RANKS, DEEDS, DIFFICULTIES } from './game.js';
 import { h, icon, button, setText, num, cash, people, lovePercent, wishText } from './dom.js';
 import { tx, tr, language } from './lang.js';
 import * as shelf from './shelf.js';
+import { STARTS, startNow } from './lands.js';
 
 const TOLD = 'kingdom-of-love-told'; // that Safari forgets has been said at the end of a year
 const UNKEPT = 'This browser does not keep your kingdom. Copy the link before you close or refresh the page.';
@@ -70,7 +71,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
     const small = (label, run, cls = 'btn-plain') => button(`btn-small ${cls}`, label, run);
     const row = (k, now) => {
       const facts = k.damaged ? [h('p', { class: 'why' }, 'This kingdom cannot be read. It is kept all the same.')]
-        : [h('p', {}, tx`Year ${k.year}, day ${k.day}, ${people(k.people)}`), h('p', { class: 'hint' }, tr(DIFFICULTIES[k.difficulty]?.name ?? ''), !now && k.at > 0 && [' · ', tx`played last on ${when(k.at)}`])];
+        : [h('p', {}, tx`Year ${k.year}, day ${k.day}, ${people(k.people)}`), h('p', { class: 'hint' }, tr(STARTS.find(s => s.id === (k.start?.id ?? 'classic'))?.name ?? ''), ' · ', tr(DIFFICULTIES[k.difficulty]?.name ?? ''), !now && k.at > 0 && [' · ', tx`played last on ${when(k.at)}`])];
       const name = k.name || tr(k.rank || 'A kingdom');
       return h('li', { class: 'kingdom' }, k.picture ? h('img', { class: 'postcard', src: k.picture, alt: '' }) : h('span', { class: 'postcard bare' }, icon(k.damaged ? 'broken' : 'home')),
         h('div', { class: 'kingdom-words' }, h('b', {}, h('bdi', { translate: 'no' }, name), now && h('span', { class: 'badge' }, 'Playing now')), k.name && k.rank && h('p', {}, k.rank), facts),
@@ -78,7 +79,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
     };
     const draw = () => {
       const { id, name } = shelf.playing(), list = shelf.list();
-      box.replaceChildren(h('ul', { class: 'kingdoms' }, game && row({ id, name, rank: RANKS[game.rank].name, year: game.year, day: game.day, people: game.population, difficulty: game.difficulty }, true) || '', list.map(k => row(k))),
+      box.replaceChildren(h('ul', { class: 'kingdoms' }, game && row({ id, name, rank: RANKS[game.rank].name, year: game.year, day: game.day, people: game.population, difficulty: game.difficulty, start: startNow() }, true) || '', list.map(k => row(k))),
         list.length ? '' : h('p', { class: 'hint' }, shelf.keeps() ? 'When you start a new kingdom, this one waits here for you.' : UNKEPT), ...(inSafari() ? [safariHint()] : []));
       dialog.querySelector('h2').focus({ preventScroll: true });
     };

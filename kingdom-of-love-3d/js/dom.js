@@ -1,6 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
-import { kindOf } from './kingdom.js';
+import { kindOf, placesFor } from './kingdom.js';
 import { tx, tr } from './lang.js';
 
 export const svg = (body, view = '0 0 24 24') => `<svg viewBox="${view}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -125,5 +125,5 @@ export const wishText = w => w.kind === 'build' ? tx`Build ${(w.count ?? 1) > 1 
 export const rewardParts = w => [w.money > 0 && ['coin', `+${cash(w.money)}`], w.love > 0 && ['heart', `+${w.love}%`]].filter(Boolean)
   .map(([i, text]) => h('span', { class: 'reward' }, icon(i), text));
 export const rankFor = type => RANKS.find(r => r.unlocks.includes(type));
-export const unlockText = type => TYPES[type].land ? tx`Settle ${TYPES[type].land}` : tx`At ${rankFor(type)?.name}`;
+export const unlockText = type => TYPES[type].land ? tx`Settle ${placesFor(type)[0]}` : tx`At ${rankFor(type)?.name}`;
 export const maxLevel = type => TYPES[type].cost.length;

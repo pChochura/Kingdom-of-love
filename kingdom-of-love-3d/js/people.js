@@ -436,7 +436,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   const people = Array.from({ length: MOST }, (_, i) => ({
     i, used: false, state: HIDDEN, timer: 0, town: null, home: null, work: null, chore: null, soldier: false, child: false, leaving: false, idleNow: false,
     x: 0, y: 0, z: 0, yaw: 0, scale: 0, size: 1, pace: 0.36, lane: 0.1, phase: random() * TAU, clock: random() * 50, speed: 0,
-    path: new Uint8Array(100), steps: 0, step: 0, wx: 0, wz: 0, gx: 0, gz: 0, target: null, faceX: 0, faceZ: 0,
+    path: new Uint16Array(100), steps: 0, step: 0, wx: 0, wz: 0, gx: 0, gz: 0, target: null, faceX: 0, faceZ: 0,
     motion: 0, hold: 0, tool: 0, stay: 0, load: 0, sink: null, partner: null, back: 0, nr: 0, shy: 0, vx: 0, vz: 0, jumped: 0,
     hat: 0, ownHat: 0, hair: 0, dress: 0, skin: 0, top: 0, bottom: 0, hairColor: 0, accent: 0,
     armL: 0, armR: 0, legs: 0, lean: 0, turn: 0, nod: 0, tilt: 0, spread: 0, hop: 0,
@@ -507,7 +507,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   }
 
   // ---- finding the way: from the goals outwards, every tile learns which one comes next (itself at a goal, -1 when cut off)
-  const cost = new Float32Array(SIZE * SIZE), queue = new Uint16Array(4096), next = new Int16Array(SIZE * SIZE);
+  const MOST_TILES = Math.max(...LANDS.map(l => l.size)) ** 2, cost = new Float32Array(MOST_TILES), queue = new Uint16Array(4096), next = new Int16Array(MOST_TILES);
   function flood(town, goals, next) {
     const { walk } = town; let head = 0, tail = 0;
     cost.fill(Infinity); next.fill(-1);

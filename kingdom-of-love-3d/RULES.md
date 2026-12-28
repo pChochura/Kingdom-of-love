@@ -16,6 +16,8 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
 | Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered, and the Great Wedding. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
 
+These are the numbers of the classic map. Other maps ask for more or fewer people and islands, see [Maps](#maps).
+
 ## Money and love
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
@@ -88,7 +90,7 @@ A path carries nothing. Over a paved road or a cart road a building gets what st
 
 ## Seasons
 
-Ten days each; day 1 is spring.
+Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 
 | Season | |
 |---|---|
@@ -112,7 +114,7 @@ Ten days each; day 1 is spring.
 | Stable | 0.5, 1, 1.5, 2% love |
 | Fishery | $14, 28, 46, 68 |
 | Market | $2, 3.5, 5, 7 times the kinds of goods squared (from the 8th kind on each adds 8 instead), and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
-| Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island |
+| Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island, up to three |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
 | Tree | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
@@ -226,13 +228,15 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 
 ## Islands and ships
 
+The classic map:
+
 | Island | Size | What is special |
 |---|---|---|
-| Greenholm | 7×7 | Plants never age. Only place for vineyards |
-| Stonehook | 6×6 | Only place for quarries |
-| Coral Cay | 5×5 | Only place for pearleries |
+| Greenholm | 7×7 | Rich soil: plants never age. Only place for vineyards |
+| Stonehook | 6×6 | Rock: only place for quarries |
+| Coral Cay | 5×5 | Coral: only place for pearleries |
 
-Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land. A harbour has one ship per level. Every settled island keeps one busy until its landing has level 4.
+Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have [their own prices](#maps)). Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land. A harbour has one ship per level. Every settled island keeps one busy until its landing has level 4.
 
 | Voyage | Days | Needs | Brings |
 |---|---|---|---|
@@ -243,6 +247,24 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisher
 Kinds of goods above 7 count half on every trading voyage.
 
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
+
+### Maps
+
+A new kingdom begins on one of these. Every map has at least one island each of rich soil, rock and coral, and both rivals. Other islands are plain meadows.
+
+| Map | Home | Islands | Kingdom of Love | Isles of Love | Last crown | Settling |
+|---|---|---|---|---|---|---|
+| Classic | 15×15 | 7, 6, 5 wide | 80 people | 140, 3 islands | 280, 3 islands, 2 rivals | $400, $2,000, $6,000 |
+| Small isle | 11×11 | 5, 4, 4 | 50 | 80, 3 islands | Pearl Crown: 130, 3 islands, 1 rival | as classic |
+| Scattered islands | 9×9 | eight, 3 to 5 wide | 65 | 100, 4 islands | 205, 5 islands, 2 rivals | $150 to $2,500 |
+| Great land | 19×19 | 4, 4, 3 | 85 | 145, 3 islands | 295, 3 islands, 2 rivals | as classic |
+| Long winters | classic, with a winter of twenty days | | | | | |
+| Random | 9×9 to 17×17 | 3 to 8, 3 to 10 wide | 65 to 85 | 95 to 150 | 190 to 295 | $400 to $6,000 |
+
+- **Goals** go by the tiles of home and islands; what is more than on the classic map counts a third. With more than three islands, Isles of Love asks for 60% of them and the crown for 75%; "Island hopper" always asks for all.
+- **Scattered islands** unlocks harbours at Village already.
+- **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
+- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change.
 
 ## Trade with the rivals
 

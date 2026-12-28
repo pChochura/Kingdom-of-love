@@ -1,6 +1,7 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
 import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
+import { TILES, useStart, startNow, apart } from './lands.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
 
@@ -122,8 +123,14 @@ export class Game extends Kingdom {
   #steps = []; // what undo() can take back: [{ kept, events, text }], the last one at the end
   #acting = false; // inside such a step
 
-  constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal') {
-    super(LANDS.filter(l => !l.rival).map(l => l.name), seed);
+  /**
+   * start: the map, see lands.js; a saved kingdom has its own. From here on the rules go by that map, but a scene is built for one map only: whoever just wants
+   * to look at a kingdom with another map uses Game.check, or apart() from lands.js.
+   */
+  constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal', start = startNow()) {
+    useStart(saved ? saved.start : start);
+    super(LANDS.filter(l => !l.rival && !l.old).map(l => l.name), seed);
+    this.start = startNow();
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
     this.version = 2; this.edition = 4; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
     this.money = 90;
@@ -150,6 +157,8 @@ export class Game extends Kingdom {
   #mark() {
     return { day: this.day, people: this.population, money: Math.round(this.money), love: Math.round(this.love * 10) / 10, rank: this.rank, done: this.done.length, islands: this.settled.map(l => l.name), won: this.rivals.list.filter(r => r.status !== 'free').map(r => r.id) };
   }
+  /** Reads a save against its own map and comes back to the present one. Throws when it cannot be read. */
+  static check(saved) { return apart(() => new Game(saved)); }
   /**
    * Brings a kingdom from before edition 2 to the rules of today: its granaries lived on sawmills and mills, now they store grain. What love they lose
    * comes for ten more days, so there is time to connect mills and farms, and a granary may choose its way again, because both ways mean something else now.
@@ -200,7 +209,7 @@ export class Game extends Kingdom {
   unlocked(type) {
     const t = TYPES[type];
     if (t.military && !this.rules.raids) return false;
-    return t.land ? this.settled.some(l => l.name === t.land) : RANKS.some((r, i) => i <= this.rank && r.unlocks.includes(type));
+    return t.land ? this.settled.some(l => l.kind === t.land) : RANKS.some((r, i) => i <= this.rank && r.unlocks.includes(type));
   }
   get won() { return Boolean(RANKS[this.rank].win); }
   get homeLost() { return !this.lands.includes('Home'); }
@@ -399,7 +408,7 @@ export class Game extends Kingdom {
   }
   plantSaplings(n) {
     for (; n > 0; n--) {
-      const free = LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)])).filter(([x, y]) => !this.figureAt(x, y) && this.canPlace(x, y, 'Conifer'));
+      const free = LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).filter(([x, y]) => !this.figureAt(x, y) && this.canPlace(x, y, 'Conifer'));
       if (!free.length) return;
       const [x, y] = pick(this, free), f = { type: 'Conifer', x, y, level: 1, grown: true };
       f.life = this.maxLife(f); this.figures.push(f);
@@ -758,8 +767,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals } = this;
-    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals, start } = this;
+    return { version, edition, ...(start && { start }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -773,7 +782,7 @@ export class Game extends Kingdom {
     for (const f of s.figures) {
       ok(f && typeof f.type === 'string' && Object.hasOwn(TYPES, f.type) && Number.isInteger(f.x) && Number.isInteger(f.y));
       const t = TYPES[f.type], l = landAt(f.x, f.y);
-      ok(l && once(`${f.x},${f.y}`) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.name === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
+      ok(l && once(`${f.x},${f.y}`) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.kind === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
       ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
       ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || f.level > 3 && t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);

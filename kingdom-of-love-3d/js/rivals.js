@@ -322,7 +322,7 @@ export class Rivals {
   #hold() {
     const g = this.#game, taken = new Set(this.list.flatMap(r => r.lands));
     if (this.homeLost) taken.add('Home');
-    g.lands = LANDS.map(l => l.name).filter(n => !taken.has(n));
+    g.lands = LANDS.filter(l => !l.old && !taken.has(l.name)).map(l => l.name);
     const sum = list => list.reduce((n, a) => n + a.soldiers, 0);
     g.away = sum(this.armies.filter(a => a.own));
     for (const r of this.list) {
@@ -906,7 +906,7 @@ export class Rivals {
   #load(s) {
     const bad = () => { throw new Error('Unreadable save'); };
     const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, day = n => int(n, -99, 1e9), num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
-    const known = id => RIVALS.some(r => r.id === id), named = n => LANDS.some(l => l.name === n), flag = b => typeof b === 'boolean';
+    const known = id => RIVALS.some(r => r.id === id), named = n => LANDS.some(l => l.name === n && !l.old), flag = b => typeof b === 'boolean';
     const all = (a, ok) => Array.isArray(a) && a.length < 1000 && a.every(v => v && typeof v === 'object' && ok(v));
     // Before goods had amounts a deal was { kind, good, money }: 'sell' brought the player two units, 'buy' took one.
     const old = d => d.kind !== undefined, { counters = [], rests = [] } = s ?? {}, today = this.#game.day;
@@ -932,7 +932,7 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !num(v.trust ?? 0, -10, 10) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || taken.has(key(f.x, f.y)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.name || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        if (!l || !v.lands.includes(l.name) || taken.has(key(f.x, f.y)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.kind || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
         taken.add(key(f.x, f.y));
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
