@@ -1,6 +1,6 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
 import { TILES } from './lands.js';
-import { variety, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, MOST_FIGURES, Kingdom } from './kingdom.js';
+import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, MOST_FIGURES, Kingdom } from './kingdom.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -100,7 +100,7 @@ export class Rival extends Kingdom {
   /** Still a kingdom of its own. */
   get independent() { return this.status === 'free' || this.status === 'ally'; }
   /** The same ranks as the player's, and a City from the start. */
-  unlocked(type) { return Boolean(TYPES[type].land) || RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
+  unlocked(type) { return TYPES[type].land ? !isSea(type) : RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
   /** Their towns grow outwards: they only build beside what they have. */
   obstacle(type, x, y) { return super.obstacle(type, x, y) || (this.isAvailable(x, y) ? '' : 'Too far from the town.'); }
   /** What their merchants bring. */
@@ -204,7 +204,7 @@ export class Rival extends Kingdom {
       const gain = this.worth() - now + (this.count(type) ? 0 : HOPE[type] ?? 0) + (this.love < 50 ? t.love / 4 : 0);
       this.figures.pop();
       if (old) this.figures.splice(there, 0, old);
-      idea(this.price(type), gain, taste[type] ?? 1, () => this.place(type, s.x, s.y));
+      idea(this.price(type, s.x, s.y), gain, taste[type] ?? 1, () => this.place(type, s.x, s.y));
     }
     const able = this.figures.filter(f => { const t = TYPES[f.type]; return !t.noLevels && !t.military && !t.selfGrows && f.level < t.cost.length && t.cost[f.level] <= purse; });
     for (let i = 0; i < 4 && able.length; i++) {
@@ -437,7 +437,7 @@ export class Rivals {
   /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, or spices and iron for the Great Wedding. */
   #need(good) {
     const g = this.#game;
-    if (FOREIGN[good]) return Math.max(0, (g.wedding ? WEDDING[good] : 1) - (g.stock.find(s => s.good === good)?.got ?? 0));
+    if (FOREIGN[good]) return Math.max(0, (g.wedding ? WEDDING[good] : 1) - (s => s ? s.got + s.made : 0)(g.stock.find(s => s.good === good)));
     const c = g.comforts.find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
     return c ? Math.max(0, Math.ceil(c.need - c.have - 1e-9)) : 0;
   }
