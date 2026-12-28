@@ -1,0 +1,17 @@
+{
+  "name": "kingdom-of-love-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "wrangler d1 migrations apply kingdom-of-love --local && wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir .wrangler/built",
+    "test": "npm run build && node --test --test-concurrency=2 test/*.test.js",
+    "try": "npm run build && node test/try.js"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}
