@@ -3,7 +3,7 @@
 import { LANDS, TYPES, COMFORTS, landAt, tilesOf } from './kingdom.js';
 import { strength, oddsOf, lossesOf } from './rivals.js';
 import { STORMWATCH, PARTS, partAt, isCastle } from './storm-map.js';
-import { tx } from './lang.js';
+import { tx, tr } from './lang.js';
 
 /** Strength that holds each part, and once more after she took it back: her people had no time to mend everything. */
 const HELD_BY = [50, 90, 140], MENDED = 0.7;
@@ -41,6 +41,8 @@ const FAVOURS = [
   { id: 'treats', text: f => tx`The Storm Queen misses something sweet and asks for ${f.n} units of honey, wine or pearls you have left over.`, ware: 'Treats' },
 ];
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+/** Sentences behind each other, each in the language of the player. */
+const told = (...parts) => parts.filter(Boolean).map(tr).join('');
 const soldiersText = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 
 /** The land itself, or undefined before it has been seen. */
@@ -196,27 +198,27 @@ export class Storm {
   }
   #battle(say) {
     const g = this.#game, { trip, step } = this, attack = strength(g, trip.soldiers + trip.towers * TOWER_WORTH), defence = this.#strengthOf(step), odds = oddsOf(attack, defence), won = this.#random() < odds;
-    const lost = lossesOf(trip.soldiers, won, won ? odds : 1 - odds, this.#random()), told = lost ? tx` You lost ${soldiersText(lost)}.` : ' Everyone came through.';
+    const lost = lossesOf(trip.soldiers, won, won ? odds : 1 - odds, this.#random()), losses = lost ? tx` You lost ${soldiersText(lost)}.` : ' Everyone came through.';
     g.soldiers -= lost; trip.soldiers -= lost;
     if (lost) g.rivals.grieve(Math.min(4, lost * 0.5));
-    if (won) return this.#win(say, told, lost);
+    if (won) return this.#win(say, losses, lost);
     const burnt = trip.towers; trip.towers = 0; this.#turnBack();
-    const text = `${[tx`Your attack on the harbour fort was beaten back.`, tx`Your attack on the wall was beaten back.`, tx`The castle held out.`][step]}${told}${burnt ? ' The siege towers are burnt.' : ''}`;
+    const text = told(['Your attack on the harbour fort was beaten back.', 'Your attack on the wall was beaten back.', 'The castle held out.'][step], losses, burnt && ' The siege towers are burnt.');
     say('battle', text, 'bad', 3, { land: STORMWATCH }); g.emit({ kind: 'battle', text, won: false, losses: lost, land: STORMWATCH });
   }
   /** The next part is the player's, with whatever stood there before. */
-  #win(say, told = '', losses = 0) {
+  #win(say, after = '', losses = 0) {
     const g = this.#game, { land, way, step } = this, first = !this.taken, has = f => tilesOf(f).every(([x, y]) => stormPart(x, y) <= step + 1);
     this.step++; this.taken = false;
     g.figures = [...g.figures, ...this.held.filter(has)]; this.held = this.held.filter(f => !has(f));
     if (!g.figureAt(land.landing.x, land.landing.y)) { g.figures = [...g.figures, { type: 'Landing', x: land.landing.x, y: land.landing.y, level: 1 }]; g.addLove(TYPES.Landing.love); }
     if (this.won) { this.nextFavour = this.#later(FAVOUR, FAVOUR.first); this.attack = null; this.store = {}; this.saving = false; } else this.nextAttack = this.#later(BACK, BACK.first);
     this.#turnBack();
-    const text = (way === 'war' ? [first ? 'The harbour fort has fallen. The shore of Stormwatch is yours.' : 'The harbour fort is yours again.', first ? 'You are over the wall. The middle of Stormwatch is yours.' : 'The wall is yours again.', 'The castle has opened its gates. Stormwatch is yours for good, and the Storm Queen is your ally.']
-      : ['The Storm Queen enjoyed the feast. You may settle the shore of Stormwatch.', 'The Storm Queen is moved by your gift and opens the wall. The middle of Stormwatch is yours.', 'The treaty is signed. Stormwatch is yours for good, and the Storm Queen is your ally.'])[step];
+    const text = told((way === 'war' ? [first ? 'The harbour fort has fallen. The shore of Stormwatch is yours.' : 'The harbour fort is yours again.', first ? 'You are over the wall. The middle of Stormwatch is yours.' : 'The wall is yours again.', 'The castle has opened its gates. Stormwatch is yours for good, and the Storm Queen is your ally.']
+      : ['The Storm Queen enjoyed the feast. You may settle the shore of Stormwatch.', 'The Storm Queen is moved by your gift and opens the wall. The middle of Stormwatch is yours.', 'The treaty is signed. Stormwatch is yours for good, and the Storm Queen is your ally.'])[step], after);
     g.rivals.hold();
-    say(way === 'war' ? 'battle' : 'stormwatch', `${text}${told}`, 'good', 3, { land: STORMWATCH });
-    if (way === 'war') g.emit({ kind: 'battle', text: `${text}${told}`, won: true, losses, land: STORMWATCH });
+    say(way === 'war' ? 'battle' : 'stormwatch', text, 'good', 3, { land: STORMWATCH });
+    if (way === 'war') g.emit({ kind: 'battle', text, won: true, losses, land: STORMWATCH });
     if (this.won) say('stormwatch', 'Her treasure is yours too: the Season Clock. Every spring it can hold one season on one island.', 'good', 3);
   }
 
@@ -230,14 +232,14 @@ export class Storm {
     const g = this.#game;
     this.attack = { soldiers: Math.round(BACK.soldiers[this.step] * (0.8 + 0.4 * this.#random())), until: g.day + BACK.warning };
     g.rivals.hold();
-    const { odds, soldiers } = this.threat, text = tx`The Storm Queen wants ${this.step === 1 ? 'the harbour fort' : 'the wall'} back. ${soldiersText(soldiers)} come in ${BACK.warning} days, with a ${Math.round(odds * 100)}% chance to win.`;
+    const { odds, soldiers } = this.threat, text = told(this.step === 1 ? 'The Storm Queen wants the harbour fort back.' : 'The Storm Queen wants the wall back.', tx` ${soldiersText(soldiers)} come in ${BACK.warning} days, with a ${Math.round(odds * 100)}% chance to win.`);
     say('threat', text, 'bad', 3, { land: STORMWATCH }); g.emit({ kind: 'threat', text, land: STORMWATCH });
   }
   #defend(say) {
-    const g = this.#game, { odds, soldiers } = this.threat, lostIt = this.#random() < odds, lost = lossesOf(g.soldiers - g.away, !lostIt, lostIt ? 1 - odds : odds, this.#random()), told = lost ? tx` You lost ${soldiersText(lost)}.` : ' You lost nobody.';
+    const g = this.#game, { odds, soldiers } = this.threat, lostIt = this.#random() < odds, lost = lossesOf(g.soldiers - g.away, !lostIt, lostIt ? 1 - odds : odds, this.#random()), losses = lost ? tx` You lost ${soldiersText(lost)}.` : ' You lost nobody.';
     this.attack = null; g.soldiers -= lost; this.nextAttack = this.#later(BACK);
     if (!lostIt) {
-      const text = `${tx`Your people on Stormwatch held out against ${soldiersText(soldiers)} of the Storm Queen.`}${told}`;
+      const text = told(tx`Your people on Stormwatch held out against ${soldiersText(soldiers)} of the Storm Queen.`, losses);
       g.addLove(2); say('battle', text, 'good', 3, { land: STORMWATCH, love: 2 }); return g.emit({ kind: 'defended', text, land: STORMWATCH, losses: lost });
     }
     const gone = f => tilesOf(f).some(([x, y]) => stormPart(x, y) >= this.step), rest = g.figures.filter(gone);
@@ -246,7 +248,7 @@ export class Storm {
     this.held.push(...rest.filter(f => !TYPES[f.type].keepsake)); // people save their keepsakes: they wait to be placed again
     this.step--; this.taken = true;
     const turned = this.trip && !this.trip.back; if (turned) this.#turnBack();
-    const love = g.rivals.grieve(6), text = `${tx`The Storm Queen took ${this.step ? 'the wall' : 'the harbour fort'} back.`}${told}${rest.length ? ' What you built there rests until you win it again.' : ''}${turned ? ' Your army is on its way home.' : ''}`;
+    const love = g.rivals.grieve(6), text = told(this.step ? 'The Storm Queen took the wall back.' : 'The Storm Queen took the harbour fort back.', losses, rest.length && ' What you built there rests until you win it again.', turned && ' Your army is on its way home.');
     g.rivals.hold();
     say('battle', text, 'bad', 3, { land: STORMWATCH, love: -love }); g.emit({ kind: 'invaded', text, land: STORMWATCH, losses: lost });
   }
