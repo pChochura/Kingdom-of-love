@@ -1,0 +1,24 @@
+{
+  "name": "kingdom-of-love-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kingdom of Love as an app for Android and iOS. The game itself is in ../kingdom-of-love-3d.",
+  "scripts": {
+    "sync": "node build.mjs && cap sync",
+    "android": "npm run sync && cd android && ./gradlew assembleRelease",
+    "ios": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
+    "@fontsource/andika": "6.0.1",
+    "@fontsource/sansita-swashed": "6.0.1",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
