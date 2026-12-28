@@ -169,6 +169,8 @@ const M = Object.fromEntries(['idle', 'chop', 'hoe', 'hammer', 'water', 'reap', 
 const WORK = {
   Sawmill: [['chop', 'axe'], ['chop', 'axe']], Mill: [['bend', 'none'], ['sweep', 'broom']], Granary: [['bend', 'none'], ['sweep', 'broom']],
   Church: [['read', 'book'], ['sweep', 'broom']], Library: [['read', 'book']], Nursery: [['water', 'pour'], ['hoe', 'hoe']], Farm: [['hoe', 'hoe'], ['reap', 'sickle']],
+  Bathhouse: [['sweep', 'broom'], ['bend', 'none']], TeaGarden: [['reap', 'sickle'], ['tend', 'none']],
+  InstrumentMaker: [['hammer', 'hammer'], ['tend', 'none']],
   Apiary: [['tend', 'none'], ['sell', 'basket']], Fishery: [['sell', 'basket'], ['tend', 'none']], Harbour: [['bend', 'none'], ['hammer', 'hammer']],
   Lighthouse: [['sweep', 'broom']], Landing: [['hammer', 'hammer'], ['bend', 'none']], Market: [['sell', 'none'], ['sell', 'basket']], Inn: [['drink', 'mug'], ['sweep', 'broom']],
   Vineyard: [['reap', 'sickle'], ['tend', 'none']], Quarry: [['mine', 'pick']], Pearlery: [['tend', 'none'], ['sell', 'basket']], Guildhall: [['read', 'book'], ['hammer', 'hammer']], Monument: [['sweep', 'broom']],
@@ -176,9 +178,9 @@ const WORK = {
 const CHORE = { water: ['water', 'pour'], harvest: ['reap', 'sickle'], tend: ['tend', 'none'], haul: ['bend', 'none'], repair: ['hammer', 'hammer'] };
 /** What a tool turns into while its owner walks. */
 const ON_THE_WAY = { [T.pour]: T.can, [T.book]: T.none, [T.rod]: T.rodUp };
-const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate };
+const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate, Tea: T.basket, Instruments: T.crate };
 /** Worth a walk: what there is to do for someone without work. */
-const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'] };
+const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'], HotSpring: ['bend', 'none'], AncientTree: ['admire', 'none'] };
 const POSTS = new Set(['Barracks', 'Watchtower']);
 const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && roomIn(f) ? 2 : 0);
 const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');

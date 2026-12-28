@@ -157,6 +157,8 @@ export const NOUNS = {
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
   Gallery: ['a gallery', 'galleries'], Cathedral: ['a cathedral', 'cathedrals'], Colosseum: ['a colosseum', 'colosseums'],
   Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
+  Bathhouse: ['a bathhouse', 'bathhouses'], TeaGarden: ['a tea garden', 'tea gardens'], HotSpring: ['a hot spring', 'hot springs'], BotanicalGarden: ['a botanical garden', 'botanical gardens'],
+  Treehouse: ['a treehouse', 'treehouses'], InstrumentMaker: ['an instrument maker', 'instrument makers'], AncientTree: ['an ancient tree', 'ancient trees'], GreatTreehouse: ['a great treehouse', 'great treehouses'],
   Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */

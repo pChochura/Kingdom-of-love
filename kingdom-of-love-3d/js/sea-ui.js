@@ -6,7 +6,11 @@ import { TYPES, BUILDABLE } from './game.js';
 import { h, icon, button, cash, tiles, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
-const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins' };
+const KIND = {
+  plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',
+  springs: 'Hot springs',
+  forest: 'Old forest',
+};
 /** What can only be built on this kind of island, without its large buildings: those are told apart, as they do not fit everywhere. */
 const onlyOn = kind => BUILDABLE.filter(t => TYPES[t].land === kind && !TYPES[t].size && Object.hasOwn(STANDS, kind));
 
@@ -14,7 +18,10 @@ const onlyOn = kind => BUILDABLE.filter(t => TYPES[t].land === kind && !TYPES[t]
 function drawing({ kind, shape, stands = [] }) {
   const { tiles: land, w, h: high } = readShape(shape), size = Math.max(w, high) + 1.6, x0 = (size - w) / 2, y0 = (size - high) / 2, n = v => Number(v.toFixed(2));
   const tile = ([x, y], wide = 1, by = 0) => `M${n(x0 + x - by)} ${n(y0 + y - by)}h${wide + 2 * by}v${wide + 2 * by}h${-wide - 2 * by}z`, all = by => land.map(t => tile(t, 1, by)).join('');
-  const marks = kind === 'volcano' ? stands.map(([x, y]) => `<circle class="map-rock" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r="1"/><circle class="map-fire" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r=".48"/>`).join('')
+  const dots = (cls, r) => stands.map(([x, y]) => `<circle class="${cls}" cx="${n(x0 + x + 0.5)}" cy="${n(y0 + y + 0.5)}" r="${r}"/>`).join('');
+  const marks = kind === 'springs' ? dots('map-warm', 0.44) + dots('map-pool', 0.27)
+    : kind === 'forest' ? dots('map-crown', 0.56) + dots('map-top', 0.27)
+    : kind === 'volcano' ? stands.map(([x, y]) => `<circle class="map-rock" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r="1"/><circle class="map-fire" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r=".48"/>`).join('')
     : stands.map(([x, y]) => `<rect class="map-wall" x="${n(x0 + x + 0.17)}" y="${n(y0 + y + 0.17)}" width=".66" height=".66" rx=".12"/>`).join('');
   const el = h('span', { class: `island-map map-${kind}`, 'aria-hidden': 'true' });
   el.innerHTML = `<svg viewBox="0 0 ${n(size)} ${n(size)}"><path class="map-shore" d="${all(0.32)}"/><path class="map-land" d="${all(0.02)}"/><path class="map-lines" d="${all(0)}"/>${marks}</svg>`; // numbers only
