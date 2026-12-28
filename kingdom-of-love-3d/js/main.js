@@ -15,7 +15,7 @@ import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
-import { apart as aside, sameStart, startNow } from './lands.js';
+import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
@@ -358,6 +358,18 @@ function postcard() {
   }
 }
 
+const views = new Map(); // start -> its picture
+/** The land of a start from the air, on a canvas. Each is drawn once; of the random ones only the last is kept. */
+function viewOf(start) {
+  const key = start.id + (start.seed ?? '');
+  if (!views.has(key)) {
+    for (const old of views.keys()) if (start.id === 'random' && old.startsWith('random')) views.delete(old);
+    views.set(key, world.portrait(landsFor(start).lands.filter(l => !l.rival && !l.old), start.id === 'winter' ? 'winter' : 'summer', 720, 480, MODELS.House(3, 7)));
+    world.render();
+  }
+  return views.get(key);
+}
+
 // ---- Rest: the town falls asleep, and after a while nothing is drawn at all, so that the phone cools down
 const TWILIGHT = 3, LINGER = 5; // seconds until it is dark, and that the lights may still flicker
 let light = null; // on its way: { from, to, age, time }
@@ -525,7 +537,7 @@ showPlans([]);
 function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
 const ui = createUI({
-  thumbnails,
+  thumbnails, viewOf,
   onNextDay: nextDay,
   onBuild: () => { if (!busy) tools.openBuild(); },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
@@ -556,9 +568,9 @@ const ui = createUI({
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
   onRival: (action, id, ...args) => {
-    if (!['acceptDeal', 'propose', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action)) return false;
+    if (!['acceptDeal', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action)) return false;
     const answer = game.rivals[action](id, ...args);
-    if (answer?.accepted === false) { play('select'); changed(); } else act(answer); // a no to a deal changes something too
+    act(answer);
     return answer;
   },
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },

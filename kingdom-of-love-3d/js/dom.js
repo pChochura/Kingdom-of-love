@@ -79,6 +79,53 @@ export function h(tag, props = {}, ...children) {
 export const icon = (name, cls = '') => { const s = h('span', { class: `icon ${cls}` }); s.innerHTML = ICONS[name]; return s; };
 export const button = (cls, label, onclick, iconName, props) => h('button', { type: 'button', class: `btn ${cls}`, onclick, ...props }, iconName && icon(iconName), h('span', {}, label));
 export const iconButton = (cls, label, name, onclick, props) => h('button', { type: 'button', class: `icon-btn ${cls}`, 'aria-label': label, title: label, onclick, ...props }, icon(name));
+let lists = 0;
+/**
+ * A choice of one from a list that opens on a tap, in the look of the game. options: [{ id, name }]. props go on the button.
+ * Returns { el, value }: setting the value tells nobody, choosing calls onChoose(id).
+ */
+export function dropdown(label, options, value, onChoose, props) {
+  const id = `list-${++lists}`, words = h('span'), items = options.map(o => h('li', { role: 'option', id: `${id}-${o.id}`, tabindex: -1, onclick: () => choose(o.id) }, icon('check'), h('span', {}, o.name)));
+  const list = h('ul', { class: 'dropdown-list', role: 'listbox', id, popover: 'auto', 'aria-label': label, onkeydown: keys }, items);
+  const face = h('button', { type: 'button', class: 'dropdown', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', popovertarget: id, onkeydown: e => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); list.showPopover(); } }, ...props }, words, icon('arrow'));
+  const show = () => {
+    const at = options.findIndex(o => o.id === value);
+    setText(words, options[at]?.name ?? ''); face.setAttribute('aria-label', `${tr(label)}: ${words.textContent}`);
+    items.forEach((el, i) => el.setAttribute('aria-selected', String(i === at)));
+  };
+  function choose(next) { list.hidePopover(); if (next === value) return; value = next; show(); onChoose(next); }
+  let typed = '', typedAt = 0;
+  function keys(e) {
+    const at = items.indexOf(document.activeElement), to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (e.key === 'Tab') return list.hidePopover();
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return list.hidePopover(); } // only the list, not the page around it
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return items[at]?.click(); }
+    if (to !== undefined) { e.preventDefault(); return items[clamp(to, 0, items.length - 1)].focus(); }
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+    typed = e.timeStamp - typedAt < 700 ? typed + e.key : e.key; typedAt = e.timeStamp;
+    items.find(el => plain(el.textContent).startsWith(plain(typed)))?.focus();
+  }
+  // Below the button, or above it where there is more room. It closes when what is under it moves.
+  const close = e => { if (!list.contains(e.target)) list.hidePopover(); };
+  // A tap beside the list only closes it: it must not reach what lies there.
+  const aside = e => {
+    if (list.contains(e.target) || face.contains(e.target)) return;
+    const swallow = c => { c.preventDefault(); c.stopPropagation(); };
+    addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => removeEventListener('click', swallow, true), 500);
+  };
+  list.addEventListener('toggle', e => {
+    const open = e.newState === 'open';
+    face.setAttribute('aria-expanded', String(open));
+    for (const type of ['scroll', 'resize']) (open ? addEventListener : removeEventListener)(type, close, true);
+    (open ? addEventListener : removeEventListener)('pointerdown', aside, true);
+    if (!open) return;
+    const r = face.getBoundingClientRect(), below = innerHeight - r.bottom - 14, above = r.top - 14, up = below < Math.min(list.scrollHeight, 220) && above > below;
+    list.style.cssText = `min-width:${r.width}px;left:${clamp(r.left, 8, Math.max(8, innerWidth - list.offsetWidth - 8))}px;max-height:${up ? above : below}px;${up ? `bottom:${innerHeight - r.top + 6}px` : `top:${r.bottom + 6}px`}`;
+    (items.find(el => el.getAttribute('aria-selected') === 'true') ?? items[0]).focus({ preventScroll: true });
+  });
+  show();
+  return { el: h('div', { class: 'dropdown-box' }, face, list), get value() { return value; }, set value(next) { if (next !== value) { value = next; show(); } } };
+}
 export const setText = (el, words) => { const text = tr(words); if (el.textContent !== text) el.textContent = text; };
 /** Words as the search compares them: small letters, no accents, no signs. */
 export const plain = words => words.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

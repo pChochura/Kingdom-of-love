@@ -28,7 +28,7 @@
 .dialog-list .dialog-paper { --pt: 18px; padding-block: var(--pt) 0; } .dialog-list .dialog-body { gap: 0; }
 .list { --columns: minmax(180px, 1.7fr) 72px 104px 96px minmax(110px, 1.1fr) minmax(230px, 1.4fr); min-width: 0; }
 .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-bottom: 12px; } .list-tools .build-search-box { flex: 1 1 220px; margin: 0; }
-.list-sorting { display: none; align-items: center; gap: 8px; font-size: 15px; } .list-sorting select { min-height: 44px; padding: 0 10px; border: 0; border-radius: 13px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); color: var(--ink); font: 700 16px/1 var(--text); }
+.list-sorting { display: none; align-items: center; gap: 8px; font-size: 15px; }
 .list-flip.down .icon { rotate: 180deg; }
 .list-row { display: grid; grid-template-columns: var(--columns); align-items: center; column-gap: 10px; height: 60px; border-top: 2px dotted var(--paper-line); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .list-row:hover { background: #fff8e6; } 
@@ -57,7 +57,7 @@
 @media (max-width: 720px) {
   /* Two lines a building instead of columns; the order is picked from a list. */
   .dialog-list .dialog-paper { --pt: 15px; } .dialog-list .panel-head { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin-top: calc(-1 * var(--pt)); padding-block: var(--pt) 8px; background: var(--paper); } .dialog-list .dialog-body { margin-top: 4px; }
-  .list-sorting { display: flex; gap: 2px; } .list-sorting select { width: 150px; padding: 0 6px; font-size: 15px; } :lang(pl) .list-sorting select { width: 215px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
+  .list-sorting { display: flex; gap: 2px; } .list-sorting .dropdown { min-width: 150px; } .list-sorting[hidden] { display: none; } .list-tools { gap: 9px; } .list-tools .build-search-box { flex-basis: 100%; }
   .list-tools .choices { gap: 7px; } .list-tools .choice { padding-inline: 10px; font-size: 15px; }
   .list-row { grid-template: 46px 24px / auto auto auto minmax(0, 1fr) auto; column-gap: 8px; align-content: start; height: 94px; padding-top: 6px; contain-intrinsic-size: auto 94px; }
   .list-row.troubled { grid-template-rows: 46px 24px 24px; height: 114px; contain-intrinsic-size: auto 114px; }

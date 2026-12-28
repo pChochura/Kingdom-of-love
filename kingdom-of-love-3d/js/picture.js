@@ -56,5 +56,6 @@ export function createPicture(renderer, scene, camera) {
     output.render(renderer, null, image);
     renderer.autoClear = autoClear;
   }
-  return { glow, resize, render };
+  function dispose() { for (const t of [image, ...small, bright, shrink, widen, output, quad]) t.dispose(); }
+  return { glow, resize, render, dispose };
 }
