@@ -670,6 +670,7 @@ export class Rivals {
       if (!able.length) break;
       const f = able[Math.floor(r.random() * able.length)];
       f.level--; hit.push(f);
+      if (f.level < 4) delete f.path; // chosen anew when it is built up again
     }
     return hit;
   }
