@@ -17,7 +17,7 @@ import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, 
 
 export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
-  if (loading) { loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
+  if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
   document.body.append(root);
 
@@ -893,11 +893,12 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     foldNote(); closeToast(); fresh = [];
     title?.remove(); closeBuild(); hidePlacing(); hideFigureMenu();
     const primary = hasSave ? button('btn-rose btn-big', 'Continue', () => go?.(), 'love') : button('btn-rose btn-big', 'Start a new kingdom', () => showNew(start), 'love');
+    const others = [hasSave && button('btn-plain title-new', 'Start a new kingdom', () => showNew(start, waits())), shelved().length > 0 && button('btn-plain title-shelf', 'Saved kingdoms', () => rest.showShelf(hasSave ? lastGame : null))].filter(Boolean);
     title = h('section', { class: 'title', tabindex: -1, 'aria-labelledby': 'game-title' },
       h('div', { class: 'sign board' }, h('h1', { id: 'game-title' }, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', h('span', { class: 'sr' }, 'o'), icon('heart', 'title-heart'), 've'))),
-      h('div', { class: 'title-foot' }, h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
-        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, waits())),
-          shelved().length > 0 && button('btn-wood btn-big', 'Saved kingdoms', () => rest.showShelf(hasSave ? lastGame : null))), h('div', { class: 'title-small' }, languageButtons('btn-plain btn-small'), button('btn-plain btn-small', 'Move to another browser', () => showMove(hasSave), 'move'))));
+      h('div', { class: 'title-foot' }, !others.length && h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
+        h('div', { class: 'title-actions' }, primary, others.length > 0 && h('div', { class: 'title-others' }, others)),
+        h('div', { class: 'title-small' }, languageButtons('title-link'), button('title-link', 'Move to another browser', () => showMove(hasSave), 'move'))));
     root.append(title); root.classList.add('on-title'); layout();
     title.focus({ preventScroll: true });
   }

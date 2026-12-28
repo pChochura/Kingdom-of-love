@@ -13,7 +13,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a9d3dc; color: var(--ink); font: 400 16px/1.45 var(--text); -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #bad3dc; color: var(--ink); font: 400 16px/1.45 var(--text); -webkit-text-size-adjust: 100%; }
 html { touch-action: pan-x pan-y; } /* the browser may scroll, but not zoom: the map has a zoom of its own */
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 
 /* ---------- title ---------- */
 .title:focus-visible { outline: none; box-shadow: none; }
-.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 0 16px calc(36px + var(--safe-b)); }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 0 16px calc(14px + var(--safe-b)); }
 .sign { position: relative; margin-top: calc(56px + var(--safe-t)); padding: 20px 44px 28px; border-radius: 34px 34px 46px 46px; transform-origin: 50% -80px; animation: swing 1.5s cubic-bezier(.3, .8, .4, 1); }
 .sign::before, .sign::after { content: ""; position: absolute; bottom: calc(100% - 14px); width: 8px; height: 140px; border-radius: 4px; background: repeating-linear-gradient(155deg, #c99a5c 0 6px, #8a5e2c 6px 9px); box-shadow: 0 0 0 1px #6b3d14; }
 .sign::before { left: 17%; } .sign::after { right: 17%; }
@@ -221,7 +221,11 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .title h1 .of-love { font-size: .86em; } .title-heart { display: inline-block; width: .66em; height: .66em; margin: 0 .03em; vertical-align: -.04em; filter: drop-shadow(0 2px 0 #ffe3b0); }
 .title-foot { display: grid; justify-items: center; gap: 18px; } .title-foot button { pointer-events: auto; }
 .pitch { padding: 7px 18px 8px; border-radius: 12px; background: var(--paper); font-size: 17px; text-align: center; text-wrap: balance; box-shadow: 0 0 0 1.5px var(--paper-line), 0 4px 0 #cfae76; }
-.title-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+/* One button stands out, the others are quiet, and what is seldom needed is only a line at the bottom. */
+.title { background: linear-gradient(to top, rgb(38 30 8 / .72), rgb(38 30 8 / .5) 64px, transparent 150px); }
+.title-actions { display: grid; gap: 15px; } .title-actions > .btn-big { min-width: 320px; min-height: 62px; font-size: 24px; }
+.title-others { display: flex; gap: 14px; } .title-others .btn { flex: 1 1 0; min-height: 46px; padding: 5px 12px 6px; }
+.title-link { min-height: 44px; padding: 4px 8px; background: none; box-shadow: none; color: #fff3da; font-size: 14.5px; font-weight: 400; text-shadow: 0 1px 3px rgb(38 30 8 / .9); } .title-link .icon { width: 17px; height: 17px; opacity: .85; } .title-link:hover { text-decoration: underline; }
 
 /* ---------- news at the side ---------- */
 .side { position: absolute; top: calc(var(--gap) + 66px + var(--safe-t)); right: calc(var(--gap) + var(--safe-r)); width: 288px; display: grid; gap: 14px; justify-items: end; }
@@ -257,13 +261,13 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 
 /* ---------- loading ---------- */
 /* Pictures taken in the game itself. The same ones, without words, are what an iPhone shows just before (icons/start). */
-.loading { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 18px; padding: 0 4vw 16vh calc(4vw + var(--safe-l)); background: #a9d3dc url("icons/splash-wide.webp") 0 50% / cover no-repeat; color: #fff8e6; }
+.loading { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 18px; padding: 0 4vw 16vh calc(4vw + var(--safe-l)); background: #bad3dc url("icons/splash-wide.webp") 0 50% / cover no-repeat; color: #fff8e6; }
 .loading-name { font: 800 min(7.6vw, 19vh)/.95 var(--display); text-shadow: 0 .045em 0 #b32a45, 0 .06em .16em rgb(20 60 80 / .45); } .loading-name span { display: block; white-space: nowrap; }
 .loading-words { font-size: clamp(20px, 2.4vmin, 34px); font-weight: 700; text-shadow: 0 1px 4px rgb(20 60 80 / .8), 0 0 12px rgb(20 60 80 / .5); }
 .loading:not(.failed) .loading-words { animation: breathe 1.2s ease-in-out infinite alternate; }
 .failed .loading-words { display: grid; justify-items: start; gap: 14px; max-width: min(420px, 100%); padding: 16px 22px 22px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 18px; font-weight: 400; text-shadow: none; box-shadow: 0 0 0 2px var(--wood-dark), 0 6px 0 1px var(--wood-edge); }
 @media (orientation: portrait) {
-  .loading { justify-content: flex-start; align-items: center; padding: calc(9vh + var(--safe-t)) 20px 0; background: #a9d3dc url("icons/splash-tall.webp") 50% 50% / cover no-repeat; text-align: center; }
+  .loading { justify-content: flex-start; align-items: center; padding: calc(9vh + var(--safe-t)) 20px 0; background: #bad3dc url("icons/splash-tall.webp") 50% 50% / cover no-repeat; text-align: center; }
   .loading-name { font-size: min(18vw, 11vh); } .failed .loading-words { justify-items: center; }
 }
 .loading.done { pointer-events: none; animation: fade .4s ease-out forwards; }
@@ -381,13 +385,13 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 }
 @media (max-width: 520px) {
   .dialog-paper { --px: 16px; --pb: 20px; padding-top: 15px; } .dialog-actions .btn { flex: 1 1 auto; } .plinth { width: 92px; height: 92px; } .plinth .thumb { width: 78px; height: 78px; }
-  .title-actions { flex-direction: column; align-items: stretch; width: 100%; } .sign { padding-inline: 30px; }
+  .title .title-small { gap: 0; } .title-link { padding-inline: 7px; font-size: clamp(12.5px, 3.75vw, 14.5px); } .title-foot, .title-actions { width: 100%; } .title-actions > .btn-big { min-width: 0; } .sign { padding-inline: 30px; }
 }
 @media (max-height: 480px) {
   .placing { bottom: calc(10px + var(--safe-b)); } 
   .dialog-build .dialog-paper { grid-template: auto auto minmax(0, 1fr) / 210px minmax(0, 1fr); padding-top: 6px; } .build-search-box { grid-column: 2; margin: 0 64px 0 0; } .build-search { height: 44px; } .build-list { grid-row: 3; } .dialog-build .dialog-close { top: calc(14px + var(--safe-t)); }
   .card-pick .thumb { width: 64px; height: 64px; }
-  .sign { margin-top: 18px; padding: 10px 34px 16px; } .title h1 { font-size: 40px; } .title { padding-bottom: calc(18px + var(--safe-b)); } .title-foot { gap: 10px; } .title-actions { flex-direction: row; width: auto; }
+  .sign { margin-top: 18px; padding: 10px 34px 16px; } .title h1 { font-size: 40px; } .title { padding-bottom: calc(6px + var(--safe-b)); } .title-foot { gap: 10px; } .title-actions { display: flex; align-items: center; width: auto; } .title-actions > .btn-big { min-width: 220px; min-height: 50px; } .title-others .btn { flex: none; }
   .end-icon { width: 54px; height: 54px; } .toasts { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); justify-items: end; }
 }
 @media (prefers-reduced-motion: reduce) {
