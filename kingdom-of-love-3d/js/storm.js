@@ -92,8 +92,11 @@ export class Storm {
   #gift(step = this.step) { const { store, money, day = null } = GIFTS[step], g = this.#game; return { store, day, money: Math.max(500, Math.round(g.moneyProduction / g.extras.income * money / 10) * 10) }; }
 
   // ---- goods set aside
-  /** Units of a ware that nobody needs today: homes and deals come first. */
-  leftOver(ware) { return this.#game.stock.reduce((n, s) => WARES[ware].goods.includes(s.good) ? n + Math.max(0, s.made + s.got - s.promised - s.used) : n, 0); }
+  /** Units of a ware that nobody needs today: homes, deals and building sites come first. */
+  leftOver(ware) {
+    const sites = this.#game.sites.filter(s => s.works), taken = WARES[ware].goods.reduce((n, good) => sites.reduce((m, s) => m + (s.goods[good] ?? 0), n), 0);
+    return Math.max(0, this.#game.stock.reduce((n, s) => WARES[ware].goods.includes(s.good) ? n + Math.max(0, s.made + s.got - s.promised - s.used) : n, 0) - taken);
+  }
   /** What is worth setting aside for the next step: { ware: units }. */
   get wanted() {
     if (this.won || !this.open) return {};

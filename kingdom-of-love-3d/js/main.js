@@ -655,6 +655,8 @@ const orders = {
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
   landHere, onBuyIsland: name => act(game.buyIsland(name)),
+  onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return save(); } act(how && storm[how](...args)); },
+  onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
