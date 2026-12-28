@@ -1,6 +1,6 @@
 // The old kingdom: whoever retires finds the kingdom they left across the sea of the next one, as it stood on that day. Only a picture in the save: nobody
 // ages, builds or is counted there, and it never changes again, whatever becomes of the real one on the shelf. What it does for the new kingdom is here too.
-import { TYPES, LANDS, Kingdom, shoreSides } from './kingdom.js';
+import { TYPES, LANDS, Kingdom, shoreSides, tilesOf, canTurn } from './kingdom.js';
 import { KEEPSAKES } from './reign.js';
 
 const SIZE = 15, LONGEST_NAME = 40; // of its land, see oldLand in lands.js
@@ -28,7 +28,11 @@ export function portraitOf(g, name = '') {
       if (worth > most) { most = worth; ox = -i; oy = -j; }
     }
   }
-  const tiles = new Map(), put = (type, x, y, level) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && !tiles.has(y * SIZE + x) && Boolean(tiles.set(y * SIZE + x, [type, x, y, level]));
+  // What stands on several tiles comes along only as a whole; turned is told at the end, when it is.
+  const tiles = new Map(), put = (type, x, y, level, turned) => {
+    const f = [type, x, y, level, ...(turned ? [1] : [])], all = tilesOf({ type, x, y, turned });
+    return all.every(([i, j]) => i >= 0 && j >= 0 && i < SIZE && j < SIZE && !tiles.has(j * SIZE + i)) && (all.forEach(([i, j]) => tiles.set(j * SIZE + i, f)), true);
+  };
   const clamp = n => Math.max(0, Math.min(SIZE - 1, n)), lanes = [];
   // Harbours and the like move along to the new shore, with a road behind them.
   for (const f of shore.sort((a, b) => b.level - a.level)) {
@@ -39,9 +43,9 @@ export function portraitOf(g, name = '') {
       break;
     }
   }
-  for (const f of inland) put(f.type, f.x - home.x + ox, f.y - home.y + oy, f.level);
+  for (const f of inland) if (!f.stage) put(f.type, f.x - home.x + ox, f.y - home.y + oy, f.level, f.turned);
   for (const [x, y] of lanes) put('Road', x, y, 1);
-  return { name: name.trim().slice(0, LONGEST_NAME), year: g.year, people: g.population, love: Math.floor(g.love), gift: heirloomOf(g), figures: [...tiles].sort(([a], [b]) => a - b).map(([, f]) => f) };
+  return { name: name.trim().slice(0, LONGEST_NAME), year: g.year, people: g.population, love: Math.floor(g.love), gift: heirloomOf(g), figures: [...new Set([...tiles].sort(([a], [b]) => a - b).map(([, f]) => f))] };
 }
 
 /** An old kingdom out of a save, checked; undefined stands for none and gives null. */
@@ -50,9 +54,9 @@ export function readOld(o) {
   const used = new Set(), type = t => typeof t === 'string' && Object.hasOwn(TYPES, t);
   const ok = o && typeof o.name === 'string' && o.name.length <= LONGEST_NAME && whole(o.year, 1, 1e8) && whole(o.people, 0, 1e6) && whole(o.love, 0, 100) && KEEPSAKES.includes(o.gift)
     && Array.isArray(o.figures) && o.figures.length > 0 && o.figures.length <= SIZE ** 2 && o.figures.every(f => {
-      if (!Array.isArray(f) || f.length !== 4 || !type(f[0])) return false;
-      const [name, x, y, level] = f, t = TYPES[name], tile = y * SIZE + x;
-      return whole(x, 0, SIZE - 1) && whole(y, 0, SIZE - 1) && !used.has(tile) && used.add(tile) && !t.lays && !t.land && name !== 'Landing' && (!t.shore || atEdge(x, y)) && whole(level, 1, name === 'Road' ? 3 : t.cost.length);
+      if (!Array.isArray(f) || !type(f[0]) || !(f.length === 4 || f.length === 5 && f[4] === 1 && canTurn(f[0]))) return false;
+      const [name, x, y, level] = f, t = TYPES[name];
+      return whole(x, 0, SIZE - 1) && whole(y, 0, SIZE - 1) && tilesOf({ type: name, x, y, turned: f.length === 5 }).every(([i, j]) => i < SIZE && j < SIZE && !used.has(j * SIZE + i) && used.add(j * SIZE + i)) && !t.lays && !t.land && name !== 'Landing' && (!t.shore || atEdge(x, y)) && whole(level, 1, name === 'Road' ? 3 : t.cost.length);
     });
   if (!ok) throw new Error('Unreadable save');
   return { name: o.name, year: o.year, people: o.people, love: o.love, gift: o.gift, figures: o.figures.map(f => [...f]) };
@@ -62,7 +66,7 @@ export function readOld(o) {
 export function townOf(old, day) {
   const land = LANDS.find(l => l.old), town = new Kingdom([land.name], 1);
   town.day = day;
-  town.figures = old.figures.map(([type, x, y, level]) => { const f = { type, x: land.x + x, y: land.y + y, level }, t = TYPES[type]; if (t.maxLife) f.life = t.maxLife(f); return f; });
+  town.figures = old.figures.map(([type, x, y, level, turned]) => { const f = { type, x: land.x + x, y: land.y + y, level, ...(turned && { turned: true }) }, t = TYPES[type]; if (t.maxLife) f.life = t.maxLife(f); return f; });
   return town;
 }
 

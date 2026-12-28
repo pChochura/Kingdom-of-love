@@ -30,8 +30,29 @@ export const DIFFICULTIES = {
   hard: { name: 'Hard', text: 'Less money, more worries. Lose your home and the game is over.', income: 0.9, drain: 1.1, raids: true, invasions: true, homeAtRisk: true, choices: true },
 };
 
-export const near = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= 2;
-const within = (a, b, r) => Math.abs(a.x - b.x) <= r && Math.abs(a.y - b.y) <= r;
+// Most figures stand on one tile. One whose type has a `size` stands on a whole rectangle: x, y is its corner with the lowest numbers, `turned` that it lies the other way round.
+const ONE = [1, 1];
+/** How many tiles a figure covers, as [along x, along y]. */
+export const spanOf = f => { const s = TYPES[f.type]?.size; return !s ? ONE : f.turned ? [s[1], s[0]] : s; };
+/** Whether turning a figure of a type by 90 degrees makes a difference. */
+export const canTurn = type => { const s = TYPES[type]?.size; return Boolean(s) && s[0] !== s[1]; };
+/** Every tile a figure stands on, as [x, y]. */
+export const tilesOf = f => { const [w, h] = spanOf(f); return w * h === 1 ? [[f.x, f.y]] : Array.from({ length: w * h }, (_, i) => [f.x + i % w, f.y + Math.floor(i / w)]); };
+/** The middle of a figure: { x, y }, between two tiles when it covers an even number. */
+export const middleOf = f => { const [w, h] = spanOf(f); return { x: f.x + (w - 1) / 2, y: f.y + (h - 1) / 2 }; };
+const around = new Map([[1001, SIDES]]);
+/** The tiles that touch the sides of a figure, counted from its x, y: [[dx, dy]], north and west first. */
+export function edgeOf(f) {
+  const [w, h] = spanOf(f), key = w * 1000 + h;
+  if (!around.has(key)) around.set(key, [...Array.from({ length: h }, (_, i) => [-1, i]), ...Array.from({ length: w }, (_, i) => [i, -1]), ...Array.from({ length: h }, (_, i) => [w, i]), ...Array.from({ length: w }, (_, i) => [i, h])]);
+  return around.get(key);
+}
+/** Whether two figures are at most r tiles apart, corners too: counted between the tiles that are closest to each other. */
+const within = (a, b, r) => {
+  const [aw, ah] = spanOf(a), [bw, bh] = spanOf(b);
+  return b.x - a.x < r + aw && a.x - b.x < r + bw && b.y - a.y < r + ah && a.y - b.y < r + bh;
+};
+export const near = (a, b) => within(a, b, 1);
 const tileKey = (x, y) => (y + 512) * 1024 + x + 512;
 export const signed = (n, d = 0) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(d);
 // Money and love a day look the same wherever they are shown: +$15, −$1,200, +0.5%.
@@ -120,6 +141,7 @@ const PASTURE_FOOD = 3;
 const foodOf = (g, p) => p.type === 'Wheat' ? (alive(p) ? p.level : 0) : p.type === 'Pasture' || p.type === 'Clover' && inBloom(g, p) ? PASTURE_FOOD : 0;
 /** Whether the sea is near enough for a sprinkler. */
 const bySea = ({ x, y }) => { for (let j = y - HOSE; j <= y + HOSE; j++) for (let i = x - HOSE; i <= x + HOSE; i++) if (!landAt(i, j)) return true; return false; };
+const apart = (a, b) => { const p = middleOf(a), q = middleOf(b); return Math.hypot(p.x - q.x, p.y - q.y); };
 const byPlace = (a, b) => tileKey(a.x, a.y) - tileKey(b.x, b.y);
 /** Buildings stand on roads; roads themselves do not count. */
 const isBuilding = f => TYPES[f.type].road && f.type !== 'Road';
@@ -163,6 +185,8 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 // jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
 // sows: grows plants there by itself. shore: only at the edge of the land. land: only on islands of this kind. unique: one per land. love: one-off love on building.
 // paths: at level 4 a building becomes one of two things, for good; see took().
+// size: [w, h], the tiles of a building that needs more than one, up to 5 by 5. The player can turn it, but never move it. It needs free ground, without a sprinkler, and all of it on one land;
+//   what is `shore` needs one tile there. stages: in how many it is built. Then the figure may carry `stage`, from 0, and `days`, spent on that stage; so far no rule looks at them.
 // season: what the money is multiplied by in a season. cost: the first one, then every upgrade.
 export const TYPES = {
   House: {
@@ -268,7 +292,7 @@ export const TYPES = {
     category: 'Structure', love: 10, road: true, via: 'land', cost: [800, 600, 600, 800, 600, 600, 800, 1700], jobs: [1, 1, 1, 1, 2, 2, 2, 2],
     paths: [{ id: 'bells', name: 'Great bells', text: 'They drown the noise: houses up to 3 tiles away no longer mind it.' }, { id: 'pilgrims', name: 'Pilgrims', text: 'They come for the love: $0.50 a day for every 1% of it.' }],
     perks: { 8: 'Buildings far away count as if they were 4 tiles away.' },
-    work: (g, f, add) => { for (const o of g.onLand(f)) if (o !== f && isBuilding(o)) add(o, 0, at(churchLove, f) / Math.min(f.level > 7 ? 4 : 99, Math.hypot(o.x - f.x, o.y - f.y))); if (took(f, 'pilgrims')) add(f, g.love / 2, 0); },
+    work: (g, f, add) => { for (const o of g.onLand(f)) if (o !== f && isBuilding(o)) add(o, 0, at(churchLove, f) / Math.min(f.level > 7 ? 4 : 99, apart(o, f))); if (took(f, 'pilgrims')) add(f, g.love / 2, 0); },
     describe: f => tx`Raises love by up to ${at(churchLove, f)}% a day for every building on its island. Closer buildings count for more.${took(f, 'pilgrims') ? ' Pilgrims pay $0.50 a day for every 1% of love.' : ''}`,
   },
   // ---- plants spread by themselves around these
@@ -499,6 +523,18 @@ export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed && !TYPE
 export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers ?? 0);
 /** The islands where a type can stand that needs a special one. */
 export const placesFor = type => ISLANDS.filter(l => l.kind === TYPES[type].land).map(l => l.name);
+/** Whether something can change its place at all. What takes several tiles stays where it is. */
+export const canMove = type => !TYPES[type].fixed && !TYPES[type].size;
+/** Whether a figure stands at the sea with one of its tiles. */
+export const atShore = f => tilesOf(f).some(([x, y]) => shoreSides(x, y).length > 0);
+/**
+ * Whether what a save says about the tiles and the building of a figure can be true: all of it on the land where it begins, `turned` only where that matters, and `stage` and `days` only for what is built in stages.
+ * Whether something else stands there too is up to whoever knows the other figures.
+ */
+export const goodBuild = f => {
+  const { size, stages } = TYPES[f.type], land = landAt(f.x, f.y), count = (n, most) => n === undefined || Boolean(stages) && Number.isInteger(n) && n >= 0 && n <= most;
+  return (f.turned === undefined || f.turned === true && canTurn(f.type)) && (!size || tilesOf(f).every(([x, y]) => landAt(x, y) === land)) && count(f.stage, stages - 1) && count(f.days, 1000);
+};
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -582,12 +618,12 @@ export const DEEDS = [
 
 // What another map changes: goals, seasons and prices. The arrays and what is in them stay the same objects.
 const PLAIN = RANKS.map(r => ({ ...r }));
-onStart(({ ranks, seasons, settle }) => {
+onStart(({ lands, ranks, seasons, settle }) => {
   const early = ranks.flatMap(r => r.early ?? []); // comes with this rank instead of a later one
   RANKS.forEach((r, i) => { const { early: more = [], ...goals } = ranks[i], { unlocks } = PLAIN[i]; Object.assign(r, PLAIN[i], goals, { unlocks: early.length ? [...unlocks.filter(t => !early.includes(t)), ...more] : unlocks }); });
   for (const s of SEASONS) s.days = seasons[s.id];
   SETTLE_COST.splice(0, SETTLE_COST.length, ...settle);
-  DEEDS.find(d => d.id === 'islands').goal = ISLANDS.length;
+  DEEDS.find(d => d.id === 'islands').goal = lands.filter(l => l.kind).length; // those of the map; what comes later in the open sea is no part of it
 });
 
 // Whose work changes, wherever they stand, when one of these is built or raised. What is up to NEAR tiles away is always looked at.
@@ -603,6 +639,8 @@ const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)
 const LACK = lack(0, 7).split('7')[0]; // how that begins in the language of the player
 /** Whether money is all that is missing. */
 export const noMoney = reason => Boolean(reason) && reason.startsWith(LACK);
+/** What one kingdom in a save can hold at most: more than there are tiles on all land. */
+export const MOST_FIGURES = 5000;
 const NAMES = { Wheat: 'wheat field', Cherry: 'cherry tree', Walnut: 'walnut tree', Clover: 'patch of clover', Wildflowers: 'patch of wildflowers', Heather: 'patch of heather' };
 const PLURALS = { Church: 'churches', LoveArch: 'love arches', Barracks: 'barracks', Clover: 'patches of clover', Wildflowers: 'patches of wildflowers', Heather: 'patches of heather' };
 /** 'a house', '3 houses', '4 buildings' for a mix, '4 trees' for a mix of trees. */
@@ -660,7 +698,8 @@ export class Kingdom {
   #tiles() {
     const list = this.figures, i = this.#index;
     if (i && i.list === list && i.length === list.length && i.last === list[list.length - 1]) return i.map;
-    const map = new Map(); for (const f of list) if (!TYPES[f.type].onTop) map.set(tileKey(f.x, f.y), f);
+    const map = new Map();
+    for (const f of list) { const t = TYPES[f.type]; if (t.size) for (const [x, y] of tilesOf(f)) map.set(tileKey(x, y), f); else if (!t.onTop) map.set(tileKey(f.x, f.y), f); }
     this.#index = { list, length: list.length, last: list[list.length - 1], map };
     return map;
   }
@@ -676,15 +715,21 @@ export class Kingdom {
     this.#memo = new Map(known);
     try { return work(); } finally { this.#memo = before; }
   }
+  /** What stands on a tile: a large building on each of its tiles. */
   figureAt(x, y) { return this.#tiles().get(tileKey(x, y)); }
   /** The sprinkler on a tile, on top of whatever figureAt() finds there. */
   sprinklerAt(x, y) { return this.figures.find(f => f.type === 'Sprinkler' && f.x === x && f.y === y); }
   /** What a new figure of a type would meet on a tile. */
   #under(type, x, y) { return TYPES[type]?.onTop ? this.sprinklerAt(x, y) : this.figureAt(x, y); }
+  /** Everything it would meet there, on all of its tiles. */
+  #allUnder(f) {
+    if (!TYPES[f.type]?.size) { const there = this.#under(f.type, f.x, f.y); return there ? [there] : []; }
+    return [...new Set(tilesOf(f).map(([x, y]) => this.figureAt(x, y)).filter(Boolean))];
+  }
   /** Every other figure up to r tiles away. */
   around(f, r) {
-    const map = this.#tiles(), out = [];
-    for (let y = f.y - r; y <= f.y + r; y++) for (let x = f.x - r; x <= f.x + r; x++) { const o = map.get(tileKey(x, y)); if (o && o !== f) out.push(o); }
+    const map = this.#tiles(), out = [], [w, h] = spanOf(f);
+    for (let y = f.y - r; y < f.y + h + r; y++) for (let x = f.x - r; x < f.x + w + r; x++) { const o = map.get(tileKey(x, y)); if (o && o !== f && !(TYPES[o.type].size && out.includes(o))) out.push(o); }
     return out;
   }
   /** Every figure on the same land as f, f too. */
@@ -694,8 +739,8 @@ export class Kingdom {
   }
   /** Trodden ground: a tile with something on it or beside it. The player can build anywhere; rivals only build here, and plants only spread here. */
   isAvailable(x, y) { return Boolean(landAt(x, y)) && (Boolean(this.figureAt(x, y)) || this.around({ x, y }, 1).length > 0); }
-  /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. */
-  obstacle(type, x, y) {
+  /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */
+  obstacle(type, x, y, turned) {
     const l = landAt(x, y), t = TYPES[type], there = this.#under(type, x, y);
     if (!l) return 'There is only water here.';
     if (l.old) return 'This is the old kingdom. Nobody builds here.';
@@ -703,13 +748,19 @@ export class Kingdom {
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown) return 'Something already stands here.';
+    if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
+      const o = this.figureAt(i, j);
+      if (landAt(i, j) !== l) return 'There is only water here.';
+      if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something already stands here.';
+    }
+    if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
     if (t?.onTop && !this.#nearWater(x, y)) return tx`No water within ${HOSE} tiles. Start nearer to the sea, a well, a pond or another sprinkler.`;
     if (t?.land && t.land !== l.kind) return tx`This only works on ${placesFor(type).join(', ')}.`;
-    if (t?.shore && !shoreSides(x, y).length) return 'This needs a tile at the edge of the land.';
+    if (t?.shore && !atShore({ type, x, y, turned })) return 'This needs a tile at the edge of the land.';
     if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
     return '';
   }
-  canPlace(x, y, type) { return !this.obstacle(type, x, y); }
+  canPlace(x, y, type, turned) { return !this.obstacle(type, x, y, turned); }
   get population() { return this.once('population', () => this.figures.reduce((s, f) => s + this.capacity(f), 0)); }
   get mood() { return MOODS.find(m => this.love >= m.love) ?? MOODS[MOODS.length - 1]; }
   /** How many there are. A better road counts as every road it is better than. */
@@ -795,7 +846,7 @@ export class Kingdom {
     if (known?.net?.has(f)) return known.list; // see #shift
     if (known) { const all = (known.rest ?? known).get(f); if (all) return all; }
     const map = this.#tiles(), far = new Map([[f, 0]]);
-    for (const [a, n] of far) if (n < steps) for (const [dx, dy] of SIDES) {
+    for (const [a, n] of far) if (n < steps) for (const [dx, dy] of edgeOf(a)) {
       const b = map.get(tileKey(a.x + dx, a.y + dy));
       if (b && !far.has(b) && TYPES[b.type].road && (a.type === 'Road' || b.type === 'Road')) far.set(b, n + 1);
     }
@@ -829,7 +880,7 @@ export class Kingdom {
         const net = start.net = { more: 0, haul: HAUL }, list = [start];
         for (const a of list) for (const [dx, dy] of SIDES) { const b = all.get(tileKey(a.x + dx, a.y + dy)); if (b && !b.net) { b.net = net; list.push(b); } }
       }
-      for (const f of this.figures) if (f.type === 'Stable') for (const [dx, dy] of SIDES) {
+      for (const f of this.figures) if (f.type === 'Stable') for (const [dx, dy] of edgeOf(f)) {
         const net = all.get(tileKey(f.x + dx, f.y + dy))?.net;
         if (net) { net.more = Math.max(net.more, at(stableMore, f)); if (took(f, 'reins')) net.haul = LONG_HAUL; }
       }
@@ -848,7 +899,7 @@ export class Kingdom {
       cost += 4 - road.level;
       if (cost <= road.net.haul) (rings[cost] ??= []).push({ x, y, key, from, cost });
     };
-    if (roads.size) for (const [dx, dy] of SIDES) step(f.x + dx, f.y + dy, null, 0);
+    if (roads.size) for (const [dx, dy] of edgeOf(f)) step(f.x + dx, f.y + dy, null, 0);
     for (let cost = 1; cost < rings.length; cost++) for (const a of rings[cost]?.sort((a, b) => a.key - b.key || (a.from?.key ?? 0) - (b.from?.key ?? 0)) ?? []) if (!seen.has(a.key)) {
       seen.add(a.key); reached.push(a);
       for (const [dx, dy] of SIDES) step(a.x + dx, a.y + dy, a, cost);
@@ -878,7 +929,7 @@ export class Kingdom {
       if (value > 0) out.push({ o, from, worth: value });
     };
     for (const from of this.#ways(f).reached) for (const [dx, dy] of SIDES) look(from.x + dx, from.y + dy, from);
-    for (const { o, from } of out) for (let y = o.y - 1; y <= o.y + 1; y++) for (let x = o.x - 1; x <= o.x + 1; x++) look(x, y, from); // out grows meanwhile
+    for (const { o, from } of out) { const [w, h] = spanOf(o); for (let y = o.y - 1; y <= o.y + h; y++) for (let x = o.x - 1; x <= o.x + w; x++) look(x, y, from); } // out grows meanwhile
     known.set(f, out);
     return out;
   }
@@ -915,10 +966,10 @@ export class Kingdom {
   }
   /** Asks something about a figure as if it stood there already. */
   #supposing(f, ask) {
-    const there = this.#under(f.type, f.x, f.y);
-    if (there === f) return this.batch(() => ask(f));
-    const { figures } = this, { level = 1, path, moved } = f, me = { ...laid(f.type, level), x: f.x, y: f.y, ...(path && { path }), ...(TYPES[f.type].maxLife && { life: TYPES[f.type].maxLife({ level }) }) };
-    try { this.figures = [...figures.filter(o => o !== there && o !== moved), me]; return this.#fresh(() => ask(me)); } finally { this.figures = figures; }
+    const there = this.#allUnder(f);
+    if (there[0] === f) return this.batch(() => ask(f));
+    const { figures } = this, { level = 1, path, moved, turned } = f, me = { ...laid(f.type, level), x: f.x, y: f.y, ...(turned && { turned }), ...(path && { path }), ...(TYPES[f.type].maxLife && { life: TYPES[f.type].maxLife({ level }) }) };
+    try { this.figures = [...figures.filter(o => !there.includes(o) && o !== moved), me]; return this.#fresh(() => ask(me)); } finally { this.figures = figures; }
   }
   /** What comes to a building by road: [{ figure, path: [[x, y]...] }], path: the road tiles from beside the source to beside the building. Also for one that is only planned. */
   deliveries(f) { return USES[f.type] ? this.#supposing(f, f => this.#hauls().get(f) ?? []) : []; }
@@ -987,12 +1038,12 @@ export class Kingdom {
     if (via === 'none') return { via, tiles: [] };
     if (via === 'land') return { via, tiles: TILES.get(landAt(f.x, f.y)) };
     if (f.type === 'Stable') { // the better roads it serves, and what stands beside them
-      const roads = this.#goodRoads(), mine = new Set(SIDES.map(([dx, dy]) => roads.get(tileKey(f.x + dx, f.y + dy))?.net).filter(Boolean)), seen = new Map([[tileKey(f.x, f.y), [f.x, f.y]]]);
-      for (const a of roads.values()) if (mine.has(a.net)) for (const [dx, dy] of [[0, 0], ...SIDES]) { const o = this.figureAt(a.x + dx, a.y + dy); if (o && TYPES[o.type].road) seen.set(tileKey(o.x, o.y), [o.x, o.y]); }
+      const roads = this.#goodRoads(), mine = new Set(edgeOf(f).map(([dx, dy]) => roads.get(tileKey(f.x + dx, f.y + dy))?.net).filter(Boolean)), seen = new Map([[tileKey(f.x, f.y), [f.x, f.y]]]);
+      for (const a of roads.values()) if (mine.has(a.net)) for (const [dx, dy] of [[0, 0], ...SIDES]) { const o = this.figureAt(a.x + dx, a.y + dy); if (o && TYPES[o.type].road) for (const at of tilesOf(o)) seen.set(tileKey(...at), at); }
       return { via, tiles: [...seen.values()] };
     }
-    if (via === 'road') return { via, tiles: this.connected(f, t.steps?.(f)).map(o => [o.x, o.y]) };
-    const seen = new Map(), cover = (c, r) => { for (let y = c.y - r; y <= c.y + r; y++) for (let x = c.x - r; x <= c.x + r; x++) if (landAt(x, y)) seen.set(tileKey(x, y), [x, y]); };
+    if (via === 'road') return { via, tiles: this.connected(f, t.steps?.(f)).flatMap(tilesOf) };
+    const seen = new Map(), cover = (c, r) => { const [w, h] = spanOf(c); for (let y = c.y - r; y < c.y + h + r; y++) for (let x = c.x - r; x < c.x + w + r; x++) if (landAt(x, y)) seen.set(tileKey(x, y), [x, y]); };
     const idle = f.type === 'Canal' ? !this.#waters().wet.has(f) : t.onTop && !this.#waters().works.has(f);
     if (!idle) cover(f, t.reach(f));
     const canals = f.type === 'Pond' ? this.#canals(f) : [];
@@ -1035,7 +1086,11 @@ export class Kingdom {
   sprays(f) { return this.#waters().works.has(f); }
   /** Plants that dry out where they stand. */
   get thirsty() { return this.batch(() => this.figures.filter(f => isPlant(f) && !this.watered(f))); }
-  waterAt(f) { return this.#waters().at.get(tileKey(f.x, f.y))?.level ?? 0; }
+  /** The best water on any of its tiles. */
+  waterAt(f) {
+    const { at } = this.#waters();
+    return TYPES[f.type]?.size ? Math.max(...tilesOf(f).map(([x, y]) => at.get(tileKey(x, y))?.level ?? 0)) : at.get(tileKey(f.x, f.y))?.level ?? 0;
+  }
   /** Plants that are cared for do not age: flowers that rest and come back, wheat beside clover, everything near water, around a nursery or farm of their kind, under a great oak, and on rich soil. */
   watered(f) {
     if (TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
@@ -1085,11 +1140,11 @@ export class Kingdom {
    * path: how it came by road, see deliveries. truffles: pigs of the one dig under the other.
    * moved: the figure that would leave its place for this one. text is what the two mean to each other. money and love are the target's part in production(); own is what the figure makes by itself.
    */
-  coverage({ type: asked, x, y, level: wanted = 1, path, moved }) {
-    const there = this.#under(asked, x, y), { type, level: least } = laid(asked, wanted), built = there?.type === type && !(TYPES[asked].lays && there.level < least), { figures } = this;
+  coverage({ type: asked, x, y, level: wanted = 1, path, moved, turned }) {
+    const met = this.#allUnder({ type: asked, x, y, turned }), [there] = met, { type, level: least } = laid(asked, wanted), built = there?.type === type && there.x === x && there.y === y && !(TYPES[asked].lays && there.level < least), { figures } = this;
     const over = !built && TYPES[asked].lays && there?.type === 'Road', level = built && TYPES[asked].lays ? there.level : least;
-    const f = built ? there : { type, x, y, level, path, ...(TYPES[type].maxLife && { life: TYPES[type].maxLife({ level }) }) }, was = f.level;
-    const others = figures.filter(o => o !== there && o !== moved), staffing = [];
+    const f = built ? there : { type, x, y, level, path, ...(turned && { turned }), ...(TYPES[type].maxLife && { life: TYPES[type].maxLife({ level }) }) }, was = f.level;
+    const others = figures.filter(o => !met.includes(o) && o !== moved), staffing = [];
     const state = list => list.map(o => ({ ...this.production(o), dry: isPlant(o) && !this.watered(o) }));
     const earns = this.incomeFactor; // what the player gets of it
     try {
@@ -1103,7 +1158,7 @@ export class Kingdom {
         const area = this.area(f), busy = this.#busy(f), reached = [];
         TYPES[type].work?.(this, f, (o, m, l) => add(o, m * busy, l));
         TYPES[type].defence?.(this, f, (o, d) => add(o, 0, 0, d));
-        for (const [x, y] of area.tiles) { const o = this.figureAt(x, y); if (o && o !== f) reached.push(o); }
+        for (const [x, y] of area.tiles) { const o = this.figureAt(x, y); if (o && o !== f && !(TYPES[o.type].size && reached.includes(o))) reached.push(o); }
         for (const o of parts.keys()) if (!reached.includes(o)) reached.push(o); // a giant tree helps from further away
         for (const o of this.#usersOf(f)) if (!reached.includes(o)) reached.push(o);
         for (const d of this.#hauls().get(f) ?? []) { paths.set(d.figure, d.path); if (!reached.includes(d.figure)) reached.push(d.figure); }
@@ -1191,23 +1246,23 @@ export class Kingdom {
     if (lays) { const there = this.figureAt(x, y); return cost[0] - (there?.type === 'Road' ? ROAD_COST[there.level - 1] : 0); }
     return nice(cost[0] * dearer ** this.figures.reduce((n, f) => n + (f.type === type && this.countsForPrice(f)), 0));
   }
-  hasRoomFor(type) { return LANDS.some(l => TILES.get(l).some(([x, y]) => this.canPlace(x, y, type))); }
+  hasRoomFor(type) { return LANDS.some(l => TILES.get(l).some(([x, y]) => this.canPlace(x, y, type) || canTurn(type) && this.canPlace(x, y, type, true))); }
   /** Why the player cannot build this here now; '' when it can be built. */
-  refusal(type, x, y) {
-    return TYPES[type].fixed || !this.unlocked(type) ? 'You cannot build this yet.' : this.obstacle(type, x, y) || lack(this.money, this.price(type, x, y));
+  refusal(type, x, y, turned) {
+    return TYPES[type].fixed || !this.unlocked(type) ? 'You cannot build this yet.' : this.obstacle(type, x, y, turned) || lack(this.money, this.price(type, x, y));
   }
   // put, raise and remove do one thing without a look at the kingdom afterwards; whoever calls them ends with settle().
-  put(type, x, y) {
-    const t = TYPES[type], cost = this.price(type, x, y), gone = this.#under(type, x, y), over = gone?.type === 'Road', f = { ...laid(type), x, y, paid: cost + (over ? gone.paid ?? 0 : 0) };
-    if (gone) this.figures.splice(this.figures.indexOf(gone), 1);
+  put(type, x, y, turned) {
+    const t = TYPES[type], cost = this.price(type, x, y), all = this.#allUnder({ type, x, y, turned }), [gone] = all, over = gone?.type === 'Road', f = { ...laid(type), x, y, ...(turned && canTurn(type) && { turned: true }), paid: cost + (over ? gone.paid ?? 0 : 0) };
+    for (const o of all) this.figures.splice(this.figures.indexOf(o), 1);
     if (t.maxLife) f.life = t.maxLife(f);
     this.money -= cost; if (!over) this.addLove(t.love); // the old road was a joy already
     this.figures.push(f);
     return f;
   }
-  place(type, x, y) {
-    if (this.refusal(type, x, y)) return null;
-    const f = this.put(type, x, y);
+  place(type, x, y, turned) {
+    if (this.refusal(type, x, y, turned)) return null;
+    const f = this.put(type, x, y, turned);
     this.settle();
     return f;
   }
@@ -1317,7 +1372,7 @@ export class Kingdom {
    */
   moveOffer(f, x, y) {
     const there = this.#under(f.type, x, y), swap = there && there !== f && !there.grown ? there : null, fee = this.#moveFee(f), other = swap ? this.#moveFee(swap) : 0;
-    const cost = swap ? fee + other + Math.min(fee, other) : fee, fixed = [f, swap].find(o => o && TYPES[o.type].fixed);
+    const cost = swap ? fee + other + Math.min(fee, other) : fee, fixed = [f, swap].find(o => o && !canMove(o.type));
     const reason = !this.figures.includes(f) ? 'It is gone.' : fixed ? tx`The ${labelOf(fixed.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.'
       : swap && swap.type === f.type && swap.level === f.level && swap.path === f.path ? 'Both are the same, so a swap would change nothing.'
       : this.trial(() => {
@@ -1356,14 +1411,14 @@ export class Kingdom {
     try { return work(); } finally { this.restore(kept); this.#memo = memo; }
   }
   #buildAll(type, tiles) {
-    const placed = [], seen = tiles.map(({ x, y }) => {
-      const price = this.price(type, x, y), reason = this.refusal(type, x, y);
-      if (!reason) placed.push(this.put(type, x, y));
-      return { x, y, ok: !reason, price, reason };
+    const placed = [], seen = tiles.map(({ x, y, turned }) => {
+      const price = this.price(type, x, y), reason = this.refusal(type, x, y, turned);
+      if (!reason) placed.push(this.put(type, x, y, turned));
+      return { x, y, ...(turned && { turned }), ok: !reason, price, reason };
     });
     return { placed, cost: seen.reduce((s, t) => t.ok ? s + t.price : s, 0), tiles: seen };
   }
-  /** What building on these tiles, one after the other, would come to: { type, cost, count, tiles: [{ x, y, ok, price, reason }], reason }. */
+  /** What building on these tiles, one after the other, would come to; a large building on { x, y, turned? }: { type, cost, count, tiles: [{ x, y, ok, price, reason }], reason }. */
   planMany(type, tiles) {
     const { placed, cost, tiles: seen } = this.trial(() => this.#buildAll(type, tiles));
     return { type, cost, count: placed.length, tiles: seen, reason: seen.find(t => !t.ok)?.reason ?? '' };
@@ -1437,7 +1492,7 @@ export class Kingdom {
   /** The road network of a figure that was just built, put together from the ones it touches, instead of walking over all roads again. */
   #joined(nets, f) {
     const all = new Set([f]), map = this.#tiles();
-    for (const [dx, dy] of SIDES) {
+    for (const [dx, dy] of edgeOf(f)) {
       const b = map.get(tileKey(f.x + dx, f.y + dy));
       if (b && !all.has(b) && TYPES[b.type].road && (f.type === 'Road' || b.type === 'Road')) for (const o of nets.get(b)) all.add(o);
     }
@@ -1453,17 +1508,17 @@ export class Kingdom {
     for (const type of USERS) for (const u of type === f.type ? [...base.kinds.get(type) ?? [], f] : base.kinds.get(type) ?? []) if (this.#ways(u).most) { again.add(u); all.set(u, this.#fetch(u)); }
     return again;
   }
-  /** How much more { money, love } a day brings than in `base`, now that f was built (over the plant `gone`) or raised. more(): asked in the same breath. */
+  /** How much more { money, love } a day brings than in `base`, now that f was built (over the plants or the road in `gone`) or raised. more(): asked in the same breath. */
   #shift(base, f, built, gone, more) {
     const { type } = f, t = TYPES[type], plant = isPlant(f), wet = WATER.includes(type), known = new Map(base.known), land = landAt(f.x, f.y), room = this.capacity(f);
     // over: a better road on an old one, which connects nothing new. carts: roads or horses are new. moves: carts may go another way.
-    const over = gone?.type === 'Road', carts = type === 'Road' && f.level > 1 || type === 'Stable', traded = TRADED.has(type) || gone && TRADED.has(gone.type), moves = carts || traded && known.get('good roads').size > 0;
+    const over = gone[0]?.type === 'Road', carts = type === 'Road' && f.level > 1 || type === 'Stable', traded = TRADED.has(type) || gone.some(o => TRADED.has(o.type)), moves = carts || traded && known.get('good roads').size > 0;
     const roads = built && t.road && !over, stirred = new Set([...STIRS[type] ?? [], ...!roads && t.cap ? FOR_PEOPLE : []]);
     for (const k of [type, 'staffing', 'comforts']) known.delete(k);
     if (!built || type === 'Guildhall') { known.delete('population'); known.delete('jobs'); }
     else { known.set('population', base.population + room); known.set('jobs', base.jobs + this.jobsOf(f)); }
-    if (built) { const there = base.known.get(land); if (there) known.set(land, [...gone ? there.filter(o => o !== gone) : there, f]); }
-    if (plant || wet || t.good || gone || traded || moves) known.delete('goods');
+    if (built) { const there = base.known.get(land); if (there) known.set(land, [...gone.length ? there.filter(o => !gone.includes(o)) : there, f]); }
+    if (plant || wet || t.good || gone.length || traded || moves) known.delete('goods');
     if (traded || moves) for (const k of ['woods', 'flocks', 'digs', 'Carpenter shares', 'Weaver shares', 'ShepherdHut shares']) known.delete(k);
     if (moves) { known.delete('sources'); for (const t of USERS) known.delete(t + ' near'); }
     if (carts) for (const k of ['good roads', 'ways', 'hauls', 'Sawmill shares', 'Mill shares']) known.delete(k);
@@ -1492,7 +1547,7 @@ export class Kingdom {
         else if (list.some(d => d.figure === f)) look.add(o);
       }
       if (this.goods.length !== base.goods) stirred.add('Market');
-      for (const kind of stirred) for (const o of base.kinds.get(kind) ?? []) if (o !== gone) look.add(o);
+      for (const kind of stirred) for (const o of base.kinds.get(kind) ?? []) if (!gone.includes(o)) look.add(o);
       if (roads) for (const kind of ALONG_ROADS) for (const o of base.kinds.get(kind) ?? []) if (kind === 'Church' ? isBuilding(f) && landAt(o.x, o.y) === land : kind === 'Library' ? room : net.has(o)) look.add(o);
       // A sawmill with other wood is something else to a carpenter, and a farm with another flock to weavers and shepherds.
       if (traded || moves) for (const [kind, source] of [['Carpenter', 'Sawmill'], ['Weaver', 'Farm'], ['ShepherdHut', 'Farm']])
@@ -1503,7 +1558,7 @@ export class Kingdom {
         for (const o of net) if (o.type === 'Road') { road = o; count(base.parts.get(o), -1); }
         if (road) count(this.#part(road), 1);
       }
-      if (!over) count(base.parts.get(gone), -1, gone);
+      if (!over) for (const o of gone) count(base.parts.get(o), -1, o);
       const changed = Object.keys(units).filter(g => units[g]);
       if (changed.length) { const made = { ...base.made }; for (const g of changed) made[g] = (made[g] ?? 0) + units[g]; this.#memo.set('made', made); }
       const burden = room || this.season.id === 'winter' ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
@@ -1524,24 +1579,25 @@ export class Kingdom {
     return 5 * guard;
   }
   /**
-   * The free tiles where a type can stand: [{ x, y, money, love, score }]. money, love: what the whole kingdom makes more a day with one there;
+   * The free tiles where a type can stand: [{ x, y, turned?, money, love, score }]. money, love: what the whole kingdom makes more a day with one there;
    * score: 0 for the worst place to 1 for the best.
    */
   spots(type) {
     const t = TYPES[type];
     if (t.fixed || !this.unlocked(type)) return [];
     const base = this.once('standing', () => this.#standing()), all = this.figures, map = new Map(this.#tiles()), out = [], values = [];
-    const free = this.batch(() => LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).filter(([x, y]) => this.canPlace(x, y, type)));
+    const free = this.batch(() => LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).flatMap(([x, y]) => [false, ...canTurn(type) ? [true] : []].filter(turned => this.canPlace(x, y, type, turned)).map(turned => [x, y, turned])));
     const dry = this.batch(() => all.filter(f => isPlant(f) && !this.watered(f)));
     try {
-      for (const [x, y] of free) {
-        const k = tileKey(x, y), gone = t.onTop ? undefined : map.get(k), f = { ...laid(type), x, y }, list = gone ? all.filter(o => o !== gone) : [...all];
+      for (const [x, y, turned] of free) {
+        const f = { ...laid(type), x, y, ...(turned && { turned }) }, at = t.onTop ? [] : tilesOf(f).map(([i, j]) => tileKey(i, j)), gone = at.map(k => map.get(k)).filter(Boolean), list = gone.length ? all.filter(o => !gone.includes(o)) : [...all];
         if (t.maxLife) f.life = t.maxLife(f);
-        list.push(f); if (!t.onTop) map.set(k, f);
+        list.push(f); for (const k of at) map.set(k, f);
         this.figures = list; this.#index = { list, length: list.length, last: f, map };
         const { money, love, more } = this.#shift(base, f, true, gone, () => this.#promise(f, dry));
-        out.push({ x, y, money, love, score: 1 }); values.push(money + love * WORTH.love + more);
-        if (gone) map.set(k, gone); else if (!t.onTop) map.delete(k);
+        out.push({ x, y, ...(turned && { turned }), money, love, score: 1 }); values.push(money + love * WORTH.love + more);
+        for (const k of at) map.delete(k);
+        for (const o of gone) map.set(tileKey(o.x, o.y), o); // only plants and roads make way, and those have one tile
       }
     } finally { this.figures = all; this.#index = null; }
     const low = Math.min(...values), span = Math.max(...values) - low;
@@ -1556,7 +1612,7 @@ export class Kingdom {
       let upgrade = null;
       if (cost !== undefined) {
         f.level++;
-        try { const { money, love } = this.#shift(base, f, false); upgrade = { cost, reason, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
+        try { const { money, love } = this.#shift(base, f, false, []); upgrade = { cost, reason, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
       }
       return { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * base.staffing) * factor : 0, love: p?.love ?? 0, upgrade };
     }));
@@ -1598,10 +1654,10 @@ export class Kingdom {
   sow(f) {
     const { every, type, tends, tend } = TYPES[f.type].sows, r = TYPES[f.type].reach(f);
     if ((this.day + f.x + f.y) % every(f) || this.season.id === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
-    const out = [], land = landAt(f.x, f.y);
+    const out = [], land = landAt(f.x, f.y), [w, h] = spanOf(f);
     for (let n = this.season.id === 'spring' ? 2 : 1; n > 0; n--) {
       const free = [];
-      for (let y = f.y - r; y <= f.y + r; y++) for (let x = f.x - r; x <= f.x + r; x++)
+      for (let y = f.y - r; y < f.y + h + r; y++) for (let x = f.x - r; x < f.x + w + r; x++)
         if (landAt(x, y) === land && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
       if (free.length) {
         const [x, y] = free[Math.floor(this.random() * free.length)], p = { type: type(f), x, y, level: 1, grown: true };
