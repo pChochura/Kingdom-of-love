@@ -4,6 +4,8 @@ import { STEPS, STORY, FAREWELL, TALES, HINTS, TOPICS, hintNow } from './guide.j
 import { h, icon, cash, nameOf } from './dom.js';
 import { tx } from './lang.js';
 
+const PRIVACY = 'https://pchochura.github.io/Kingdom-of-love/privacy/'; // the app stores want it within reach in the game
+
 /**
  * spot: where the card goes. buildButton, nextButton: shine when they are what the task needs. openDialog, openPanel, pageLink, orderButton: from ui.js.
  * onGuide(what, id): 'on' or 'off' for her help, or 'told' with the id of a hint that was shown.
@@ -48,7 +50,8 @@ export function createGuide({ spot, buildButton, nextButton, openDialog, openPan
     home: { title: 'How to play', render: (game, nav) => [
       h('ul', { class: 'page-links' }, TOPICS.filter(t => open(game, t.type)).map(t => pageLink(nav, t.id, undefined, { mark: icon(t.mark), name: t.name, fact: t.fact })), pageLink(nav, 'said', undefined, { mark: icon('guest'), name: 'What the matchmaker says', fact: 'Her stories and hints, to read again' })),
       h('p', { class: 'hint' }, game.guide ? 'The matchmaker looks in when there is something new.' : 'Shall the matchmaker look in when there is something new?'),
-      orderButton('guide', game.guide ? 'No more hints' : 'Yes, show me hints', () => onGuide(game.guide ? 'off' : 'on'), { icon: 'guest' })] },
+      orderButton('guide', game.guide ? 'No more hints' : 'Yes, show me hints', () => onGuide(game.guide ? 'off' : 'on'), { icon: 'guest' }),
+      h('p', { class: 'hint' }, h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, 'Privacy policy'))] },
     said: { title: 'What the matchmaker says', back: 'home', render: game => [
       h('p', { class: 'describe' }, STORY),
       h('h3', {}, 'The first days'), lines(STEPS.slice(0, -1).map(s => [s.task, s.says])),

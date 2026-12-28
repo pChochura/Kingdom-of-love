@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from google.auth.exceptions import GoogleAuthError
@@ -26,6 +27,50 @@ def package_name() -> str:
     return re.search(r'applicationId\s*=?\s*["\']([^"\']+)', gradle).group(1)
 
 
+CREDENTIALS = os.environ.get("PLAY_SERVICE_ACCOUNT_KEY") or HERE / "service-account.json"
+
+
+def connect(credentials):
+    """The edits of Google Play: changes are collected in one and take effect together."""
+    if not Path(credentials).is_file():
+        sys.exit(f"❌ Not found: {credentials}\nSee scripts/play-store/README.md for the service account key.")
+    key = service_account.Credentials.from_service_account_file(str(credentials), scopes=SCOPES)
+    return build("androidpublisher", "v3", credentials=key, cache_discovery=False).edits()
+
+
+def explain(error: HttpError) -> str:
+    hint = ""
+    if "draft app" in str(error):
+        hint = "\nThe app was never published. Add --status draft and finish the release in Play Console."
+    elif "already been used" in str(error):
+        hint = "\nRaise the version in package.json and build again."
+    elif error.resp.status in (403, 404):
+        hint = "\nIs the app in Play Console, and does the service account have access to it?"
+    return f"❌ Google Play said no: {error}{hint}"
+
+
+@contextmanager
+def edit(edits, package: str, commit: bool):
+    """Opens an edit. At the end it is published or only checked; a failed or checked one is deleted."""
+    target = {"packageName": package, "editId": edits.insert(packageName=package, body={}).execute()["id"]}
+    committed = False
+    try:
+        yield target
+        if commit:
+            print("⏳ Publishing...")
+            edits.commit(**target).execute()
+            committed = True
+        else:
+            print("⏳ Checking, without publishing...")
+            edits.validate(**target).execute()
+    finally:
+        if not committed:
+            try:
+                edits.delete(**target).execute()
+            except (HttpError, OSError):
+                pass
+
+
 def release_notes(args) -> list[dict]:
     if args.notes_file:
         notes = {"en-US": Path(args.notes_file).read_text(encoding="utf-8")}
@@ -43,7 +88,7 @@ def release_notes(args) -> list[dict]:
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--credentials", default=os.environ.get("PLAY_SERVICE_ACCOUNT_KEY") or HERE / "service-account.json")
+    parser.add_argument("--credentials", default=CREDENTIALS)
     parser.add_argument("--aab", default=OUTPUTS / "bundle/release/app-release.aab")
     parser.add_argument("--track", default="internal", choices=["internal", "alpha", "beta", "production"])
     parser.add_argument("--status", default="completed", choices=["completed", "draft"])
@@ -64,46 +109,29 @@ def upload(edits, target: dict, aab: Path) -> int:
 
 
 def publish(edits, package: str, args, notes: list[dict]) -> int:
-    print("⏳ [1/4] Opening an edit...")
-    target = {"packageName": package, "editId": edits.insert(packageName=package, body={}).execute()["id"]}
-    committed = False
-    try:
-        print("⏳ [2/4] Uploading the App Bundle...")
+    built = OUTPUTS / "bundle/release/app-release.aab"
+    with edit(edits, package, commit=not args.dry_run) as target:
+        print("⏳ Uploading the App Bundle...")
         version = upload(edits, target, Path(args.aab))
         # Makes crash reports readable. Only fits the bundle that was built here.
         mapping = OUTPUTS / "mapping/release/mapping.txt"
-        if Path(args.aab) == OUTPUTS / "bundle/release/app-release.aab" and mapping.is_file():
+        if Path(args.aab) == built and mapping.is_file():
             media = MediaFileUpload(str(mapping), mimetype="application/octet-stream")
             try:
                 edits.deobfuscationfiles().upload(**target, apkVersionCode=version, deobfuscationFileType="proguard", media_body=media).execute()
             except HttpError as error:
                 print(f"   ⚠️  The mapping file was not uploaded: {error}")
 
-        print(f"⏳ [3/4] Putting version {version} on the {args.track} track...")
+        print(f"⏳ Putting version {version} on the {args.track} track...")
         release = {"versionCodes": [str(version)], "status": args.status, "releaseNotes": notes}
         edits.tracks().update(**target, track=args.track, body={"track": args.track, "releases": [release]}).execute()
-
-        if args.dry_run:
-            print("⏳ [4/4] Checking, without publishing...")
-            edits.validate(**target).execute()
-        else:
-            print("⏳ [4/4] Publishing...")
-            edits.commit(**target).execute()
-            committed = True
-        return version
-    finally:
-        if not committed:  # leave nothing half-done behind
-            try:
-                edits.delete(**target).execute()
-            except (HttpError, OSError):
-                pass
+    return version
 
 
 def main():
     args = parse_args()
-    for path, hint in ((args.credentials, "See scripts/play-store/README.md for the service account key."), (args.aab, "Run with --build to make it.")):
-        if not Path(path).is_file():
-            sys.exit(f"❌ Not found: {path}\n{hint}")
+    if not Path(args.aab).is_file():
+        sys.exit(f"❌ Not found: {args.aab}\nRun with --build to make it.")
     package, notes = package_name(), release_notes(args)
     version_name = json.loads((APP / "package.json").read_text(encoding="utf-8"))["version"]
 
@@ -114,18 +142,9 @@ def main():
         print(f"📝 {note['language']}: {note['text'].splitlines()[0][:70]}")
 
     try:
-        credentials = service_account.Credentials.from_service_account_file(str(args.credentials), scopes=SCOPES)
-        service = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False)
-        version = publish(service.edits(), package, args, notes)
+        version = publish(connect(args.credentials), package, args, notes)
     except HttpError as error:
-        hint = ""
-        if "draft app" in str(error):
-            hint = "\nThe app was never published. Add --status draft and finish the release in Play Console."
-        elif "already been used" in str(error):
-            hint = "\nRaise the version in package.json and build again."
-        elif error.resp.status in (403, 404):
-            hint = "\nIs the app in Play Console, and does the service account have access to it?"
-        sys.exit(f"❌ Google Play said no: {error}{hint}")
+        sys.exit(explain(error))
     except (GoogleAuthError, ValueError, OSError) as error:
         sys.exit(f"❌ Could not publish: {error}")
     print(f"✓ Version {version} passed the check. Nothing was published." if args.dry_run else f"🎉 Version {version} is on the {args.track} track ({args.status}).")

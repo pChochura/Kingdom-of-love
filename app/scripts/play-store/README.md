@@ -10,6 +10,17 @@
 
 Google Play takes each version only once, so raise `version` in `package.json` before every upload. The release notes are in `listing/<language>/release_notes.txt`, at most 500 characters each.
 
+## The store listing
+
+The texts and pictures are in `listing/<language>/`: name (30 characters), short description (80), full description (4,000), icon, feature graphic and phone screenshots, in the order of their file names.
+
+```sh
+./scripts/publish_listing.sh            # Google Play checks it, nothing changes
+./scripts/publish_listing.sh --commit   # publishes, and replaces the pictures that are there
+```
+
+`--skip-images` sends only the texts, `--contact-email` sets the address shown in the store.
+
 ## Once, before the first upload
 
 ### 1. The app in Play Console
@@ -30,8 +41,20 @@ Google Play takes each version only once, so raise `version` in `package.json` b
 ### 3. What only Play Console can do
 
 - Testers for the internal track
-- Store listing: name, descriptions, icon (512 × 512), feature graphic (1024 × 500), phone screenshots
-- *App content*: privacy policy address, data safety, content rating, target audience, ads
+- *App content*, with the answers below
+- Category: *Game*, *Simulation*, and the contact email address, which is public in the store
 - Newer personal developer accounts need a closed test with 12 testers for 14 days before production
+
+| Under *App content* | Answer |
+|---|---|
+| Privacy policy | <https://pchochura.github.io/Kingdom-of-love/privacy/> (the page is in [`privacy/`](../../../privacy)) |
+| Ads | No |
+| App access | Everything is available without signing in |
+| Data safety | The app does not collect or share any user data |
+| Content rating | A game. Raids and invasions between kingdoms, shown as toy-like figures without blood; no gambling, no purchases, no contact between players |
+| Target audience | 13 and older is the simplest. Including children adds Google's Families rules and a review |
+| Government, financial, health, news | No |
+
+Check the answers against the questions as Google asks them: you confirm them, and they have to stay true when the game changes. Adding ads or purchases changes the answers on ads, data safety and content rating, and the privacy policy.
 
 Until the app has been published once, Google may accept only drafts from the script: add `--status draft` and finish the release in Play Console.
