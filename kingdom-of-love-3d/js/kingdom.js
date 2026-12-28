@@ -96,7 +96,7 @@ const millMoney = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5];
 const churchLove = [0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.5, 3];
 const granaryLove = [1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4];
 const libraryLove = [0.1, 0.13, 0.16, 0.19, 0.22, 0.25, 0.28, 0.32];
-const VIEW = 0.3; // love a day per level of a house, for green or against noise beside it
+export const VIEW = 0.3; // love a day per level of a house, for green or against noise beside it
 const roadLove = 0.3; // for every building on a network
 const treeLove = [0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6];
 const coniferLove = [0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3];
@@ -491,7 +491,7 @@ export const TYPES = {
   },
   IceCellar: {
     label: 'Ice cellar', category: 'Island', love: 3, road: true, land: 'snowy', cost: [5000, 10000, 20000, 40000], jobs: [1, 1, 2, 2], holds: iceHolds,
-    describe: f => tx`Keeps food in the ice: every night up to ${at(iceHolds, f)} units of what homes and deals leave. On days when homes are short of food, it gives them what they miss. Several cellars keep more.`,
+    describe: f => tx`Keeps up to ${at(iceHolds, f)} units of food in the ice: whatever homes and deals leave. On days when homes are short of food, it gives them what they miss. Several cellars keep more.`,
   },
   SledgeRun: {
     label: 'Sledge run', category: 'Island', love: 10, road: true, land: 'snowy', via: 'land', cost: [5000, 10000, 20000, 40000], jobs: [1, 1, 2, 2],

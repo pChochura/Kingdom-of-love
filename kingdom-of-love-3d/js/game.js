@@ -831,7 +831,7 @@ export class Game extends Kingdom {
       const fade = -this.loveTonight, days = Math.ceil(this.love / fade);
       if (fade > 0 && days <= 10) add('love', '', tx`Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
       if (this.soldiers && this.money + this.moneyProduction < 0) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
-      if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
+      if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population && this.warmth < 1) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
       const [icy] = this.season.id === 'winter' ? [] : this.coldHomes; // where winter never ends
       if (icy) add('cold', '', tx`The homes on ${landAt(icy.x, icy.y).name} are cold. Timber keeps them warm: from any sawmill of yours, or bought.`, false, { open: 'people' });
       const wait = this.#wishWaits && this.wish.until - this.day;

@@ -654,6 +654,7 @@ const orders = {
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),
+  onBall: () => act(game.holdBall()),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
