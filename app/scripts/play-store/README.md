@@ -55,6 +55,6 @@ The texts and pictures are in `listing/<language>/`: name (30 characters), short
 | Target audience | 13 and older is the simplest. Including children adds Google's Families rules and a review |
 | Government, financial, health, news | No |
 
-Check the answers against the questions as Google asks them: you confirm them, and they have to stay true when the game changes.
+Check the answers against the questions as Google asks them: you confirm them, and they have to stay true when the game changes. Adding ads or purchases changes the answers on ads, data safety and content rating, and the privacy policy.
 
 Until the app has been published once, Google may accept only drafts from the script: add `--status draft` and finish the release in Play Console.

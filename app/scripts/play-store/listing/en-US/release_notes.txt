@@ -1,1 +1,1 @@
-The first version of Kingdom of Love as an app. It plays without a connection, and you can bring your kingdom over from the browser with a link.
+The first version of Kingdom of Love as an app. If you have played in the browser, you can bring your kingdom over with a link.
