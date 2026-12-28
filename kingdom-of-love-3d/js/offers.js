@@ -82,7 +82,7 @@ export function fillOffers(offers, owned, seed) {
 }
 
 // Prices. FIRST: the first special island of 49 tiles on a map with the goals of the classic one.
-const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.25 }, CLASSIC = 280;
+const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.35 }, CLASSIC = 280;
 /** What an island costs a kingdom that owns these already. people: how many the last rank asks for on this map: where the goals are low, so are the prices. */
 export function priceOf(offer, owned, people) {
   const special = owned.filter(o => isSpecial(o.kind)).length, tiles = readShape(offer.shape).tiles.length;

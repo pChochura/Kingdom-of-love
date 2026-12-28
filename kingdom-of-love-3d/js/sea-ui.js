@@ -37,6 +37,7 @@ export function createSea({ openDialog, order, entry, why, onBuy }) {
       title: tx`Buy ${o.name}?`, cls: 'dialog-island', body: h('div', { class: 'dialog-body' }, h('div', { class: 'island-head' }, drawing(o), h('div', {}, facts(o))),
         h('p', { class: 'describe' }, 'Settlers sail tonight. The island is yours in the morning.'),
         h('p', { class: 'hint' }, 'It keeps one ship busy until its landing has level 4. Prices for buildings begin low there: every island counts its own.'),
+        game.rules.raids && h('p', { class: 'hint' }, 'It lies too far out for your rivals: nobody can raid it or take it.'),
         h('p', { class: 'hint' }, tx`You keep ${cash(Math.floor(game.money - o.cost))}.`)),
       actions: [{ label: 'Not now', cls: 'btn-plain', focus: true }, { label: tx`Buy for ${cash(o.cost)}`, cls: 'btn-rose', icon: 'coin', run: order(() => onBuy?.(o.name)) }],
     });

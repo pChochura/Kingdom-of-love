@@ -817,6 +817,7 @@ export const TEXTS = {
   'Buy for {0}': 'Kup za {0}',
   'You keep {0}.': 'Zostanie ci {0}.',
   'Settlers sail tonight. The island is yours in the morning.': 'Osadnicy wypłyną dziś w nocy. Rano wyspa będzie twoja.',
+  'It lies too far out for your rivals: nobody can raid it or take it.': 'Leży za daleko dla twoich rywali: nikt jej nie złupi ani nie zajmie.',
   'It keeps one ship busy until its landing has level 4. Prices for buildings begin low there: every island counts its own.': 'Zajmie jeden statek, dopóki jej przystań nie będzie miała poziomu 4. Budynki są tam na początku tanie, bo każda wyspa liczy tylko swoje.',
   'Tomorrow morning': 'Jutro rano',
   'Islands for sale': 'Wyspy na sprzedaż',
