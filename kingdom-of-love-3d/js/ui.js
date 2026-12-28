@@ -356,7 +356,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   /** Why a field is no taller, or what the night will do to it; '' when it is as tall as wheat gets. */
   function fieldWords(game, f) {
-    const { level, mill, pond, seed, sprayed } = game.fieldOf(f), most = maxLevel(f.type), winter = game.seasonAt(f).id === 'winter';
+    const { level, mill, pond, seed, sprayed } = game.fieldOf(f), most = maxLevel(f.type), winter = game.seasonOf(f).id === 'winter';
     if (f.level >= most && (winter || level >= most)) return '';
     if (winter) return tr('Nothing grows in winter.');
     if (level > f.level) return tx`Nothing. Tonight it grows to level ${level}.`;

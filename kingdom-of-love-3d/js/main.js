@@ -32,9 +32,14 @@ import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
+import { models as springs } from './models/springs.js';
+import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas,
+  ...springs,
+  ...forest,
+};
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -202,7 +207,7 @@ function sync(animate = true) {
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' ? 1 : 0); }
   world.setTiles(game, town ? [...all, town] : all);
   world.setSmoke(figures3D.vents());
-  world.setSeason(game.season.id, animate);
+  world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
