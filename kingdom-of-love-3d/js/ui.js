@@ -1061,21 +1061,22 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, top, go);
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
-      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
-      setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
+      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null, swap } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
+      setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : swap ? tx`Swap: ${nameOf(type)} and ${nameOf(swap)}` : moving ? tx`Move the ${your}` : nameOf(type));
       cost.hidden = !amount || slim && planned > 0; setText(price, cash(amount ?? 0));
       const short = !!reason && planned > 0, orange = dry ? tx`Orange is still dry: ${`${dry} ${dry === 1 ? 'plant' : 'plants'}`}.` : 'No plant is left dry.';
       setText(status, own ? own.status : note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
-        : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.'), dry && orange].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
+        : !planned ? moving ? tx`${TAP} the tile it should move to, or a building to swap places with.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.'), dry && orange].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
         : !slim && dry !== null ? orange
+        : !slim && swap ? 'Costs as much as moving them one after the other.'
         : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
       placing.el.classList.toggle('bad', own ? own.bad : !!note || short);
       if (back) back.hidden = !own?.undo;
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
-      const label = own ? own.go : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here' : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
+      const label = own ? own.go : swap ? sum ? tx`Swap for ${cash(sum)}` : 'Swap places' : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here' : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       if (top) { top.hidden = !own.top; setText(top.lastElementChild, own.top); }
       placing.w = 0; // measured again when it is moved

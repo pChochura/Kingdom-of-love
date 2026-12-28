@@ -272,13 +272,14 @@ export class Game extends Kingdom {
   choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && tx`Decided about ${countOf([f])}`); }
   destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && (TYPES[f.type].keepsake ? tx`Took back ${countOf([f])}` : tx`Destroyed ${countOf([f])}`)); }
   move(f, x, y) {
-    return this.#step([f], () => {
-      const { goal } = this;
-      if (goal?.x === f.x && goal.y === f.y) this.goal = { ...goal, x, y }; // the savings go along
+    const { swap } = this.moveOffer(f, x, y), both = swap ? [f, swap] : [f];
+    return this.#step(both, () => {
+      const { goal } = this, saver = both.find(o => goal?.x === o.x && goal.y === o.y);
+      if (saver) this.goal = { ...goal, ...(saver === f ? { x, y } : { x: f.x, y: f.y }) }; // the savings go along
       const ok = super.move(f, x, y);
       if (!ok) this.goal = goal;
       return ok;
-    }, ok => ok && tx`Moved ${countOf([f])}`);
+    }, ok => ok && (swap ? tx`Swapped ${countOf([f])} and ${countOf([swap])}` : tx`Moved ${countOf([f])}`));
   }
   /** What undo() would take back: null or { text, count }, count: how many steps there are. */
   get undoable() { const last = this.#steps.at(-1); return last ? { text: last.text, count: this.#steps.length } : null; }
