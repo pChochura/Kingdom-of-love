@@ -2,4 +2,9 @@
 .card-mega { align-items: flex-start; } .card-mega .icon { flex: none; width: 20px; height: 20px; margin-top: 1px; } .card-mega span span { display: block; } .card-mega b { font-size: 14px; }
 .dialog-stage dd { font-variant-numeric: tabular-nums; }
 .menu-note.told { font-weight: 400; }
-@media (max-width: 480px) { .turn-btn { background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--ink-soft); } .placing-actions:has(.turn-btn) { margin-bottom: 6px; } }
+/* On a phone name, Turn, the price and the cross share one line. */
+@media (max-width: 480px) {
+  .turn-btn { padding: 0 7px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--ink-soft); }
+  .placing-actions:has(.turn-btn) { gap: 3px; margin-bottom: 6px; } .placing-actions:has(.turn-btn) .plan-go { gap: 4px; padding: 3px 9px 5px; font-size: 15px; } .placing-paper:has(.turn-btn) { padding-left: 9px; } .placing-paper:has(.turn-btn) .placing-text b { font-size: 16px; }
+}
+@media (max-width: 380px) { .placing-actions:has(.turn-btn) .plan-go .icon { display: none; } }
