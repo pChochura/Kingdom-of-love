@@ -114,6 +114,8 @@ export const NOUNS = {
   'dovecote|dovecotes': 'gołębnik,gołębnika,gołębnik,gołębnikiem,gołębniku,gołębnikowi;gołębniki,gołębników',
   'star globe|star globes': 'gwiezdny globus,gwiezdnego globusa,gwiezdny globus,gwiezdnym globusem,gwiezdnym globusie,gwiezdnemu globusowi;gwiezdne globusy,gwiezdnych globusów',
   'sprinkler|sprinklers': 'zraszacz,zraszacza,zraszacz,zraszaczem,zraszaczu;zraszacze,zraszaczy',
+  'gallery|galleries': 'galeria,galerii,galerię,galerią,galerii,galerii;galerie,galerii', 'cathedral|cathedrals': 'katedra,katedry,katedrę,katedrą,katedrze,katedrze;katedry,katedr',
+  'colosseum|colosseums': 'koloseum,koloseum,koloseum,koloseum,koloseum,koloseum;kolosea,koloseów',
 };
 
 export const TEXTS = {
@@ -714,4 +716,28 @@ export const TEXTS = {
   'Paste a link that you copied in another browser, or one to look around.': 'Wklej link skopiowany w innej przeglądarce albo link do zwiedzania.',
   'You are visiting': 'Zwiedzasz', 'Back to my kingdom': 'Wróć do siebie', 'Play yourself': 'Zagraj', 'About this kingdom': 'O tym królestwie', 'Back to the first island': 'Wróć na pierwszą wyspę', 'First island': 'Pierwsza wyspa',
   'The people here came from this kingdom.': 'Stąd pochodzą tutejsi mieszkańcy.', 'Rank': 'Ranga', 'Season': 'Pora roku', 'Year {0}': 'Rok {0}', 'Map': 'Mapa', 'Ruler': 'Na tronie',
+  // mega structures
+  'Mega structures': 'Wielkie budowle', 'Foundations': 'Fundamenty', 'Walls': 'Mury', 'Roof': 'Dach', 'Decoration': 'Zdobienia', 'Finished': 'Gotowe', 'Four stages': 'Cztery etapy',
+  'The foundations are laid. The walls can begin.': 'fundamenty są gotowe. Można zacząć mury.', 'The walls are up. The roof can begin.': 'mury stoją. Można zacząć dach.',
+  'The roof is on. The decoration can begin.': 'dach jest gotowy. Można zacząć zdobienia.', 'It is finished!': 'budowa skończona!', 'building waits for {0}.': 'budowa czeka na {0:acc}.', 'building goes on.': 'budowa rusza dalej.',
+  '{0}: building waits for {1}.': '{0}: budowa czeka na {1:acc}.',
+  'Shows your treasures: {0}% love a day for every different keepsake and find you own.': 'Pokazuje twoje skarby: {0}% miłości dziennie za każdą inną pamiątkę i każde znalezisko.',
+  'Its bells reach every island: noise takes {0}% less love from homes, and every house gives {1}% love a day per level.': 'Jej dzwony słychać na każdej wyspie: hałas odbiera domom o {0}% mniej miłości, a każdy dom daje {1}% miłości dziennie za poziom.',
+  'Hold games here once a season: {0} days of joy, more than any festival on a plaza.': 'Raz na porę roku możesz tu urządzić igrzyska: {0} dni radości, więcej niż daje festyn na rynku.', 'The games are on.': 'Igrzyska trwają.',
+  'The next games can begin next season.': 'Następne igrzyska będą możliwe w kolejnej porze roku.', 'The games are over. What a time that was!': 'Igrzyska się skończyły. Co to był za czas!', 'a museum': 'muzeum',
+  '3 patches of flowers': '3 łąki kwiatów', '4 pieces of road': '4 odcinki drogi', 'Works at half strength until it has nearby: {0}.': 'Działa z połową siły, dopóki w pobliżu nie staną: {0}.',
+  'It would work at full strength here.': 'Tutaj działałoby z pełną siłą.', 'Stage {0} of {1}': 'Etap {0} z {1}', 'done. Next: {0}': 'gotowe. Dalej: {0}', 'Takes a day': 'Bierze dziennie', 'Building waits': 'Budowa czeka',
+  '{0} a day missing': 'dziennie brakuje: {0}', 'Nothing is lost. It goes on when the goods are there.': 'Nic nie przepada. Budowa ruszy, gdy będą towary.', 'Ability': 'Działanie', 'Strength': 'Siła', 'full': 'pełna',
+  'half': 'połowa', 'half. Nearby it lacks: {0}': 'połowa. W pobliżu powinny jeszcze być: {0}', 'Of several of a kind only the strongest works.': 'Z kilku takich samych działa tylko najsilniejsza.',
+  'You pay for each stage when you begin it.': 'Za każdy etap płacisz, gdy go zaczynasz.', 'Building time': 'Czas budowy', 'Four stages of five days, if there are enough goods': 'Cztery etapy po pięć dni, jeśli starczy towarów',
+  'Goods a day': 'Towary dziennie', 'Every day of building': 'W każdym dniu budowy', 'Wants nearby': 'Chce mieć w pobliżu', 'Without them it works at half strength.': 'Bez nich działa z połową siły.',
+  '{0} stages at this price': '{0} etapy po tej cenie', 'Every day of building: {0}': 'W każdym dniu budowy: {0}', 'Wants nearby: {0}': 'Chce mieć w pobliżu: {0:acc}', 'You have {0} a day to spare': 'Wolnych masz {0} dziennie',
+  'Strength here': 'Siła w tym miejscu', 'Nearby it lacks: {0}': 'W pobliżu powinny jeszcze być: {0}', 'Homes and deals come first. The building takes only what is left.': 'Najpierw domy i umowy. Budowa bierze tylko to, co zostanie.',
+  'Building will wait for {0}. Nothing is lost meanwhile.': 'Budowa będzie czekać na {0:acc}. Nic przez to nie przepadnie.',
+  'All four stages cost {0}. It cannot be moved. Taking it down gives back half of the money and no goods.': 'Wszystkie cztery etapy kosztują {0}. Tej budowli nie da się przenieść. Po rozbiórce wraca połowa pieniędzy, a towary przepadają.',
+  'Pay {0}': 'Zapłać {0}', 'Begin for {0}': 'Zacznij za {0}', 'The games are on': 'Igrzyska trwają', 'Hold the games?': 'Urządzić igrzyska?', 'They last until day {0}': 'Potrwają do dnia {0}',
+  'Races, music and cheering crowds': 'Wyścigi, muzyka i wiwatujące tłumy', 'Once a season.': 'Raz na porę roku.', 'Hold the games': 'Urządź igrzyska', 'Games': 'Igrzyska',
+  'That is half of what you paid. The goods are gone.': 'To połowa tego, co zapłacono. Towary przepadają.', 'Turn': 'Obróć', 'Turn it the other way round (R)': 'Obróć w drugą stronę (R)', 'Building takes {0}': 'Budowa bierze {0}',
+  'Began the next stage of {0}': 'Następny etap budowy: {0}', 'Part of it would stand in the water.': 'Część stałaby w wodzie.', 'Something stands on one of its tiles.': 'Na jednym z tych pól coś już stoi.',
+  'This only stands on an island of the open sea.': 'To może stać tylko na wyspie otwartego morza.', '{0} already has a mega structure.': '{0} ma już wielką budowlę.',
 };

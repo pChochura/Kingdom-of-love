@@ -1,6 +1,7 @@
 // The Goods page, the Trade page of another kingdom, and how far the Great Wedding is.
 import { COMFORTS } from './kingdom.js';
 import { tx, tr } from './lang.js';
+import { waitingSites } from './mega-ui.js';
 import { h, icon, clamp, num, cash, days } from './dom.js';
 
 const amountOf = g => `${num(g.n)}\u00a0×\u00a0${tr(g.good.toLowerCase())}`;
@@ -35,8 +36,8 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   function goodsPage(game) {
     const rows = game.stock.filter(s => s.made || s.got);
     return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort))],
-      wedding(game),
-      rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
+      wedding(game), waitingSites(game),
+      rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`, s.building > 0 && ['. ', tx`Building takes ${num(s.building)}`]), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
         : h('p', { class: 'hint' }, 'You make no goods yet. Mills, sawmills, farms and fisheries do.')];
   }
 

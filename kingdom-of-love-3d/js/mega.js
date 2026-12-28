@@ -78,12 +78,15 @@ export function gamesOffer(g) {
 }
 
 // ---------- how it is built ----------
+/** Units a day of a good that deals and homes leave. */
+const afterHomes = ({ made, flows, comforts }) => good => Math.max(0, (made[good] ?? 0) + (flows.in[good] ?? 0) - (flows.out[good] ?? 0) - comforts.reduce((n, c) => n + (c.goods[good] ?? 0), 0));
+/** The same without what sites take already: what a new stage would find. */
+export const goodsLeft = g => { const { sites } = g, after = afterHomes(g); return good => after(good) - sites.reduce((n, s) => s.works ? n + (s.goods[good] ?? 0) : n, 0); };
 /** The building sites and what they get tonight: [{ figure, goods, short: { good: units there are }, works }]. Deals and homes come first, then the sites in the order they were begun. One that lacks something takes nothing. */
 export function sitesOf(g) {
   const open = g.figures.filter(f => f.stage !== undefined && f.days < STAGE_DAYS);
   if (!open.length) return [];
-  const { made, flows, comforts } = g, left = {};
-  const there = good => left[good] ??= Math.max(0, (made[good] ?? 0) + (flows.in[good] ?? 0) - (flows.out[good] ?? 0) - comforts.reduce((n, c) => n + (c.goods[good] ?? 0), 0));
+  const left = {}, after = afterHomes(g), there = good => left[good] ??= after(good);
   return open.map(figure => {
     const { goods } = MEGA[figure.type], short = Object.fromEntries(Object.entries(goods).filter(([good, n]) => there(good) < n).map(([good]) => [good, there(good)])), works = !Object.keys(short).length;
     if (works) for (const good in goods) left[good] -= goods[good];
@@ -98,7 +101,7 @@ export function buildOn(g, sites, say) {
     if (!g.figures.includes(f)) continue; // the island was lost in the night
     const { name: land } = g.landOf(f), tell = (text, tone, weight) => say('mega', `${tr(f.type)}: ${tr(text)}`, tone, weight, { land });
     if (!works) {
-      if (!f.paused) tell(tx`building waits for ${Object.keys(short).map(good => tr(good.toLowerCase())).join(', ')}.`, 'bad', 2);
+      if (!f.paused) tell(tx`building waits for ${Object.keys(short).map(good => good.toLowerCase()).join(', ')}.`, 'bad', 2);
       f.paused = true;
       continue;
     }
