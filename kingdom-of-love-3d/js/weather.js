@@ -149,5 +149,12 @@ export function earnsWith(weather, type, shield = 1) {
   return Math.max(0, 1 + (m - 1) * k);
 }
 
+/** Buildings and plants that answer a weather, for the advice of the people. */
+export const HELPS = {
+  dry: ['Well', 'Pond', 'Sprinkler'], drought: ['Pond', 'Canal', 'Sprinkler', 'Well'], heat: ['Tree', 'Conifer', 'Pond'],
+  cold: ['Sawmill', 'Granary', 'Conifer'], storm: ['Wall', 'Lighthouse', 'Watchtower', 'Station'], flood: ['Wall'],
+  rain: ['Wheat', 'Mill'], wind: ['Mill'],
+};
+
 /** One line for the morning, and for the journal. */
 export const describeWeather = w => w.id === 'fair' ? '' : tx`${WEATHER[w.id].name}: ${WEATHER[w.id].text}`;

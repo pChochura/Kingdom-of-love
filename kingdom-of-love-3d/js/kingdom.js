@@ -422,7 +422,7 @@ export const TYPES = {
     describe: f => tx`Fisheries and pearl divers up to ${at(beamReach, f)} tiles away earn ${percent(at(beamMore, f))} more. Storms hit far voyages three times less often.`,
   },
   Station: {
-    category: 'Structure', love: 10, road: true, via: 'land', cost: [400, 300, 450, 800], jobs: [1, 1, 2, 2],
+    label: 'Weather station', category: 'Structure', love: 10, road: true, via: 'land', cost: [400, 300, 450, 800], jobs: [1, 1, 2, 2],
     perks: { 2: 'Barometer: it sees eight days ahead.', 3: 'Early warnings: people save what they can, so the harm of weather is a third smaller. It sees as far as the next season.' },
     paths: [{ id: 'almanac', name: 'Almanac', text: 'It sees the whole year ahead and what weather each of your islands will have.' }, { id: 'drill', name: 'Storm drill', text: 'Only a fifth of the harm of weather is left, and ships ride out usual storms.' }],
     describe: f => tx`Sees the weather ${at(lookAhead, f)} days ahead and how bad it is.${f.level > 2 ? ' The harm of weather is smaller.' : ''}`,

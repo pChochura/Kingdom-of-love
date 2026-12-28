@@ -31,10 +31,11 @@ import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as megas } from './models/mega.js';
+import { models as sky } from './models/sky.js';
 import { models as opensea } from './models/opensea.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas, ...sky };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -203,6 +204,7 @@ function sync(animate = true) {
   world.setTiles(game, town ? [...all, town] : all);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate);
+  world.setWeather(game.weather, animate);
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }

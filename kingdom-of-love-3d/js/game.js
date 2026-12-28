@@ -1,7 +1,7 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
 import { near, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
-import { EFFECTS, WEATHER, SEVERITY_NAMES } from './weather.js';
+import { EFFECTS, WEATHER, SEVERITY_NAMES, HELPS } from './weather.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, placeIsland, apart } from './lands.js';
 import { SEA_MOST, fillOffers, fitsOn, priceOf, readSea } from './offers.js';
 import { FINDS, goodFinds } from './finds.js';
@@ -874,11 +874,14 @@ export class Game extends Kingdom {
     const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, tonight = this.loveTonight, falling = tonight < 0 && this.love / -tonight < 25;
     const perLove = falling ? WORTH.love : this.love < 75 && this.day > 10 ? WORTH.love / 2 : WORTH.love / 8; // love is worth most while it is short
     const people = (type, level) => (TYPES[type].cap?.[level - 1] ?? 0) - (TYPES[type].cap?.[level - 2] ?? 0);
+    // What the weather to come asks for is worth a little more: a well before a dry spell, a wall before a storm.
+    const coming = new Map(); for (const d of this.outlook(this.lookahead)) for (const type of HELPS[d.id] ?? []) if (!coming.has(type) && d.id !== 'rain' && d.id !== 'wind') coming.set(type, d.id);
     const ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
-      const worth = money + love * perLove + guests * WORTH.person + saves * 8, days = cost / worth;
+      const worth = money + love * perLove + guests * WORTH.person + saves * 8 + (coming.has(idea.type) ? 3 * income / 10 + 2 : 0), days = cost / worth;
       if (cost > budget || !(days > 0 && days < 60)) return;
       const back = money > 0 ? Math.round(cost / money) : 0, words = [];
       if (saves) words.push(tx`Saves ${saves === 1 ? 'a plant' : tx`${saves} plants`} from drying out.`);
+      if (coming.has(idea.type)) words.push(tx`${WEATHER[coming.get(idea.type)].name} is coming: this helps.`);
       if (money >= 1) words.push(tx`Brings ${cash(money)} a day${back > 0 && back < 100 ? tx` and pays for itself in ${some(Math.max(1, back), 'day')}` : ''}.`);
       if (love >= 0.1) words.push(tx`${falling ? 'Love is falling: this gives' : 'Gives'} ${Math.round(love * 10) / 10}% love a day.`);
       if (guests > 0) words.push(tx`Room for ${guests === 1 ? 'one more person' : tx`${guests} more people`}.`);
@@ -945,7 +948,7 @@ export class Game extends Kingdom {
     if (chores.length) say('chores', tx`People without a job did ${some(chores.length, 'chore')}${earned ? tx` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
     this.money += this.moneyProduction + earned;
     const fix = this.#repairs(played);
-    if (fix) { this.money -= fix; say('weather', tx`The storm damaged homes: repairs cost ${cash(fix)}.`, 'bad', 2, { money: -fix }); }
+    if (fix) { this.money -= fix; say('weather', tx`The storm damaged homes: repairs cost ${cash(fix)}.`, 'bad', 2, { money: -fix, icon: 'w-storm' }); }
     this.addLove(this.#loveWith(wedding) + cheer);
     const died = this.clearDead();
     const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? tx`A ${labelOf(died[0].type).toLowerCase()} withered` : tx`${died.length} plants withered`;
@@ -992,9 +995,9 @@ export class Game extends Kingdom {
   #weatherNews(was, say) {
     const now = this.weather;
     if (now.id === was.id && now.severity === was.severity) return;
-    if (now.id === 'fair') { say('weather', 'The weather has cleared.', 'plain', 1); return; }
+    if (now.id === 'fair') { say('weather', 'The weather has cleared.', 'plain', 1, { icon: 'w-fair' }); return; }
     const w = WEATHER[now.id];
-    say('weather', tx`${w.name} begins, for ${now.length === 1 ? 'a day' : tx`${now.length} days`}. ${SEVERITY_NAMES[now.severity]}. ${w.text}`, w.good ? 'good' : 'bad', 2);
+    say('weather', tx`${w.name} begins, for ${now.length === 1 ? 'a day' : tx`${now.length} days`}. ${SEVERITY_NAMES[now.severity]}. ${w.text}`, w.good ? 'good' : 'bad', 2, { icon: `w-${now.id}`, detail: w.tip });
   }
   /** What a storm costs in repairs: houses below level 7, a little each, never more than a fifth of what a day brings. */
   #repairs(w) {

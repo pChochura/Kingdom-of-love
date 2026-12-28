@@ -6,6 +6,7 @@ import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
 import { createPicture } from './picture.js';
+import { createSky } from './sky.js';
 import { LOOK, NOISE, rgb, dress } from './figures.js';
 
 const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
@@ -226,6 +227,8 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     // The year goes over it: fresh with fallen petals, then straw and leaves; snow comes last, over everything.
     grass = mix( grass, grass * vec3( 0.92, 1.16, 0.72 ), uSpring );
     grass = mix( grass, mix( ${rgb('#a88a3a')}, ${rgb('#d8b552')}, broad ), uAutumn * 0.72 );
+    grass = mix( grass, mix( ${rgb('#b69a4a')}, ${rgb('#dcc572')}, broad ) * ( 0.9 + 0.12 * fine ), uDry * 0.75 );
+    grass *= 1.0 - 0.3 * uDry * ( 1.0 - smoothstep( 0.0, 0.05, abs( noise( p * 5.0 + 90.0 ) - 0.5 ) ) ); // dry earth cracks
     grass *= 0.86 + 0.16 * fine + 0.12 * blades;
     if ( uSpring + uAutumn > 0.0 ) { float litter = noise( p * 9.0 + 70.0 ), groves = smoothstep( 0.4, 0.65, noise( p * 0.8 + 30.0 ) );
     grass = mix( grass, mix( ${rgb('#ffc3d3')}, ${rgb('#fff6ee')}, step( 0.5, noise( p * 5.0 ) ) ), uSpring * smoothstep( 0.80, 0.88, noise( p * 21.0 + 15.0 ) ) * groves * 0.7 );
@@ -258,7 +261,10 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     wild *= 1.0 - ( 0.09 + 0.25 * uGrid ) * faint; // clear lines while the player builds: every tile is free
     wild *= 1.0 - 0.3 * smoothstep( 0.24, 0.47, edge );
     earth *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.5, 0.66, edge ) );
-    diffuseColor.rgb = mix( wild, earth, smoothstep( 0.47, 0.51, edge ) ) * cloudShade( p, uTime );`,
+    vec3 ground = mix( wild, earth, smoothstep( 0.47, 0.51, edge ) ) * cloudShade( p, uTime );
+    float puddle = smoothstep( 0.56, 0.64, fbm( p * 1.1 + 40.0 ) ) * uWet; // rain: darker ground, bluish pools
+    ground *= 1.0 - 0.26 * uWet; ground = mix( ground, ground * vec3( 0.7, 0.8, 0.95 ), puddle );
+    diffuseColor.rgb = ground;`,
   // Lamplight from the windows pools on the ground around every building at night.
   shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uNight * uNight * 0.6;`,
 });
@@ -359,7 +365,7 @@ for (const k of KEYS) for (const c of COLORS) k[c] = new THREE.Color(k[c]);
 /** Sun by azimuth (0 = +z, the front; negative = left) and height, in degrees: sets on the left, rises on the right. */
 const SUN = [[0, -58, 39], [0.13, -76, 20], [0.24, -92, 6], [0.32, -100, -6], [0.70, 104, -6], [0.80, 82, 12], [0.9, 10, 36], [1, -58, 39]];
 const direction = (az, el, out = new THREE.Vector3()) => out.setFromSphericalCoords(1, Math.PI / 2 - THREE.MathUtils.degToRad(el), THREE.MathUtils.degToRad(az));
-const MOON = direction(34, 44);
+const MOON = direction(34, 44), WHITE = new THREE.Color(1, 1, 1);
 
 /** What a season does: how much of each look, then what it multiplies the light, the skylight and the sky with, and the colour of the sea. */
 const season = (looks, light, sky, zenith, horizon, sea, seaAmount) => [...looks, ...light, ...sky, ...zenith, ...horizon, ...new THREE.Color(sea).toArray(), seaAmount];
@@ -600,10 +606,10 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   scene.add(sea, haze);
 
   // Plants sway in the wind, more at the top.
-  const leafy = dress(matte.clone(), 'matte', { wild: true, uniforms: { uTime: time }, vertex: 'uniform float uTime;', sway: `
+  const leafy = dress(matte.clone(), 'matte', { wild: true, uniforms: { uTime: time }, vertex: 'uniform float uTime, uGust;', sway: `
     #ifdef USE_INSTANCING
-      vec2 root = instanceMatrix[3].xz; float gust = sin( uTime * 1.5 + root.x * 0.6 + root.y * 0.8 ) + 0.4 * sin( uTime * 3.7 + root.x * 2.0 );
-      transformed.xz += ${reducedMotion ? '0.0' : '1.0'} * vec2( 0.05, 0.02 ) * gust * position.y;
+      vec2 root = instanceMatrix[3].xz; float gust = sin( uTime * ( 1.5 + uGust * 2.5 ) + root.x * 0.6 + root.y * 0.8 ) + 0.4 * sin( uTime * 3.7 + root.x * 2.0 );
+      transformed.xz += ${reducedMotion ? '0.0' : '1.0'} * vec2( 0.05, 0.02 ) * ( 1.0 + uGust * 3.0 ) * gust * position.y + ${reducedMotion ? '0.0' : '1.0'} * uGust * 0.04 * position.y * vec2( 1.0, 0.35 );
     #endif` });
   const flora = new Map(), { byLand, coast } = plant(scene, leafy, { models: flora });
   boards.forEach((b, i) => { b.byTile = byLand[i]; });
@@ -684,6 +690,10 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     smokeShape.setAttribute('age', new THREE.Float32BufferAttribute(all.flatMap(() => each), 1));
   }
   setSmoke([]);
+
+  // Weather: rain, gusts, dust, ice and lightning, and what they do to the light. See sky.js.
+  const weather = createSky({ scene, time, night: nightAmount, scale: air.material.uniforms.uScale, reducedMotion });
+  let drift = 0; // the clouds go faster in the wind
 
   // Clouds circle the island beyond its shores and shrink away when they would come between the player and the board.
   const cloudy = matte.clone(); cloudy.emissive = new THREE.Color('#9fb6d8');
@@ -920,6 +930,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (!yearFrom) { dressWorld(1); setTime(moment, mildness); renderer.shadowMap.needsUpdate = true; }
   }
 
+  /** What the weather is: { id, severity } as the game says. animate: let it come over a second or two. */
+  function setWeather(w, animate = false) {
+    weather.set(w, animate && !reducedMotion);
+    if (!animate || reducedMotion) setTime(moment, mildness);
+  }
   /** p: 0..1 through one night. mild: how much of it to show (reduced motion dims without moving the sun). */
   function setTime(p, mild = 1) {
     moment = p; mildness = mild;
@@ -930,6 +945,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const strong = 1 - now.night * 0.7;
     for (const [c, i] of TINTED) { const v = now[c]; v.setRGB(v.r * (1 + (year[i] - 1) * strong), v.g * (1 + (year[i + 1] - 1) * strong), v.b * (1 + (year[i + 2] - 1) * strong)); }
     const glare = 1 - 0.3 * year[2] * now.night; now.power *= glare; now.fill *= glare; // snow under the moon is bright enough
+    weather.grade(now);
     const [s, e, j] = track(SUN, p, key => key[0]);
     direction(THREE.MathUtils.lerp(s[1], e[1], j), THREE.MathUtils.lerp(s[2], e[2], j), sunAt);
     if (mild < 1) sunAt.copy(restSun);
@@ -937,6 +953,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     lamp.color.copy(now.light); lamp.intensity = now.power;
     fill.color.copy(now.sky); fill.groundColor.copy(now.earth); fill.intensity = now.fill;
     scene.environmentIntensity = now.env; scene.fog.color.copy(now.horizon); renderer.toneMappingExposure = now.exposure;
+    { const [near, far] = weather.fogOf(); scene.fog.near = 48 * near; scene.fog.far = 150 * far; }
     skyUniforms.uZenith.value.copy(now.zenith); skyUniforms.uHorizon.value.copy(now.horizon); skyUniforms.uGlow.value.copy(now.glow);
     skyUniforms.uSun.value.copy(sunAt); skyUniforms.uNight.value = now.night; flies.visible = stars.visible = now.night > 0.02;
     cloudy.emissiveIntensity = 0.5 * (1 - now.night * 0.88);
@@ -1004,6 +1021,13 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (yearAge === 1) yearFrom = null;
       setTime(moment, mildness);
     }
+    drift += dt * (reducedMotion ? 0.3 : 1) * weather.hurry();
+    const fx = weather.update(t, dt, x, z);
+    if (!night && !yearFrom && (fx.moved || fx.changed && !fx.flash)) setTime(moment, mildness); // the weather changes the light slowly; lightning only for a moment
+    if (fx.flash > 0) { // lightning: the whole sky lights up
+      const f = fx.flash; fill.intensity = now.fill + f * 2.4; renderer.toneMappingExposure = now.exposure * (1 + 0.3 * f); scene.environmentIntensity = now.env + 0.6 * f;
+      skyUniforms.uHorizon.value.copy(now.horizon).lerp(WHITE, 0.5 * f);
+    }
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
     for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
     if (changing) {
@@ -1020,7 +1044,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     sea.position.set(x, SEA + Math.sin(t * 0.9) * 0.018, z); air.material.uniforms.uCentre.value.set(x, z);
 
     clouds.forEach((c, i) => {
-      const a = c.a + t * c.pace; at.set(c.x + Math.sin(a) * c.r, c.y, c.z + Math.cos(a) * c.r);
+      const a = c.a + drift * c.pace; at.set(c.x + Math.sin(a) * c.r, c.y, c.z + Math.cos(a) * c.r);
       // Where the line from the eye through the cloud meets the ground.
       let hides = false; flat.copy(at).sub(camera.position);
       if (flat.y < -0.01) { const k = -camera.position.y / flat.y; hides = k > 1 && Math.hypot(camera.position.x + flat.x * k - look.x, camera.position.z + flat.z * k - look.z) < 15; }
@@ -1128,5 +1152,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
-  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, showLand, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp, portrait };
+  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp, portrait };
 }

@@ -2,6 +2,7 @@
 import { RANKS, DEEDS, DIFFICULTIES } from './game.js';
 import { h, icon, button, setText, num, cash, people, lovePercent, wishText } from './dom.js';
 import { tx, tr, language } from './lang.js';
+import { WEATHER, SEVERITY_NAMES } from './weather.js';
 import * as shelf from './shelf.js';
 import { STARTS, startNow } from './lands.js';
 
@@ -24,6 +25,14 @@ export function bestOf(game, past) {
 export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   const lines = list => h('ul', { class: 'lines' }, list.map(l => h('li', { class: 'line' }, icon(l.icon), h('span', {}, l.text))));
 
+  /** What the new year will be like: how long its seasons are, and the worst weather a station can see coming. */
+  function calendar(game) {
+    if (!game.hasWeather) return null;
+    const seasons = game.seasonsOf(), harsh = game.station.level ? game.outlook(game.lookahead).filter(d => d.severity === 3).reduce((out, d) => { const last = out.at(-1); if (last && last.id === d.id && last.to === d.day - 1) last.to = d.day; else out.push({ id: d.id, from: d.day, to: d.day }); return out; }, []) : [];
+    return h('div', { class: 'year-ahead' },
+      h('p', { class: 'hint' }, tx`The seasons of year ${game.year}: ${seasons.map(s => `${tr(s.name)} ${s.days}`).join(' · ')} days`),
+      harsh.length ? h('p', { class: 'hint' }, tx`Harsh weather ahead: ${harsh.map(s => `${tr(WEATHER[s.id].name)} (${s.from === s.to ? tx`day ${s.from}` : tx`days ${s.from} to ${s.to}`})`).join(', ')}`) : null);
+  }
   /** The first morning of a year. then: what comes once the player goes on. */
   function showYear(game, past, picture, then) {
     const row = (name, label, was, now) => h('div', { class: 'fact' }, icon(name), h('dt', {}, label), h('dd', {}, h('span', { class: 'was' }, was), icon('arrow'), h('span', { class: 'sr' }, ' → '), now));
@@ -35,7 +44,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
         picture && h('img', { class: 'postcard', src: picture, alt: 'Your town' }),
         h('p', { class: 'hint' }, whole ? 'A year ago and today' : tx`Day ${past.day} and today`),
         h('dl', { class: 'facts' }, row('people', 'People', num(past.people), num(game.population)), row('coin', 'Money', cash(past.money), cash(Math.floor(game.money))), row('heart', 'Love', lovePercent(past.love) + '%', lovePercent(game.love) + '%')),
-        best.length ? lines(best) : h('p', { class: 'describe' }, 'It was a quiet year.'), hint),
+        best.length ? lines(best) : h('p', { class: 'describe' }, 'It was a quiet year.'), calendar(game), hint),
       actions: [{ label: 'Begin the new year', cls: 'btn-plain', run: then }, { label: 'Rest here', cls: 'btn-rose', icon: 'moon', focus: true, run: () => onRest() }],
     });
   }
