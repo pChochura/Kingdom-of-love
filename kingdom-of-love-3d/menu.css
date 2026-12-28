@@ -31,14 +31,15 @@
 /* Raising trees: one level, or as far as they can go. */
 .plan-buttons.raising { display: flex; gap: 14px; } .plan-buttons.raising[hidden], .plan-top[hidden] { display: none; }
 
-.pop-goal { display: none; }
+.pop-goal, .count-urgent { display: none; }
 @media (max-width: 899px) {
   #ui:not(.board-open) .pop-next { display: none; } #ui:not(.board-open) .pop-goal { display: inline-block; }
   .dialog-menu .dialog-body { gap: 13px; } .menu-kingdom { gap: 11px; padding: 11px 13px 13px; } .menu-kingdom .tile-mark { width: 46px; height: 46px; } .menu-words b { font-size: 20.5px; } .menu-tile { padding: 10px 2px; font-size: 14px; }
   .tools > .kingdom-btn { display: grid; width: 42px; height: 38px; margin-top: 2px; border-radius: 13px; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 1.5px var(--rose-edge), 0 2px 0 1.5px var(--rose-edge); } .kingdom-btn .icon { translate: none; } .kingdom-btn .tool-count { display: none; }
   .kingdom-btn.calls::after { top: -4px; right: -4px; background: #ffd257; box-shadow: 0 0 0 2px var(--rose-edge); }
   #ui:not(.board-open) .tools, #ui:not(.board-open) .tools:has(.watch-btn [hidden]) { right: 5px; }
-  /* The bell comes out below the strip when something needs care. */
+  /* The bell comes out below the strip only for what is urgent. The rest waits on the open board. */
+  #ui:not(.board-open) :is(.watch-btn:not(.urgent), .count-all) { display: none; } #ui:not(.board-open) .count-urgent { display: inline; }
   #ui:not(.board-open) .watch-btn { position: absolute; top: calc(100% + 17px); right: 0; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 3px 0 1px var(--wood-edge); } #ui:not(.board-open) .watch-btn.urgent { background: var(--paper); box-shadow: 0 0 0 2px var(--rose-edge), 0 3px 0 1px var(--rose-edge); }
   #ui:not(.board-open) .watch-btn .tool-count { bottom: -6px; }
   .hud-head { padding-right: 142px; }
