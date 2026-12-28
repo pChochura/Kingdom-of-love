@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<!-- Where Apple comes back to after signing in from the Android app, see js/signin.js. What it brings stands behind the #, which is never sent to a server. This page only hands it to the app and loads nothing. -->
+<title>Kingdom of Love</title>
+<style>body { display: grid; place-content: center; gap: 18px; min-height: 90vh; margin: 0; padding: 0 24px; background: #fdf1d8; color: #402504; font: 18px/1.5 system-ui, sans-serif; text-align: center; } a { justify-self: center; padding: 10px 24px; border-radius: 16px; background: #c92f4c; color: #fff8ec; font-weight: 700; text-decoration: none; } [hidden] { display: none; }</style>
+</head>
+<body>
+<p id="words"></p><a id="back" hidden></a>
+<script>
+(function () {
+  var polish = (navigator.language || '').indexOf('pl') === 0, words = document.getElementById('words'), back = document.getElementById('back'), answer = location.hash;
+  history.replaceState(null, '', location.pathname); // not in the history of the browser
+  if (!/^#(.*&)?state=/.test(answer)) { words.textContent = polish ? 'Ta strona jest potrzebna tylko do logowania w aplikacji.' : 'This page is only needed for signing in to the app.'; return; }
+  words.textContent = polish ? 'Wróć do gry, aby dokończyć logowanie.' : 'Go back to the game to finish signing in.';
+  back.textContent = polish ? 'Wróć do gry' : 'Back to the game'; back.href = 'com.pointlessgames.kingdomoflove://apple' + answer; back.hidden = false;
+  location.replace(back.href);
+})();
+</script>
+</body>
+</html>
