@@ -276,8 +276,8 @@ export class Storm {
   // ---- for the page and the world
   /** The three steps: [{ name, text, defence, state: 'won' | 'next' | 'later', taken }]. */
   get steps() { return NAMES[this.way].map(([name, text], i) => ({ name, text, defence: this.way === 'war' ? i === this.step ? this.#strengthOf(i) : HELD_BY[i] : 0, state: i < this.step ? 'won' : i === this.step ? 'next' : 'later', taken: i === this.step && this.taken })); }
-  /** Her fort and her wall as long as they are hers. */
-  get stands() { return { fort: this.step < 1, wall: this.step < 2, castle: true, won: this.won }; }
+  /** What there is to see: her fort and her wall as long as they are hers, an army before the castle, and whose friend she is. */
+  get stands() { return { fort: this.step < 1, wall: this.step < 2, siege: this.way === 'war' && this.step === PARTS - 1 && Boolean(this.trip) && !this.trip.back && this.trip.until <= this.#game.day, won: this.won }; }
   get traffic() {
     const t = this.trip;
     return t ? [{ id: 'stormwatch', kind: this.way === 'war' ? 'army' : 'visitor', from: t.back ? STORMWATCH : 'Home', to: t.back ? 'Home' : STORMWATCH, color: '#e0607e', leave: t.back ? Math.max(t.leave, t.back - CROSSING) : t.leave, until: t.back || t.until }] : [];

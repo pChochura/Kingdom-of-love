@@ -474,4 +474,5 @@ function Guildhall(level, seed) {
   return finish(root, ticks);
 }
 
+export { bit, battlements, slit };
 export const models = { Barracks, Watchtower: buildWatchtower, Plaza, GreatOak, Guildhall, Wall: (level, seed) => buildWall(5, seed), Canal: (level, seed) => buildCanal(5, seed), Sprinkler: (level, seed) => buildSprinkler(1, seed) };

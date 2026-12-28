@@ -6,7 +6,7 @@ import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
 import { createPicture } from './picture.js';
-import { LOOK, NOISE, rgb, dress } from './figures.js';
+import { LOOK, NOISE, SEASON_AT, PLACES, rgb, dress } from './figures.js';
 
 const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
 const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, PORTRAIT_SPAN = 78;
@@ -27,6 +27,7 @@ const NATURE = {
   plain: { margin: 0.7, hills: 0.9, phase: 5.3, meadow: ['#8fbf4e', 0.25], wild: { flowers: 1.8, wildTree: 0.8, wildPine: 0.6 }, tries: 1000, of: 7 },
   volcano: { margin: 0.7, hills: 2, phase: 2.2, meadow: ['#6f6660', 0.7], wild: { rock: 5, grass: 0.7, flowers: 0.5, wildTree: 0.25, wildPine: 1 }, tries: 1100, of: 7 },
   ruins: { margin: 0.7, hills: 0.8, phase: 3.8, meadow: ['#a9a663', 0.5], wild: { rock: 1.6, grass: 1.3, flowers: 1.5, wildTree: 0.9, wildPine: 0.2 }, tries: 1000, of: 7 },
+  storm: { margin: 0.7, hills: 2.1, phase: 4.7, meadow: ['#66786a', 0.55], wild: { rock: 3.2, grass: 1.1, flowers: 0.4, wildTree: 0.45, wildPine: 2 }, tries: 1100, of: 7 },
   rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300, of: 9 },
   ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300, of: 9 },
   old: { margin: 0.7, hills: 1.1, phase: 0.4, meadow: ['#93a05c', 0.4], wild: { grass: 0.35, flowers: 0.5, rock: 2, wildTree: 0.6 }, tries: 800, of: 15 },
@@ -217,6 +218,7 @@ function painted(options, uniforms, { head = '', color, normal = '', shine = '',
 const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
   head: 'uniform sampler2D uTiles; uniform float uTime, uNight, uGrid; uniform vec2 uCentre, uHalf; uniform vec4 uMeadow;',
   color: /* glsl */`
+    vec3 year = seasonAt( vWorld.xz );
     vec2 p = vWorld.xz, local = p - uCentre, tile = local + uHalf;
     float broad = fbm( p * 0.55 ), fine = noise( p * 9.0 ), blades = noise( vec2( p.x * 26.0, p.y * 11.0 ) );
     // Meadow: broad patches, sunny and mossy, with a hint of blades.
@@ -224,12 +226,12 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     grass = mix( grass, ${rgb('#c6cf62')}, 0.4 * smoothstep( 0.6, 0.85, noise( p * 0.9 + 11.0 ) ) );
     grass = mix( grass, uMeadow.rgb * ( 0.8 + 0.4 * broad ), uMeadow.a );
     // The year goes over it: fresh with fallen petals, then straw and leaves; snow comes last, over everything.
-    grass = mix( grass, grass * vec3( 0.92, 1.16, 0.72 ), uSpring );
-    grass = mix( grass, mix( ${rgb('#a88a3a')}, ${rgb('#d8b552')}, broad ), uAutumn * 0.72 );
+    grass = mix( grass, grass * vec3( 0.92, 1.16, 0.72 ), year.x );
+    grass = mix( grass, mix( ${rgb('#a88a3a')}, ${rgb('#d8b552')}, broad ), year.y * 0.72 );
     grass *= 0.86 + 0.16 * fine + 0.12 * blades;
-    if ( uSpring + uAutumn > 0.0 ) { float litter = noise( p * 9.0 + 70.0 ), groves = smoothstep( 0.4, 0.65, noise( p * 0.8 + 30.0 ) );
-    grass = mix( grass, mix( ${rgb('#ffc3d3')}, ${rgb('#fff6ee')}, step( 0.5, noise( p * 5.0 ) ) ), uSpring * smoothstep( 0.80, 0.88, noise( p * 21.0 + 15.0 ) ) * groves * 0.7 );
-    grass = mix( grass, mix( ${rgb('#c8501f')}, ${rgb('#eda12c')}, fine ), uAutumn * smoothstep( 0.62, 0.72, litter ) * groves * 0.8 ); }
+    if ( year.x + year.y > 0.0 ) { float litter = noise( p * 9.0 + 70.0 ), groves = smoothstep( 0.4, 0.65, noise( p * 0.8 + 30.0 ) );
+    grass = mix( grass, mix( ${rgb('#ffc3d3')}, ${rgb('#fff6ee')}, step( 0.5, noise( p * 5.0 ) ) ), year.x * smoothstep( 0.80, 0.88, noise( p * 21.0 + 15.0 ) ) * groves * 0.7 );
+    grass = mix( grass, mix( ${rgb('#c8501f')}, ${rgb('#eda12c')}, fine ), year.y * smoothstep( 0.62, 0.72, litter ) * groves * 0.8 ); }
     vec3 snow = mix( ${rgb('#d3e0f0')}, ${rgb('#f1f6fc')}, 0.25 + 0.6 * broad + 0.15 * fine );
     // Shore: grass gives way to sand, then wet sand; steep ground is rock in layers.
     float low = vWorld.y + ( broad - 0.5 ) * 0.22, steep = 1.0 - smoothstep( 0.55, 0.8, normalize( vUp ).y );
@@ -239,7 +241,7 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     vec3 rock = mix( ${rgb('#a98663')}, ${rgb('#ecd0a4')}, smoothstep( 0.25, 0.75, block ) ) * ( 0.6 + 0.4 * crack );
     vec3 wild = mix( sand, grass, smoothstep( -0.17, -0.09, low ) );
     wild = mix( wild, rock, steep * ( 1.0 - smoothstep( 0.0, 0.25, low ) ) );
-    wild = mix( wild, snow, uSnow * smoothstep( -0.34, -0.16, low ) * mix( 0.25, 1.0, smoothstep( 0.35, 0.6, normalize( vUp ).y ) ) );
+    wild = mix( wild, snow, year.z * smoothstep( -0.34, -0.16, low ) * mix( 0.25, 1.0, smoothstep( 0.35, 0.6, normalize( vUp ).y ) ) );
     // Kingdom: each tile raked in its own tone, soft lines between, a grassy lip around the whole.
     vec2 inside = step( abs( local ), uHalf );
     float field = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).r * inside.x * inside.y;
@@ -251,7 +253,7 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     float pebble = smoothstep( 0.86, 0.93, noise( p * 13.0 + 40.0 ) );
     earth = mix( earth, ${rgb('#c4a07a')}, pebble * 0.5 );
     // The town treads its snow away: it stays in patches, so that the buildings stand out.
-    earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), uSnow * ( 0.16 + 0.5 * smoothstep( 0.5, 0.72, broad ) + 0.06 * checker ) );
+    earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), year.z * ( 0.16 + 0.5 * smoothstep( 0.5, 0.72, broad ) + 0.06 * checker ) );
     float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
     earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
     float faint = line * inside.x * inside.y * texture2D( uTiles, ( cell + 0.5 ) / ( uHalf * 2.0 ) ).b; // no lines where an island has no tile
@@ -636,7 +638,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const airRng = rngFrom(41), airShape = new THREE.BufferGeometry();
   airShape.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: FLAKES * 3 }, (_, i) => airRng() * AIR[i % 3]), 3));
   const air = new THREE.Points(airShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    uniforms: { uTime: time, uNight: nightAmount, uScale: { value: 1 }, uCentre: { value: new THREE.Vector2() }, uSpring: LOOK.uSpring, uAutumn: LOOK.uAutumn, uSnow: LOOK.uSnow },
+    uniforms: { uTime: time, uNight: nightAmount, uScale: { value: 1 }, uCentre: { value: new THREE.Vector2() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 } }, // the season where the player looks
     vertexShader: /* glsl */`uniform float uTime, uScale, uSpring, uAutumn, uSnow; uniform vec2 uCentre; varying vec4 vPaint; varying float vSpin, vSnow;
       void main() {
         float own = fract( position.x * 7.31 + position.z * 3.17 ), most = max( uSpring, max( uAutumn, uSnow ) ), leaf = step( uSnow + 0.001, uAutumn );
@@ -665,12 +667,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
 
   // Smoke over heated homes in winter: a few soft puffs above each chimney, moved by the shader alone.
   const smokeShape = new THREE.BufferGeometry(), smoke = new THREE.Points(smokeShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-    uniforms: { uTime: time, uNight: nightAmount, uSnow: LOOK.uSnow, uScale: air.material.uniforms.uScale },
-    vertexShader: /* glsl */`attribute float age; uniform float uTime, uScale, uSnow; varying float vThick;
+    uniforms: { uTime: time, uNight: nightAmount, uSpring: LOOK.uSpring, uAutumn: LOOK.uAutumn, uSnow: LOOK.uSnow, uPlaces: LOOK.uPlaces, uApart: LOOK.uApart, uScale: air.material.uniforms.uScale },
+    vertexShader: /* glsl */`attribute float age; uniform float uTime, uScale; varying float vThick; ${SEASON_AT}
       void main() {
         float own = fract( position.x * 3.7 + position.z * 5.3 ), u = fract( uTime * 0.17 + own + age );
         vec3 p = position + vec3( u * u * 0.22 + 0.03 * sin( u * 9.0 + own * 6.0 ), u * 0.62, u * 0.05 );
-        vThick = uSnow * smoothstep( 0.0, 0.12, u ) * ( 1.0 - u ) * 0.95;
+        vThick = seasonAt( position.xz ).z * smoothstep( 0.0, 0.12, u ) * ( 1.0 - u ) * 0.95;
         vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = 1427.0 * uScale * ( 0.10 + 0.22 * u ) / -v.z;
       }`,
     fragmentShader: /* glsl */`uniform float uNight; varying float vThick;
@@ -910,11 +912,41 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function dressWorld(k) {
     for (let i = 0; i < year.length; i++) year[i] = yearFrom ? THREE.MathUtils.lerp(yearFrom[i], yearTo[i], k) : yearTo[i];
     LOOK.uSpring.value = year[0]; LOOK.uAutumn.value = year[1]; LOOK.uSnow.value = year[2]; uSea.value.fromArray(year, 15);
-    air.visible = !reducedMotion && Math.max(year[0], year[1], year[2]) > 0.02;
-    smoke.visible = !reducedMotion && year[2] > 0.02;
+    blow(1);
+    smoke.visible = !reducedMotion && (year[2] > 0.02 || [...places.values()].some(p => p.looks[2]));
   }
-  /** id: spring, summer, autumn or winter. animate: let it change over a second or two. */
-  function setSeason(id, animate = false) {
+  // Islands with a season of their own, see Kingdom.seasonAt(). Light, sky and sea stay those of the kingdom.
+  const places = new Map(), gust = ['uSpring', 'uAutumn', 'uSnow'].map(k => air.material.uniforms[k]); // land -> { looks, much, want }
+  /** The bit of the chart of places around a land, its shore included. */
+  function paintPlace(land, { looks, much }) {
+    const { image } = LOOK.uPlaces.value, wide = land.shape ? 2 : 3, all = [...looks, much].map(v => Math.round(v * 255));
+    for (let y = land.y - wide; y < land.y + land.h + wide; y++) for (let x = land.x - wide; x < land.x + land.w + wide; x++) image.data.set(all, ((y + PLACES / 2) * PLACES + x + PLACES / 2) * 4);
+    LOOK.uPlaces.value.needsUpdate = true;
+  }
+  /** list: [{ land, season }] for every island that does not go with the year. */
+  function setPlaces(list, animate) {
+    const still = !animate || reducedMotion;
+    for (const [land, p] of places) if (!list.some(o => o.land === land)) p.want = 0;
+    for (const { land, season } of list) { const p = places.get(land) ?? { much: 0 }; Object.assign(p, { looks: YEAR[season.id].slice(0, 3), want: 1 }); places.set(land, p); if (p.much === 1) paintPlace(land, p); }
+    turnPlaces(still ? Infinity : 0);
+    if (still) dressWorld(yearFrom ? smooth(0, 1, yearAge) : 1);
+  }
+  function turnPlaces(dt) {
+    for (const [land, p] of places) {
+      if (p.much !== p.want) { p.much = p.want ? Math.min(1, p.much + dt / TURN) : Math.max(0, p.much - dt / TURN); paintPlace(land, p); }
+      if (!p.want && !p.much) places.delete(land);
+    }
+    LOOK.uApart.value = places.size ? 1 : 0;
+  }
+  /** What falls through the air: that of the island below the view. k: how far to turn to it, 0..1. */
+  function blow(k) {
+    let own = null; for (const [l, p] of places) if (look.x + HOME > l.x - 3 && look.x + HOME < l.x + l.w + 2 && look.z + HOME > l.y - 3 && look.z + HOME < l.y + l.h + 2) own = p.looks;
+    gust.forEach((u, i) => { u.value += ((own ?? year)[i] - u.value) * k; if (Math.abs(u.value) < 1e-3) u.value = 0; });
+    air.visible = !reducedMotion && Math.max(...gust.map(u => u.value)) > 0.02;
+  }
+  /** id: spring, summer, autumn or winter. animate: let it change over a second or two. apart: islands where it is another one, [{ land, season }]. */
+  function setSeason(id, animate = false, apart = []) {
+    if (apart.length || places.size) setPlaces(apart, animate);
     if (yearTo === YEAR[id]) return;
     yearTo = YEAR[id]; yearFrom = animate && !reducedMotion ? [...year] : null; yearAge = 0;
     if (!yearFrom) { dressWorld(1); setTime(moment, mildness); renderer.shadowMap.needsUpdate = true; }
@@ -973,14 +1005,14 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (cleared.has(key)) cleared.get(key).kept = true; else { cleared.set(key, { b, i, kept: true }); showTile(b, i); }
     }
   }
-  /** kingdoms: everybody whose land is raked and lit, the player first. */
-  function setTiles(game, kingdoms = [game]) {
-    today = game.day;
+  /** kingdoms: everybody whose land is raked and lit, the player first. sights: what else stands on the land, as [{ x, y, w, h, lit, tiles }]. */
+  function setTiles(game, kingdoms = [game], sights = []) {
+    today = game.day; const under = new Set(sights.flatMap(o => o.tiles.map(String)));
     const lamps = kingdoms.flatMap(k => k.figures.filter(f => !UNLIT.has(f.type)));
     for (const b of boards) {
-      const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => landAt(f.x, f.y).name === l.name).map(f => [f.x, f.y, ...spanOf(f)]);
+      const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => landAt(f.x, f.y).name === l.name).map(f => [f.x, f.y, ...spanOf(f)]).concat(sights.filter(o => o.lit && landAt(o.x, o.y) === l.land).map(o => [o.x, o.y, o.w, o.h]));
       for (let i = 0; i < shown.length; i++) {
-        const tx = i % l.w, ty = Math.floor(i / l.w), x = l.x + tx, y = l.y + ty, want = kingdoms.some(k => k.isAvailable(x, y)) ? 1 : 0;
+        const tx = i % l.w, ty = Math.floor(i / l.w), x = l.x + tx, y = l.y + ty, want = kingdoms.some(k => k.isAvailable(x, y)) || under.has(x + ',' + y) ? 1 : 0;
         data[i * 4 + 1] = 255 * Math.min(1, lit.reduce((sum, [fx, fy, w, h]) => { const d = Math.max(fx - x, 0, x - fx - w + 1) ** 2 + Math.max(fy - y, 0, y - fy - h + 1) ** 2; return d > 9 ? sum : sum + 0.75 * Math.exp(-d * 1.3); }, 0));
         if (want === wanted[i]) continue;
         wanted[i] = want; wait[i] = ((tx * 7 + ty * 13) % 5) * 0.05; changing = true;
@@ -1004,6 +1036,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (yearAge === 1) yearFrom = null;
       setTime(moment, mildness);
     }
+    if (places.size) turnPlaces(dt);
+    if (gust.some((u, i) => u.value !== year[i]) || places.size) blow(Math.min(1, dt * 2.5));
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
     for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
     if (changing) {
@@ -1094,7 +1128,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
     out.width = width; out.height = height;
     const kept = { yearFrom, yearTo, moment, mildness };
-    yearFrom = null; yearTo = YEAR[season]; dressWorld(1); setTime(0);
+    yearFrom = null; yearTo = YEAR[season]; dressWorld(1); setTime(0); LOOK.uApart.value = 0;
     const sun = lamp.clone(), blanks = [];
     const mid = (k, half) => (Math.min(...geo.map(l => l[k] - l[half])) + Math.max(...geo.map(l => l[k] + l[half]))) / 2, middle = new THREE.Vector3(mid('cx', 'hx'), 0, mid('cz', 'hz'));
     Object.assign(sun.shadow.camera, { left: -PORTRAIT_SPAN / 2, right: PORTRAIT_SPAN / 2, top: PORTRAIT_SPAN / 2, bottom: -PORTRAIT_SPAN / 2 }); sun.shadow.camera.updateProjectionMatrix();
@@ -1120,7 +1154,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     Object.assign(print.glow, picture.glow); print.resize(width, height);
     renderer.shadowMap.needsUpdate = true; print.render();
     out.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
-    ({ yearFrom, yearTo } = kept); dressWorld(smooth(0, 1, yearAge)); setTime(kept.moment, kept.mildness);
+    ({ yearFrom, yearTo } = kept); LOOK.uApart.value = places.size ? 1 : 0; dressWorld(smooth(0, 1, yearAge)); setTime(kept.moment, kept.mildness);
     view.traverse(o => { if (o.isMesh && o !== water) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.material.dispose(); });
     sun.dispose(); blanks.forEach(t => t.dispose()); map.texture.dispose(); print.dispose();
     return out;

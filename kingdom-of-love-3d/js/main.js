@@ -32,6 +32,7 @@ import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
+import { sightsOf } from './models/storm.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
 const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas };
@@ -179,9 +180,19 @@ function syncTown() {
   } });
 }
 
+/** What stands on Stormwatch and is nobody's building: her fort, her wall and her castle. */
+const sights = new Map(); // key and place -> body
+function syncSights() {
+  const all = sightsOf(game), keyOf = o => `${o.key} ${o.x},${o.y}`, here = new Set(all.map(keyOf));
+  for (const [key, body] of sights) if (!here.has(key)) { across.remove(body); sights.delete(key); }
+  for (const o of all) if (!sights.has(keyOf(o))) { const body = across.add(o.key, o.build, o.x + (o.w - 1) / 2 - HALF, o.y + (o.h - 1) / 2 - HALF); if (o.lit) across.heat(body, 1); sights.set(keyOf(o), body); }
+  return all;
+}
+
 function sync(animate = true) {
   if (world.syncLands()) REACH = reachOf(); // an island of the open sea
   syncTown();
+  const seen = syncSights();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
@@ -200,9 +211,9 @@ function sync(animate = true) {
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' ? 1 : 0); }
-  world.setTiles(game, town ? [...all, town] : all);
+  world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
-  world.setSeason(game.season.id, animate);
+  world.setSeason(game.season.id, animate, game.lasting ? [game.lasting] : []);
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
@@ -569,7 +580,7 @@ function tileAt(clientX, clientY, height) {
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
   const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
-  const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
+  const far = !body && across.pick(ray.ray), island = far ? LANDS.find(l => [...sights.values()].includes(far) ? l.kind === 'storm' : l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
 addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same

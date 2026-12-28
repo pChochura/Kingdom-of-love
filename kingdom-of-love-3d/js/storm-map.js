@@ -33,3 +33,7 @@ export const FORT = each(c => c === 'F'), WALL = each(c => c === 'W'), CASTLE = 
 const castle = new Set(CASTLE.map(String));
 /** The castle stays when the island is won, and nothing can be built in its place. */
 export const isCastle = (x, y) => castle.has(`${x},${y}`);
+/** What was left of the people who lived here before the Storm Queen came: it goes where something is built. */
+export const REMAINS = [...[[13, 2], [13, 3], [14, 3], [13, 4], [14, 4], [14, 5]].map(([x, y]) => ({ kind: 'field', x, y })), ...[[13, 7], [12, 9], [13, 11], [12, 12]].map(([x, y]) => ({ kind: 'ruin', x, y }))];
+/** Where the army camps during the siege, two tiles by two. */
+export const CAMP = [8, 3];
