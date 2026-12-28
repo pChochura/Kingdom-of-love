@@ -14,6 +14,7 @@ import { createPlans } from './plans.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr } from './lang.js';
+import * as shelf from './shelf.js';
 import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
@@ -51,11 +52,11 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
-const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
+const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
 function loadGame() {
-  const saved = store.get(SAVE);
+  const saved = shelf.read();
   if (!saved) return null;
-  try { return new Game(saved); } catch { store.set(SAVE + '-unread', saved); return null; } // a new kingdom would write over it
+  try { return new Game(saved); } catch { shelf.setAside(); return null; } // a new kingdom would write over it
 }
 
 // ---- Sound
@@ -220,7 +221,19 @@ function pointAway() {
 }
 
 // ---- After every change to the kingdom
-function save() { store.set(SAVE, game.over ? null : game); }
+let unsaved = false; // the browser had no room for the last save
+function save() {
+  const how = shelf.write(game);
+  if (how === 'overtaken') return again(playing);
+  if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
+  unsaved = how === 'failed';
+}
+/** Loads the page anew. on: go on playing at once instead of at the title. */
+function again(on) {
+  try { sessionStorage.setItem(RESUME, on ? '1' : ''); } catch { /* then it starts at the title */ }
+  playing = false; busy = true; // nothing more is noted for the kingdom that was played here
+  ui.afterBack(() => location.reload());
+}
 /** report: the morning news after a night; without one, the player just did something. */
 function changed({ report } = {}) {
   sync();
@@ -244,16 +257,15 @@ function countNumbers() {
 function end(won) {
   tools.stop();
   play(won ? 'won' : 'lost', 0.3);
-  ui.showEnd({ won, game, onNew: newGame, onContinue: () => {} });
+  ui.showEnd({ won, game, onNew: difficulty => startNew({ difficulty }), onContinue: () => {} });
 }
 /** Whether this browser really holds the kingdom as it is now. */
-const isKept = () => JSON.stringify(store.get(SAVE)) === JSON.stringify(game);
+const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
   let brought;
   try { brought = new Game(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
-  const own = store.get(SAVE) !== null && game.day + game.figures.length > 2;
-  ui.askBring(brought, own && game, () => { tools.stop(); swapGame(brought); save(); startPlay(); });
+  ui.askBring(brought, worthKeeping() && game, () => settleIn({ save: brought }));
 }
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
 function openLink() {
@@ -263,17 +275,108 @@ function openLink() {
   if (!busy) bring(href);
 }
 addEventListener('hashchange', openLink);
-function newGame(difficulty) {
-  tools.stop();
-  swapGame(new Game(null, undefined, difficulty));
-  save();
-  startPlay();
+const worthKeeping = () => !game.over && game.day + game.figures.length > 2;
+/** The only way a new kingdom begins. The one being played goes to the shelf. */
+function startNew({ difficulty, start, old } = {}) {
+  const fresh = JSON.parse(JSON.stringify(new Game(null, undefined, difficulty)));
+  if (start) fresh.start = old ? { ...start, old } : start;
+  settleIn({ save: fresh });
 }
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
+function settleIn(next) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
+  tools.stop();
+  if (unsaved) save(); // the shelf takes what is saved
+  if (shelf.keeps()) {
+    if (!unsaved && shelf.swap(next, { picture: postcard() })) return again(true);
+    return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
+  }
+  // A private window: nothing would be left after loading anew.
+  const enter = () => { swapGame(new Game(JSON.parse(JSON.stringify(next.save)))); ui.clearJournal(); save(); startPlay(); };
+  worthKeeping() ? ui.askUnkept(() => ui.showMove(true), enter) : enter();
+}
+/** Opens a kingdom from the shelf. */
+function openKingdom(id, close) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
+  tools.stop();
+  if (unsaved) save();
+  if (unsaved || !shelf.open(id, postcard())) return ui.showUnreadable();
+  close(); again(true);
+}
+/** The town as a small picture. What is on the screen stays: both are drawn before anything is shown. */
+function postcard() {
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), small = document.createElement('canvas');
+  small.width = 480; small.height = 300;
+  try {
+    camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(19).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5); camera.updateProjectionMatrix();
+    world.render();
+    small.getContext('2d').drawImage(canvas, 0, 0, 480, 300);
+    return small.toDataURL('image/jpeg', 0.72);
+  } catch { return ''; } finally {
+    camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn); camera.updateProjectionMatrix();
+    world.render();
+  }
+}
+
+// ---- Rest: the town falls asleep, and after a while nothing is drawn at all, so that the phone cools down
+const TWILIGHT = 3, LINGER = 5; // seconds until it is dark, and that the lights may still flicker
+let light = null; // on its way: { from, to, age, time }
+let resting = null; // { age }, frozen: nothing is drawn any more
+function rest() {
+  if (busy || game.over) return;
+  tools.stop(); ui.closeBuild(); save(); sound.hush();
+  if (!playing) return; // another tab has gone on, and this page loads anew
+  playing = false;
+  controls.enabled = false;
+  if (isAway()) flyTo(0, 0);
+  resting = { age: 0, frozen: false };
+  light = { from: 0, to: 0.5, age: 0, time: reducedMotion ? 0 : TWILIGHT };
+  ui.showRest(isKept());
+}
+function wake() {
+  const from = light?.time ? light.from + (light.to - light.from) * light.age / light.time : 0.5; // woken in the twilight, the sun goes back
+  light = { from, to: from < 0.32 ? 0 : 1, age: 0, time: reducedMotion ? 0 : 1.6 };
+  const { frozen } = resting;
+  resting = null; playing = true;
+  controls.enabled = true;
+  if (frozen) { last = performance.now(); renderer.setAnimationLoop(frame); }
+  if (shelf.overtaken()) return again(true);
+  greet();
+}
+function moveLight(dt) {
+  light.age = Math.min(light.time, light.age + dt);
+  const { from, to, age, time } = light, k = time ? age / time : 1;
+  if (k === 1) light = null;
+  world.setTime(k === 1 && to === 1 ? 0 : from + (to - from) * k);
+}
+const freeze = () => { if (resting?.frozen) renderer.setAnimationLoop(null); };
+/** The sleeping picture once more, after something took it from the screen. */
+const redraw = () => { if (resting?.frozen) world.render(); };
+canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 0));
+
+// ---- Coming back
+const AWAY = 3 * 3600e3;
+/** A word of welcome after some hours. When the kingdom was played last stands in the browser, not in the save. */
+function greet() {
+  const seen = shelf.seen();
+  shelf.see();
+  if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (playing) shelf.see(); return; }
+  if (!busy && shelf.overtaken()) return again(playing);
+  redraw();
+  if (playing && !busy) greet();
+});
 async function nextDay() {
   if (busy || game.over) return;
   busy = true;
   tools.stop(); ui.closeBuild();
   ui.setBusy(true);
+  light = null;
+  const picture = game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
   const night = world.playNight();
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
@@ -283,6 +386,7 @@ async function nextDay() {
   await night;
   busy = false;
   ui.setBusy(false);
+  report.picture = picture;
   changed({ report });
 }
 
@@ -357,7 +461,7 @@ const thumbnails = photograph();
 resize();
 resetCamera();
 document.documentElement.lang = language; document.title = tr('Kingdom of Love');
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); redraw(); });
 // Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
 const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
 ground.sample();
@@ -391,8 +495,7 @@ const ui = createUI({
   onLanguage: id => {
     if (busy) return;
     setLanguage(id);
-    try { sessionStorage.setItem(RESUME, playing ? '1' : ''); } catch { /* then it starts at the title */ }
-    location.reload(); // every word is made anew; the kingdom is saved after each change
+    again(playing); // every word is made anew; the kingdom is saved after each change
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); changed(); },
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
@@ -410,6 +513,7 @@ const ui = createUI({
   },
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
   onMenu: () => { if (!busy) showTitle(true); },
+  onRest: rest, onWake: wake, onOpen: openKingdom,
 });
 const tools = createTools({
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
@@ -426,13 +530,14 @@ function startPlay() {
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
+  greet();
 }
 function showTitle(hasSave) {
   playing = false;
   tools.stop(); ui.closeBuild();
   controls.enabled = false;
   controls.autoRotate = !reducedMotion;
-  ui.showTitle({ hasSave, onContinue: startPlay, onNew: newGame });
+  ui.showTitle({ hasSave, onContinue: startPlay, onNew: (difficulty, start) => startNew({ difficulty, start }) });
 }
 
 ui.setSound(sound.on);
@@ -441,7 +546,7 @@ ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
-resume ? startPlay() : showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
+resume ? startPlay() : showTitle(worthKeeping());
 openLink();
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
@@ -454,13 +559,14 @@ const stir = () => { awake = performance.now() + 400; };
 for (const e of ['pointerdown', 'pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
+  if (resting) return RATE.looking;
   if (busy || flight || growing.size || leaving.size || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 
 const drift = new THREE.Vector3();
 let last = performance.now(), due = 0;
-renderer.setAnimationLoop(now => {
+function frame(now) {
   if (ui.coversWorld()) return; // nothing to see: leave the whole machine to the menu
   const rate = rateNow(now), gap = 1000 / rate;
   due = Math.min(due, last + gap);
@@ -473,6 +579,7 @@ renderer.setAnimationLoop(now => {
   // Keep the board in reach: pan the camera back with its target.
   const { target } = controls;
   if (flight) moveFlight(dt);
+  if (light) moveLight(dt);
   drift.set(clampTo(target.x, REACH.x), 0, clampTo(target.z, REACH.z)).sub(target);
   target.add(drift); camera.position.add(drift);
   animateFigures(t, dt);
@@ -490,4 +597,6 @@ renderer.setAnimationLoop(now => {
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
   world.render(rate);
-});
+  if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
+}
+renderer.setAnimationLoop(frame);

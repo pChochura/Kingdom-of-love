@@ -5,9 +5,11 @@ import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
+import { createRest } from './rest.js';
+import { list as shelved, keeps } from './shelf.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
   const loading = document.getElementById('loading');
   if (loading) { loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -284,6 +286,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       if (steps > wanted) { leaving = true; history.go(wanted - steps); }
     });
   }
+  /** Runs something once the history has caught up with closed dialogs: a step back on its way would stop the page from loading anew. */
+  const afterBack = (run, tries = 50) => queued || leaving && tries ? setTimeout(() => afterBack(run, tries - 1), 20) : run();
   addEventListener('popstate', e => {
     steps = e.state?.step ?? 0;
     if (!leaving) while (depth() > steps) { const { back } = [...dialogs].at(-1); if (!back) break; back(); }
@@ -291,6 +295,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   });
   keepBack();
 
+  const rest = createRest({ root, openDialog, onRest, onWake, onOpen });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
   const levelText = f => TYPES[f.type].noLevels ? 'Has no levels' : tx`Level ${f.level} of ${maxLevel(f.type)}`;
@@ -801,8 +806,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       // On a small screen the city has the room, and these are found here.
       h('div', { class: 'menu-tiles' }, tile('What next?', 'bulb', adviceButton), tile('Your kingdom', 'flag', kingdomButton), tile('Kingdoms', 'crown', kingdomsButton), tile('The sea', 'ship', seaButton), tile('Journal', 'book', journalButton),
         tile('All buildings', 'list', watch.listButton), tile(numbersOn ? 'Hide what buildings bring' : 'Show what buildings bring', 'tag', numbersButton)),
+      button('btn-wood', 'Rest', () => { panel?.dialog.shut(); onRest(); }, 'moon'),
       button('btn-wood', soundOn ? 'Sound is on' : 'Sound is off', () => { onToggleSound?.(); panel?.update(); }, soundOn ? 'sound' : 'mute', { 'data-k': 'sound', 'aria-pressed': String(soundOn) }),
       button('btn-wood', saverOn ? 'Battery saver is on' : 'Battery saver is off', () => onToggleSaver?.(), 'battery', { 'data-k': 'saver', 'aria-pressed': String(saverOn) }),
+      button('btn-wood', 'Your kingdoms', () => { panel?.dialog.shut(); rest.showShelf(lastGame); }, 'home'),
       button('btn-wood', 'Move to another browser', () => { panel?.dialog.shut(); showMove(true); }, 'move'),
       ...languageButtons('btn-wood'),
       button('btn-wood', 'Ranks and moods', () => { panel?.dialog.shut(); showRanks(lastGame); }, 'info'),
@@ -834,8 +841,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   const inShort = game => tx`Day ${game.day}, ${people(game.population)}, ${cash(game.money)}`;
   function askBring(game, own, take) {
     openDialog({ title: 'A kingdom has arrived', cls: 'dialog-move', dismissible: false, body: h('div', { class: 'dialog-body' },
-      h('p', { class: 'describe' }, inShort(game)), own && h('p', { class: 'reason' }, tx`It would replace the kingdom in this browser: ${inShort(own)}.`)),
-    actions: [{ label: own ? 'Keep mine' : 'Not now', cls: 'btn-plain', focus: Boolean(own) }, { label: 'Play this one', cls: 'btn-rose', icon: 'love', focus: !own, run: () => { clearJournal(); take(); } }] });
+      h('p', { class: 'describe' }, inShort(game)), own && h('p', { class: 'hint' }, tx`Your own kingdom then waits under "Your kingdoms": ${inShort(own)}.`)),
+    actions: [{ label: 'Not now', cls: 'btn-plain', focus: Boolean(own) }, { label: 'Play this one', cls: 'btn-rose', icon: 'love', focus: !own, run: take }] });
   }
   const showBadLink = () => openDialog({ title: 'This link does not work', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'No kingdom could be read from it. It may have been cut off on the way. Copy it again. Nothing has changed here.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
 
@@ -862,7 +869,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     title = h('section', { class: 'title', tabindex: -1, 'aria-labelledby': 'game-title' },
       h('div', { class: 'sign board' }, h('h1', { id: 'game-title' }, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', h('span', { class: 'sr' }, 'o'), icon('heart', 'title-heart'), 've'))),
       h('div', { class: 'title-foot' }, h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
-        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, 'Your saved kingdom will be gone for good.'))), h('div', { class: 'title-small' }, languageButtons('btn-plain btn-small'), button('btn-plain btn-small', 'Move to another browser', () => showMove(hasSave), 'move'))));
+        h('div', { class: 'title-actions' }, primary, hasSave && button('btn-wood btn-big', 'Start a new kingdom', () => showNew(start, waits())),
+          shelved().length > 0 && button('btn-wood btn-big', 'Your kingdoms', () => rest.showShelf(hasSave ? lastGame : null))), h('div', { class: 'title-small' }, languageButtons('btn-plain btn-small'), button('btn-plain btn-small', 'Move to another browser', () => showMove(hasSave), 'move'))));
     root.append(title); root.classList.add('on-title'); layout();
     title.focus({ preventScroll: true });
   }
@@ -887,22 +895,23 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
         h('dl', { class: 'end-facts' }, facts.map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))), news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))),
       actions: won
         ? [{ label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Keep playing', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }]
-        : [{ label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
+        : [...shelved().length ? [{ label: 'Your kingdoms', cls: 'btn-plain', run: () => rest.showShelf(null, () => showEnd(options)) }] : [], { label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
     });
     if (won && !calm()) dialog.querySelector('.paper').prepend(confetti(18));
   }
   // Declining to start over after a win leads back to the win screen, so the choice is never lost.
-  const confirmEnd = options => showNew(options.onNew ?? onNew, 'Your Kingdom of Love will be gone for good.', () => showEnd(options));
-  /** How the rivals may behave is chosen once, for the whole kingdom. warning: what is lost by starting over. */
+  const confirmEnd = options => showNew(options.onNew ?? onNew, waits(), () => showEnd(options));
+  const waits = () => keeps() && 'Your present kingdom then waits for you under "Your kingdoms".';
+  /** How the rivals may behave is chosen once, for the whole kingdom. note: what becomes of the kingdom there is. */
   let difficulty = 'normal';
-  function showNew(start, warning, onBack) {
+  function showNew(start, note, onBack) {
     const choices = Object.entries(DIFFICULTIES).map(([key, d]) => h('label', { class: 'difficulty' }, h('input', { type: 'radio', name: 'difficulty', value: key, checked: key === difficulty, onchange: () => { difficulty = key; } }), h('span', {}, h('b', {}, d.name), h('span', {}, d.text))));
     openDialog({
       title: 'Start a new kingdom', cls: 'dialog-new', onDismiss: onBack,
-      body: h('div', { class: 'dialog-body' }, warning && h('p', { class: 'limit' }, icon('alert'), warning),
+      body: h('div', { class: 'dialog-body' }, note && h('p', { class: 'hint' }, note),
         h('fieldset', { class: 'difficulties' }, h('legend', {}, 'Two rivals wake up when you become a City. How dangerous may they be?'), choices),
         h('p', { class: 'hint' }, 'On Normal and Hard you also choose what your buildings become at level 4.')),
-      actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => { clearJournal(); start?.(difficulty); } }],
+      actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => start?.(difficulty) }],
     });
   }
   const confetti = n => h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => {
@@ -1137,7 +1146,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { deed: 'flag', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { deed: 'flag', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {
@@ -1173,7 +1182,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   let note = null, noteTimer = 0, wonLines = [];
   // What the report tells under another name; anything else an event says is told only once by its words.
   const TOLD = { settled: 'ship', cruise: 'ship', storm: 'storm', expired: 'wish', season: 'season', visitor: 'visitor', lost: 'lost', raided: 'battle', invaded: 'battle', defended: 'battle' };
-  /** After a night: exactly one quiet note, or the card of a new rank with the same lines in it. Everything goes into the journal. */
+  /** After a night: exactly one quiet note, or the card of a new rank with the same lines in it, or the page that ends a year. Everything goes into the journal. */
   function showReport(report, events = []) {
     const told = report.lines ?? [], lines = [...told, ...events.filter(e => !['won', 'lost', 'left'].includes(e.kind) && !told.some(l => l.kind === (TOLD[e.kind] ?? e.kind) || l.text === e.text)).map(lineOf).filter(Boolean)].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
     foldNote(); closeToast();
@@ -1186,6 +1195,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     if (events.some(e => e.kind === 'lost')) return; // the end screen tells it
     // Small everyday things are for the journal, and a visitor who just came already has a chip of their own.
     const news = lines.filter(l => ((l.weight ?? 1) > 1 || l.kind === 'wish') && l.kind !== 'rank' && !(l.kind === 'visitor' && lastGame?.visitor && l.text.startsWith(lastGame.visitor.name)));
+    if (report.past) return rest.showYear(lastGame, report.past, report.picture, () => rank && showRankCard(rank, news.slice(0, 3), report)); // the rest is in the journal
     if (rank) return showRankCard(rank, news.slice(0, 3), report);
     const left = news.length - 3;
     note = h('section', { class: `note ${report.newSeason ? 'note-season' : ''}`, 'aria-label': tx`Morning of day ${report.day}` },
@@ -1306,6 +1316,6 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { askBring, showBadLink, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+  return { ...rest, showMove, clearJournal, afterBack, askBring, showBadLink, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

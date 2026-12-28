@@ -1,0 +1,20 @@
+/* Resting, coming back and the shelf of kingdoms: see js/rest.js */
+.postcard { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 5px #fffaf0, 0 0 0 6.5px var(--paper-line), 0 6px 12px rgb(64 37 4 / .28); }
+.dialog-year .postcard { width: calc(100% - 14px); margin: 4px auto 6px; } .dialog-year .dialog-body { gap: 10px; }
+.dialog-year .fact dd { display: flex; align-items: center; gap: 8px; } .dialog-year .was { font-weight: 400; color: var(--ink-soft); } .dialog-year dd .icon { width: 15px; height: 15px; color: var(--ink-soft); }
+.dialog-welcome { width: min(390px, calc(100% - 24px)); } .dialog-welcome .dialog-body { gap: 9px; }
+
+/* The town alone. Not drawn at all, so that nothing in it goes on moving. */
+.resting > :is(.top, .actions, .side, .tips, .toasts, .title, .watch-arrows) { display: none; }
+.dialog.dialog-rest { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.dialog-rest::backdrop { background: none; }
+.dialog-rest .dialog-paper { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 20px calc(40px + var(--safe-b)); background: linear-gradient(transparent 62%, rgb(10 16 40 / .6)); border-radius: 0; box-shadow: none; color: #fff3dc; text-align: center; }
+.dialog-rest h2 { padding: 0; } .dialog-rest .dialog-body { justify-items: center; gap: 18px; margin-top: 4px; } .dialog-rest .btn { color: var(--ink); }
+
+.dialog-shelf { width: min(620px, calc(100% - 24px)); }
+.kingdoms { display: grid; gap: 14px; }
+.kingdom { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 4px 16px; padding: 12px; border-radius: 16px; background: #fffaf0; box-shadow: 0 0 0 1.5px var(--paper-line), 0 3px 0 #cfae76; }
+.kingdom .postcard { grid-row: span 2; box-shadow: 0 0 0 1.5px var(--paper-line); } .postcard.bare { display: grid; place-items: center; background: #cfe3a0; } .bare .icon { width: 48px; height: 48px; }
+.kingdom-words b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; font: 600 20px/1.2 var(--display); overflow-wrap: anywhere; } .kingdom-words .badge { margin: 0; font: 700 14px/1.5 var(--text); }
+.kingdom-do { display: flex; flex-wrap: wrap; align-self: end; gap: 10px; padding-bottom: 5px; }
+@media (max-width: 520px) { .kingdom { grid-template-columns: 112px minmax(0, 1fr); gap: 10px 12px; } .kingdom .postcard { grid-row: auto; align-self: start; } .kingdom-do { grid-column: 1 / -1; } .kingdom-do .btn { flex: 1; } }

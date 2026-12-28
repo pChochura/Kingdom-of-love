@@ -135,6 +135,7 @@ export class Game extends Kingdom {
     this.festival = null; this.nextFestivalDay = 1;
     this.goal = null; // what the player saves up for: { kind: 'upgrade', type, x, y, level } | { kind: 'build', type, owned }, see saving
     this.weddingDays = 0; // nights that counted, see wedding
+    this.since = undefined; // how the kingdom stood when the year began, see #mark
     this.replant = false; // whether gardeners put back what withers
     if (saved) this.#load(saved);
     else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
@@ -143,6 +144,11 @@ export class Game extends Kingdom {
     if (saved && !(saved.edition >= 4)) this.#rehouse(saved.edition >= 3);
     if (saved && !(saved.edition >= 2)) this.#refit();
     this.recount();
+    this.since ??= this.#mark(); // older saves: the year is told from today on
+  }
+  /** How the kingdom stands: with this the end of the year compares it. */
+  #mark() {
+    return { day: this.day, people: this.population, money: Math.round(this.money), love: Math.round(this.love * 10) / 10, rank: this.rank, done: this.done.length, islands: this.settled.map(l => l.name), won: this.rivals.list.filter(r => r.status !== 'free').map(r => r.id) };
   }
   /**
    * Brings a kingdom from before edition 2 to the rules of today: its granaries lived on sawmills and mills, now they store grain. What love they lose
@@ -721,6 +727,7 @@ export class Game extends Kingdom {
     lines.sort((a, b) => b.weight - a.weight);
     for (const l of lines) l.weight = Math.min(3, l.weight);
     const report = { day: this.day, season: this.season.id, newSeason, money: Math.round(this.money - before.money), love: this.love - before.love, population: this.population - before.people, lines: lines.slice(0, 6) };
+    if (this.yearDay === 1) { report.past = this.since; this.since = this.#mark(); } // how it was a year ago
     return { report, tips, died, grown, over: this.over };
   }
   /** What runs out or begins with the new day: festivals, visitors and their gifts, wishes. */
@@ -751,8 +758,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, rivals } = this;
-    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals } = this;
+    return { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -786,9 +793,14 @@ export class Game extends Kingdom {
     const a = s.goal ?? null; // nor savings
     ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, 1000) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
 
+    const y = s.since; // nor what a year began with
+    ok(y === undefined || y && int(y.day, 1, s.day) && int(y.people, 0, 1e6) && num(y.money, 0, 1e15) && num(y.love, 0, 100) && int(y.rank, 0, RANKS.length - 1) && int(y.done, 0, s.done.length)
+      && [y.islands, y.won].every(a => list(a, 50) && a.every(n => typeof n === 'string' && n.length < 50)));
+
     Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
     this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room', 'lodgers']));
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
+    this.since = y && take(y, ['day', 'people', 'money', 'love', 'rank', 'done', 'islands', 'won']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);
     this.voyages = s.voyages.map(v => take(v, ['kind', 'until', 'money', 'love', 'again', 'land', 'cost'])); this.done = [...s.done];
     this.guest = g && take(g, ['id', 'until', 'n', 'good']);
