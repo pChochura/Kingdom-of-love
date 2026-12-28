@@ -31,8 +31,18 @@ export const holdsKingdom = text => text.includes(KINGDOM);
 /** What a link holds, not checked yet: that is up to new Game(). Throws when it is damaged. */
 export const readLink = text => read(text, KINGDOM);
 
+/**
+ * A kingdom as others may have it. The player only shares the name they see on the page: that of an earlier kingdom, which the save still holds, stays here,
+ * and so does the time at which they last played, which a long journey notes.
+ */
+export function forOthers(game) {
+  const save = JSON.parse(JSON.stringify(game));
+  if (save.old) save.old.name = '';
+  for (const v of save.voyages) if (v.seen) v.seen = null;
+  return save;
+}
 /** The link that shows this kingdom to others, see visit.js. */
-export const visitLinkFor = (game, name) => link(VISIT, { name, save: game });
+export const visitLinkFor = (game, name) => link(VISIT, { name, save: forOthers(game) });
 export const holdsVisit = text => text.includes(VISIT);
 /** What such a link shows: { name, save }, neither of them checked. Throws when it is damaged. */
 export async function readVisit(text) { const { name, save } = await read(text, VISIT); return { name, save }; }

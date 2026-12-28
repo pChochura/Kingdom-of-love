@@ -46,6 +46,8 @@ export function playing() {
   put(NOW, JSON.stringify(fresh));
   return fresh;
 }
+/** The journal of the kingdom being played. */
+export const journalNow = () => { const j = parsed(raw(JOURNAL)); return Array.isArray(j) ? j : []; };
 export const see = () => { put(SEEN, String(Date.now())); };
 /** When the kingdom was played last, or null. */
 export const seen = () => { const at = Number(raw(SEEN)); return at > 0 ? at : null; };
