@@ -115,7 +115,7 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
 | Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
 
-The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
+The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter, and the [Season Clock](#the-season-clock) holds one season on one island for a year. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
 
 ## What everything earns
 
@@ -315,7 +315,7 @@ It begins on the morning after the Great Wedding, and at once for kingdoms whose
 - **Glass** is a kind of goods where it is made: it counts for markets and voyages. Merchants and rivals do not know it, so it is not for sale. Iron from forges makes upgrades cheaper like iron from Ironholt, and is not for sale either.
 - **Finds**: twelve different ones, each at most once. When all are found, dig sites still raise love.
 - **Snowy islands** have 25 to 60 tiles, always with room for a building of 3×3. See [below](#the-snowy-island).
-- **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever.
+- **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever. Only the Storm Queen may strike back, and only on [Stormwatch](#stormwatch).
 
 In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'` or `land: 'snowy'` in `TYPES` shows up in the offers by itself.
 
@@ -330,6 +330,31 @@ It is winter there all year, whatever the season at home.
 - **Ice palace**: see [mega structures](#mega-structures).
 
 In the code: `freezes(type, land)` in `js/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/models/snowy.js`. In the scene `paintPlaces` in `js/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+
+### Stormwatch
+
+The island of the Storm Queen, 147 tiles, always with the same coast. It lies at the northern edge from the first day of the open sea, cannot be bought or settled, and takes none of the 12 places. Nor does it make other islands dearer. Ships find the way once three islands of the open sea are settled. It is won in three steps, each of which brings a part of the land to build on: the shore, the middle with old fields and ruins, and the rest. The castle stays, and nothing can be built in its place.
+
+| Step | Her strength | What it takes |
+|---|---|---|
+| The harbour fort | 50 | One battle |
+| The wall | 90 | At least one siege tower, one battle |
+| The castle | 140 | A siege of ten days with a unit of food a day for every ten soldiers, then one battle |
+
+- **Setting out**: ships take three days there and three back, one for every 25 soldiers and at least two. A siege tower takes 20 stone, 10 iron and 20 timber, counts as ten soldiers and fills as much room. There can be five. The page shows both strengths and the chance to win before anybody leaves, and the player can call them home until all is decided. Setting out costs 3% love.
+- **Losing** costs soldiers, the towers and love, never land at home. Three days in a row without food end the siege.
+- **Setting aside**: with the switch on, up to 8 units a day of each kind that is needed go into a store, out of what homes, deals and building sites leave. Only timber for towers comes before the homes, at most 3 units a day, as large towns burn all they have.
+- **She strikes back** on normal and hard, first after 14 to 22 days, then after 24 to 32, until the castle falls. It is told five days before. About 24 soldiers come for the fort and 40 for the wall; soldiers at home, watchtowers and walls there help, and no more soldiers fall in the defence than came. If she wins, what stood on that part rests, and comes back when it is won again. Keepsakes can be placed anew at once. A part she took back is held with 30% less strength. Once the castle is won the island can never be lost.
+- **In peace**: on Peaceful gifts win her instead, and nobody strikes back. A feast (80 food, 40 honey, wine or pearls, one day of income), a great gift (60 stone, 60 cloth or furniture, 30 spices, one and a half days of income), and a treaty (as much as the feast, then ten days of talks with 10 food and 4 honey, wine or pearls each; love has to be 70% or more).
+- **An ally**: every 30 to 45 days she asks for a favour: a day of income, or 8 units of food or treats that are left over. She waits eight days. Helping brings 6% love and 20 days without storms at sea; a no does no harm.
+
+In the code: the rules are in `js/storm.js`, the outline in `js/storm-map.js`, the page in `js/storm-ui.js`, the models in `js/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
+
+### The Season Clock
+
+Her treasure. Once a year, in spring, the player chooses an island and a season, and it stays so there until the year is over, in the rules and in the picture. It does not work at home, nor where one season never ends. Everything goes by the season of the place: what blooms, grows, withers and sprays, and whether homes need timber. Only the money that a season adds counts less, 40% of it: half more becomes a fifth more. So the best choice earns about as much as a year with all four seasons.
+
+In the code: `js/clock.js` and `game.setClock(land, season)`; `game.ownSeason(land)` tells the season. In a save it is `clock: { year, land, season }`.
 
 ### Islands with an outline of their own
 
