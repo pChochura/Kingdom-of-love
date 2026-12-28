@@ -34,12 +34,15 @@ import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
+import { models as palace, queenModel, wayOf } from './models/palace.js';
+import { queenAt } from './mega.js';
 import { models as springs } from './models/springs.js';
 import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
 const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas,
   ...snowy,
+  ...palace,
   ...springs,
   ...forest,
 };
@@ -196,6 +199,16 @@ function syncSights() {
   return all;
 }
 
+/** The Storm Queen, who is nobody's building either: { key, body } at the feast she came to, or at her palace. */
+let queen = null;
+function syncQueen() {
+  const f = queenAt(game), key = f ? `queen ${wayOf(f)} ${f.x},${f.y}` : '';
+  for (const p of game.allOf('StormPalace')) if (p.stage === undefined) figures3D.heat(shown.get(p).body, 1); // somebody lives there: bright windows in winter
+  if ((queen?.key ?? '') === key) return;
+  if (queen) figures3D.remove(queen.body);
+  const at = f && spotOf(f); queen = f && { key, body: figures3D.add(`queen ${wayOf(f)}`, () => queenModel(f), at.x, at.z) };
+}
+
 function sync(animate = true) {
   if (world.syncLands()) REACH = reachOf(); // an island of the open sea
   syncTown();
@@ -218,6 +231,7 @@ function sync(animate = true) {
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' || f.type === 'IcePalace' ? 1 : 0); }
+  syncQueen();
   world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate, l => game.ownSeason(l));

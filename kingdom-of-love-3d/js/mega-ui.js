@@ -1,6 +1,6 @@
 // Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games and the ball they hold. The rules are in mega.js.
 import { TYPES } from './kingdom.js';
-import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft } from './mega.js';
+import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from './mega.js';
 import { h, icon, cash, days, percent, signedLove, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -16,6 +16,12 @@ export function placeWords(game, f) {
 }
 /** What every building site waits for, on the page of goods; nothing while all goes well. */
 export const waitingSites = game => game.sites.filter(s => !s.works).map(s => h('p', { class: 'reason' }, tx`${nameOf(s.figure)}: building waits for ${Object.keys(s.short).map(lower).join(', ')}.`));
+
+/** The line about the Storm Queen when she comes to a feast, null when she does not: an offer or what goes on now, see festivalOffer() in game.js. */
+export function guestRow(row, feast, games) {
+  const { queen, income } = feast, extra = queensDays({ queen });
+  return queen ? row('crown', 'Guest of honour', 'The Storm Queen', games ? tx`${queensLove(queen) * 100}% more love with her` : income ? tx`She stays ${days(extra)} longer: love, but no extra money` : 'She dances on: love, but no extra money') : null;
+}
 
 /** row, figureHead, action, openDialog: from ui.js. onStage(f): pays for the next stage. onGames(): holds the games. onBall(): holds the winter ball. */
 export function createMega({ openDialog, row, figureHead, onStage, onGames, onBall }) {
@@ -75,7 +81,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
     if (!o) return;
     const now = on ? festival : o;
     openDialog({ title: on ? feast.now : feast.title, cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead(type, on ? type === 'IcePalace' ? tx`It lasts until day ${festival.until}` : tx`They last until day ${festival.until}` : feast.text, !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
-      h('dl', { class: 'facts' }, !on && row('moon', 'Lasts', days(o.days)), row('heart', 'Love a day', signedLove(now.love), null, 'gain'), now.income > 0 && row('coin', 'Money a day', `+${percent(now.income + 1e-9)}`, null, 'gain'), feast.more?.(on ? game.ball : o)),
+      h('dl', { class: 'facts' }, !on && row('moon', 'Lasts', days(o.days)), row('heart', 'Love a day', signedLove(now.love), null, 'gain'), now.income > 0 && row('coin', 'Money a day', `+${percent(now.income + 1e-9)}`, null, 'gain'), feast.more?.(on ? game.ball : o), guestRow(row, now, true)),
       !on && h('p', { class: 'hint' }, feast.often), !on && o.reason && h('p', { class: 'reason' }, o.reason)),
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!o.reason }, { label: feast.run, cls: 'btn-rose', icon: 'flags', disabled: !!o.reason, focus: !o.reason, run: feast.hold }] });
   }

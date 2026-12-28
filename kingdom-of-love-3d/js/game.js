@@ -8,7 +8,7 @@ import { Storm } from './storm.js';
 import { lastingOf, clockOffer, setClock, readClock } from './clock.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
-import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen } from './mega.js';
+import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen, queenComes, queensDays, goodGuest } from './mega.js';
 import { STEPS, OVER, readGuide } from './guide.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -232,7 +232,7 @@ export class Game extends Kingdom {
     const t = TYPES[type];
     if (t.military && !this.rules.raids) return false;
     if (t.keepsake) return this.waiting(type) > 0;
-    if (t.mega) return seaIsOpen(this) && this.settled.some(l => suits(type, l));
+    if (t.mega) return seaIsOpen(this) && this.settled.some(l => suits(type, l)) && (t.land !== 'storm' || this.storm.won); // the Storm Queen moves in once she is a friend
     return t.land ? this.settled.some(l => l.kind === t.land) : RANKS.some((r, i) => i <= this.rank && r.unlocks.includes(type));
   }
   get won() { return Boolean(RANKS[this.rank].win); }
@@ -675,19 +675,19 @@ export class Game extends Kingdom {
   }
 
   // ---- festivals
-  /** What a festival would cost and bring: { cost, days, love, income, spiced, played, reason }. love: per day, income: share on top, spiced and played: how much stronger spices and instruments make it, a share. */
+  /** What a festival would cost and bring: { cost, days, love, income, spiced, played, reason }, and with the Storm Queen queen: her power, see queenComes(). love: per day, income: share on top, spiced and played: how much stronger spices and instruments make it, a share. */
   festivalOffer() {
     const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
     const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
     const reason = !level ? 'You need a plaza.' : this.festival ? busyWith(this.festival) : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
       : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
-    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0), played = PLAYED * Math.min(MOST_ABROAD, this.count('InstrumentMaker') ? this.made.Instruments ?? 0 : 0), more = 1 + spiced + played;
-    return { cost, days: FESTIVAL.days[i], love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * more), income: Math.round(FESTIVAL.income[i] * more * 1000) / 1000, spiced, played, reason };
+    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0), played = PLAYED * Math.min(MOST_ABROAD, this.count('InstrumentMaker') ? this.made.Instruments ?? 0 : 0), more = 1 + spiced + played, queen = this.batch(() => queenComes(this));
+    return { cost, days: FESTIVAL.days[i] + (queen?.days ?? 0), love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * more), income: Math.round(FESTIVAL.income[i] * more * 1000) / 1000, spiced, played, ...(queen && { queen: queen.power }), reason };
   }
   holdFestival() {
-    const { cost, days, love, income, reason } = this.festivalOffer();
+    const { cost, days, love, income, queen, reason } = this.festivalOffer();
     if (reason) return false;
-    this.money -= cost; this.festival = { until: this.day + days, love, income }; this.nextFestivalDay = this.day + days + FESTIVAL.rest;
+    this.money -= cost; this.festival = { until: this.day + days, love, income, ...(queen && { queen }) }; this.nextFestivalDay = this.day + days - queensDays(this.festival) + FESTIVAL.rest;
     this.reign = hear(this.reign, 'festival');
     this.settle();
     return true;
@@ -697,7 +697,7 @@ export class Game extends Kingdom {
   holdGames() {
     const { games } = this;
     if (!games || games.reason) return false;
-    this.money -= games.cost; this.festival = { until: this.day + games.days, love: games.love, income: games.income, games: true }; this.gamesDay = this.day;
+    this.money -= games.cost; this.festival = { until: this.day + games.days, love: games.love, income: games.income, games: true, ...(games.queen && { queen: games.queen }) }; this.gamesDay = this.day;
     this.settle();
     return true;
   }
@@ -706,7 +706,7 @@ export class Game extends Kingdom {
   holdBall() {
     const { winterBall: o } = this;
     if (!o || o.reason) return false;
-    this.money -= o.cost; this.festival = { until: this.day + o.days, love: o.love, income: 0, ball: true }; this.ball = { day: this.day, power: o.power };
+    this.money -= o.cost; this.festival = { until: this.day + o.days, love: o.love, income: 0, ball: true, ...(o.queen && { queen: o.queen }) }; this.ball = { day: this.day, power: o.power };
     this.settle();
     return true;
   }
@@ -1061,6 +1061,7 @@ export class Game extends Kingdom {
   /** What runs out or begins with the new day: festivals, visitors and their gifts, wishes. */
   #endings(say) {
     if (this.festival && this.day >= this.festival.until) { const { games, ball } = this.festival; this.festival = null; say('festival', ball ? 'The winter ball is over. What a time that was!' : games ? 'The games are over. What a time that was!' : 'The festival is over. What a time that was!', 'plain', 2); }
+    else if (this.festival?.income && queensDays(this.festival) && this.day >= this.festival.until - queensDays(this.festival)) { this.festival = { ...this.festival, income: 0 }; say('festival', 'Work goes on as usual, but the Storm Queen dances on.', 'plain', 2); }
     for (const b of this.boosts.filter(b => this.day >= b.until)) {
       this.boosts.splice(this.boosts.indexOf(b), 1);
       if (b.money) { this.money += b.money; say('visitor', tx`The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
@@ -1115,6 +1116,7 @@ export class Game extends Kingdom {
       ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e15)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);
       ok(l.kind !== 'storm' && !held.includes(f) || storm?.fits(f, held.includes(f)));
+      ok(!t.mega || t.land !== 'storm' || storm?.won);
     }
     ok(!storm?.step || s.figures.some(f => f.type === 'Landing' && landAt(f.x, f.y).kind === 'storm'));
     ok(s.figures.every(f => !TYPES[f.type].size || tilesOf(f).every(([x, y]) => !used.has(`${x},${y} top`)))); // nothing waters a large building
@@ -1131,6 +1133,7 @@ export class Game extends Kingdom {
     ok(s.gamesDay === undefined || int(s.gamesDay, 1, s.day));
     ok(s.ball === undefined || goodBall(s.ball, s.day, this.yearDays, SEASONS.at(-1).days));
     ok(!s.festival || s.festival.ball === undefined || s.festival.ball === true && s.ball && !s.festival.games && s.festival.income === 0);
+    ok(goodGuest(s.festival, s.day, Boolean(this.storm?.won)));
     ok(s.cellar === undefined || int(s.cellar, 1, s.figures.reduce((n, f) => n + (TYPES[f.type].holds?.[f.level - 1] ?? 0), 0)));
     ok(s.weddingDays === undefined || int(s.weddingDays, 0, WEDDING.goal)); // older saves know no wedding
     ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
@@ -1162,6 +1165,6 @@ export class Game extends Kingdom {
     this.voyages = s.voyages.map(v => take(v, ['kind', 'until', 'money', 'love', 'again', 'land', 'cost', 'left', 'seen'])); this.done = [...s.done];
     this.guest = g && take(g, ['id', 'until', 'n', 'good']);
     this.boosts = s.boosts.map(b => take(b, ['from', 'until', 'love', 'income', 'upgrades', 'good', 'money']));
-    this.festival = s.festival && take(s.festival, ['until', 'love', 'income', 'games', 'ball']);
+    this.festival = s.festival && take(s.festival, ['until', 'love', 'income', 'games', 'ball', 'queen']);
   }
 }

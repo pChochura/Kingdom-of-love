@@ -161,6 +161,7 @@ export const NOUNS = {
   Bathhouse: ['a bathhouse', 'bathhouses'], TeaGarden: ['a tea garden', 'tea gardens'], HotSpring: ['a hot spring', 'hot springs'], BotanicalGarden: ['a botanical garden', 'botanical gardens'],
   Treehouse: ['a treehouse', 'treehouses'], InstrumentMaker: ['an instrument maker', 'instrument makers'], AncientTree: ['an ancient tree', 'ancient trees'], GreatTreehouse: ['a great treehouse', 'great treehouses'],
   Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
+  StormPalace: ['a storm palace', 'storm palaces'],
   IceCellar: ['an ice cellar', 'ice cellars'], SledgeRun: ['a sledge run', 'sledge runs'], IcePalace: ['an ice palace', 'ice palaces'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
