@@ -535,8 +535,12 @@ export const COMFORTS = [
   { id: 'luxury', name: 'Luxury', rank: 5, goods: ['Honey', 'Wine', 'Pearls', 'Truffles'], each: 5, saves: 0.03 },
 ];
 
-/** The Great Wedding: so many nights with every home supplied and this much from abroad a day. They need not follow each other. */
-export const WEDDING = { goal: 10, Spices: 3, Iron: 3 };
+/**
+ * The Great Wedding: so many nights with everybody supplied and this much from abroad a day. They need not follow each other.
+ * guests: how many come for each of the kingdom's people, feast: what it costs for each of them, income: the most it costs, in days of income;
+ * all three times the number of the night.
+ */
+export const WEDDING = { goal: 10, Spices: 3, Iron: 3, guests: 0.05, feast: 20, income: 0.25 };
 
 // What a ship can do. goods: kinds of goods it needs aboard. repeats: sails again until told to stop.
 export const VOYAGES = {
@@ -758,9 +762,11 @@ export class Kingdom {
    * What homes want and have, for each group they know: [{ id, name, need, have, share, goods: { good: units } }]. share: 0 to 1, of the people who get some.
    * Deals come first. Then homes take from what there is most of, unit by unit.
    */
-  get comforts() {
-    return this.once('comforts', () => {
-      const { made, flows, mouths, tier } = this;
+  get comforts() { return this.once('comforts', () => this.comfortsFor(this.mouths)); }
+  /** The same if this many people wanted them. */
+  comfortsFor(mouths) {
+    return this.batch(() => {
+      const { made, flows, tier } = this;
       return COMFORTS.filter(c => tier >= c.rank).map(({ id, name, goods, each }) => {
         const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(mouths / each), used = {};
         let have = 0;
