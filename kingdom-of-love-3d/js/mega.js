@@ -14,7 +14,7 @@ const AROUND = 2; // how many tiles away what it wants may stand
 const HALF = 0.5; // strength without all of that
 
 // Love a day for every different keepsake and find; how much of the noise the bells drown, and love a day for every level of every home; the games.
-const SHOWN = 3, DROWNED = 0.8, CHIME = 0.15;
+const SHOWN = 5, DROWNED = 0.8, CHIME = 0.15;
 const GAMES = { days: 8, love: 0.24, income: 0.25, price: 2 }; // as a festival: love for every inhabitant, income a share on top, price in days of income
 
 /** Everything different that a gallery can show. Finds come with the open sea; a rival has neither. */
@@ -38,7 +38,7 @@ export const MEGA = {
   Colosseum: {
     size: [4, 4], land: 'volcano', price: 400000, goods: { Stone: 20, Iron: 5 },
     wants: [{ what: 'an inn', n: 1, types: ['Inn'] }, { what: '4 pieces of road', n: 4, types: ['Road'] }],
-    describe: () => tx`Hold games here once a season: ${GAMES.days} days of joy, more than any festival on a plaza.`,
+    describe: () => tx`Hold games here once a season: ${GAMES.days} days of joy for the whole kingdom.`,
   },
 };
 /** The same as entries of TYPES. mega: one of these on an island, and only on those of the open sea. */

@@ -723,7 +723,7 @@ export const TEXTS = {
   '{0}: building waits for {1}.': '{0}: budowa czeka na {1:acc}.',
   'Shows your treasures: {0}% love a day for every different keepsake and find you own.': 'Pokazuje twoje skarby: {0}% miłości dziennie za każdą inną pamiątkę i każde znalezisko.',
   'Its bells reach every island: noise takes {0}% less love from homes, and every house gives {1}% love a day per level.': 'Jej dzwony słychać na każdej wyspie: hałas odbiera domom o {0}% mniej miłości, a każdy dom daje {1}% miłości dziennie za poziom.',
-  'Hold games here once a season: {0} days of joy, more than any festival on a plaza.': 'Raz na porę roku możesz tu urządzić igrzyska: {0} dni radości, więcej niż daje festyn na rynku.', 'The games are on.': 'Igrzyska trwają.',
+  'Hold games here once a season: {0} days of joy for the whole kingdom.': 'Raz na porę roku możesz tu urządzić igrzyska: {0} dni radości dla całego królestwa.', 'The games are on.': 'Igrzyska trwają.',
   'The next games can begin next season.': 'Następne igrzyska będą możliwe w kolejnej porze roku.', 'The games are over. What a time that was!': 'Igrzyska się skończyły. Co to był za czas!', 'a museum': 'muzeum',
   '3 patches of flowers': '3 łąki kwiatów', '4 pieces of road': '4 odcinki drogi', 'Works at half strength until it has nearby: {0}.': 'Działa z połową siły, dopóki w pobliżu nie staną: {0}.',
   'It would work at full strength here.': 'Tutaj działałoby z pełną siłą.', 'Stage {0} of {1}': 'Etap {0} z {1}', 'done. Next: {0}': 'gotowe. Dalej: {0}', 'Takes a day': 'Bierze dziennie', 'Building waits': 'Budowa czeka',
