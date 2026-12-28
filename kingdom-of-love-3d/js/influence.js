@@ -2,13 +2,12 @@
 // it, and the figures inside that gain or lose by it lit up. The region is drawn by one shader on one flat sheet:
 // every pixel asks a small map of the tiles how far it is from the border, so any shape gets clean round corners.
 import * as THREE from 'three';
-import { LANDS, SIZE } from './kingdom.js';
+import { SIZE, tilesOf, middleOf } from './kingdom.js';
 import { LOOK, NOISE, rgb } from './figures.js';
 
 const HOME = (SIZE - 1) / 2, HEIGHT = 0.06;
-// The map holds every tile of every land and a rim of two around it.
-const X0 = Math.min(...LANDS.map(l => l.x)) - 2, Y0 = Math.min(...LANDS.map(l => l.y)) - 2;
-const W = Math.max(...LANDS.map(l => l.x + l.size)) + 2 - X0, H = Math.max(...LANDS.map(l => l.y + l.size)) + 2 - Y0;
+// The map holds the whole grid of tiles, see lands.js: islands may come anywhere.
+const X0 = -128, Y0 = -128, W = 256, H = 256;
 /** One colour for each way influence travels. */
 const TINT = Object.fromEntries(Object.entries({ radius: '#ffc62e', road: '#ff8a2b', canal: '#1fb6ff', land: '#ff6fae', none: '#ffffff' }).map(([k, hex]) => [k, new THREE.Color(hex)]));
 const GOOD = new THREE.Color(0.3, 1, 0.1), BAD = new THREE.Color(1, 0.05, 0.07), SELF = new THREE.Color(0.55, 0.5, 0.38);
@@ -16,7 +15,7 @@ const GOOD = new THREE.Color(0.3, 1, 0.1), BAD = new THREE.Color(1, 0.05, 0.07),
 const vertexShader = `varying vec2 vTile; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vTile = w.xz + ${(HOME + 0.5).toFixed(1)} - vec2( ${X0.toFixed(1)}, ${Y0.toFixed(1)} ); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const fragmentShader = /* glsl */`
   varying vec2 vTile; ${NOISE}
-  uniform sampler2D uMap; uniform vec3 uTint; uniform vec2 uSource; uniform float uTime, uShow, uReach, uFill, uNext, uBad, uNight, uBehind;
+  uniform sampler2D uMap; uniform vec3 uTint; uniform vec2 uSource, uSpan; uniform float uTime, uShow, uReach, uFill, uNext, uBad, uNight, uBehind;
   vec4 tileAt( vec2 c ) { return texelFetch( uMap, ivec2( c ), 0 ); }
   /** x: distance to the border of the region (negative inside), y: how far along the border, in tiles. Whole numbers meet at corners. */
   vec2 border( vec2 p, vec4 which ) {
@@ -58,7 +57,7 @@ const fragmentShader = /* glsl */`
     float grown = 1.0 - smoothstep( uReach - 0.6, uReach, far );
     c.a *= grown;
     // Four corners around the figure itself.
-    vec2 b = abs( away ) - 0.47; float s = length( max( b, 0.0 ) ) + min( max( b.x, b.y ), 0.0 ) + 0.03, corner = step( 0.2, min( abs( away.x ), abs( away.y ) ) );
+    vec2 b = abs( away ) - uSpan + 0.03, tip = abs( away ) - uSpan + 0.3; float s = length( max( b, 0.0 ) ) + min( max( b.x, b.y ), 0.0 ) + 0.03, corner = step( 0.0, min( tip.x, tip.y ) );
     vec3 mine = uBad > 0.5 ? ${rgb('#ff2f3f')} : vec3( 1.0, 0.98, 0.92 );
     c = over( c, mine, ( s < 0.0 ? 0.12 + 0.3 * uBad : 0.0 ) );
     c = over( c, vec3( 0.05, 0.03, 0.02 ), smoothstep( 0.1, 0.03, abs( s ) ) * corner * 0.4 );
@@ -73,7 +72,7 @@ export function createInfluence(scene, figures3D) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const data = new Uint8Array(W * H * 4), map = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
   map.magFilter = map.minFilter = THREE.NearestFilter; map.needsUpdate = true;
-  const uniforms = { ...LOOK, uMap: { value: map }, uTint: { value: new THREE.Color() }, uSource: { value: new THREE.Vector2() }, uTime: { value: 0 }, uShow: { value: 0 }, uReach: { value: 0 }, uFill: { value: 1 }, uNext: { value: 0 }, uBad: { value: 0 } };
+  const uniforms = { ...LOOK, uMap: { value: map }, uTint: { value: new THREE.Color() }, uSource: { value: new THREE.Vector2() }, uSpan: { value: new THREE.Vector2(0.5, 0.5) }, uTime: { value: 0 }, uShow: { value: 0 }, uReach: { value: 0 }, uFill: { value: 1 }, uNext: { value: 0 }, uBad: { value: 0 } };
   const sheet = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Two sheets: the picture itself, and what of its outline is hidden behind figures.
   const layers = [0, 1].map(behind => {
@@ -94,31 +93,32 @@ export function createInfluence(scene, figures3D) {
   }
   const low = new THREE.Vector2(), high = new THREE.Vector2();
 
-  /** coverage: as Kingdom.coverage() gives it, for a figure at x, y. next: the coverage after an upgrade. ok = false: it cannot stand here. */
-  function show(coverage, { x, y, next = null, ok = true }) {
+  /** coverage: as Kingdom.coverage() gives it, for a figure at x, y. span: how many tiles it stands on, as spanOf() tells. next: the coverage after an upgrade. ok = false: it cannot stand here. */
+  function show(coverage, { x, y, span: [w, h] = [1, 1], next = null, ok = true }) {
     const { via, tiles, targets } = coverage, gained = next?.tiles ?? [];
-    data.fill(0); low.set(x, y); high.set(x, y);
+    const own = Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]), mx = x + (w - 1) / 2, my = y + (h - 1) / 2; // its middle
+    data.fill(0); low.set(x, y); high.set(x + w - 1, y + h - 1);
     paint(tiles, 0); paint(tiles, 1); paint(gained, 1);
     // The figure stands in its own area: no hole around it.
-    if (tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) <= 1)) { paint([[x, y]], 0); paint([[x, y]], 1); }
+    if (tiles.some(([a, b]) => Math.max(x - a, 0, a - x - w + 1) + Math.max(y - b, 0, b - y - h + 1) <= 1)) { paint(own, 0); paint(own, 1); }
     const more = gained.some(([a, b]) => !data[((b - Y0) * W + a - X0) * 4]);
-    for (const { figure: f, good, path } of targets) { paint([[f.x, f.y]], 2, good ? 255 : 0); if (path || tiles.some(([a, b]) => a === f.x && b === f.y)) paint([[f.x, f.y]], 3); }
+    for (const { figure: f, good, path } of targets) { const its = tilesOf(f); paint(its, 2, good ? 255 : 0); if (path || tiles.some(([a, b]) => its.some(([i, j]) => a === i && b === j))) paint(its, 3); }
     map.needsUpdate = true;
     for (const m of layers) { m.position.x = (low.x + high.x) / 2 - HOME; m.position.z = (low.y + high.y) / 2 - HOME; m.scale.set(high.x - low.x + 3, 1, high.y - low.y + 3); m.visible = true; }
-    uniforms.uTint.value.copy(TINT[via] ?? TINT.radius); uniforms.uSource.value.set(x - X0 + 0.5, y - Y0 + 0.5);
+    uniforms.uTint.value.copy(TINT[via] ?? TINT.radius); uniforms.uSource.value.set(mx - X0 + 0.5, my - Y0 + 0.5); uniforms.uSpan.value.set(w / 2, h / 2);
     uniforms.uFill.value = via === 'land' ? 0.45 : 1; // a whole land in full colour is too much
     uniforms.uNext.value = more ? 1 : 0; uniforms.uBad.value = ok ? 0 : 1;
-    span = Math.max(Math.hypot(x - low.x, y - low.y), Math.hypot(x - high.x, y - high.y), Math.hypot(x - low.x, y - high.y), Math.hypot(x - high.x, y - low.y)) + 2;
+    span = Math.max(Math.hypot(mx - low.x, my - low.y), Math.hypot(mx - high.x, my - high.y), Math.hypot(mx - low.x, my - high.y), Math.hypot(mx - high.x, my - low.y)) + 2;
     // The area opens from its figure, but only when it is a new one.
     const key = [via, x, y].join(); if (key !== last || !shown) age = 0;
     last = key; shown = true;
-    const lights = new Map([[figures3D.spot(x - HOME, y - HOME), ok ? SELF : BAD]]);
+    const lights = new Map([[figures3D.spot(mx - HOME, my - HOME), ok ? SELF : BAD]]);
     // A figure that both gains and loses counts as a loss: that is what the player should see.
-    for (const { figure: f, good } of targets) { const spot = figures3D.spot(f.x - HOME, f.y - HOME); if (lights.get(spot) !== BAD) lights.set(spot, good ? GOOD : BAD); }
+    for (const { figure: f, good } of targets) { const at = middleOf(f), spot = figures3D.spot(at.x - HOME, at.y - HOME); if (lights.get(spot) !== BAD) lights.set(spot, good ? GOOD : BAD); }
     figures3D.highlight(lights);
     labels.length = 0;
     // Truffles first: where labels are too close to each other, the first one stays.
-    for (const { figure: f, text, good, truffles } of [...targets].sort((a, b) => Boolean(b.truffles) - Boolean(a.truffles))) if (text) labels.push({ x: f.x, y: f.y, text, good, ...(truffles && { kind: 'truffles' }) });
+    for (const { figure: f, text, good, truffles } of [...targets].sort((a, b) => Boolean(b.truffles) - Boolean(a.truffles))) if (text) labels.push({ ...middleOf(f), text, good, ...(truffles && { kind: 'truffles' }) });
   }
   function hide() {
     if (!shown) return;
