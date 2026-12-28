@@ -5,7 +5,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(dirname "$SCRIPT_DIR")"
 PLAY_DIR="$SCRIPT_DIR/play-store"
-VENV_DIR="$PLAY_DIR/.venv"
 
 BUILD_APP=false
 ARGS=()
@@ -69,10 +68,4 @@ if [ "$BUILD_APP" = true ]; then
     (cd android && ./gradlew bundleRelease)
 fi
 
-if ! "$VENV_DIR/bin/python" -c "import googleapiclient, google.oauth2" 2>/dev/null; then
-    echo "📦 Setting up the publishing tools..."
-    python3 -m venv "$VENV_DIR"
-    "$VENV_DIR/bin/pip" install --quiet -r "$PLAY_DIR/requirements.txt"
-fi
-
-exec "$VENV_DIR/bin/python" "$PLAY_DIR/publish_to_play_store.py" ${ARGS[@]+"${ARGS[@]}"}
+exec "$PLAY_DIR/python.sh" "$PLAY_DIR/publish_to_play_store.py" ${ARGS[@]+"${ARGS[@]}"}

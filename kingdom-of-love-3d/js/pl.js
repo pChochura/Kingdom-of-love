@@ -640,7 +640,7 @@ export const TEXTS = {
   'Needs water from a pond. You can build one as a Town.': 'Potrzebuje wody ze stawu. Zbudujesz go, gdy wioska stanie się miasteczkiem.',
   'Needs a real pond. A sprinkler counts as the smallest one.': 'Potrzebuje prawdziwego stawu. Zraszacz liczy się jak najmniejszy.', 'Needs a bigger pond.': 'Potrzebuje większego stawu.',
   'Needs a better mill. Your best is level {0}.': 'Potrzebuje lepszego młyna. Twój najlepszy ma poziom {0}.', 'Needs a mill.': 'Potrzebuje młyna.',
-  'A level 3 farm nearby adds one level.': 'Farma poziomu 3 w pobliżu dodaje jeden poziom.', 'How to play': 'Jak grać', 'What the matchmaker says': 'Co mówi swatka',
+  'A level 3 farm nearby adds one level.': 'Farma poziomu 3 w pobliżu dodaje jeden poziom.', 'How to play': 'Jak grać', 'Privacy policy': 'Polityka prywatności', 'What the matchmaker says': 'Co mówi swatka',
   'Her stories and hints, to read again': 'Jej opowieści i rady, do ponownego przeczytania', 'The matchmaker looks in when there is something new.': 'Swatka zagląda, gdy pojawia się coś nowego.',
   'Shall the matchmaker look in when there is something new?': 'Czy swatka ma zaglądać, gdy pojawi się coś nowego?', 'No more hints': 'Bez podpowiedzi', 'Yes, show me hints': 'Tak, pokazuj podpowiedzi',
   'The first days': 'Pierwsze dni', 'New ranks': 'Nowe rangi', 'Hints': 'Podpowiedzi', 'Money, people and love': 'Pieniądze, ludzie i miłość', 'What keeps a kingdom going': 'Na czym stoi królestwo',

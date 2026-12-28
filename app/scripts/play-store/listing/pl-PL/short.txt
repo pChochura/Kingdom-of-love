@@ -1,0 +1,1 @@
+Przytulna gra o budowaniu miasta na wyspie. Działa też bez internetu.

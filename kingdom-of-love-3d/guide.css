@@ -18,3 +18,4 @@
   .placing .guide-hint { order: 4; width: 100%; margin: 2px 6px 4px 0; } .guide-hint { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .guide-shine { animation: none; } }
+.dialog-help a { display: inline-block; padding: 10px 0; color: inherit; }
