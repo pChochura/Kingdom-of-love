@@ -936,7 +936,7 @@ export const TEXTS = {
   'No ancient tree nearby': 'Brak prastarego drzewa w pobliżu',
   'It has to stand up to 2 tiles away from one.': 'Trzeba stać najwyżej 2 pola od niego.',
   'In bloom all year': 'Kwitną cały rok',
-  'Thanks to the great treehouse they feel less crowded': 'Dzięki wielkiemu domowi na drzewie nie czują tłoku',
+  'Thanks to the great treehouse they feel less crowded': 'Dzięki wielkiemu domowi na drzewie mniej odczuwają tłok',
   'Music': 'Muzyka',
   'Your own instruments make it stronger. This is counted already.': 'Własne instrumenty wzmacniają festyn. To już wliczone.',
   'hot springs water bath': 'gorące źródła woda kąpiel',
