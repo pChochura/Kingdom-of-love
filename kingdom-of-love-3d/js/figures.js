@@ -11,16 +11,19 @@ function noiseTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
-/** Which places have a season of their own: one spot for every tile, how much of spring, autumn and snow it has, and how much that counts there. World fills it. */
-export const PLACES = 256;
-const placesTexture = () => { const t = new THREE.DataTexture(new Uint8Array(PLACES * PLACES * 4), PLACES, PLACES, THREE.RGBAFormat); t.needsUpdate = true; return t; };
-/** Shared by every material: how much of each season there is (summer is what is left), where it is another one, and how strongly highlighted figures shine. */
-export const LOOK = { uPlaces: { value: placesTexture() }, uApart: { value: 0 }, uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uPulse: { value: 1 } };
-/** The seasons at a place, for a shader with these uniforms: vec3( spring, autumn, snow ). HOME: the tile in the middle of the world. */
-export const SEASON_AT = /* glsl */`uniform sampler2D uPlaces; uniform float uSpring, uAutumn, uSnow, uApart;
-  vec3 seasonAt( vec2 p ) { vec3 all = vec3( uSpring, uAutumn, uSnow ); if ( uApart == 0.0 ) return all; vec4 own = texture2D( uPlaces, ( p + ${(PLACES / 2 + 0.5 + (SIZE - 1) / 2).toFixed(1)} ) / ${PLACES.toFixed(1)} ); return mix( all, own.rgb, own.a ); }`;
+/** The season of places that have one of their own, whatever the calendar says: 256 by 256 tiles with home in the middle, as spring, autumn, snow and how much of it is the place's own. See paintPlaces() in world.js. */
+export const PLACES = 256, NOWHERE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NOWHERE.needsUpdate = true;
+export const placesTexture = (data = new Uint8Array(PLACES * PLACES * 4)) => { const t = new THREE.DataTexture(data, PLACES, PLACES); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+/** Shared by every material: how much of each season there is (summer is what is left), and how strongly highlighted figures shine. */
+export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uPlaces: { value: NOWHERE }, uNight: { value: 0 }, uPulse: { value: 1 } };
+/** yearAt( place ): how much spring (x), autumn (y) and snow (z) there is at a spot of the world. */
+export const YEAR_AT = /* glsl */`
+  uniform sampler2D uPlaces; uniform float uSpring, uAutumn, uSnow;
+  vec4 ownYear( vec2 p ) { return texture2D( uPlaces, ( p + ${(7 + PLACES / 2 + 0.5).toFixed(1)} ) / ${PLACES.toFixed(1)} ); }
+  vec3 yearAt( vec2 p ) { vec4 own = ownYear( p ); return vec3( uSpring, uAutumn, uSnow ) * ( 1.0 - own.a ) + own.rgb; }
+`;
 export const NOISE = /* glsl */`
-  uniform sampler2D uNoise; ${SEASON_AT}
+  uniform sampler2D uNoise;
   float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
   float noise( vec2 p ) {
     vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -38,42 +41,41 @@ const DRESS = {
     vec3 c = diffuseColor.rgb; float crown = CROWN;
     TURNED
     diffuseColor.rgb = c;
-    vec3 year = seasonAt( vSpot.xz );
-    if ( year.x + year.y + year.z > 0.0 ) { // nothing to do in summer
+    if ( vYear.x + vYear.y + vYear.z > 0.0 ) { // nothing to do in summer
     float own = hash( floor( vRoot * 8.0 ) + 5.0 ), patchy = noise( vSpot.xz * 7.0 + vSpot.y * 9.0 );
     float leaf = smoothstep( 0.0, 0.04, c.g - max( c.r, c.b ) * 1.02 ) * smoothstep( 0.40, 0.30, c.b / max( c.g, 0.001 ) );
-    c = mix( c, c * vec3( 1.12, 1.16, 0.8 ), year.x * leaf );
+    c = mix( c, c * vec3( 1.12, 1.16, 0.8 ), vYear.x * leaf );
     vec3 bloom = mix( ${rgb('#ffb3c8')}, ${rgb('#ffe6ec')}, step( 0.5, fract( own * 7.0 ) ) );
-    c = mix( c, bloom, year.x * leaf * crown * step( 0.42, own ) * ( 0.35 + 0.65 * smoothstep( 0.25, 0.5, patchy ) ) );
+    c = mix( c, bloom, vYear.x * leaf * crown * step( 0.42, own ) * ( 0.35 + 0.65 * smoothstep( 0.25, 0.5, patchy ) ) );
     vec3 gold = mix( mix( ${rgb('#c9481f')}, ${rgb('#e98a1f')}, smoothstep( 0.1, 0.5, own ) ), ${rgb('#f2bd2e')}, smoothstep( 0.45, 0.9, own ) );
     gold = mix( ${rgb('#c9a548')}, gold * ( 0.8 + 0.4 * patchy ), crown );
-    c = mix( c, gold * clamp( 0.45 + c.g * 1.5, 0.5, 1.15 ), year.y * leaf * 0.92 );
+    c = mix( c, gold * clamp( 0.45 + c.g * 1.5, 0.5, 1.15 ), vYear.y * leaf * 0.92 );
     float plant = max( leaf, smoothstep( 0.02, 0.06, c.g - c.r ) * smoothstep( 0.0, 0.03, c.g - c.b ) ); // pines too
-    c = mix( c, mix( c, ${rgb('#8b8263')}, 0.45 ), year.z * leaf );
+    c = mix( c, mix( c, ${rgb('#8b8263')}, 0.45 ), vYear.z * leaf );
     WILD
     // Snow lies on whatever faces the sky, thinner on the ground, so that roads and fields can still be read. Colours tell the
     // buildings apart, so roofs get a dusting with a few clear drifts; trees are white at the top and green below.
     float up = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
-    float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * year.z * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
+    float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * vYear.z * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
     float drift = smoothstep( 0.62, 0.69, noise( vSpot.xz * 3.8 + vSpot.y * 2.0 ) * 0.75 + patchy * 0.25 );
     float treetop = 0.12 + 0.72 * smoothstep( TREETOP, vHigh + ( patchy - 0.5 ) * 0.3 );
     cover *= mix( mix( 1.0, 0.14 + 0.8 * drift, BUILT * smoothstep( 0.08, 0.14, vHigh ) ), treetop, plant );
     diffuseColor.rgb = mix( c, ${rgb('#e6eef8')}, cover ); roughnessFactor = mix( roughnessFactor, 0.95, cover ); } }`,
-  water: `float snowy = seasonAt( vSpot.xz ).z; diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), snowy * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, snowy );`,
+  water: `diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), vYear.z * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, vYear.z );`,
   // Lit windows: in winter those of heated homes glow by day too, and those of cold homes go out.
-  glow: `float snowy = seasonAt( vSpot.xz ).z; totalEmissiveRadiance *= 1.0 - 0.8 * snowy * max( -vWarm, 0.0 ); totalEmissiveRadiance += ${rgb('#ff9a35')} * 1.1 * snowy * max( vWarm, 0.0 ) * ( 1.0 - uNight );`,
+  glow: `totalEmissiveRadiance *= 1.0 - 0.8 * vYear.z * max( -vWarm, 0.0 ); totalEmissiveRadiance += ${rgb('#ff9a35')} * 1.1 * vYear.z * max( vWarm, 0.0 ) * ( 1.0 - uNight );`,
   plain: '',
 };
 /** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
-  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, year.z * 0.55 * ( 1.0 - crown ) );` : '').replace('TREETOP', wild ? '0.32, 0.98' : '0.38, 0.86').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', 'smoothstep( 0.2, 0.34, vHigh )')
+  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, vYear.z * 0.55 * ( 1.0 - crown ) );` : '').replace('TREETOP', wild ? '0.32, 0.98' : '0.38, 0.86').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', 'smoothstep( 0.2, 0.34, vHigh )')
     // Some wild trees are painted golden: that is for autumn only.
     .replace('TURNED', wild ? `c = mix( c, ${rgb('#8fbd4c')} * ( 0.6 + 0.55 * c.g ), crown * smoothstep( 0.3, 0.42, c.r - c.b ) * step( 0.1, c.g - c.b ) );` : '');
   const warm = kind === 'glow' ? 'varying float vWarm;' : '';
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms, LOOK, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${vertex}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vYear; varying vec2 vRoot; varying float vHigh;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${YEAR_AT}\n${vertex}`)
       // The colour of an instance is not paint here but light: see highlight().
       .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= batchingColor.xyz;', 'vLit = batchingColor;' + (warm && `
         { int size = textureSize( batchingColorTexture, 0 ).x, j = int( getIndirectIndex( gl_DrawID ) ); vWarm = texelFetch( batchingColorTexture, ivec2( j % size, j / size ), 0 ).a; }`)))
@@ -84,9 +86,9 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
         #elif defined( USE_INSTANCING )
           stand = stand * instanceMatrix;
         #endif
-        vSpot = ( stand * vec4( transformed, 1.0 ) ).xyz; vRoot = stand[3].xz; vHigh = vSpot.y - ${wild ? 'stand[3].y' : '0.0'}; }
+        vSpot = ( stand * vec4( transformed, 1.0 ) ).xyz; vRoot = stand[3].xz; vYear = yearAt( vRoot ); vHigh = vSpot.y - ${wild ? 'stand[3].y' : '0.0'}; }
         ${sway}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot; varying vec2 vRoot; varying float vHigh; uniform float uPulse, uNight;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vYear; varying vec2 vRoot; varying float vHigh; uniform float uPulse, uNight;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${NOISE}`)
       .replace('#include <normal_fragment_maps>', warm ? '' : look)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${warm && look}

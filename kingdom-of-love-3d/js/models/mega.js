@@ -218,3 +218,4 @@ function Colosseum(level, seed, stage = DONE) {
 }
 
 export const models = { Gallery, Cathedral, Colosseum };
+export { many, boxes, posts, scaffold, crane, blocks }; // for the mega structures of other files

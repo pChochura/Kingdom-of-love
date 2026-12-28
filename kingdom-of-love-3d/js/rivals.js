@@ -645,7 +645,7 @@ export class Rivals {
     const plans = [];
     for (const name of g.lands) {
       const land = landNamed(name), home = name === 'Home';
-      if (land.kind === 'storm' || !g.figures.some(f => landAt(f.x, f.y) === land)) continue; // nobody else dares to go near Stormwatch
+      if (land.shape || !g.figures.some(f => landAt(f.x, f.y) === land)) continue; // the open sea is too far out for them
       const odds = oddsOf(strength(r, n), this.guardOf(name));
       if (odds < 0.2) continue;
       plans.push({ name, kind: 'raid', weight: odds * (home ? 1.5 : 1) });

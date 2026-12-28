@@ -32,10 +32,13 @@ import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
+import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas,
+  ...snowy,
+};
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -210,10 +213,10 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
-  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' ? 1 : 0); }
+  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' || f.type === 'IcePalace' ? 1 : 0); }
   world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
-  world.setSeason(game.season.id, animate, game.lasting ? [game.lasting] : []);
+  world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
@@ -664,6 +667,7 @@ const orders = {
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),
+  onBall: () => act(game.holdBall()),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),

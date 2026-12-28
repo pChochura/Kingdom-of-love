@@ -676,9 +676,12 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     if (p.soldier) Object.assign(p, { dress: CLOTHES.armour, hat: HATS.helmet, top: ink('#7c8792'), bottom: BOTTOMS[1], accent: ink(p.town.kingdom.info?.color ?? P.roofRed), size: 1.2, hair: HAIRS.short });
     else changeHat(p);
   }
+  /** The season where a town is. */
+  const seasonIn = town => town.own ?? season;
   function changeHat(p) {
     if (p.soldier) return;
-    p.hat = p.town.season === 'winter' ? HATS.wool : p.town.party && p.nr % 2 ? HATS.party : p.town.season === 'summer' && p.ownHat === HATS.none && p.nr % 3 ? HATS.straw : p.ownHat;
+    const season = seasonIn(p.town);
+    p.hat = season === 'winter' ? HATS.wool : p.town.party && p.nr % 2 ? HATS.party : season === 'summer' && p.ownHat === HATS.none && p.nr % 3 ? HATS.straw : p.ownHat;
   }
   function settle(p, town, home, soldier, atOnce) {
     let nr = 0; while (people.some(o => o.used && o.home === home && o.nr === nr)) nr++;
@@ -706,7 +709,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
       const rival = Boolean(town.kingdom.info), guards = town.posts.length ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
-      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[town.season] ?? 0.7)), Math.ceil(town.open * 1.1), left);
+      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), Math.ceil(town.open * 1.1), left);
       if (rival) quota = Math.min(quota, RIVAL_CROWD);
       const soldiers = Math.min(guards, left); quota = town.homes.length ? Math.min(quota, left - soldiers) : 0;
       left -= quota + soldiers;
@@ -782,10 +785,10 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       const n = land.w * land.h;
       if (n > cost.length) { cost = new Float32Array(n); next = new Int16Array(n); }
       if (!towns.has(land)) towns.set(land, { land, size: land.w, deep: land.h, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int16Array(n), doors: [], away: 0 });
-      const town = towns.get(land), was = town.party + town.season; town.season = game.seasonAt?.(land).id ?? season;
+      const town = towns.get(land), was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
       if (town.kingdom && town.kingdom !== kingdom) for (const p of people) if (p.town === town) p.used = false; // new masters
       town.kingdom = kingdom; survey(town, kingdom === game ? chores : []);
-      if (town.party + town.season !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
+      if (town.party + town.own !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
     }
     for (const p of people) if (p.used) check(p);
     measure(); recruit(fresh);
@@ -1023,7 +1026,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   function update(t, dt, { night = 0, season: now, x = 0, z = 0 } = {}) {
     now = now?.id ?? now; dt = Math.max(0, dt); // the first frame can be stamped before the clock started
     time.value = t; view.x = x; view.z = z; budget = 3;
-    if (now && now !== season) { season = now; wait = 0; }
+    if (now && now !== season) { season = now; for (const p of people) if (p.used) changeHat(p); wait = 0; }
     if (dawn) { if (night < 0.03) dawn = false; } else clockwork(night);
     if ((wait -= dt) <= 0 && dark === 'day' && towns.size) { wait = 1.5; measure(); recruit(false); }
     let n = 0;

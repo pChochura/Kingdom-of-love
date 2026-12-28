@@ -1,10 +1,10 @@
 // The Season Clock, the treasure of the Storm Queen: once a year, in spring, it holds one season on one island until the year is over. Pure rules; the Game keeps the choice as
-// `clock`: null or { year, land, season }. What a season does at a place is up to Kingdom.seasonAt, and how it looks to the world.
+// `clock`: null or { year, land, season }. What a season does at a place is up to Kingdom.ownSeason, and how it looks to the world.
 import { ISLANDS, SEASONS } from './kingdom.js';
+import { ALWAYS } from './lands.js';
 
-/** Islands it does not work on: where it is always winter, no other season holds. */
-const STUBBORN = ['snowy'];
-const able = l => !STUBBORN.includes(l.kind);
+/** It does not work where one season never ends. */
+const able = l => !Object.hasOwn(ALWAYS, l.kind);
 /** The season that holds now: null or { land, season }. */
 export function lastingOf(g) {
   const { clock } = g, land = clock && clock.year === g.year && ISLANDS.find(l => l.name === clock.land);
