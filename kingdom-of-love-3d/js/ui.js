@@ -19,7 +19,7 @@ import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createStorm } from './storm-ui.js';
 import { createGuide } from './guide-ui.js';
-import { createMega } from './mega-ui.js';
+import { createMega, guestRow } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
@@ -845,7 +845,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function showFestival(game) {
     const on = game.festival, o = game.festivalOffer(), no = blockedBy(o);
     openDialog({ title: on ? on.ball ? 'The winter ball is on' : 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
-      h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null),
+      h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null,
+        guestRow(row, on ?? o, on?.games || on?.ball)),
       !on && no && h('p', { class: 'reason' }, no)),
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
   }
@@ -1000,6 +1001,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     Well: 'water', Pond: 'water', Canal: 'water irrigation', Sprinkler: 'water irrigation sprinkle', Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
     Glassworks: 'glass sand volcano timber', Forge: 'iron smith volcano', DigSite: 'finds ruins museum old', Museum: 'finds ruins old',
     IceCellar: 'food snow winter store stock', SledgeRun: 'snow winter love', IcePalace: 'snow winter ball dance glass',
+    StormPalace: 'queen castle festival ball games plaza pearls glass',
   };
   /** land: where the player wants to build, when a tile says so. */
   function openBuild(game, { onPick, onClose, land } = {}) {

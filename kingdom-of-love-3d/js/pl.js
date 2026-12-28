@@ -112,6 +112,7 @@ export const NOUNS = {
   'ice cellar|ice cellars': 'lodownia,lodowni,lodownię,lodownią,lodowni,lodowni;lodownie,lodowni',
   'sledge run|sledge runs': 'tor saneczkowy,toru saneczkowego,tor saneczkowy,torem saneczkowym,torze saneczkowym,torowi saneczkowemu;tory saneczkowe,torów saneczkowych',
   'ice palace|ice palaces': 'lodowy pałac,lodowego pałacu,lodowy pałac,lodowym pałacem,lodowym pałacu,lodowemu pałacowi;lodowe pałace,lodowych pałaców',
+  'storm palace|storm palaces': 'pałac burz,pałacu burz,pałac burz,pałacem burz,pałacu burz,pałacowi burz;pałace burz,pałaców burz',
   'Frostholm': '!Mroźna Wyspa,Mroźnej Wyspy,Mroźną Wyspę,Mroźną Wyspą,Mroźnej Wyspie,Mroźnej Wyspie',
   'Snowcap': '!Śnieżny Szczyt,Śnieżnego Szczytu,Śnieżny Szczyt,Śnieżnym Szczytem,Śnieżnym Szczycie,Śnieżnemu Szczytowi',
   'Icicle Isle': '!Wyspa Sopli,Wyspy Sopli,Wyspę Sopli,Wyspą Sopli,Wyspie Sopli,Wyspie Sopli',
@@ -1028,4 +1029,13 @@ export const TEXTS = {
   '{0} of it from the ice cellar': 'w tym {0} z lodowni',
   'In the ice cellar: {0} of {1} units of food.': 'W lodowni: {0} z {1} porcji jedzenia.',
   '{0} has a season of its own: {1}.': '{0} ma własną porę roku: {1}.',
+  // the Storm Palace
+  'Storm Palace': 'Pałac Burz', 'The Storm Queen': 'Królowa Burz',
+  '4 patches of flowers or cherry trees': '4 łąki kwiatów lub wiśnie',
+  'The Storm Queen lives here and comes to your feasts. Festivals last {0} days longer: days of love, without extra money. Games and winter balls bring {1}% more love.': 'Mieszka tu Królowa Burz i przychodzi na twoje święta. Festyny trwają {0} dni dłużej: to dni miłości, bez dodatkowych pieniędzy. Igrzyska i bale zimowe dają o {1}% więcej miłości.',
+  'Guest of honour': 'Gość honorowy',
+  '{0}% more love with her': 'Z nią o {0}% więcej miłości',
+  'She stays {0} longer: love, but no extra money': 'Zostaje {0} dłużej: jest miłość, ale bez dodatkowych pieniędzy',
+  'She dances on: love, but no extra money': 'Tańczy dalej: jest miłość, ale bez dodatkowych pieniędzy',
+  'Work goes on as usual, but the Storm Queen dances on.': 'Praca wróciła do zwykłego rytmu, ale Królowa Burz tańczy dalej.',
 };
