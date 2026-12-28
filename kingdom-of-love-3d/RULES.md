@@ -225,9 +225,15 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 ## Visitors and wishes
 
 - About once a week someone comes by and waits 4 days: a merchant, a royal couple, a family without a home, a bard, a gardener, shipwrecked sailors, a teacher, a matchmaker, an architect or a gambler. Every choice says what it costs and does. Sums grow with your income. Not answering costs nothing.
-- From day 3 the people wish for something. You have 7 days. Granting it pays; ignoring it costs 4% love.
+- From day 3 the people wish for something. You have 7 days. Granting it pays; ignoring it costs 4% love. While the matchmaker shows a new player around, they wish for nothing.
 - Fifteen goals, in any order, each with a reward. Truffle hunters is given in the morning after the first truffles.
 - A merchant never offers furniture, cloth, cheese or truffles before you could make them.
+
+### The first days with the matchmaker
+
+A new player is asked once per browser whether the matchmaker should show them how to play. She gives six small tasks: a house, a tree beside it, a look at the house, the end of the day, a second house, and a sawmill beside trees. A task that is done already is skipped, and nothing is ever built for the player. The first days end when the hamlet becomes a village, or as soon as the player says they know the game; the first wish then comes two nights later at the earliest. After that she has a few words at each rank up to Kingdom of Love, and a hint the first time something new comes up. "How to play" in the menu holds all of it, together with the most important rules, and turns her hints on and off.
+
+In the save, `guide` is `{ step, told }`: the present task (0: not answered yet, 8: the first days are over) and the hints already given. Without it nobody is shown around; that is so in every older save.
 
 ## Islands and ships
 

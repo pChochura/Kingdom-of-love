@@ -63,6 +63,7 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 - Three islands to settle, each with something only it can produce, and ships to trade with
 - Two rival kingdoms to trade with, befriend or fight
 - Villagers who walk around and do chores, visitors with offers, and wishes to grant
+- A matchmaker who shows new players around, and a short “How to play” in the menu
 - Four difficulties, from Peaceful (no raids) to Hard (your home island can fall)
 - More than 40 things to build, all modelled in code
 
@@ -95,6 +96,7 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothi
 - **World:** `world.js`, `figures.js`, `people.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
 - **Models:** `models/`, built from the primitives in `kit.js`
 - **Interface:** `ui.js`, `watch.js`, `tools.js`, `dom.js`
+- **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)
 - **Language:** `lang.js` translates, `pl.js` holds the Polish texts
 - **Sound:** `sound.js` makes every sound in code, without audio files
 - **Start:** `main.js` joins them all

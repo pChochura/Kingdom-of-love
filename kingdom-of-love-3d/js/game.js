@@ -4,6 +4,7 @@ import { Rivals } from './rivals.js';
 import { TILES, useStart, startNow, apart } from './lands.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
+import { STEPS, OVER, readGuide } from './guide.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
 
@@ -146,6 +147,7 @@ export class Game extends Kingdom {
     this.weddingDays = 0; // nights that counted, see wedding
     this.since = undefined; // how the kingdom stood when the year began, see #mark
     this.reign = freshReign(); // royal wishes and keepsakes, see reign.js
+    this.guide = null; // who shows a new player around, see guide.js
     this.replant = false; // whether gardeners put back what withers
     if (saved) this.#load(saved);
     else {
@@ -392,7 +394,30 @@ export class Game extends Kingdom {
     }
     this.#openYear(); this.#grantRoyal();
     this.recount();
+    this.learn();
   }
+
+  // ---- the first days with the matchmaker, see guide.js
+  /** Whether the first days still go on. Until they are over the people wish for nothing. */
+  get taught() { return Boolean(this.guide) && this.guide.step < OVER; }
+  /** Goes on to the first task that is not done yet. deed: 'look' or 'night', what the player just did. Returns whether anything changed. */
+  learn(deed) {
+    if (!this.taught) return false;
+    let { step } = this.guide;
+    if (this.rank > 0) step = OVER; // a village needs nobody to show the way
+    else if (step) {
+      if (deed && STEPS[step - 1].deed === deed) step++;
+      while (STEPS[step - 1]?.done?.(this)) step++;
+    }
+    if (step === this.guide.step) return false;
+    this.guide = { ...this.guide, step };
+    if (step === OVER) this.nextWishDay = Math.max(this.nextWishDay, this.day + 2);
+    return true;
+  }
+  /** Begins the first days, or sends the matchmaker away. Later than the first days there are only her hints. */
+  showAround(on) { this.guide = on ? { step: 1, told: [] } : null; this.learn(); }
+  /** Notes that a hint was given. */
+  tell(id) { this.guide = { ...this.guide, told: [...this.guide.told, id] }; }
 
   wishProgress(w = this.wish) {
     return w.kind === 'build' ? this.count(w.type) : w.kind === 'grow' ? this.population : Math.floor(this.love);
@@ -806,6 +831,7 @@ export class Game extends Kingdom {
       say('wedding', done < goal ? tx`The Great Wedding: day ${done} of ${goal}.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 1 : 3);
     }
     this.dawning = true;
+    this.learn('night');
     this.settle();
     this.dawning = false;
     this.#endings(say);
@@ -835,7 +861,7 @@ export class Game extends Kingdom {
       say('wish', 'A wish was forgotten.', 'bad', 2, { love: -4 });
       this.wish = null; this.nextWishDay = this.day + 2;
       this.addLove(-4);
-    } else if (!this.wish && this.day >= this.nextWishDay && !this.over) {
+    } else if (!this.wish && this.day >= this.nextWishDay && !this.over && !this.taught) {
       this.recount(); // the wish looks at the income of an ordinary day
       this.wish = this.#newWish();
       this.emit({ kind: 'wish', wish: this.wish });
@@ -856,8 +882,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, old } = this;
-    return { version, edition, ...(start && { start }), ...(old && { old }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, old, guide } = this;
+    return { version, edition, ...(start && { start }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -888,6 +914,7 @@ export class Game extends Kingdom {
     ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1));
     ok(s.weddingDays === undefined || int(s.weddingDays, 0, WEDDING.goal)); // older saves know no wedding
     ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
+    const guide = readGuide(s.guide); // nor a matchmaker who shows them around
     const reign = readReign(s.reign); // nor royal wishes
     ok(RANKS[s.rank].win || !reign.year && !reign.wish);
     ok(s.figures.every(f => !TYPES[f.type].keepsake || s.figures.filter(o => o.type === f.type).length <= (reign.keepsakes[f.type] ?? 0)));
@@ -900,7 +927,7 @@ export class Game extends Kingdom {
 
     Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
     this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room', 'lodgers']));
-    this.reign = reign;
+    this.reign = reign; this.guide = guide;
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
     this.since = y && take(y, ['day', 'people', 'money', 'love', 'rank', 'done', 'islands', 'won']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);

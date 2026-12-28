@@ -56,7 +56,8 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
-const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
+const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
+   RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   const saved = shelf.read();
   if (!saved) return null;
@@ -263,6 +264,7 @@ function again(on) {
 }
 /** report: the morning news after a night; without one, the player just did something. */
 function changed({ report } = {}) {
+  if (game.guide && !game.taught && !store.get(GUIDED)) store.set(GUIDED, true); // she has shown it all
   sync();
   ui.refresh(game);
   save();
@@ -317,6 +319,7 @@ function startNew({ difficulty, start, old = null, retired = false } = {}) {
     const past = old && pastOf(old);
     if (old && !past) throw new Error('No such kingdom');
     save = JSON.parse(JSON.stringify(aside(() => past ? new Game(null, undefined, difficulty, { id: 'classic', ...start, old: true }, past) : new Game(null, undefined, difficulty, start))));
+    if (!past && !store.get(GUIDED)) save.guide = { step: 0, told: [] };
     if (past) journal = [{ day: 1, season: 'Spring', money: 0, love: 0, population: 0, lines: [{ kind: 'friends', tone: 'good', weight: 2, text: tx`${past.name || 'Old Kingdom'} gives you $${purseOf(past.people)} for the beginning and an heirloom: ${labelOf(past.gift)}. It waits in the build menu.` }] }];
   } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
   settleIn({ save, journal }, { retired });
@@ -581,12 +584,17 @@ const ui = createUI({
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
   onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
   onRest: rest, onWake: wake, onOpen: openKingdom,
+  onGuide: (what, id) => {
+    if (what === 'told') game.tell(id); else { game.showAround(what === 'on'); if (!game.taught) store.set(GUIDED, true); play('select'); ui.refresh(game); }
+    save();
+  },
 });
 const tools = createTools({
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
   game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
+  onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
   inView: ({ x, y }) => { const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
 const { select, startPlacing } = tools; // the browser tests use these
@@ -597,7 +605,7 @@ function startPlay() {
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
-  greet();
+  game.guide?.step === 0 ? ui.showStory() : greet();
 }
 function showTitle(hasSave) {
   playing = false;

@@ -1,0 +1,20 @@
+/* The matchmaker: the card of the first days, her hints, and "How to play". See js/guide-ui.js */
+.guide-spot { width: 100%; } .guide-spot:empty { display: none; }
+.guide-card { display: grid; gap: 3px; justify-items: start; } .guide-card.same { animation: none; }
+.guide-card p { font-size: 15px; line-height: 1.35; } .guide-card .guide-how { color: var(--ink-soft); }
+.guide-head { display: flex; align-items: center; gap: 8px; width: 100%; } .guide-head .icon { flex: none; width: 28px; height: 28px; } .guide-head b { flex: 1; font: 600 19px/1.2 var(--display); }
+.guide-count { font-size: 14px; color: var(--ink-soft); white-space: nowrap; } .guide-card .link { font-size: 14px; }
+/* Shows where to press: it swells three times and then stays, so that nothing has to be drawn over and over. */
+.guide-shine { outline: 4px solid #ffe08a; outline-offset: 5px; animation: guide-shine .8s ease-in-out 6 alternate; }
+@keyframes guide-shine { from { outline-offset: 5px; } to { outline-offset: 9px; } }
+.guide-words { display: flex; align-items: flex-start; gap: 8px; text-align: left; line-height: 1.35; } .guide-words .icon { flex: none; width: 26px; height: 26px; }
+.guide-hint { padding: 6px 10px 7px; border-radius: 10px; background: #f3dcb4; font-size: 15px; } .guide-hint .icon { width: 22px; height: 22px; }
+.note .guide-hint, .placing .guide-hint { margin-top: 7px; } .figure-menu .guide-hint { margin-bottom: 8px; }
+.guide-tale { margin-top: 6px; padding: 8px 12px 9px; border-radius: 10px; background: #f3dcb4; font-size: 15px; }
+.help { display: grid; gap: 11px; margin: 0; } .help dt { font-weight: 700; } .help dd { margin: 0; color: var(--ink-soft); text-wrap: pretty; }
+@media (max-width: 899px) {
+  .guide-card { gap: 1px; padding: 6px 12px 5px; } .guide-card p { font-size: 14px; line-height: 1.3; } .guide-head b { font-size: 17px; } .guide-head .icon { width: 24px; height: 24px; }
+  .guide-card .link { padding: 6px 2px; }
+  .placing .guide-hint { order: 4; width: 100%; margin: 2px 6px 4px 0; } .guide-hint { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .guide-shine { animation: none; } }
