@@ -6,14 +6,15 @@ import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
 import { createRest } from './rest.js';
-import { list as shelved, keeps } from './shelf.js';
+import { list as shelved, keeps, playing } from './shelf.js';
 import { showStarts } from './starts.js';
 import { startNow, codeOf } from './lands.js';
 import { createReign } from './reign-ui.js';
+import { createOld } from './old-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire }) {
   const loading = document.getElementById('loading');
   if (loading) { loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -294,7 +295,10 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   const afterBack = (run, tries = 50) => queued || leaving && tries ? setTimeout(() => afterBack(run, tries - 1), 20) : run();
   addEventListener('popstate', e => {
     steps = e.state?.step ?? 0;
-    if (!leaving) while (depth() > steps) { const { back } = [...dialogs].at(-1); if (!back) break; back(); }
+    if (!leaving) while (depth() > steps) {
+      const open = [...dialogs], { back } = open.at(-1); if (!back) break; back();
+      if (dialogs.size && !open.includes([...dialogs].at(-1))) break; // it led to the page before, and that is one step
+    }
     leaving = false; keepBack();
   });
   keepBack();
@@ -561,6 +565,9 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
 
   // ---------- your kingdom: goals, people, goods, army ----------
   const reign = createReign({ thumb, meter, pageLink, orderButton, onWish: id => onRoyal?.(id), onPlace: type => { panel?.dialog.shut(); onQuick?.(type); } });
+  const old = createOld({ openDialog, thumb, onPlace: type => { panel?.dialog.shut(); onHome?.(); onQuick?.(type); }, onSea: () => showSea(), onVisit: () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(LANDS.find(l => l.old)); } });
+  /** Every step can be taken back, down to where it began. back: what was open before. */
+  const retire = (game, back) => old.showRetire(game, () => showNew(onRetire, 'The kingdom you leave then rests under “Your kingdoms”.', () => retire(game, back), playing()), back);
   function showKingdom(game, start = 'home') {
     openPanel({ start, pages: {
       home: { title: 'Your kingdom', render: kingdomPage },
@@ -580,7 +587,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       reign.link(game, nav),
       link('people', 'People', 'people', game.staffing < 1 ? tx`Too few workers: ${percent(game.staffing)} of ${game.jobs} jobs filled` : tx`${people(game.population)}, all jobs filled`, { bad: game.staffing < 1 }),
       link('goods', 'Goods', 'crate', commerce.goodsFact(game)),
-      mayFight(game) && link('army', 'Army', 'shield', threats.length ? comingText(threats) : game.soldierRoom ? tx`${num(game.soldiers)} of ${num(game.soldierRoom)} soldiers` : 'No barracks yet', { bad: threats.length > 0, calls: threats.length > 0 }));
+      mayFight(game) && link('army', 'Army', 'shield', threats.length ? comingText(threats) : game.soldierRoom ? tx`${num(game.soldiers)} of ${num(game.soldierRoom)} soldiers` : 'No barracks yet', { bad: threats.length > 0, calls: threats.length > 0 }),
+      old.canRetire(game) && pageLink({ go: () => { panel?.dialog.shut(); retire(game, () => showKingdom(game)); } }, 'retire', undefined, { mark: icon('home'), name: 'Retire', fact: 'Begin another kingdom, with this one as a neighbour' }));
   }
 
   function goalsPage(game) {
@@ -676,14 +684,14 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     return [h('p', { class: 'describe' }, shipsText(game)),
       game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(v.kind === 'journey' ? reign.journeyBack(game, v) : `${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`),
         VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))],
-      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', 'far', 'cruise', 'journey'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
+      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', ...(game.old ? ['friends'] : []), 'far', 'cruise', 'journey'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
   }
   function islandsPart(game) {
     return h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
       const settled = game.isSettled(l), o = game.voyageOffer('settle', l), here = BUILDABLE.filter(t => TYPES[t].land === l.kind).map(nameOf);
       return entry(l.name, [text(l.text), settled ? h('p', { class: 'offer' }, icon('people'), people(game.peopleOn(l))) : [offer(o), why(o.reason)], here.length > 0 && h('p', { class: 'unlocks' }, tx`Lets you build: ${here.join(', ')}`)],
         h('div', { class: 'sea-buttons' }, !settled && orderButton(`settle-${l.name}`, 'Settle', () => onSail?.('settle', l), { disabled: !!o.reason }), visit(l)), settled ? '' : o.reason ? 'blocked' : '');
-    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text(startNow()?.id === 'random' ? tx`Where it all began. Code of this map: ${codeOf(startNow().seed)}` : 'Where it all began.'), visit(LANDS[0])));
+    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text(startNow()?.id === 'random' ? tx`Where it all began. Code of this map: ${codeOf(startNow().seed)}` : 'Where it all began.'), visit(LANDS[0])), old.entryFor(game, entry) || '');
   }
 
   // ---------- the kingdoms across the sea: trade, friendship, war ----------
@@ -903,7 +911,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
         won && h('p', { class: 'describe' }, 'Every year you may now choose a royal wish and win a keepsake for your town. Look into “Your kingdom”.'),
         h('dl', { class: 'end-facts' }, facts.map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))), news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))),
       actions: won
-        ? [{ label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }]
+        ? [old.canRetire(game) && { label: 'Retire', cls: 'btn-plain', run: () => retire(game, () => showEnd(options)) }, { label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }].filter(Boolean)
         : [...shelved().length ? [{ label: 'Your kingdoms', cls: 'btn-plain', run: () => rest.showShelf(null, () => showEnd(options)) }] : [], { label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
     });
     if (won && !calm()) dialog.querySelector('.paper').prepend(confetti(18));
@@ -911,8 +919,12 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   // Declining to start over after a win leads back to the win screen, so the choice is never lost.
   const confirmEnd = options => showNew(options.onNew ?? onNew, waits(), () => showEnd(options));
   const waits = () => keeps() && 'Your present kingdom then waits for you under "Your kingdoms".';
-  /** What is chosen here holds for the whole kingdom. note: what becomes of the kingdom there is. */
-  function showNew(start, note, onBack) { showStarts({ openDialog, note, onBack, onStart: start }); }
+  /** What is chosen here holds for the whole kingdom. note: what becomes of the kingdom there is. leaving: { id, name } of the one that retires now. */
+  function showNew(start, note, onBack, leaving) {
+    const friends = shelved().filter(k => k.retired && !k.damaged).map(k => ({ id: k.id, name: `${k.name || tr(k.rank || 'A kingdom')} (${tx`year ${k.year}`})` }));
+    if (leaving) friends.unshift({ id: leaving.id, name: leaving.name || 'The kingdom you leave' });
+    showStarts({ openDialog, note, friends, old: leaving?.id, onBack, onStart: start });
+  }
   const confetti = n => h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => {
     const s = icon(i % 3 ? 'heart' : 'coin');
     s.style.cssText = `left:${(i * 61.8) % 100}%;animation-delay:${(i * 0.37) % 1.9}s;animation-duration:${2.4 + (i * 0.53) % 1.6}s;--spin:${i % 2 ? 160 : -160}deg`;
@@ -1146,7 +1158,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {
@@ -1316,6 +1328,6 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, showMove, clearJournal, afterBack, askBring, showBadLink, showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+  return { ...rest, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

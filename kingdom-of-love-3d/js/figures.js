@@ -90,7 +90,8 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
   return material;
 }
 
-export function createFigures(scene) {
+/** still: scenery that never moves. It is left out as a whole while nobody looks that way, and then costs nothing. */
+export function createFigures(scene, { still = false } = {}) {
   const batches = new Map(), models = new Map(), figures = new Set();
   const m4 = new THREE.Matrix4(), spot = new THREE.Vector3(), size = new THREE.Vector3(), upright = new THREE.Quaternion();
   const DARK = new THREE.Color(0, 0, 0), paint = new THREE.Vector4(); let shining = new Map(); // 'x,z' -> colour of light
@@ -102,7 +103,7 @@ export function createFigures(scene) {
     if (!batches.has(key)) {
       // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
       const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : mesh.material === glow ? 'glow' : 'plain', { lit: true }));
-      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: false, sortObjects: false });
+      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false });
       b.userData = { source: mesh.material, instances: 0, room: 60000 };
       scene.add(b); batches.set(key, b);
     }
@@ -155,7 +156,8 @@ export function createFigures(scene) {
       info.instances++;
       f.ids.push(p.batch.addInstance(p.geometry));
     }
-    figures.add(f); place(f); shine(f, shining.get(spotKey(x, z)) ?? DARK);
+    figures.add(f); place(f); if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
+    shine(f, shining.get(spotKey(x, z)) ?? DARK);
     return f;
   }
   function remove(f) {
@@ -182,8 +184,8 @@ export function createFigures(scene) {
   function set(f, change) { Object.assign(f, change); place(f); }
 
   function update(t, dt) {
-    for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
-    for (const f of figures) if (f.model.root.userData.tick) place(f, true);
+    if (!still) for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
+    if (!still) for (const f of figures) if (f.model.root.userData.tick) place(f, true);
     for (const b of batches.values()) b.material.emissiveIntensity = b.userData.source.emissiveIntensity; // night lights
   }
   /** The nearest figure on a ray, or null. */

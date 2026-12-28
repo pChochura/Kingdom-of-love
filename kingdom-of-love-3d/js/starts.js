@@ -29,9 +29,11 @@ export function mapOf(start) {
 
 let difficulty = 'normal', chosen = 'classic', seed = Math.floor(Math.random() * SEEDS); // as they were left when the page opens again
 /**
- * openDialog: from the interface. note: what becomes of the kingdom there is. onStart(difficulty, start): begins the kingdom. onBack: when the player changes their mind.
+ * openDialog: from the interface. note: what becomes of the kingdom there is. onBack: when the player changes their mind.
+ * friends: [{ id, name }], the retired kingdoms that can lie across the sea; old: the id of the one chosen at first, or null.
+ * onStart(difficulty, start, old): begins the kingdom.
  */
-export function showStarts({ openDialog, note, onStart, onBack }) {
+export function showStarts({ openDialog, note, friends = [], old = null, onStart, onBack }) {
   const startOf = id => id === 'random' ? { id, seed } : { id };
   const picture = id => { const s = h('span', { class: 'start-map' }); s.innerHTML = mapOf(startOf(id)); return s; };
   const cards = STARTS.map(s => { const map = picture(s.id); return { ...s, map, el: h('label', { class: 'start' }, map, h('span', { class: 'start-words' }, h('b', {}, h('input', { type: 'radio', name: 'start', value: s.id, checked: s.id === chosen, onchange: () => { chosen = s.id; tell(); } }), s.name), h('span', {}, s.text))) }; });
@@ -58,13 +60,15 @@ export function showStarts({ openDialog, note, onStart, onBack }) {
   code.addEventListener('focus', () => code.select());
   code.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); code.blur(); } });
   redraw();
+  const choice = h('select', { onchange: () => { old = choice.value || null; } }, [...friends, { id: '', name: 'Nobody' }].map(f => h('option', { value: f.id, selected: f.id === (old ?? '') }, f.name)));
   const rules = Object.entries(DIFFICULTIES).map(([key, d]) => h('label', { class: 'difficulty' }, h('input', { type: 'radio', name: 'difficulty', value: key, checked: key === difficulty, onchange: () => { difficulty = key; } }), h('span', {}, h('b', {}, d.name), h('span', {}, d.text))));
   return openDialog({
     title: 'Start a new kingdom', cls: 'dialog-new', onDismiss: onBack,
     body: h('div', { class: 'dialog-body' }, note && h('p', { class: 'hint' }, note),
       h('fieldset', { class: 'starts' }, h('legend', {}, 'Where shall it stand?'), cards.map(c => c.el)), facts, field,
+      friends.length > 0 && h('label', { class: 'start-old' }, h('span', {}, 'Old friends across the sea'), choice),
       h('fieldset', { class: 'difficulties' }, h('legend', {}, 'Two rivals wake up when you become a City. How dangerous may they be?'), rules),
       h('p', { class: 'hint' }, 'On Normal and Hard you also choose what your buildings become at level 4.')),
-    actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => onStart(difficulty, startOf(chosen)) }],
+    actions: [{ label: 'Go back', cls: 'btn-plain', run: onBack }, { label: 'Start', cls: 'btn-rose', icon: 'love', focus: true, run: () => onStart(difficulty, startOf(chosen), old) }],
   });
 }

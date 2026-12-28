@@ -527,6 +527,8 @@ export const VOYAGES = {
   trade: { name: 'Trade along the coast', days: 3, goods: 1, repeats: true, text: 'Short and safe. Pays more for every kind of goods you have.' },
   far: { name: 'Trade across the ocean', days: 8, goods: 3, repeats: true, text: 'Pays far better, but a storm can take half the cargo and 4% love.' },
   cruise: { name: 'Honeymoon cruise', days: 4, text: 'Couples come home happier than they left.' },
+  // Only for those who retired from another kingdom, see old.js.
+  friends: { name: 'Visit old friends', days: 3, goods: 1, repeats: true, text: 'Your old kingdom pays a little more than strangers do, and the crew comes home happy. One ship at a time.' },
   // Its ship is also home after some hours of real time, see Game.passTime.
   journey: { name: 'Long journey', days: 10, text: 'To the far side of the sea. The ship is back after 10 days or after 8 real hours, whichever comes first, also while you are away. Now and then it brings a keepsake instead of money.' },
 };

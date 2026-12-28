@@ -94,7 +94,7 @@ export const remove = id => drop(SHELF + id);
 /** The kingdom being played goes to the shelf, when there is one worth keeping. Returns its id, '' for none, null when there is no room. */
 function shelve({ picture, retired, spare }) {
   const text = raw(SAVE), save = parsed(text) ?? text;
-  if (text === null || save.day + save.figures?.length <= 2) return ''; // nothing was done in it yet
+  if (text === null || save.day + save.figures?.length <= 2 && !save.old) return ''; // nothing was done in it yet
   return keep(save, { ...playing(), picture, retired, spare, journal: parsed(raw(JOURNAL)) ?? [], at: seen() ?? Date.now() });
 }
 /** A save this game cannot read makes room for a new one, but is kept. */

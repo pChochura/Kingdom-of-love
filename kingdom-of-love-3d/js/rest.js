@@ -74,7 +74,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
         : [h('p', {}, tx`Year ${k.year}, day ${k.day}, ${people(k.people)}`), h('p', { class: 'hint' }, tr(STARTS.find(s => s.id === (k.start?.id ?? 'classic'))?.name ?? ''), ' · ', tr(DIFFICULTIES[k.difficulty]?.name ?? ''), !now && k.at > 0 && [' · ', tx`played last on ${when(k.at)}`])];
       const name = k.name || tr(k.rank || 'A kingdom');
       return h('li', { class: 'kingdom' }, k.picture ? h('img', { class: 'postcard', src: k.picture, alt: '' }) : h('span', { class: 'postcard bare' }, icon(k.damaged ? 'broken' : 'home')),
-        h('div', { class: 'kingdom-words' }, h('b', {}, h('bdi', { translate: 'no' }, name), now && h('span', { class: 'badge' }, 'Playing now')), k.name && k.rank && h('p', {}, k.rank), facts),
+        h('div', { class: 'kingdom-words' }, h('b', {}, h('bdi', { translate: 'no' }, name), now && h('span', { class: 'badge' }, 'Playing now'), k.retired && h('span', { class: 'badge' }, 'Retired')), k.name && k.rank && h('p', {}, k.rank), facts),
         h('div', { class: 'kingdom-do' }, !now && !k.damaged && small('Open', () => onOpen(k.id, () => dialog.shut()), 'btn-rose'), !k.damaged && small('Rename', () => askName(k, name)), !now && small('Remove', () => askRemove(k, name))));
     };
     const draw = () => {
@@ -103,7 +103,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   const askUnkept = (onTake, run) => openDialog({ title: 'This browser keeps no kingdoms', body: h('div', { class: 'dialog-body' },
     h('p', { class: 'reason' }, 'The kingdom you are playing would be gone for good.'), h('p', { class: 'describe' }, 'Take it along as a link first, then you can go on with it later.')),
     actions: [{ label: 'Go on without it', cls: 'btn-plain', run }, { label: 'Take it along', cls: 'btn-rose', icon: 'move', focus: true, run: onTake }] });
-  const showUnreadable = () => openDialog({ title: 'This kingdom cannot be opened', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'It could not be read, or there was no room to put the other one away. Nothing has changed.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
+  const showUnreadable = then => openDialog({ onDismiss: then, title: 'This kingdom cannot be opened', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'It could not be read, or there was no room to put the other one away. Nothing has changed.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true, run: then }] });
 
   return { showYear, showRest, showWelcome, showShelf, showFull, askUnkept, showUnreadable };
 }

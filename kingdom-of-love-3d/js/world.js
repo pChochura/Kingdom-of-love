@@ -657,6 +657,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const out = new THREE.Vector3(berth.j.dx, 0, berth.j.dz), dock = berth.j.end.clone().addScaledVector(out, berth.out - 0.1).add(new THREE.Vector3(berth.j.dz, 0, -berth.j.dx).multiplyScalar(0.8 * berth.side));
       const s = { id, home: berth.j.x + ',' + berth.j.z, dock, yaw: Math.atan2(out.x, out.z), age: animate ? 0 : 1e6 + i * 17, bob: i * 1.7 };
       if (job?.land) { const { x, y } = job.land.landing, j = jettyOf(x, y); s.lane = lane(dock, j.end.clone().add(new THREE.Vector3(j.dx * 0.5 + j.dz * 0.4, 0, j.dz * 0.5 - j.dx * 0.4))); s.back = true; }
+      else if (job?.voyage.kind === 'friends') { s.lane = lane(dock, mooring('Old Kingdom', 0, false)); s.back = true; }
       else if (job) s.lane = lane(dock);
       next.push(s);
     }

@@ -3,6 +3,7 @@ import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANK
 import { Rivals } from './rivals.js';
 import { TILES, useStart, startNow, apart } from './lands.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
+import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
 
@@ -126,12 +127,14 @@ export class Game extends Kingdom {
 
   /**
    * start: the map, see lands.js; a saved kingdom has its own. From here on the rules go by that map, but a scene is built for one map only: whoever just wants
-   * to look at a kingdom with another map uses Game.check, or apart() from lands.js.
+   * to look at a kingdom with another map uses Game.check, or apart() from lands.js. old: the kingdom left behind, see old.js; it goes with a start that has a land for it.
    */
-  constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal', start = startNow()) {
+  constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal', start = startNow(), old = undefined) {
     useStart(saved ? saved.start : start);
     super(LANDS.filter(l => !l.rival && !l.old).map(l => l.name), seed);
     this.start = startNow();
+    this.old = readOld(saved ? saved.old : old); // never changes
+    if (Boolean(this.start?.old) !== Boolean(this.old)) throw new Error('Unreadable save');
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
     this.version = 2; this.edition = 4; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
     this.money = 90;
@@ -147,7 +150,10 @@ export class Game extends Kingdom {
     this.reign = freshReign(); // royal wishes and keepsakes, see reign.js
     this.replant = false; // whether gardeners put back what withers
     if (saved) this.#load(saved);
-    else this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
+    else {
+      this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
+      if (this.old) { this.money += purseOf(this.old.people); this.reign = give(this.reign, this.old.gift); }
+    }
     this.rivals = new Rivals(this, saved?.rivals); // also decides who holds which land
     if (saved && !this.homeLost && !this.figures.every(f => this.lands.includes(landAt(f.x, f.y).name))) throw new Error('Unreadable save');
     if (saved && !(saved.edition >= 4)) this.#rehouse(saved.edition >= 3);
@@ -297,12 +303,15 @@ export class Game extends Kingdom {
     const calm = 1 + this.voyages.filter(a => VOYAGES[a.kind].repeats).length / 5;
     if (kind === 'trade') o.money = Math.round(3 * (15 + 9 * cargo) / calm);
     if (kind === 'far') o.money = Math.round(8 * (30 + 15 * cargo) / calm);
+    if (kind === 'friends') { o.money = Math.round(3 * (15 + 9 * cargo) / calm * FRIENDLY); o.love = FRIENDLY_LOVE; }
     if (v.repeats) { if (best > 2) o.days--; if (this.#hasHarbour('trade')) o.money = Math.round(o.money * 1.25); }
     if (kind === 'cruise') { const boats = this.#hasHarbour('cruise'); o.cost = Math.round((60 + 6 * this.population) * (boats ? 2 / 3 : 1)); o.love = boats ? 15 : 10; }
     // As much as an ordinary ship brings from two voyages, one short and one long.
     if (kind === 'journey') o.money = this.voyageOffer('trade').money + this.voyageOffer('far').money;
     o.reason = land && !this.lands.includes(land.name) ? 'Someone else holds this island.' : land && this.isSettled(land) ? 'Already settled.' : this.voyages.some(a => land && a.land === land.name) ? 'Settlers are on their way.'
+      : kind === 'friends' && !this.old ? 'Nobody is waiting for you there.'
       : kind === 'journey' && this.voyages.some(a => a.kind === kind) ? 'One ship is on this journey already.'
+      : kind === 'friends' && this.voyages.some(a => a.kind === kind) ? 'One ship is visiting them already.'
       : !this.ships ? 'You need a harbour.' : this.freeShips < 1 ? 'All ships are busy.'
       : goods < (v.goods ?? 0) ? tx`You need ${v.goods} ${v.goods === 1 ? 'kind' : 'kinds'} of goods.`
       : this.money < o.cost ? tx`You need $${Math.ceil(o.cost - this.money)} more.` : '';
@@ -339,7 +348,7 @@ export class Game extends Kingdom {
   }
   #dock(tips, say) {
     const home = this.figures.find(f => f.type === 'Harbour');
-    let earned = 0, ships = 0;
+    let earned = 0, ships = 0, loved = 0;
     for (const v of this.voyages.filter(v => v.until <= this.day)) {
       if (v.kind === 'journey') { this.#comeHome(v); continue; }
       this.voyages.splice(this.voyages.indexOf(v), 1); this.voyagesDone++;
@@ -356,13 +365,13 @@ export class Game extends Kingdom {
         money = Math.round(money / 2); this.addLove(-4);
         this.emit({ kind: 'storm', voyage: v }); say('storm', 'A storm took half the cargo of a ship.', 'bad', 3, { love: -4 });
       }
-      this.money += money; this.addLove(v.love); earned += money;
+      this.money += money; this.addLove(v.love); earned += money; if (money) loved += v.love;
       if (money) ships++;
       if (v.kind === 'cruise') { this.emit({ kind: 'cruise', voyage: v }); say('ship', 'The honeymoon couples are back, happier than ever.', 'good', 2, { love: v.love }); }
       if (money && home) tips.push({ figure: home, kind: 'money', amount: money, text: signed(money) });
       if (v.again) this.sail(v.kind);
     }
-    if (earned) say('ship', tx`${ships === 1 ? 'A ship' : some(ships, 'ship')} came home with ${cash(earned)}.`, 'good', 2, { money: earned });
+    if (earned) say('ship', tx`${ships === 1 ? 'A ship' : some(ships, 'ship')} came home with ${cash(earned)}.`, 'good', 2, { money: earned, ...(loved && { love: loved }) });
   }
 
   // Every change to the kingdom ends here, so ranks and wishes can never be missed.
@@ -402,6 +411,13 @@ export class Game extends Kingdom {
     if (roll < 0.85 || this.love > 80)
       return { kind: 'grow', target: this.population + Math.max(2, Math.round(this.population * 0.15)), until, money: 20 + Math.max(0, this.moneyProduction), love: 6 };
     return { kind: 'love', target: Math.floor(this.love) + 10, until, money: 30 + 2 * Math.max(0, this.moneyProduction), love: 0 };
+  }
+
+  /** Every ship from elsewhere in these waters, see Rivals.traffic. The one with the gift comes the night before and stays for a day. */
+  get traffic() {
+    const { old, year, yearDay, day } = this, out = this.rivals.traffic;
+    if (old && year > 1 && yearDay >= GIFT_DAY - 1 && yearDay <= GIFT_DAY + 1) out.push({ id: `gift-${year}`, kind: 'visitor', from: 'Old Kingdom', to: 'Home', color: '#f2a0b0', leave: day, until: day + 2 });
+    return out;
   }
 
   // ---- royal wishes and keepsakes
@@ -825,6 +841,12 @@ export class Game extends Kingdom {
       this.wish = this.#newWish();
       this.emit({ kind: 'wish', wish: this.wish });
     }
+    if (this.old && !this.over && this.year > 1 && this.yearDay === GIFT_DAY) {
+      this.recount();
+      const money = giftOf(this), who = this.old.name || 'Old Kingdom';
+      this.money += money; this.addLove(GIFT_LOVE);
+      say('friends', tx`A ship from ${who} brought ${cash(money)} and love from old friends.`, 'good', 2, { money, love: GIFT_LOVE, land: 'Old Kingdom' });
+    }
     if (this.guest && this.day >= this.guest.until) this.#guestLeaves(); // quietly
     else if (!this.guest && this.rank > 0 && this.day >= this.nextVisitDay && !this.over) {
       this.recount(); this.#newGuest();
@@ -835,8 +857,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start } = this;
-    return { version, edition, ...(start && { start }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, old } = this;
+    return { version, edition, ...(start && { start }), ...(old && { old }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -857,7 +879,7 @@ export class Game extends Kingdom {
     }
     const w = s.wish;
     ok(w === null || w && ['build', 'grow', 'love'].includes(w.kind) && int(w.target, 0, 1e6) && day(w.until) && num(w.money, 0, 1e12) && num(w.love, 0, 100) && (w.kind !== 'build' || BUILDABLE.includes(w.type) && int(w.count, 1, 9)));
-    ok(list(s.voyages, 100) && s.voyages.every(v => v && typeof v.kind === 'string' && Object.hasOwn(VOYAGES, v.kind) && day(v.until) && num(v.money, 0, 1e9) && num(v.love, 0, 100) && typeof v.again === 'boolean' && (v.kind === 'settle' ? ISLANDS.some(l => l.name === v.land) && num(v.cost, 0, 1e6) : v.land === undefined) && (v.kind === 'journey' ? num(v.left, 0, JOURNEY_TIME) && (v.seen === null || num(v.seen, 0, 1e16)) : v.left === undefined && v.seen === undefined)) && s.voyages.filter(v => v.kind === 'journey').length < 2);
+    ok(list(s.voyages, 100) && s.voyages.every(v => v && typeof v.kind === 'string' && Object.hasOwn(VOYAGES, v.kind) && day(v.until) && num(v.money, 0, 1e9) && num(v.love, 0, 100) && typeof v.again === 'boolean' && (v.kind === 'settle' ? ISLANDS.some(l => l.name === v.land) && num(v.cost, 0, 1e6) : v.land === undefined) && (v.kind === 'journey' ? num(v.left, 0, JOURNEY_TIME) && (v.seen === null || num(v.seen, 0, 1e16)) : v.left === undefined && v.seen === undefined)) && ['journey', 'friends'].every(k => s.voyages.filter(v => v.kind === k).length < 2) && (this.old || s.voyages.every(v => v.kind !== 'friends')));
     ok(int(s.voyagesDone, 0, 1e9) && list(s.done, 100) && new Set(s.done).size === s.done.length && s.done.every(id => DEEDS.some(d => d.id === id)));
     ok(this.setChorePriority(s.chorePriority));
     const g = s.guest;

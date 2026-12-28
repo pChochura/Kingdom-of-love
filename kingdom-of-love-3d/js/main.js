@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, TYPES, SIZE, LANDS, landAt, signed } from './game.js';
+import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signed } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -13,9 +13,10 @@ import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
-import { language, setLanguage, tr } from './lang.js';
+import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
 import { apart as aside, sameStart, startNow } from './lands.js';
+import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
@@ -73,7 +74,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
 const world = createWorld({ renderer, scene, camera, reducedMotion });
-const figures3D = createFigures(scene);
+const figures3D = createFigures(scene), across = createFigures(scene, { still: true }); // across: the old kingdom
 const influence = createInfluence(scene, figures3D);
 const people = createPeople(scene, { reducedMotion });
 const ground = createGround(scene, { reducedMotion });
@@ -120,7 +121,7 @@ function resize() {
 }
 
 // ---- Figures: one model per figure, rebuilt only when its look changes
-let game = loadGame() ?? new Game();
+let game = loadGame() ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
 const shown = new Map(); // figure -> { body, look, level, x, y }
 const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
@@ -134,7 +135,29 @@ const showPlans = figures => plans.show(figures.map(f => ({ x: f.x - HALF, z: f.
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
 
+// The old kingdom across the sea, see old.js: not one of kingdoms(), so that nobody lives there and nothing counts it.
+let town = null, townOfGame = null, townSeason = ''; // townOfGame: the snapshot it was made from
+const standing = new Map(); // figure -> { body, look }
+/** Its buildings are put up once. After that only flowers change, with the season. */
+function syncTown() {
+  const { old } = game;
+  if (old !== townOfGame) {
+    for (const { body } of standing.values()) across.remove(body);
+    standing.clear(); townOfGame = old; town = old && townOf(old, game.day);
+  } else if (!town || townSeason === game.season.id) return;
+  townSeason = game.season.id; town.day = game.day;
+  town.batch(() => { for (const f of town.figures) {
+    const look = lookOf(f, town), was = standing.get(f);
+    if (was?.look === look) continue;
+    if (was) across.remove(was.body);
+    const body = across.add(look, modelOf(f, town), f.x - HALF, f.y - HALF);
+    if (TYPES[f.type].cap) across.heat(body, 1); // warm windows in winter
+    standing.set(f, { body, look });
+  } });
+}
+
 function sync(animate = true) {
+  syncTown();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
@@ -153,10 +176,10 @@ function sync(animate = true) {
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) ? 1 : 0); }
-  world.setTiles(game, all);
+  world.setTiles(game, town ? [...all, town] : all);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate);
-  world.setTraffic(game.rivals.traffic);
+  world.setTraffic(game.traffic);
   people.sync(game, all);
 }
 function swapGame(next) {
@@ -178,7 +201,7 @@ function animateFigures(t, dt) {
     figures3D.set(body, { scale: body.scale * Math.max(0, 1 - dt * 9) });
     if (body.scale < 0.03) discard(body);
   }
-  figures3D.update(t, dt);
+  figures3D.update(t, dt); across.update(t, dt);
 }
 
 let busy = false;
@@ -259,7 +282,7 @@ function countNumbers() {
 function end(won) {
   tools.stop();
   play(won ? 'won' : 'lost', 0.3);
-  ui.showEnd({ won, game, onNew: (difficulty, start) => startNew({ difficulty, start }), onContinue: () => {} });
+  ui.showEnd({ won, game, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }), onContinue: () => {} });
 }
 /** Whether this browser really holds the kingdom as it is now. */
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
@@ -277,19 +300,33 @@ function openLink() {
   if (!busy) bring(href);
 }
 addEventListener('hashchange', openLink);
-const worthKeeping = () => !game.over && game.day + game.figures.length > 2;
-/** The only way a new kingdom begins. The one being played goes to the shelf. */
-function startNew({ difficulty, start, old } = {}) {
-  settleIn({ save: JSON.parse(JSON.stringify(aside(() => new Game(null, undefined, difficulty, old ? { id: 'classic', ...start, old } : start)))) });
+const worthKeeping = () => !game.over && (game.day + game.figures.length > 2 || Boolean(game.old)); // whoever just retired goes on there
+/** How a kingdom looks today, for the save of the next one. id: of the one being played, or of one on the shelf. */
+function pastOf(id) {
+  const now = shelf.playing(), k = id === now.id ? null : shelf.take(id);
+  return k ? aside(() => portraitOf(new Game(k.save), k.name)) : id === now.id ? portraitOf(game, now.name) : null;
+}
+/** The only way a new kingdom begins. The one being played goes to the shelf. old: the id of the kingdom that lies across the sea, or null. retired: the one being played is left for good. */
+function startNew({ difficulty, start, old = null, retired = false } = {}) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
+  let save, journal = [];
+  try {
+    const past = old && pastOf(old);
+    if (old && !past) throw new Error('No such kingdom');
+    save = JSON.parse(JSON.stringify(aside(() => past ? new Game(null, undefined, difficulty, { id: 'classic', ...start, old: true }, past) : new Game(null, undefined, difficulty, start))));
+    if (past) journal = [{ day: 1, season: 'Spring', money: 0, love: 0, population: 0, lines: [{ kind: 'friends', tone: 'good', weight: 2, text: tx`${past.name || 'Old Kingdom'} gives you $${purseOf(past.people)} for the beginning and an heirloom: ${labelOf(past.gift)}. It waits in the build menu.` }] }];
+  } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
+  settleIn({ save, journal }, { retired });
 }
 /** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
-function settleIn(next) {
+function settleIn(next, { retired = false } = {}) {
   if (busy) return;
   if (shelf.overtaken()) return again(false);
   tools.stop();
   if (unsaved) save(); // the shelf takes what is saved
   if (shelf.keeps()) {
-    if (!unsaved && shelf.swap(next, { picture: postcard() })) return again(true);
+    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) return again(true);
     return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
   }
   // A private window: nothing would be left after loading anew.
@@ -436,7 +473,8 @@ function tileAt(clientX, clientY, height) {
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
   const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
-  return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island: p && world.islandAt(p.x, p.z) };
+  const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
+  return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
 canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
 canvas.addEventListener('pointerdown', () => { flight = null; });
@@ -512,6 +550,7 @@ const ui = createUI({
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
+  onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
@@ -548,7 +587,7 @@ function showTitle(hasSave) {
   tools.stop(); ui.closeBuild();
   controls.enabled = false;
   controls.autoRotate = !reducedMotion;
-  ui.showTitle({ hasSave, onContinue: startPlay, onNew: (difficulty, start) => startNew({ difficulty, start }) });
+  ui.showTitle({ hasSave, onContinue: startPlay, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }) });
 }
 
 ui.setSound(sound.on);

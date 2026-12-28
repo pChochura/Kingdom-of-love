@@ -242,6 +242,7 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have 
 |---|---|---|---|
 | Along the coast | 3 | 1 kind of goods | $45, plus $27 per kind |
 | Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. 30% risk of a storm (10% with a lighthouse): half the money and 4% love lost |
+| Visit old friends | 3 | an [old kingdom](#an-old-kingdom-across-the-sea), 1 kind of goods | 15% more than along the coast, and 1% love. One ship at a time |
 | Honeymoon cruise | 4 | $60, plus $6 per person | 10% love |
 | Long journey | 10, or 8 real hours, whichever comes first | | As much as both trading voyages together would bring when it leaves. One time in five a keepsake instead; the first is always the star globe. No storms |
 
@@ -267,7 +268,7 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Goals** go by the tiles of home and islands; what is more than on the classic map counts a third. With more than three islands, Isles of Love asks for 60% of them and the crown for 75%; "Island hopper" always asks for all.
 - **Scattered islands** unlocks harbours at Village already.
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
-- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change.
+- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
 
 ## Royal wishes and keepsakes
 
@@ -334,5 +335,15 @@ A year is the four seasons together. On the first morning of a new one a page ta
 **Rest** (from that page or the menu) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
 
 **Your kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
+
+### An old kingdom across the sea
+
+After the first win a kingdom can be **retired**, on the page of the win or under "Your kingdom". It goes to the shelf whole, with the mark "Retired", and the next kingdom begins. Until Start is pressed there, nothing changes. Opening it again takes the mark off. When a new kingdom begins, one of the retired ones, or none, can be chosen as the old kingdom.
+
+- **What it is:** the town as it looked then, on a land of its own (15×15). From a larger home the fullest 15×15 tiles are shown. Nobody lives there and nothing ages; it counts for no goal, price or rank, and rivals leave it alone. What happens later in the kingdom on the shelf does not change it.
+- **At the start** it gives an heirloom, the keepsake it had most of or else a statue, and $60 plus $5 for every 25 people it had, up to $120.
+- **Every spring** from the second year on, on day 4 of the year, its ship brings 1.5 days of income, at least $60, and 3% love.
+- **Voyages** can go there, see [the table](#islands-and-ships).
+- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }`, a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
 Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.
