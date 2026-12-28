@@ -23,9 +23,10 @@ import { models as nature } from './models/nature.js';
 import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
+import { models as keepsakes } from './models/keepsakes.js';
 import { models as realm, buildWall, buildCanal, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -63,7 +64,7 @@ function loadGame() {
 // ---- Sound
 const sound = createSound(store.get(SOUND) ?? true), play = (name, wait) => sound.play(name, wait);
 // What news sounds like; one sound is enough for all of it.
-const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
+const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered', 'keepsake', 'journey']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
 const newsSound = events => ['rank', 'bad', 'good'].find(s => events.some(e => s === 'rank' ? e.kind === 'rank' : (s === 'bad' ? GROANS : CHEERS).has(e.kind)));
 
 // ---- Scene
@@ -265,7 +266,7 @@ const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.strin
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
   let brought;
-  try { brought = Game.check(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
+  try { const saved = await readLink(text); brought = aside(() => { const g = new Game(saved); g.passTime(Date.now()); return g; }); } catch { play('error'); return ui.showBadLink(); }
   ui.askBring(brought, worthKeeping() && game, () => settleIn({ save: brought }));
 }
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
@@ -328,7 +329,7 @@ function rest() {
   if (busy || game.over) return;
   tools.stop(); ui.closeBuild(); save(); sound.hush();
   if (!playing) return; // another tab has gone on, and this page loads anew
-  playing = false;
+  playing = false; left = Date.now();
   controls.enabled = false;
   if (isAway()) flyTo(0, 0);
   resting = { age: 0, frozen: false };
@@ -343,7 +344,7 @@ function wake() {
   controls.enabled = true;
   if (frozen) { last = performance.now(); renderer.setAnimationLoop(frame); }
   if (shelf.overtaken()) return again(true);
-  greet();
+  passTime(); greet();
 }
 function moveLight(dt) {
   light.age = Math.min(light.time, light.age + dt);
@@ -358,18 +359,26 @@ canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 0));
 
 // ---- Coming back
 const AWAY = 3 * 3600e3;
+let left = shelf.seen(); // when the player went away; asked before anything is saved again
 /** A word of welcome after some hours. When the kingdom was played last stands in the browser, not in the save. */
 function greet() {
-  const seen = shelf.seen();
-  shelf.see();
+  const seen = left;
+  left = null; shelf.see();
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (playing) shelf.see(); return; }
   if (!busy && shelf.overtaken()) return again(playing);
   redraw();
-  if (playing && !busy) greet();
+  if (!playing || busy) return;
+  left = shelf.seen();
+  passTime(); greet();
 });
+/** Tells the rules the time outside: the ship of a long journey also comes home while nobody plays. */
+function passTime() {
+  if (busy || resting || game.over) return;
+  if (game.passTime(Date.now())) changed(); else if (game.voyages.some(v => v.kind === 'journey')) save(); // since when it was looked at
+}
 async function nextDay() {
   if (busy || game.over) return;
   busy = true;
@@ -388,6 +397,7 @@ async function nextDay() {
   ui.setBusy(false);
   report.picture = picture;
   changed({ report });
+  passTime();
 }
 
 // ---- Pointing at the map
@@ -497,10 +507,11 @@ const ui = createUI({
     setLanguage(id);
     again(playing); // every word is made anew; the kingdom is saved after each change
   },
-  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); changed(); },
+  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); save(); },
+  onRoyal: id => act(game.chooseRoyal(id)),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
@@ -512,7 +523,7 @@ const ui = createUI({
     return answer;
   },
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
-  onMenu: () => { if (!busy) showTitle(true); },
+  onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
   onRest: rest, onWake: wake, onOpen: openKingdom,
 });
 const tools = createTools({
@@ -541,11 +552,13 @@ function showTitle(hasSave) {
 }
 
 ui.setSound(sound.on);
+const cameHome = game.passTime(Date.now()); // while nobody played
 sync(false);
 ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
+if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
 resume ? startPlay() : showTitle(worthKeeping());
 openLink();
 

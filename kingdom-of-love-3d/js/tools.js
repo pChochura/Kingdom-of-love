@@ -201,7 +201,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     }
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
     stop(); play('build'); changed();
-    if (kind === 'place' && !TYPES[type].unique) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
+    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].keepsake) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
   }
   /** Marks the three best places, or takes the marks away again. */
   function showSpots() {

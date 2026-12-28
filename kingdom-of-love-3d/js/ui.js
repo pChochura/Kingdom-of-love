@@ -9,9 +9,11 @@ import { createRest } from './rest.js';
 import { list as shelved, keeps } from './shelf.js';
 import { showStarts } from './starts.js';
 import { startNow, codeOf } from './lands.js';
+import { createReign } from './reign-ui.js';
+import { KEEPSAKES } from './reign.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice }) {
+export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal }) {
   const loading = document.getElementById('loading');
   if (loading) { loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -139,7 +141,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     shortHands.hidden = staffing >= 1;
     if (staffing < 1) setText(shortHands, tx`Too few workers: ${percent(staffing)} of ${game.jobs} jobs filled`);
     setText(goalsCount, `${game.done.length}/${DEEDS.length}`);
-    seaButton.classList.toggle('calls', game.freeShips > 0); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
+    kingdomButton.classList.toggle('calls', reign.calls(game)); seaButton.classList.toggle('calls', game.freeShips > 0); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
     const { saving } = game;
     goalLine.hidden = !saving; goalLine.classList.toggle('ready', !!saving?.ready);
     if (saving) {
@@ -359,7 +361,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       if (p.love) facts.push(row('heart', f.type === 'Road' ? 'Love a day, whole road' : 'Love a day', signedLove(p.love), null, tone(p.love)));
     } else {
       const price = game.price(f.type), owned = ownedOf(game, f.type);
-      facts.push(row('coin', 'Cost', cash(price), price > t.cost[0] && tx`You own ${owned}. Each one makes the next dearer; the first cost ${cash(t.cost[0])}.`), row('heart', 'Love when built', signedLove(t.love), null, tone(t.love)));
+      facts.push(row('coin', 'Cost', price ? cash(price) : 'Free', price > t.cost[0] && tx`You own ${owned}. Each one makes the next dearer; the first cost ${cash(t.cost[0])}.`), !t.keepsake && row('heart', 'Love when built', signedLove(t.love), null, tone(t.love)));
       if (!game.unlocked(f.type)) facts.push(rank ? row('lock', 'Unlocks at', rank.name, tx`${rank.population} people`) : row('lock', 'Unlocks when you', tx`settle ${placesFor(f.type)[0]}`));
     }
     if (exists) for (const n of notesOf(game, f)) facts.push(row(n.icon, n.label, n.value || h('span', { class: 'fact-hint' }, n.hint), n.value && n.hint, n.cls));
@@ -464,7 +466,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     if (!back) return;
     if (onUndo && game.love + back.love > 0) {
       onConfirm?.();
-      if (!game.figures.includes(f)) showUndo(tx`${nameOf(f)} destroyed`);
+      if (!game.figures.includes(f)) showUndo(TYPES[f.type].keepsake ? tx`${nameOf(f)} taken back` : tx`${nameOf(f)} destroyed`);
       return;
     }
     const facts = [row('coin', 'You get back', cash(back.money), null, tone(back.money))];
@@ -558,10 +560,12 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     o.relation ? pair('hands', h('b', { class: tone(o.relation) }, tx`${sign(o.relation)}${dec(o.relation)} relation`)) : null, o.admiration ? pair('star', h('b', { class: tone(o.admiration) }, tx`${sign(o.admiration)}${dec(o.admiration)} admiration`)) : null);
 
   // ---------- your kingdom: goals, people, goods, army ----------
+  const reign = createReign({ thumb, meter, pageLink, orderButton, onWish: id => onRoyal?.(id), onPlace: type => { panel?.dialog.shut(); onQuick?.(type); } });
   function showKingdom(game, start = 'home') {
     openPanel({ start, pages: {
       home: { title: 'Your kingdom', render: kingdomPage },
       goals: { title: 'Goals', back: 'home', render: goalsPage },
+      royal: { title: 'Royal wishes', back: 'home', render: reign.page },
       people: { title: 'People', back: 'home', render: peoplePage },
       goods: { title: 'Goods', back: 'home', render: commerce.goodsPage },
       army: { title: 'Army', back: 'home', render: armyPage },
@@ -573,6 +577,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     const { threats } = game.rivals, link = (id, name, sign, fact, more) => pageLink(nav, id, undefined, { mark: icon(sign), name, fact, ...more });
     return h('ul', { class: 'page-links' },
       link('goals', 'Goals', 'star', tx`${game.done.length} of ${DEEDS.length} reached`),
+      reign.link(game, nav),
       link('people', 'People', 'people', game.staffing < 1 ? tx`Too few workers: ${percent(game.staffing)} of ${game.jobs} jobs filled` : tx`${people(game.population)}, all jobs filled`, { bad: game.staffing < 1 }),
       link('goods', 'Goods', 'crate', commerce.goodsFact(game)),
       mayFight(game) && link('army', 'Army', 'shield', threats.length ? comingText(threats) : game.soldierRoom ? tx`${num(game.soldiers)} of ${num(game.soldierRoom)} soldiers` : 'No barracks yet', { bad: threats.length > 0, calls: threats.length > 0 }));
@@ -583,7 +588,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     const item = d => { const done = game.done.includes(d.id), have = Math.min(d.goal, d.have(game)), bar = meter('meter-leaf', d.name); bar.set(have / d.goal, tx`${num(have)} of ${num(d.goal)}`);
       return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, tx`${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
     return [h('p', { class: 'describe' }, next ? tx`Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'),
-      commerce.wedding(game), h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
+      reign.goal(game), commerce.wedding(game), h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
   }
 
   const CHORE_ICONS = { water: 'drop', harvest: 'sheaf', tend: 'leaf', haul: 'crate', repair: 'tools' };
@@ -669,9 +674,9 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
   function shipsPart(game) {
     return [h('p', { class: 'describe' }, shipsText(game)),
-      game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(`${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`),
+      game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(v.kind === 'journey' ? reign.journeyBack(game, v) : `${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`),
         VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))],
-      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', 'far', 'cruise'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
+      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', 'far', 'cruise', 'journey'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
   }
   function islandsPart(game) {
     return h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
@@ -894,10 +899,11 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     const dialog = openDialog({
       title: fallen ? 'Your home has fallen' : !won ? 'Love has run out' : rank.rivals ? rank.name === 'Crown of Hearts' ? 'The Crown of Hearts is yours' : tx`The ${rank.name} is yours` : rank.islands ? 'You united the Isles of Love' : 'You built the Kingdom of Love', cls: `dialog-end ${won ? 'won' : 'lost'}`, dismissible: false,
       body: h('div', { class: 'dialog-body' }, icon(won ? 'crown' : 'broken', 'end-icon'),
-        h('p', { class: 'describe' }, won ? tx`It took you ${days(game.day)}. ${last ? 'Songs about it are sung on every shore.' : tx`Next: ${next.name}. ${needs(next)}.`}` : fallen ? tx`On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : tx`Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
+        h('p', { class: 'describe' }, won ? last ? tx`Songs about day ${game.day} are sung on every shore, and life here goes on.` : tx`It took you ${days(game.day)}. ${tx`Next: ${next.name}. ${needs(next)}.`}` : fallen ? tx`On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : tx`Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
+        won && h('p', { class: 'describe' }, 'Every year you may now choose a royal wish and win a keepsake for your town. Look into “Your kingdom”.'),
         h('dl', { class: 'end-facts' }, facts.map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))), news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))),
       actions: won
-        ? [{ label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Keep playing', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }]
+        ? [{ label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }]
         : [...shelved().length ? [{ label: 'Your kingdoms', cls: 'btn-plain', run: () => rest.showShelf(null, () => showEnd(options)) }] : [], { label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
     });
     if (won && !calm()) dialog.querySelector('.paper').prepend(confetti(18));
@@ -915,7 +921,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
 
   // ---------- build menu: the whole screen, by kind or by search ----------
   let build = null;
-  const KINDS = [['Structure', 'Buildings'], ['Animal', 'Animals'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence']];
+  const KINDS = [['Structure', 'Buildings'], ['Animal', 'Animals'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence'], ['Keepsake', 'Keepsakes']];
   // Whoever looks for wool or cheese finds everything about animals in one place.
   const ANIMALS = ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable', 'Apiary'];
   const groupOf = type => ANIMALS.includes(type) ? 'Animal' : TYPES[type].category;
@@ -932,7 +938,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   function openBuild(game, { onPick, onClose } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain();
     let shown = game, locked = false; // whether what is still locked is shown too
-    const cards = inOrder(BUILDABLE.filter(type => allowed(game, type))).map(type => {
+    const cards = [...inOrder(BUILDABLE.filter(type => allowed(game, type))), ...KEEPSAKES.filter(type => game.unlocked(type))].map(type => {
       const t = TYPES[type], about = tr(t.describe({ type, level: 1 })), room = t.cap?.[0] ?? 0, work = t.jobs?.[0] ?? 0, folk = room ? tx`${people(room)} can live here.` : work ? tx`Workers it needs: ${work}.` : '', cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
       const badge = trufflesFor(game, type) && h('span', { class: 'card-truffles' }, icon('truffle'), h('span', {}, h('b', {}, 'Truffles'), ' ', h('span', {}, TRUFFLES[type])));
       const pick = h('button', { type: 'button', class: 'card-pick', onclick: () => {
@@ -954,8 +960,9 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
         const saving = g.goal?.kind === 'build' && g.goal.type === c.type;
         c.open = open; c.el.className = `card ${state}`;
         c.save.hidden = state !== 'poor'; setText(c.save, saving ? 'Saving for this' : 'Save up'); c.save.setAttribute('aria-pressed', String(saving)); c.save.setAttribute('aria-label', tx`${saving ? 'Stop saving up' : 'Save up'} for ${nounOf(c.type)}`);
-        c.cost.replaceChildren(icon(open ? 'coin' : 'lock'), cash(price));
-        c.owned.hidden = !count; setText(c.owned, tx`${count} owned`);
+        c.cost.replaceChildren(icon(open ? 'coin' : 'lock'), price ? cash(price) : tr('Free'));
+        const waits = TYPES[c.type].keepsake ? g.waiting(c.type) : 0;
+        c.owned.hidden = !(waits > 1 || !waits && count); setText(c.owned, waits ? tx`${waits} to place` : tx`${count} owned`);
         c.pick.title = dearer ? tx`The first cost ${cash(TYPES[c.type].cost[0])}. Every copy makes the next one dearer.` : '';
         c.cost.classList.toggle('dearer', dearer);
         setText(c.note, !open ? unlockText(c.type) : short > 0 ? tx`${cash(Math.ceil(short))} short` : '');
@@ -1023,7 +1030,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
     const slim = compact.matches, moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
     const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' });
-    const spots = onSpots && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
+    const spots = onSpots && !TYPES[type].keepsake && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
     const back = onBack && button('btn-plain spots-btn', 'Undo', () => onBack(), 'undo');
     const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
     const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, go);
@@ -1031,7 +1038,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     const draw = () => {
       const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
       setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
-      cost.hidden = amount === undefined || slim && planned > 0; setText(price, cash(amount ?? 0));
+      cost.hidden = !amount || slim && planned > 0; setText(price, cash(amount ?? 0));
       const short = !!reason && planned > 0;
       setText(status, own ? own.status : note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
@@ -1042,7 +1049,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
-      const label = own ? own.go : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
+      const label = own ? own.go : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here' : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       placing.w = 0; // measured again when it is moved
     };
@@ -1082,7 +1089,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     limit.append(icon('alert'), limitText);
     const said = h('p', { class: 'menu-said', role: 'status', hidden: true }), brings = h('p'), next = h('p'), notes = h('div', { class: 'menu-notes' }), facts = h('div', { class: 'menu-facts' }, brings, next, notes);
     const cost = h('small', {}), action = (cls, label, i, run, extra) => h('button', { type: 'button', class: `menu-btn ${cls}`, onclick: () => run?.() }, icon(i), h('span', {}, label), extra);
-    const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = action('menu-destroy', 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
+    const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = t.keepsake ? action('menu-back', 'Take back', 'undo', onDestroy) : action('menu-destroy', 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
     const betterCost = h('small'), better = action('menu-better', '', 'up', () => onBetter?.(better.dataset.type), betterCost), betterText = better.querySelector('span:not(.icon)');
     const dismiss = () => { hideFigureMenu(); onClose?.(); };
     const many = nounOf(kindOf(figure), true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
@@ -1139,8 +1146,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { deed: 'flag', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
-  const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
+  const LINE_ICONS = { deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {
     const w = e.wish, base = { kind: e.kind, tone: BAD.includes(e.kind) ? 'bad' : GOOD_NEWS.includes(e.kind) ? 'good' : 'plain', weight: BAD.includes(e.kind) ? 3 : 2 };

@@ -243,10 +243,13 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have 
 | Along the coast | 3 | 1 kind of goods | $45, plus $27 per kind |
 | Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. 30% risk of a storm (10% with a lighthouse): half the money and 4% love lost |
 | Honeymoon cruise | 4 | $60, plus $6 per person | 10% love |
+| Long journey | 10, or 8 real hours, whichever comes first | | As much as both trading voyages together would bring when it leaves. One time in five a keepsake instead; the first is always the star globe. No storms |
 
 Kinds of goods above 7 count half on every trading voyage.
 
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
+
+Only one ship at a time is on the long journey, and it does not lower the price for others. Its real hours also pass while the game is closed. Only time between two looks at the clock counts: a clock that is set back costs that stretch and nothing more, one that is set ahead brings the ship home.
 
 ### Maps
 
@@ -265,6 +268,27 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Scattered islands** unlocks harbours at Village already.
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
 - **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change.
+
+## Royal wishes and keepsakes
+
+From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.
+
+| Wish | Granted when |
+|---|---|
+| Our own bread | the flour, fish and cheese you make, less what you sell, are enough for a quarter more people than live here, at least 25 more than now and at least 50 |
+| Every single heart | the year ends with 100% love |
+| Music and lanterns | 3 festivals began |
+| Quiet shores | the rest of the year passes without a battle (not in a peaceful kingdom, nor when all rivals are friends) |
+| Good neighbours | 3 deals with rivals were kept to the end |
+| White sails | voyages came home: 5 for every ship that is not busy with an island, 6 to 25 |
+| A green year | 20 nights in a row no plant withers and there are at least 80% as many plants as when you chose, 20 or more |
+| A warm winter | on every winter night all homes are warm and love is 75% or more |
+| Nobody goes without | on 10 nights every home has all its food and comfort |
+| Made by hand | you make 2 more kinds of goods at a time than now, 5 to 8 |
+
+A granted wish gives a keepsake: statue, maypole, fountain, rose bed, sundial, love arch, bandstand or dovecote, those you have least of first. The star globe only comes from long journeys. Keepsakes wait in the build menu for as long as you like, cost nothing to place or move, have one level and bring 1% love a day, the star globe 2%. They cannot be destroyed, only taken back, and then they wait again. So do those on an island that a rival takes.
+
+In the save, `reign` is `{ year, offer: [{ id, gift }], wish, declined, won: [{ id, year }], keepsakes: { type: how many } }`, and the voyage `journey` has `left` (real milliseconds still to go) and `seen` (when the clock was last looked at). Older saves have neither.
 
 ## Trade with the rivals
 

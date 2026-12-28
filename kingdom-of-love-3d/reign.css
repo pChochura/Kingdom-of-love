@@ -1,0 +1,12 @@
+/* Royal wishes and keepsakes: the pages of reign-ui.js */
+.royal-wishes { display: grid; gap: 14px; }
+.royal-wish { display: grid; gap: 7px; justify-items: start; padding: 12px 15px 14px; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); }
+.royal-wish > b { font: 600 20px/1.2 var(--display); } .royal-wish .wish-row { order: 0; width: 100%; margin: 4px 0 6px; font-size: 14px; } .royal-wish .btn { margin: 4px 0 3px; }
+.royal-wish .why { font-size: 15px; color: var(--ink-soft); font-weight: 700; }
+.royal-gift { display: flex; align-items: center; gap: 8px; font-size: 15px; } .royal-gift .thumb { width: 52px; height: 52px; margin: -4px 0; }
+.royal-kicker, .royal-said { display: flex; align-items: center; gap: 7px; } .royal-kicker { font-size: 15px; color: var(--ink-soft); } .royal-kicker .icon { width: 20px; height: 20px; }
+.royal-said { font-weight: 700; } .royal-said .icon { width: 22px; height: 22px; color: var(--leaf); }
+.royal-none { justify-self: center; }
+.keepsakes { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 12px; }
+.keepsakes li { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 10px 8px 13px; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); text-align: center; }
+.keepsakes .thumb { width: 78px; height: 78px; } .keepsakes b { font: 600 17px/1.2 var(--display); } .keepsakes .hint { min-height: 44px; display: grid; place-items: center; }

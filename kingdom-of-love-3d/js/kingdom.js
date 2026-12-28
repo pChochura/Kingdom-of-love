@@ -460,6 +460,14 @@ export const TYPES = {
     defence: (g, f, add) => add(f, shoreSides(f.x, f.y).length ? 2 : 1),
     describe: () => 'Adds 1 to the defence of its island, 2 at the edge of the land where attackers come ashore.',
   },
+  // ---- keepsakes: for royal wishes and from long journeys, see reign.js. They cost nothing, and there are only as many as the player was given.
+  ...Object.fromEntries([
+    ['Statue', 'Statue', 1, 'Two lovers of white stone, dancing.'], ['Maypole', 'Maypole', 1, 'Long ribbons turn in the wind around a wreath of flowers.'], ['Fountain', 'Fountain', 1, 'Water falls from bowl to bowl. People toss in a coin and make a wish.'],
+    ['RoseBed', 'Rose bed', 1, 'Rare blue roses that bloom all year, in the shape of a heart.'], ['Sundial', 'Sundial', 1, 'It only counts the sunny hours.'], ['LoveArch', 'Love arch', 1, 'Whoever kisses under these roses stays together, they say.'],
+    ['Bandstand', 'Bandstand', 1, 'On warm evenings somebody always plays here.'], ['Dovecote', 'Dovecote', 1, 'White doves carry the love letters of the town.'], ['StarGlobe', 'Star globe', 2, 'Golden rings from the far side of the sea. They show where every star stands.'],
+  ].map(([type, label, love, text]) => [type, {
+    label, category: 'Keepsake', keepsake: true, love: 0, road: false, cost: [0], noLevels: true, work: (g, f, add) => add(f, 0, love), describe: () => tx`${text} Raises love by ${love}% a day.`,
+  }])),
   Monument: {
     category: 'Structure', love: 25, road: false, cost: [500], cap: [1], noLevels: true, fixed: true,
     work: (g, f, add) => add(f, 8, 0),
@@ -472,7 +480,7 @@ export const OLD_ROOM = { Church: [5, 8, 11, 14, 17, 20, 23, 26], Granary: [2, 3
 export const oldRoom = f => OLD_ROOM[f.type]?.[f.level - 1];
 /** Whether a figure of an old save may have this `room`. */
 export const goodRoom = ({ type, room }) => room === undefined || Object.hasOwn(OLD_ROOM, type) && Number.isInteger(room) && room > OLD_ROOM[type][0] && room <= OLD_ROOM[type].at(-1);
-export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed).sort((a, b) => TYPES[a].cost[0] - TYPES[b].cost[0]);
+export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed && !TYPES[t].keepsake).sort((a, b) => TYPES[a].cost[0] - TYPES[b].cost[0]);
 /** How many people live there. lodgers: those who moved in when homes and workplaces were told apart, on top of what its level has room for. */
 export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers ?? 0);
 /** The islands where a type can stand that needs a special one. */
@@ -519,6 +527,8 @@ export const VOYAGES = {
   trade: { name: 'Trade along the coast', days: 3, goods: 1, repeats: true, text: 'Short and safe. Pays more for every kind of goods you have.' },
   far: { name: 'Trade across the ocean', days: 8, goods: 3, repeats: true, text: 'Pays far better, but a storm can take half the cargo and 4% love.' },
   cruise: { name: 'Honeymoon cruise', days: 4, text: 'Couples come home happier than they left.' },
+  // Its ship is also home after some hours of real time, see Game.passTime.
+  journey: { name: 'Long journey', days: 10, text: 'To the far side of the sea. The ship is back after 10 days or after 8 real hours, whichever comes first, also while you are away. Now and then it brings a keepsake instead of money.' },
 };
 export const SETTLE_COST = [400, 2000, 6000]; // on the classic map, see lands.js
 
@@ -571,7 +581,7 @@ const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR
 
 const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const NAMES = { Wheat: 'wheat field', Cherry: 'cherry tree', Walnut: 'walnut tree', Clover: 'patch of clover', Wildflowers: 'patch of wildflowers', Heather: 'patch of heather' };
-const PLURALS = { Church: 'churches', Barracks: 'barracks', Clover: 'patches of clover', Wildflowers: 'patches of wildflowers', Heather: 'patches of heather' };
+const PLURALS = { Church: 'churches', LoveArch: 'love arches', Barracks: 'barracks', Clover: 'patches of clover', Wildflowers: 'patches of wildflowers', Heather: 'patches of heather' };
 /** 'a house', '3 houses', '4 buildings' for a mix, '4 trees' for a mix of trees. */
 export const countOf = figures => {
   const n = figures.length, type = kindOf(figures[0]), one = NAMES[type] ?? labelOf(type).toLowerCase();
@@ -1224,7 +1234,7 @@ export class Kingdom {
   // ---- moving
   /** { cost, reason } for moving a figure as it is. The fee is a twentieth of what it takes to build one like it. */
   moveOffer(f, x, y) {
-    const cost = Math.max(5, nice((f.type === 'Road' ? ROAD_COST[f.level - 1] : TYPES[f.type].cost.slice(0, f.level).reduce((a, b) => a + b, 0)) / 20));
+    const cost = TYPES[f.type].keepsake ? 0 : Math.max(5, nice((f.type === 'Road' ? ROAD_COST[f.level - 1] : TYPES[f.type].cost.slice(0, f.level).reduce((a, b) => a + b, 0)) / 20));
     const reason = TYPES[f.type].fixed ? tx`The ${labelOf(f.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.' : !this.figures.includes(f) ? 'It is gone.'
       : this.trial(() => { this.figures.splice(this.figures.indexOf(f), 1); return this.obstacle(f.type, x, y); }) || lack(this.money, cost);
     return { cost, reason };

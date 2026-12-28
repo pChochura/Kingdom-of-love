@@ -580,7 +580,7 @@ export class Rivals {
     const nameOf = d => (d.out ?? d.in).good.toLowerCase();
     for (const { d, r, kept } of over) {
       if (kept) { this.#like(r, 4 * (d.until - d.since) / 10); r.trust = Math.min(10, r.trust + 1); }
-      this.#say('dealEnded', r, d.out && d.in ? tx`The swap of ${nameOf(d)} for ${d.in.good.toLowerCase()} with ${r.info.name} is done.` : kept ? tx`The ${nameOf(d)} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.` : tx`The ${nameOf(d)} deal with ${r.info.name} is over.`, { good: (d.out ?? d.in).good });
+      this.#say('dealEnded', r, d.out && d.in ? tx`The swap of ${nameOf(d)} for ${d.in.good.toLowerCase()} with ${r.info.name} is done.` : kept ? tx`The ${nameOf(d)} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.` : tx`The ${nameOf(d)} deal with ${r.info.name} is over.`, { good: (d.out ?? d.in).good, kept: Boolean(kept) });
     }
     for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); r.trust = Math.max(-10, r.trust - 3); this.#say('dealEnded', r, tx`You could not pay for the ${(d.in ?? d.out).good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: (d.in ?? d.out).good, broken: true }); }
     if (over.length || broke.length) this.#hold();
@@ -752,7 +752,8 @@ export class Rivals {
   #hand(from, to, name) {
     const land = landNamed(name), there = f => landAt(f.x, f.y) === land, r = from === this.#game ? to : from;
     if (from === this.#game) for (const f of from.figures) if (there(f)) delete f.lodgers;
-    to.figures.push(...from.figures.filter(there)); from.figures = from.figures.filter(f => !there(f));
+    to.figures.push(...from.figures.filter(f => there(f) && !TYPES[f.type].keepsake)); // people save their keepsakes: they wait to be placed again
+    from.figures = from.figures.filter(f => !there(f));
     if (to === this.#game) r.lands = r.lands.filter(n => n !== name); else r.lands.push(name);
     // Without a bed a soldier goes home, except for those at sea.
     from.soldiers = Math.min(from.soldiers, Math.max(from.soldierRoom, from.away ?? 0));
