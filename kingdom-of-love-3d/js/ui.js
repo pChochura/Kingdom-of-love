@@ -447,9 +447,10 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
 
   /** Three ideas with a reason. Working them out takes a moment, so the dialog opens first. */
   function showAdvice() {
-    let ideas = null;
+    let ideas = null, search = null;
     openPanel({
       title: 'What next?', cls: 'dialog-advice', render: game => {
+        if (!ideas) search = null; // something changed, so it looks again
         if (!ideas) return h('p', { class: 'describe' }, 'Looking around…');
         if (!ideas.length) return h('p', { class: 'describe' }, 'Nothing you could pay for soon would bring much. Press Next day and save up.');
         return [h('p', { class: 'hint' }, 'Good things to do now. Nothing is bought until you say so.'), h('ul', { class: 'ideas' }, ideas.map(i => {
@@ -461,7 +462,14 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       },
     });
     const mine = panel;
-    setTimeout(() => { ideas = lastGame.advice; if (panel === mine) mine.update(); }, 60);
+    const look = () => {
+      if (panel !== mine) return;
+      search ??= lastGame.adviceInSteps();
+      const until = performance.now() + 10; let step;
+      do step = search.next(); while (!step.done && performance.now() < until);
+      if (step.done) { ideas = step.value; mine.update(); } else setTimeout(look, 0);
+    };
+    setTimeout(look, 60);
   }
 
   /** One building goes without a question, because it can be taken back. Only the end of the kingdom is worth asking about. */

@@ -247,7 +247,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   const markBest = () => ground.spots((mode.best ?? []).flatMap(s => tilesOf(planned(s)).map(([x, y]) => ({ x, y }))));
   function findBest() {
     const cx = controls.target.x + HALF, cy = controls.target.z + HALF, far = s => Math.hypot(s.x - cx, s.y - cy), best = [];
-    for (const s of game().spots(mode.type).sort((a, b) => b.score - a.score || far(a) - far(b))) if (best.length < 3 && (mode.kind === 'place' || !why(s))) best.push(s);
+    for (const s of game().goodSpots(mode.type).sort((a, b) => b.score - a.score || far(a) - far(b))) if (best.length < 3 && (mode.kind === 'place' || !why(s))) best.push(s);
     mode.best = best;
   }
   function openBuild(tile) {
@@ -354,7 +354,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       // The arrows move the plan as the player sees the map, however it is turned; with Shift they add to a row.
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);
       mine();
-      const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return (raising() ? trees() : game().spots(mode.type)).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
+      const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return (raising() ? trees() : game().places(mode.type).map(([x, y, turned]) => ({ x, y, ...(turned && { turned }) }))).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
       // Over what stands in the way, to the next tile where it fits.
       const step = o => ({ x: o.x + dx, y: o.y + dy, ...(last.turned && { turned: true }) });
       let t = last ? step(last) : middle();

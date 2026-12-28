@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
+import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, placeIsland, placeStormwatch, apart } from './lands.js';
 import { SEA_MOST, fillOffers, fitsOn, priceOf, readSea } from './offers.js';
@@ -122,6 +122,7 @@ const tribute = people => Math.max(3, Math.round(people / 20));
 
 const FESTIVAL = { days: [4, 4, 6, 6], love: [0.08, 0.1, 0.12, 0.16], income: [0.1, 0.15, 0.2, 0.25], price: [3, 3, 3, 2], rest: 5 }; // love: for every inhabitant, price: in days of income
 // Everything that can go wrong, the worst first. See troubleOf and troubles.
+const CLOSER = 12; // how many promising ideas are looked at tile by tile, see glance()
 const WORRIES = ['love', 'dying', 'raid', 'money', 'wish', 'goal', 'workers', 'cold', 'dry', 'worn', 'idle', 'visitor', 'ship'];
 const FIELDWORK = ['Mill', 'Farm', 'Apiary', 'Vineyard'];
 
@@ -941,9 +942,13 @@ export class Game extends Kingdom {
    * short: money still missing. Only what a few days of income can pay is worth telling.
    */
   get advice() {
-    return this.over ? [] : this.batch(() => this.#ideas());
+    const search = this.#ideas();
+    return this.over ? [] : this.batch(() => { for (;;) { const step = search.next(); if (step.done) return step.value; } });
   }
-  #ideas() {
+  /** The same as a search in steps, see inSteps(): in a large kingdom it takes a while. */
+  adviceInSteps() { return this.inSteps(this.#ideas()); }
+  *#ideas() {
+    if (this.over) return [];
     const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, tonight = this.loveTonight, falling = tonight < 0 && this.love / -tonight < 25;
     const perLove = falling ? WORTH.love : this.love < 75 && this.day > 10 ? WORTH.love / 2 : WORTH.love / 8; // love is worth most while it is short
     const people = (type, level) => (TYPES[type].cap?.[level - 1] ?? 0) - (TYPES[type].cap?.[level - 2] ?? 0);
@@ -963,10 +968,14 @@ export class Game extends Kingdom {
       const t = TYPES[type], prices = this.prices(type), cost = Math.min(...prices.map(p => p.price));
       if (t.military || t.size || t.via && t.noLevels || !this.unlocked(type) || cost > budget || t.love < 0 && this.love + t.love < 25) continue;
       const wide = type === 'Well' || type === 'Sprinkler' ? t.reach({ level: 1 }) : -1, saved = s => dry.filter(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= wide).length;
-      const best = new Map(); // the best place for each price
-      for (const s of this.spots(type)) { const n = saved(s), v = s.money + s.love * perLove + n * 8, l = landAt(s.x, s.y), land = l.shape ? l : null; if (v > (best.get(land)?.v ?? -Infinity)) best.set(land, { ...s, saves: n, v }); }
-      for (const [land, s] of best) add({ kind: 'build', type, x: s.x, y: s.y }, this.priceOn(type, land), s.money, s.love, people(type, 1), s.saves);
+      const look = spots => { const best = new Map(); for (const s of spots) { const n = saved(s), v = s.money + s.love * perLove + n * 8, l = landAt(s.x, s.y), land = l.shape ? l : null; if (v > (best.get(land)?.v ?? -Infinity)) best.set(land, { ...s, saves: n, v }); } return best; }; // the best place for each price
+      const offer = (best, closer) => { for (const [land, s] of best) add({ kind: 'build', type, x: s.x, y: s.y, ...(closer && { closer }) }, this.priceOn(type, land), s.money, s.love, people(type, 1), s.saves); };
+      const places = this.places(type), some = glance(places);
+      offer(look(this.spots(type, some)), some !== places && (at => { const here = landAt(at.x, at.y); offer(look(this.spots(type, places.filter(([x, y]) => landAt(x, y) === here)))); }));
+      yield;
     }
+    // Where there was only a glance, the promising lands are searched tile by tile.
+    for (const i of ideas.sort((a, b) => a.rank - b.rank).filter(i => i.closer).slice(0, CLOSER)) { ideas.splice(ideas.indexOf(i), 1); i.closer(i); yield; }
     ideas.sort((a, b) => a.rank - b.rank);
     // Three different things, and not only upgrades or only new buildings.
     const sort = i => TYPES[i.type].category === 'Plant' ? 'plant' : i.type; // one plant is enough

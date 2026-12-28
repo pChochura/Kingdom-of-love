@@ -754,6 +754,10 @@ const nice = n => n < 100 ? Math.round(n) : Math.round(n / 5) * 5;
 const short = n => String(n < 0.1 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10);
 const amounts = (money, love) => [Math.round(money) && signedCash(money), Math.abs(love) >= 0.005 && tx`${signedLove(love)} love`].filter(Boolean).join(', ');
 
+/** At most GLANCE of many places, evenly spread over the lands; few places stay as they are. Trying one takes about a millisecond, and a dozen islands have hundreds. */
+const GLANCE = 40;
+export const glance = places => places.length <= 2 * GLANCE ? places : Array.from({ length: GLANCE }, (_, i) => places[Math.floor((i + 0.5) * places.length / GLANCE)]);
+
 /** A town and everything in it. The player's Game and every rival are kingdoms. */
 export class Kingdom {
   #index = null; // figures by tile, see figureAt
@@ -827,6 +831,16 @@ export class Kingdom {
     return this.#memo.get(key);
   }
   batch(work) { return this.#memo ? work() : this.#fresh(work); }
+  /** A long search in steps, each of which knows what the earlier ones found out, so that the picture can move in between. Start it again when anything changes. */
+  *inSteps(search) {
+    for (const known = new Map(); ;) {
+      const before = this.#memo; let step;
+      this.#memo = known;
+      try { step = search.next(); } finally { this.#memo = before; }
+      if (step.done) return step.value;
+      yield;
+    }
+  }
   #fresh(work, known = []) {
     const before = this.#memo;
     this.#memo = new Map(known);
@@ -1764,15 +1778,26 @@ export class Kingdom {
     let guard = 0; t.defence?.(this, f, (_, n) => { guard += n; });
     return 5 * guard;
   }
+  /** Where a type can stand now: [[x, y, turned]]. */
+  places(type) {
+    if (TYPES[type].fixed || !this.unlocked(type)) return [];
+    return this.batch(() => LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).flatMap(([x, y]) => [false, ...canTurn(type) ? [true] : []].filter(turned => this.canPlace(x, y, type, turned)).map(turned => [x, y, turned])));
+  }
+  /** As spots(), but with a lot of free land only what is on the two lands that look best at a glance. */
+  goodSpots(type) {
+    const free = this.places(type), some = glance(free);
+    if (some === free) return this.spots(type, free);
+    const lands = [...new Set(this.spots(type, some).sort((a, b) => b.score - a.score).map(s => landAt(s.x, s.y)))].slice(0, 2);
+    return this.spots(type, free.filter(([x, y]) => lands.includes(landAt(x, y))));
+  }
   /**
    * The free tiles where a type can stand: [{ x, y, turned?, money, love, score }]. money, love: what the whole kingdom makes more a day with one there;
    * score: 0 for the worst place to 1 for the best.
    */
-  spots(type) {
+  spots(type, free = this.places(type)) {
     const t = TYPES[type];
-    if (t.fixed || !this.unlocked(type)) return [];
+    if (!free.length) return [];
     const base = this.once('standing', () => this.#standing()), all = this.figures, map = new Map(this.#tiles()), out = [], values = [];
-    const free = this.batch(() => LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).flatMap(([x, y]) => [false, ...canTurn(type) ? [true] : []].filter(turned => this.canPlace(x, y, type, turned)).map(turned => [x, y, turned])));
     const dry = this.batch(() => all.filter(f => isPlant(f) && !this.watered(f)));
     try {
       for (const [x, y, turned] of free) {
