@@ -4,7 +4,7 @@
 import { holdsVisit, readVisit } from './transfer.js';
 
 async function arrive() {
-  if (!holdsVisit(location.href)) return null;
+  if (!holdsVisit(globalThis.location?.href ?? '')) return null; // the rules also run without a page
   try { return await readVisit(location.href); } catch { return { name: '', save: null }; }
 }
 /** null at home, else what is shown here: { name, save }. Nobody has checked it: the save is up to new Game(), the name to nameFrom() in shelf.js. A save that cannot be read is null. */
