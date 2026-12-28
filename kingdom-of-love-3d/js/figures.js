@@ -90,37 +90,51 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
   return material;
 }
 
+const PAGE = 80000; // vertices in one buffer
 /** still: scenery that never moves. It is left out as a whole while nobody looks that way, and then costs nothing. */
 export function createFigures(scene, { still = false } = {}) {
-  const batches = new Map(), models = new Map(), figures = new Set();
+  const kinds = new Map(), models = new Map(), figures = new Set(); // kinds: ways to draw -> { material, source, castShadow, pages }
   const m4 = new THREE.Matrix4(), spot = new THREE.Vector3(), size = new THREE.Vector3(), upright = new THREE.Quaternion();
   const DARK = new THREE.Color(0, 0, 0), paint = new THREE.Vector4(); let shining = new Map(); // 'x,z' -> colour of light
   const spotKey = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
   const ray = new THREE.Ray(), hits = [], raycaster = new THREE.Raycaster();
 
-  function batchFor(mesh) {
-    const key = mesh.material.uuid + mesh.castShadow;
-    if (!batches.has(key)) {
+  function kindOf(mesh) {
+    const { material: source, castShadow } = mesh, key = source.uuid + castShadow;
+    if (!kinds.has(key)) {
       // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
-      const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : mesh.material === glow ? 'glow' : 'plain', { lit: true }));
-      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false });
-      b.userData = { source: mesh.material, instances: 0, room: 60000 };
-      scene.add(b); batches.set(key, b);
+      const material = dress(source.clone(), source === matte ? 'matte' : source === water ? 'water' : source === glow ? 'glow' : 'plain', { lit: true });
+      kinds.set(key, { material, source, castShadow, pages: [] });
     }
-    return batches.get(key);
+    return kinds.get(key);
   }
-  function upload(part) {
-    const b = part.batch, need = part.mesh.geometry.attributes.position.count;
-    if (b.unusedVertexCount < need) {
-      // Make room: first by forgetting models nobody uses, then by growing.
-      for (const [key, m] of models) if (!m.users && !m.building) {
-        for (const p of m.parts) p.batch.deleteGeometry(p.geometry);
-        m.root.traverse(o => o.geometry?.dispose()); models.delete(key);
-      }
-      for (const other of batches.values()) other.optimize();
-      if (b.unusedVertexCount < need) b.setGeometrySize(b.userData.room = Math.max(b.userData.room * 2, b.userData.room + need), 0);
+  function addPage(kind, room) {
+    const b = new THREE.BatchedMesh(128, room, 0, kind.material);
+    Object.assign(b, { castShadow: kind.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false });
+    b.userData = { instances: 0, room, used: 0 }; // used: vertices of the models we know
+    scene.add(b); kind.pages.push(b);
+    return b;
+  }
+  /** Forgets the models nobody uses. */
+  function forget() {
+    for (const [key, m] of models) if (!m.users && !m.building) {
+      for (const p of m.parts) { p.batch.deleteGeometry(p.geometry); p.batch.userData.used -= p.mesh.geometry.attributes.position.count; }
+      m.root.traverse(o => o.geometry?.dispose()); models.delete(key);
     }
-    part.geometry = b.addGeometry(part.mesh.geometry);
+    for (const kind of kinds.values()) kind.pages = kind.pages.filter(b => b.userData.used || (scene.remove(b), b.dispose(), false));
+  }
+  /** Puts a mesh on a page with room for it. Pages never grow: sending one large buffer to the graphics chip again halts a phone. */
+  function store(mesh) {
+    const kind = kindOf(mesh), need = mesh.geometry.attributes.position.count, roomy = b => b.unusedVertexCount >= need;
+    let batch = kind.pages.find(roomy);
+    if (!batch) {
+      forget();
+      const free = b => b.userData.room - b.userData.used;
+      batch = kind.pages.find(b => roomy(b) || free(b) >= Math.max(need, PAGE / 4)) ?? addPage(kind, Math.max(PAGE, need)); // tidying up for less is not worth it
+      if (!roomy(batch)) batch.optimize(); // only right before something is added: that sends it
+    }
+    batch.userData.used += need;
+    return { batch, geometry: batch.addGeometry(mesh.geometry) };
   }
   function modelFor(key, build) {
     if (models.has(key)) return models.get(key);
@@ -130,8 +144,7 @@ export function createFigures(scene, { still = false } = {}) {
     root.traverse(mesh => {
       if (!mesh.isMesh) return;
       let live = false; for (let o = mesh; o && o !== root; o = o.parent) live ||= Boolean(o.userData.live);
-      const part = { mesh, live, batch: batchFor(mesh) };
-      upload(part); model.parts.push(part);
+      model.parts.push({ mesh, live, ...store(mesh) });
     });
     root.userData.tick?.(0, 0); root.updateMatrixWorld(true);
     model.box = new THREE.Box3().setFromObject(root).expandByScalar(0.03);
@@ -186,7 +199,7 @@ export function createFigures(scene, { still = false } = {}) {
   function update(t, dt) {
     if (!still) for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
     if (!still) for (const f of figures) if (f.model.root.userData.tick) place(f, true);
-    for (const b of batches.values()) b.material.emissiveIntensity = b.userData.source.emissiveIntensity; // night lights
+    for (const { material, source } of kinds.values()) material.emissiveIntensity = source.emissiveIntensity; // night lights
   }
   /** The nearest figure on a ray, or null. */
   function pick(worldRay) {
