@@ -5,6 +5,8 @@ import { ALWAYS } from './lands.js';
 
 /** It does not work where one season never ends. */
 const able = l => !Object.hasOwn(ALWAYS, l.kind);
+/** The seasons it can bring to an island. Around hot springs it never gets cold. */
+export const seasonsFor = l => l?.kind === 'springs' ? SEASONS.filter(s => s.id !== 'winter') : SEASONS;
 /** The season that holds now: null or { land, season }. */
 export function lastingOf(g) {
   const { clock } = g, land = clock && clock.year === g.year && ISLANDS.find(l => l.name === clock.land);
@@ -20,11 +22,11 @@ export function clockOffer(g) {
 /** The new choice, or null when it cannot be. */
 export function setClock(g, name, season) {
   const o = clockOffer(g);
-  return o?.ok && o.lands.some(l => l.name === name) && SEASONS.some(s => s.id === season) ? { year: g.year, land: name, season } : null;
+  return o?.ok && seasonsFor(o.lands.find(l => l.name === name)).some(s => s.id === season) && o.lands.some(l => l.name === name) ? { year: g.year, land: name, season } : null;
 }
 /** A choice out of a save, checked. */
 export function readClock(c, year, won) {
   if (c === undefined) return null;
-  if (!won || !c || !Number.isInteger(c.year) || c.year < 1 || c.year > year || !SEASONS.some(s => s.id === c.season) || !ISLANDS.some(l => l.name === c.land && able(l))) throw new Error('Unreadable save');
+  if (!won || !c || !Number.isInteger(c.year) || c.year < 1 || c.year > year || !ISLANDS.some(l => l.name === c.land && able(l) && seasonsFor(l).some(s => s.id === c.season))) throw new Error('Unreadable save');
   return { year: c.year, land: c.land, season: c.season };
 }

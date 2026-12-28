@@ -198,8 +198,8 @@ export function createFigures(scene, { still = false } = {}) {
   function tell(f) { paint.set(f.light.r, f.light.g, f.light.b, f.warm); f.model.parts.forEach((p, i) => p.batch.setColorAt(f.ids[i], paint)); }
   /** Winter in a home: 1 heated, -1 cold, 0 nobody lives there. */
   function heat(f, warm) { if (f.warm !== warm) { f.warm = warm; tell(f); } }
-  /** Where smoke leaves the heated homes. */
-  const vents = () => [...figures].filter(f => f.warm > 0).flatMap(f => (f.model.root.userData.vents ?? []).map(v => [f.x + v.x, f.y + v.y, f.z + v.z]));
+  /** Where smoke leaves the heated homes, and where warm water steams: [x, y, z, steam] each. */
+  const vents = () => [...figures].flatMap(f => (f.model.root.userData.vents ?? []).filter(v => v.steam || f.warm > 0).map(v => [f.x + v.x, f.y + v.y, f.z + v.z, v.steam ? 1 : 0]));
   /** Lights up the figures at some spots and no others: Map of spot(x, z) -> THREE.Color. Costs no extra drawing. */
   function highlight(spots = new Map()) {
     shining = spots;

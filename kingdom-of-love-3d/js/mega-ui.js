@@ -41,7 +41,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
       }
     }
     add('star', 'Ability', TYPES[f.type].describe(f), '', 'told');
-    const full = !less, idle = strengthOf(game, f) > 0 && game.allOf(f.type).some(o => o !== f && strengthOf(game, o) > 0);
+    const full = !less, idle = !MEGA[f.type].each && strengthOf(game, f) > 0 && game.allOf(f.type).some(o => o !== f && strengthOf(game, o) > 0);
     add('reach', 'Strength', full ? 'full' : tx`half. Nearby it lacks: ${less}`, idle ? 'Of several of a kind only the strongest works.' : '');
     return out;
   }
