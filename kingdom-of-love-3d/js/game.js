@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
+import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, signed, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { TILES, useStart, startNow, apart } from './lands.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
@@ -110,8 +110,6 @@ const CARTLOAD = 8; // units a day of what a merchant sold
 
 // What goods from abroad do: every unit of spices a day makes festivals that much stronger, every unit of iron upgrades that much cheaper. Beyond MOST_ABROAD units nothing is added.
 const SPICED = 0.1, FORGED = 0.02, MOST_ABROAD = 5;
-/** The Great Wedding: so many nights with every home supplied and this much from abroad a day. They need not follow each other. */
-export const WEDDING = { goal: 10, Spices: 3, Iron: 3 };
 /** What the town of a rival gives a day of its own goods once it is the player's: always enough for the wedding, and more when it is large. */
 const tribute = people => Math.max(3, Math.round(people / 20));
 

@@ -521,16 +521,19 @@ export const COMFORTS = [
   { id: 'luxury', name: 'Luxury', rank: 5, goods: ['Honey', 'Wine', 'Pearls', 'Truffles'], each: 5, saves: 0.03 },
 ];
 
+/** The Great Wedding: so many nights with every home supplied and this much from abroad a day. They need not follow each other. */
+export const WEDDING = { goal: 10, Spices: 3, Iron: 3 };
+
 // What a ship can do. goods: kinds of goods it needs aboard. repeats: sails again until told to stop.
 export const VOYAGES = {
   settle: { name: 'Settle', days: 2 },
-  trade: { name: 'Trade along the coast', days: 3, goods: 1, repeats: true, text: 'Short and safe. Pays more for every kind of goods you have.' },
-  far: { name: 'Trade across the ocean', days: 8, goods: 3, repeats: true, text: 'Pays far better, but a storm can take half the cargo and 4% love.' },
-  cruise: { name: 'Honeymoon cruise', days: 4, text: 'Couples come home happier than they left.' },
+  trade: { name: 'Trade along the coast', days: 3, goods: 1, repeats: true, text: 'Short and safe.' },
+  far: { name: 'Trade across the ocean', days: 8, goods: 3, repeats: true, text: 'Pays better, but a storm may hit.' },
+  cruise: { name: 'Honeymoon cruise', days: 4, text: 'Couples come home happier.' },
   // Only for those who retired from another kingdom, see old.js.
-  friends: { name: 'Visit old friends', days: 3, goods: 1, repeats: true, text: 'Your old kingdom pays a little more than strangers do, and the crew comes home happy. One ship at a time.' },
+  friends: { name: 'Visit old friends', days: 3, goods: 1, repeats: true, text: 'Old friends pay a little more.' },
   // Its ship is also home after some hours of real time, see Game.passTime.
-  journey: { name: 'Long journey', days: 10, text: 'To the far side of the sea. The ship is back after 10 days or after 8 real hours, whichever comes first, also while you are away. Now and then it brings a keepsake instead of money.' },
+  journey: { name: 'Long journey', days: 10, text: 'Also back after 8 real hours. It may bring a keepsake.' },
 };
 export const SETTLE_COST = [400, 2000, 6000]; // on the classic map, see lands.js
 

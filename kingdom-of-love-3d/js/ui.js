@@ -594,33 +594,34 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   function goalsPage(game) {
     const next = RANKS[game.rank + 1], open = DEEDS.filter(d => !game.done.includes(d.id)), reached = DEEDS.filter(d => game.done.includes(d.id));
     const item = d => { const done = game.done.includes(d.id), have = Math.min(d.goal, d.have(game)), bar = meter('meter-leaf', d.name); bar.set(have / d.goal, tx`${num(have)} of ${num(d.goal)}`);
-      return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, tx`${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
+      return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), !done && h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, tx`${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
     return [h('p', { class: 'describe' }, next ? tx`Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'),
-      reign.goal(game), commerce.wedding(game), h('ul', { class: 'ranks deeds' }, [...open, ...reached].map(item))];
+      reign.goal(game), commerce.wedding(game), open.length > 0 && h('ul', { class: 'ranks deeds' }, open.map(item)),
+      reached.length > 0 && h('details', { class: 'fold' }, h('summary', { 'data-k': 'reached' }, tx`Reached: ${reached.length}`), h('ul', { class: 'ranks deeds' }, reached.map(item)))];
   }
 
   const CHORE_ICONS = { water: 'drop', harvest: 'sheaf', tend: 'leaf', haul: 'crate', repair: 'tools' };
   function peoplePage(game) {
     const pop = game.population, soldiers = game.soldiers, atWork = Math.min(game.jobs, Math.max(0, pop - soldiers)), idle = game.idle;
-    const facts = [row('people', 'People', num(pop)), row('tools', 'At work', num(atWork), game.staffing < 1 ? tx`${num(game.jobs)} jobs wait, so workplaces earn less` : 'Every job is filled')];
-    if (soldiers) facts.push(row('shield', 'Soldiers', num(soldiers), 'They cannot work'));
-    facts.push(row('hands', 'Free for chores', num(idle), 'Every 5 of them do one chore a day'));
+    const facts = [row('people', 'People', num(pop)), row('tools', 'At work', num(atWork), game.staffing < 1 ? tx`${num(game.jobs)} jobs wait, so workplaces earn less` : null)];
+    if (soldiers) facts.push(row('shield', 'Soldiers', num(soldiers)));
+    facts.push(row('hands', 'Free for chores', num(idle)));
     const out = [h('dl', { class: 'facts' }, facts)];
     const list = game.chorePriority, plan = game.plannedChores();
     const give = (to, said) => { onChores?.(to); panel?.update(); panel?.say(said); };
     const move = (kind, by) => { const to = list.filter(k => k !== kind), i = list.indexOf(kind) + by; to.splice(i, 0, kind); give(to, tx`${CHORES[kind].name} is now number ${i + 1}.`); };
-    out.push(h('h3', {}, 'What free hands do first'), h('p', { class: 'hint' }, tx`Drag a chore or use the arrows. ${plan.length ? tx`Tonight they do ${plan.length}.` : idle < 5 ? 'Right now nobody has time for chores.' : 'Tonight there is nothing to do.'}`));
+    out.push(h('h3', {}, 'What free hands do first'), !plan.length && h('p', { class: 'hint' }, idle < 5 ? 'Right now nobody has time for chores.' : 'Tonight there is nothing to do.'));
     const items = list.map((kind, i) => {
       const c = CHORES[kind], tonight = plan.filter(p => p.kind === kind).length;
       const grip = h('span', { class: 'grip', 'aria-hidden': 'true' }, icon(CHORE_ICONS[kind] ?? 'tools'), icon('grip'));
-      const li = h('li', { class: 'chore', 'data-kind': kind }, grip, h('div', {}, h('b', {}, c.name, tonight > 0 && h('span', { class: 'badge' }, tx`${tonight} tonight`)), h('p', {}, c.text)),
+      const li = h('li', { class: 'chore', 'data-kind': kind }, grip, h('div', {}, h('b', {}, c.name, tonight > 0 && h('span', { class: 'badge' }, tx`${tonight} tonight`))),
         h('div', { class: 'chore-move' }, iconButton('', tx`${c.name} earlier`, 'up', () => move(kind, -1), { disabled: i === 0, 'data-k': `up-${kind}` }), iconButton('flip', tx`${c.name} later`, 'up', () => move(kind, 1), { disabled: i === list.length - 1, 'data-k': `down-${kind}` })));
       grip.addEventListener('pointerdown', e => dragChore(e, grip, li, give));
       return li;
     });
-    out.push(h('ol', { class: 'sea-list chores' }, items), h('h3', {}, 'Withered plants'), h('label', { class: 'switch' },
+    out.push(h('ol', { class: 'sea-list chores' }, items), h('label', { class: 'switch' },
       h('input', { type: 'checkbox', role: 'switch', checked: game.replant, 'data-k': 'replant', onchange: e => { const on = e.currentTarget.checked; onReplant?.(on); panel?.say(on ? 'Withered plants will be planted again.' : 'Withered plants stay gone.'); } }),
-      h('span', {}, h('b', {}, 'Replant withered plants'), h('span', {}, tx`At night, for the usual price of each plant, while there is money. A tree costs ${cash(game.price('Tree'))} now.`))));
+      h('span', {}, h('b', {}, 'Replant withered plants'), h('span', {}, 'At night, for the usual price.'))));
     return out;
   }
   function dragChore(e, grip, li, give) {
@@ -676,22 +677,29 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   }
 
   // ---------- sea: ships and islands ----------
-  function showSea() { openPanel({ title: 'The sea', render: game => [shipsPart(game), h('h3', {}, 'Islands'), islandsPart(game)] }); }
-  const visit = land => button('btn-small btn-plain', 'Look', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
-  const shipsText = game => game.ships ? tx`You have ${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every island you settle keeps one ship busy with supplies.`
+  function showSea() { openPanel({ title: 'The sea', render: game => [shipsPart(game), islandsPart(game)] }); }
+  const visit = land => iconButton('look', tx`Look at ${land.name}`, 'search', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
+  const shipsText = game => game.ships ? tx`${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every settled island keeps one busy.`
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
+  /** A list of offers. A reason that holds for all of them is said once, above. row(o, reason) draws one. */
+  const offers = (title, list, row) => {
+    const same = list.length > 1 && list.every(o => o.reason && o.reason === list[0].reason) && list[0].reason;
+    return list.length > 0 && h('section', {}, h('h3', {}, title), same && why(same), h('ul', { class: 'sea-list' }, list.map(o => row(o, same ? '' : o.reason))));
+  };
   function shipsPart(game) {
+    const back = v => v.kind === 'journey' ? reign.journeyBack(game, v) : `${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`;
     return [h('p', { class: 'describe' }, shipsText(game)),
-      game.voyages.length > 0 && [h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(v.kind === 'journey' ? reign.journeyBack(game, v) : `${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`),
-        VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))],
-      h('h3', {}, 'Send a ship'), h('ul', { class: 'sea-list' }, ['trade', ...(game.old ? ['friends'] : []), 'far', 'cruise', 'journey'].map(kind => { const o = game.voyageOffer(kind); return entry(VOYAGES[kind].name, [text(VOYAGES[kind].text), offer(o), why(o.reason)], orderButton(`send-${kind}`, 'Send', () => onSail?.(kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''); }))];
+      game.voyages.length > 0 && h('section', {}, h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(back(v)),
+        VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))),
+      game.ships > 0 && offers('Send a ship', ['trade', ...(game.old ? ['friends'] : []), 'far', 'cruise', 'journey'].map(kind => ({ ...game.voyageOffer(kind), kind })), (o, reason) =>
+        entry(VOYAGES[o.kind].name, [text(VOYAGES[o.kind].text), offer(o), why(reason)], orderButton(`send-${o.kind}`, 'Send', () => onSail?.(o.kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''))];
   }
   function islandsPart(game) {
-    return h('ul', { class: 'sea-list' }, ISLANDS.map(l => {
-      const settled = game.isSettled(l), o = game.voyageOffer('settle', l), here = BUILDABLE.filter(t => TYPES[t].land === l.kind).map(nameOf);
-      return entry(l.name, [text(l.text), settled ? h('p', { class: 'offer' }, icon('people'), people(game.peopleOn(l))) : [offer(o), why(o.reason)], here.length > 0 && h('p', { class: 'unlocks' }, tx`Lets you build: ${here.join(', ')}`)],
-        h('div', { class: 'sea-buttons' }, !settled && orderButton(`settle-${l.name}`, 'Settle', () => onSail?.('settle', l), { disabled: !!o.reason }), visit(l)), settled ? '' : o.reason ? 'blocked' : '');
-    }), LANDS.filter(l => l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)).map(l => entry(l.name, [text('Part of your kingdom now.'), h('p', { class: 'offer' }, pair('people', people(game.peopleOn(l))))], visit(l))), entry('Home', text(startNow()?.id === 'random' ? tx`Where it all began. Code of this map: ${codeOf(startNow().seed)}` : 'Where it all began.'), visit(LANDS[0])), old.entryFor(game, entry) || '');
+    const free = ISLANDS.filter(l => !game.isSettled(l)), mine = LANDS.filter(l => ISLANDS.includes(l) ? game.isSettled(l) : l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)), start = startNow();
+    return [offers('New land', free.map(l => ({ ...game.voyageOffer('settle', l), l })), (o, reason) =>
+        entry(o.l.name, [text(o.l.text), offer(o), why(reason)], h('div', { class: 'sea-buttons' }, visit(o.l), orderButton(`settle-${o.l.name}`, 'Settle', () => onSail?.('settle', o.l), { disabled: !!o.reason })), o.reason ? 'blocked' : '')),
+      h('section', {}, h('h3', {}, 'Your islands'), h('ul', { class: 'sea-list' }, [LANDS[0], ...mine].map(l => entry(l.name, text(people(game.peopleOn(l))), visit(l))), old.entryFor(game, entry))),
+      start?.id === 'random' && h('p', { class: 'hint' }, tx`Map code: ${codeOf(start.seed)}`)];
   }
 
   // ---------- the kingdoms across the sea: trade, friendship, war ----------
@@ -706,7 +714,7 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       h('div', { class: `meter scale-bar ${cls} ${value < 0 ? 'below' : ''} ${lo < 0 ? 'two-way' : ''}`, role: 'meter', 'aria-label': label, 'aria-valuemin': lo, 'aria-valuemax': 100, 'aria-valuenow': Math.round(value), 'aria-valuetext': word }, fill));
   }
   const dot = color => { const s = h('span', { class: 'dot', 'aria-hidden': 'true' }); s.style.background = color; return s; };
-  const commerce = createCommerce({ onRival, entry, text, offer, why, orderButton, button, stepper, scale, cash, days });
+  const commerce = createCommerce({ onRival, entry, why, orderButton });
   /** id: the kingdom to start with; without one, both. */
   function showRivals(game, id) {
     const of = page => (game, nav, id) => page(game, nav, game.rivals.list.find(r => r.id === id));
@@ -714,8 +722,6 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       home: { title: 'Kingdoms', render: rivalsPage },
       kingdom: { title: rivalName, back: 'home', render: of(rivalPage) },
       trade: { title: id => tx`Trade with ${rivalName(id)}`, back: 'kingdom', render: commerce.tradePage },
-      propose: { title: ({ rival }) => tx`Offer to ${rivalName(rival)}`, back: 'trade', render: commerce.proposePage },
-      friendship: { title: id => tx`Friendship with ${rivalName(id)}`, back: 'kingdom', render: of(friendshipPage) },
       war: { title: 'War', back: 'kingdom', render: of(warPage) },
     } });
   }
@@ -734,29 +740,25 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
         independent(r) && !r.atWar && h('span', {}, dealsText(dealsWith(game, r.id))), threats.length > 0 && h('span', { class: 'loss' }, comingText(threats))] });
     }));
   }
-  function rivalPage(game, nav, r) {
-    const { id, info } = r, land = LANDS.find(l => l.name === info.land), threats = game.rivals.threats.some(t => t.rival === id), link = (page, name, sign, fact, more) => pageLink(nav, page, id, { mark: icon(sign), name, fact, ...more });
-    const head = h('div', { class: 'rival-head' }, h('div', {}, h('b', { class: 'rival-ruler' }, info.ruler), h('span', { class: 'badge' }, info.character), h('p', {}, info.text)), land && visit(land));
-    if (!independent(r)) return [head, h('p', { class: 'rival-state' }, icon('crown'), tx`${info.name} is ${STATUS[r.status]}.`)];
-    return [head, threatBox(game, id),
-      h('p', { class: 'offer' }, h('span', {}, tx`${people(r.population)}, ${`${r.soldiers} ${r.soldiers === 1 ? 'soldier' : 'soldiers'}`}.`), r.wants?.length > 0 && h('span', {}, tx`Wants ${r.wants.join(', ').toLowerCase()}.`)),
-      h('ul', { class: 'page-links' },
-        link('trade', 'Trade', 'crate', r.atWar ? 'Not while you are at war' : dealsText(dealsWith(game, id))),
-        link('friendship', 'Friendship', 'hands', tx`${standing(r)}, admiration ${dec(r.admiration)} of 100`),
-        mayFight(game) && link('war', 'War', 'swords', r.atWar ? 'You are at war' : r.status === 'ally' ? 'Allies never attack each other.' : 'You are at peace', { bad: r.atWar, calls: threats }))];
-  }
   const stateOf = r => r.atWar ? h('p', { class: 'rival-state war' }, icon('swords'), tx`You are at war with ${r.info.name}.`) : r.status === 'ally' && h('p', { class: 'rival-state' }, icon('hands'), tx`${r.info.name} is your ally.`);
   /** One thing to do with a kingdom: what it takes, what it brings, and the button. */
   const rivalRow = (r, key, name, o, label, action, extra) => { const no = blockedBy(o); return entry(name, [text(o.text ?? extra), offer(o), why(no)], orderButton(key, label, () => onRival?.(action, r.id), { disabled: !!no }), no ? 'blocked' : ''); };
   const peaceRow = (game, r) => r.atWar && rivalRow(r, 'peace', 'Make peace', game.rivals.peaceOffer(r.id), 'Offer', 'makePeace', 'The fighting stops at once.');
-  function friendshipPage(game, nav, r) {
-    const all = game.rivals, { id, info } = r;
-    return [stateOf(r), scale('Relation', r.relation, -100, r.attitude, 'meter-leaf'), scale('Admiration for you', r.admiration, 0, admirationWord(r.admiration), 'meter-rose'),
-      h('p', { class: 'hint' }, game.rank > 4 ? tx`When it is full, ${info.name} joins your kingdom.` : 'It stops at 60 until you rule the Isles of Love. After that, a full bar makes them join you.'),
+  /** All about one kingdom: how it likes the player, what can be done for that, and the ways to trade and war. */
+  function rivalPage(game, nav, r) {
+    const all = game.rivals, { id, info } = r, land = LANDS.find(l => l.name === info.land), link = (page, name, sign, fact, more) => pageLink(nav, page, id, { mark: icon(sign), name, fact, ...more });
+    const head = h('div', { class: 'rival-head' }, h('div', {}, h('b', { class: 'rival-ruler' }, info.ruler), independent(r) && h('p', { class: 'hint' }, `${tr(people(r.population))}, ${tr(tx`${r.soldiers} ${r.soldiers === 1 ? 'soldier' : 'soldiers'}`)}`)), land && visit(land));
+    if (!independent(r)) return [head, h('p', { class: 'rival-state' }, icon('crown'), tx`${info.name} is ${STATUS[r.status]}.`)];
+    return [head, threatBox(game, id), stateOf(r),
+      scale('Relation', r.relation, -100, r.attitude, 'meter-leaf'), scale('Admiration for you', r.admiration, 0, admirationWord(r.admiration), 'meter-rose'),
+      r.admiration >= 50 && h('p', { class: 'hint' }, game.rank > 4 ? tx`When it is full, ${info.name} joins your kingdom.` : 'It stops at 60 until you rule the Isles of Love.'),
+      h('ul', { class: 'page-links' },
+        link('trade', 'Trade', 'crate', r.atWar ? 'Not while you are at war' : dealsText(dealsWith(game, id))),
+        mayFight(game) && link('war', 'War', 'swords', r.atWar ? 'You are at war' : r.status === 'ally' ? 'Allies never attack each other.' : 'You are at peace', { bad: r.atWar, calls: all.threats.some(t => t.rival === id) })),
       h('ul', { class: 'sea-list' }, peaceRow(game, r),
-        rivalRow(r, 'gift', 'Send a gift', all.giftOffer(id), 'Send', 'gift', 'A small kindness makes better friends.'),
-        !r.atWar && rivalRow(r, 'feast', 'Invite to a feast', all.feastOffer(id), 'Invite', 'feast', 'Let them see how loved your kingdom is.'),
-        !r.atWar && r.status !== 'ally' && rivalRow(r, 'ally', 'Alliance', { ...all.allyOffer(id), relation: 0 }, 'Propose', 'ally', 'Allies never attack each other.'))];
+        rivalRow(r, 'gift', 'Send a gift', { ...all.giftOffer(id), text: r.request ? all.giftOffer(id).text : '' }, 'Send', 'gift'),
+        !r.atWar && rivalRow(r, 'feast', 'Invite to a feast', { ...all.feastOffer(id), text: '' }, 'Invite', 'feast'),
+        !r.atWar && r.status !== 'ally' && rivalRow(r, 'ally', 'Alliance', { ...all.allyOffer(id), relation: 0, text: 'Allies never attack each other.' }, 'Propose', 'ally'))];
   }
   function warPage(game, nav, r) {
     const { id, info } = r, o = !r.atWar && game.rivals.warOffer(id);
