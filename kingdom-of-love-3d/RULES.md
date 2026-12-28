@@ -23,6 +23,7 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
 - **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
 - **Homes.** People live in houses, at landings and at the monument, and work everywhere else: no building has both. Every level of a house or landing brings more people. The rivals go by the same rule. In kingdoms from before this rule nobody is lost: whoever lived in a church, granary, sawmill or mill and finds no room lodges in the houses (`lodgers` in the save).
+- **The monument** earns $24 a day, so that the first days need little waiting.
 - **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures and sprinklers 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
