@@ -74,6 +74,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .value { display: inline-block; font-size: 21px; line-height: 1.15; transform-origin: left center; }
 .sub { justify-self: end; display: flex; gap: 8px; font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
 .stat-money .sub, .love-day { gap: 0; }
+.hud-stats { grid-template-columns: minmax(0, 1fr); } .stat-love .sub { min-width: 0; } .stat-money .sub, .love-day { display: flex; flex-wrap: wrap; justify-content: flex-end; height: 1lh; overflow: hidden; } /* large amounts: "a day" gives way, the amounts stay */
 .sub .per-day { white-space: pre; }
 .delta { display: inline-block; font-weight: 700; } .stat-people .delta { font-weight: 400; } .delta.gain { color: var(--leaf); } .delta.loss { color: var(--loss); }
 .mood { display: inline-block; }
