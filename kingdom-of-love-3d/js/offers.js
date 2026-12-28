@@ -1,11 +1,13 @@
 // The islands of the open sea that are for sale: what is on offer, what it costs, and what of it a save may hold. Pure rules, no rendering. See "The open sea" in RULES.md.
-import { LANDS, freeNames, goodStands, goodName, placeIsland, shoreTiles } from './lands.js';
+import { LANDS, STANDS, freeNames, goodStands, goodName, placeIsland, shoreTiles } from './lands.js';
 import { OUTLINES, makeShape, readShape, rngOf } from './shapes.js';
 
 /** How many islands of the open sea one kingdom can have, and how many are for sale at a time. */
 export const SEA_MOST = 12, SEA_OFFERS = 3;
 /** The kinds for sale: least and most tiles. room: the building that must always fit, [w, h], either way round. */
-const SIZES = { plain: { tiles: [20, 80] }, volcano: { tiles: [40, 80], room: [4, 4] }, ruins: { tiles: [25, 60], room: [1, 4] } };
+const SIZES = { plain: { tiles: [20, 80] }, volcano: { tiles: [40, 80], room: [4, 4] }, ruins: { tiles: [25, 60], room: [1, 4] },
+  snowy: { tiles: [25, 60], room: [3, 3] },
+};
 const LEFT = 12; // tiles that stay free on a special island beside its large building
 export const isSpecial = kind => kind !== 'plain';
 const SPECIAL = Object.keys(SIZES).filter(isSpecial);
@@ -59,6 +61,7 @@ function designOffer(kind, rng, taken) {
   for (;;) {
     const shape = makeShape(OUTLINES[int(0, OUTLINES.length - 1)], int(least, most), int(0, 1e6));
     if (kind === 'plain') return { kind, name, shape };
+    if (!STANDS[kind]) { if (isRoomy({ kind, shape })) return { kind, name, shape }; continue; }
     const stands = kind === 'volcano' ? craterOf(shape) : wallsOf(shape, rng);
     if (stands && isRoomy({ kind, shape, stands })) return { kind, name, shape, stands };
   }

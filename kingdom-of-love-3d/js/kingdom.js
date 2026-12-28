@@ -1,7 +1,7 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
 import { tx, tr } from './lang.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
-import { LANDS, ISLANDS, STANDS, TILES, landAt, shoreSides, onStart } from './lands.js';
+import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
 export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
 import { megaTypes, noiseLeft, strengthOf, goodSite, STAGE_DAYS } from './mega.js';
@@ -111,6 +111,7 @@ const stoneMoney = [50, 100, 165, 240];
 const wineMoney = [30, 60, 95, 140];
 const pearlMoney = [45, 90, 145, 210];
 const glassMoney = [60, 120, 200, 300], forgeMoney = [50, 100, 165, 240], digLove = [0.5, 1, 1.5, 2], findLove = [0.4, 0.6, 0.8, 1], findChance = [0.06, 0.09, 0.12, 0.16];
+const iceHolds = [40, 90, 180, 350], sledgeLove = [0.3, 0.5, 0.7, 1];
 const growReach = [2, 2, 3, 3], growDays = [3, 2, 2, 1], beamReach = [4, 5, 6, 7], beamMore = [0.5, 0.5, 0.75, 1];
 const wideReach = [1, 1, 1, 1, 2, 2, 2, 2], pondReach = [1, 1, 1, 2, 2, 2, 2, 3];
 const plazaLove = [2, 3, 4, 6], oakLove = [1.5, 1.75, 2, 2.5], guildMoney = [0.1, 0.15, 0.2, 0.3];
@@ -135,7 +136,7 @@ const alive = f => f.life > 0;
 const woodOf = f => isTree(f) ? (alive(f) ? f.level * QUALITY[f.type] : 0) : f.type === 'Nursery' ? 2 * f.level : 0;
 /** When a flower blooms. The rest of the year it rests; it never dies. */
 const BLOOMS = { Clover: ['summer'], Wildflowers: ['spring', 'summer', 'autumn'], Heather: ['autumn'], Cherry: ['spring'] };
-const inBloom = (g, f) => Boolean(BLOOMS[f.type]?.includes(g.season.id));
+const inBloom = (g, f) => Boolean(BLOOMS[f.type]?.includes(g.seasonOf(f).id));
 /** How many plants bees take this one for. */
 const NECTAR = { Clover: 5, Wildflowers: 2, Heather: 6, Cherry: 2 };
 const nectarOf = (g, p) => !isPlant(p) || !alive(p) ? 0 : inBloom(g, p) ? NECTAR[p.type] : TYPES[p.type].perennial ? 0 : 1;
@@ -200,7 +201,7 @@ export const TYPES = {
     work: (g, f, add) => {
       add(f, at(houseMoney, f) * g.capacity(f), 0);
       const by = g.around(f, 2), green = by.filter(o => isGreen(o, f)), noise = f.level > 6 || g.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f));
-      if (!green.length && g.landmark('GreatOak', f)?.level > 3) add(f, 0, f.level * VIEW);
+      if (!green.length && (g.landmark('GreatOak', f)?.level > 3 || g.isCosy(f))) add(f, 0, f.level * VIEW);
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
       for (const o of noise) add(o, 0, -f.level * VIEW / noise.length * noiseLeft(g));
     },
@@ -276,7 +277,7 @@ export const TYPES = {
   Conifer: {
     category: 'Plant', love: 3, dearer: PLANT, cost: [30, 65, 65, 85, 90, 95, 110, 120], reach: f => f.level > 7 ? 2 : 1, maxLife: () => 10,
     gate: treeGate, gateHint: treeHint, perks: { ...treePerks, 5: 'Evergreen: it gives a fifth more love in winter.' },
-    work: (g, f, add) => add(f, 0, at(coniferLove, f) * g.oakBonus(f) * (f.level > 4 && g.season.id === 'winter' ? COLD : 1)),
+    work: (g, f, add) => add(f, 0, at(coniferLove, f) * g.oakBonus(f) * (f.level > 4 && g.seasonOf(f).id === 'winter' ? COLD : 1)),
     describe: f => tx`Raises love by ${at(coniferLove, f)}% a day. Lives longer than a tree.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
   },
   Library: {
@@ -487,6 +488,15 @@ export const TYPES = {
     work: (g, f, add) => add(f, 0, at(findLove, f) * g.finds.length / g.once('Museum', () => g.figures.filter(o => o.type === 'Museum')).length),
     describe: f => tx`Shows what was found: raises love by ${at(findLove, f)}% a day for every different find. Museums share the finds.`,
   },
+  IceCellar: {
+    label: 'Ice cellar', category: 'Island', love: 3, road: true, land: 'snowy', cost: [5000, 10000, 20000, 40000], jobs: [1, 1, 2, 2], holds: iceHolds,
+    describe: f => tx`Keeps food in the ice: every night up to ${at(iceHolds, f)} units of what homes and deals leave. On days when homes are short of food, it gives them what they miss. Several cellars keep more.`,
+  },
+  SledgeRun: {
+    label: 'Sledge run', category: 'Island', love: 10, road: true, land: 'snowy', via: 'land', cost: [5000, 10000, 20000, 40000], jobs: [1, 1, 2, 2],
+    work: (g, f, add) => split(add, f, 0, at(sledgeLove, f) * g.onLand(f).filter(o => g.capacity(o)).length, sameOnLand(g, f)),
+    describe: f => tx`Children and grown-ups race down the hill: raises love by ${at(sledgeLove, f)}% a day for every home on its island. Sledge runs on one island share the homes.`,
+  },
   Crater: {
     category: 'Island', love: 0, road: false, land: 'volcano', size: [2, 2], fixed: true, noLevels: true, cost: [0], reach: () => 1,
     describe: () => 'The volcano sleeps, but it snores. Nothing can be built on it. Houses beside it lose love, as they do beside a quarry.',
@@ -561,7 +571,9 @@ export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers 
 /** The islands where a type can stand that needs a special one. */
 export const placesFor = type => ISLANDS.filter(l => l.kind === TYPES[type].land).map(l => l.name);
 /** Whether a type only stands on a kind of island that the open sea has and no map. */
-export const isSea = type => Object.hasOwn(STANDS, TYPES[type].land ?? '');
+export const isSea = type => SEA_KINDS.has(TYPES[type].land);
+/** Whether nothing of this type can live on a land because winter never ends there: plants, what sows them, and what is only good for them. */
+export const freezes = (type, land) => ALWAYS[land.kind] === 'winter' && Boolean(TYPES[type].maxLife || TYPES[type].sows || type === 'Pasture' || type === 'GreatOak');
 /** Whether something can change its place at all. What takes several tiles stays where it is. */
 export const canMove = type => !TYPES[type].fixed && !TYPES[type].size;
 /** Whether a figure stands at the sea with one of its tiles. */
@@ -575,7 +587,7 @@ export const goodBuild = f => {
   return (f.turned === undefined || f.turned === true && canTurn(f.type)) && (!t.size || tilesOf(f).every(([x, y]) => landAt(x, y) === land)) && goodSite(f, t);
 };
 /** Whether this kind of land is right for a type: some need a special island, mega structures one of the open sea. */
-export const suits = (type, land) => { const t = TYPES[type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)); };
+export const suits = (type, land) => { const t = TYPES[type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)) && !freezes(type, land); };
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -679,9 +691,9 @@ const NEAR = 3;
 export const WATER = ['Well', 'Pond', 'Canal', 'Sprinkler'];
 const STIRS = {
   Sawmill: ['Sawmill'], Nursery: ['Nursery', 'Sawmill'], Mill: ['Mill'], Market: ['Market'], Library: ['Library'], Inn: ['Inn'], Well: ['Mill'], Pond: ['Mill'], Canal: ['Mill'], Sprinkler: ['Mill'],
-  Lighthouse: ['Fishery', 'Pearlery'], GreatOak: [...Object.keys(QUALITY), 'House'], Carpenter: ['Carpenter'], Weaver: ['Weaver'], ShepherdHut: ['ShepherdHut'], Museum: ['Museum'], Guildhall: Object.keys(TYPES).filter(t => TYPES[t].jobs || TYPES[t].harvests),
+  Lighthouse: ['Fishery', 'Pearlery'], GreatOak: [...Object.keys(QUALITY), 'House'], Carpenter: ['Carpenter'], Weaver: ['Weaver'], ShepherdHut: ['ShepherdHut'], Museum: ['Museum'], SledgeRun: ['SledgeRun'], Guildhall: Object.keys(TYPES).filter(t => TYPES[t].jobs || TYPES[t].harvests),
 };
-const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR_PEOPLE = ['Market', 'Library', 'Cathedral'];
+const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR_PEOPLE = ['Market', 'Library', 'Cathedral', 'SledgeRun'];
 
 const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const LACK = lack(0, 7).split('7')[0]; // how that begins in the language of the player
@@ -733,6 +745,8 @@ export class Kingdom {
   get relief() { return 0; }
   /** What is being built in stages, and what it takes tonight, see sitesOf() in mega.js. Only the player builds that way. */
   get sites() { return []; }
+  /** Units of food that lie in the ice cellars. Only the player has some. */
+  get larder() { return 0; }
   /** People whose homes want comforts. */
   get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
@@ -742,7 +756,14 @@ export class Kingdom {
   /** The first year is 1, and so is the first day of each. */
   get year() { return Math.floor((this.day - 1) / this.yearDays) + 1; }
   get yearDay() { return (this.day - 1) % this.yearDays + 1; }
+  /** The season of the calendar, as it is at home. What stands somewhere asks seasonOf(), a place seasonAt(). */
   get season() { let day = this.yearDay; return SEASONS.find(s => (day -= s.days) <= 0); }
+  /** The id of the season an island has whatever the calendar says, or null. The only place that decides it: rules and picture both ask here. */
+  ownSeason(land) { return ALWAYS[land?.kind] ?? null; }
+  /** The season of a land, one of SEASONS. */
+  seasonAt(land) { const own = this.ownSeason(land); return own ? SEASONS.find(s => s.id === own) : this.season; }
+  /** The season where a figure stands, or anything with x and y. */
+  seasonOf(f) { return this.seasonAt(landAt(f.x, f.y)); }
   get seasonDay() { let day = this.yearDay; for (const s of SEASONS) { if (day <= s.days) return day; day -= s.days; } }
 
   // ---- looking things up. Others may change `figures` too, so the index checks that it still fits.
@@ -797,7 +818,7 @@ export class Kingdom {
     if (l.old) return 'This is the old kingdom. Nobody builds here.';
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
-    const foreign = !t || suits(type, l) ? '' : t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
+    const foreign = !t || suits(type, l) ? '' : freezes(type, l) ? tx`It is always winter on ${l.name}. Nothing grows here.` : t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
     if (t?.mega) { // no other tile of this island would do
       if (foreign) return foreign;
       if (this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === l)) return tx`${l.name} already has a mega structure.`;
@@ -865,7 +886,7 @@ export class Kingdom {
     });
   }
   /**
-   * What homes want and have, for each group they know: [{ id, name, need, have, share, goods: { good: units } }]. share: 0 to 1, of the people who get some.
+   * What homes want and have, for each group they know: [{ id, name, need, have, share, goods: { good: units }, stored? }]. share: 0 to 1, of the people who get some. stored: how many of them come out of the ice cellar.
    * Deals come first. Then homes take from what there is most of, unit by unit.
    */
   get comforts() { return this.once('comforts', () => this.comfortsFor(this.mouths)); }
@@ -881,7 +902,8 @@ export class Kingdom {
           if (left[i] < 1) break;
           left[i]--; used[goods[i]] = (used[goods[i]] ?? 0) + 1;
         }
-        return { id, name, need, have, share: need ? Math.min(1, have * each / mouths) : 1, goods: used };
+        const stored = id === 'food' ? Math.min(need - have, this.larder) : 0; have += stored;
+        return { id, name, need, have, share: need ? Math.min(1, have * each / mouths) : 1, goods: used, ...(stored && { stored }) };
       });
     });
   }
@@ -1148,7 +1170,7 @@ export class Kingdom {
     });
   }
   /** 1 while a sprinkler sprays: it has water, and it is not winter. Then the ground stays damp, and plants do as well as before. */
-  sprayMask(x, y) { const f = this.sprinklerAt(x, y); return f && this.season.id !== 'winter' && this.#waters().works.has(f) ? 1 : 0; }
+  sprayMask(x, y) { const f = this.sprinklerAt(x, y); return f && this.seasonOf(f).id !== 'winter' && this.#waters().works.has(f) ? 1 : 0; }
   /** Whether a sprinkler finds water. */
   sprays(f) { return this.#waters().works.has(f); }
   /** Plants that dry out where they stand. */
@@ -1194,7 +1216,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.staffing) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * (t.season?.[this.season.id] ?? 1) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands : 1) * (t.season?.[this.seasonOf(f).id] ?? 1) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1262,20 +1284,27 @@ export class Kingdom {
   }
   /** Love the people cost a day. */
   get drain() { return this.burden * (1 - this.relief); }
-  /** Homes without a warm stove: in winter those without timber, unless a full granary cares for them. */
-  get coldHomes() {
-    const cold = new Set();
-    if (this.season.id !== 'winter' || this.goods.includes('Timber')) return cold;
-    for (const f of this.figures) if (this.capacity(f)) cold.add(f);
+  /** Homes where it is winter. */
+  get winterHomes() { return this.once('winter homes', () => this.season.id !== 'winter' && !LANDS.some(l => this.ownSeason(l) === 'winter') ? [] : this.figures.filter(f => this.capacity(f) && this.seasonOf(f).id === 'winter')); }
+  /** How much of the cold a winter ball keeps away: 0 without one, to 1. */
+  get warmth() { return 0; }
+  /** Homes without a warm stove: in winter those without timber, unless a full granary cares for them. Where winter never ends, that is so all year. */
+  get coldHomes() { return this.once('cold', () => this.#coldHomes()); }
+  #coldHomes() {
+    const cold = new Set(), homes = this.winterHomes;
+    if (!homes.length || this.warmth === 1 || this.goods.includes('Timber')) return cold;
+    for (const f of homes) cold.add(f);
     for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) cold.delete(o);
     return cold;
   }
+  /** Whether a home is cosy: where winter never ends, a warm stove is worth as much as a tree beside the house. */
+  isCosy(f) { return ALWAYS[landAt(f.x, f.y)?.kind] === 'winter' && !this.coldHomes.has(f); }
   /** What they would cost without any comforts. Winter is hard on homes without timber. */
   get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
     const towns = new Map(), add = (f, n) => { const land = landAt(f.x, f.y), key = land?.rival ? land : null, t = towns.get(key) ?? towns.set(key, { people: 0, cold: 0 }).get(key); t.people += this.capacity(f); t.cold += n; };
     const cold = this.coldHomes;
-    for (const f of this.figures) add(f, cold.has(f) ? this.capacity(f) * (COLD - 1) : 0);
+    for (const f of this.figures) add(f, cold.has(f) ? this.capacity(f) * (COLD - 1) * (1 - this.warmth) : 0);
     let sum = 0;
     for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - ROOMY));
     return sum * this.rates.drain;
@@ -1323,7 +1352,7 @@ export class Kingdom {
     const { lays, land: kind, unique } = TYPES[type], all = [];
     if (lays) return [{ land: null, price: this.price(type) }];
     if (!isSea(type)) all.push(null);
-    for (const l of LANDS) if (l.shape && this.isOpen(l) && (!kind || kind === l.kind) && !(unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l))) all.push(l);
+    for (const l of LANDS) if (l.shape && this.isOpen(l) && (!kind || kind === l.kind) && !freezes(type, l) && !(unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l))) all.push(l);
     return (all.length ? all : [null]).map(land => ({ land, price: this.priceOn(type, land) }));
   }
   /** The least the next copy costs anywhere. */
@@ -1589,7 +1618,7 @@ export class Kingdom {
       for (const f of this.figures) kinds.get(f.type)?.push(f) ?? kinds.set(f.type, [f]);
       const { goods, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
       const networks = new Map(this.figures.map(f => [f, this.connected(f)]));
-      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs, known: this.#memo };
+      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs, cold: this.coldHomes, snug: this.winterHomes.filter(f => this.ownSeason(landAt(f.x, f.y))), known: this.#memo };
     });
   }
   /** The road network of a figure that was just built, put together from the ones it touches, instead of walking over all roads again. */
@@ -1617,7 +1646,7 @@ export class Kingdom {
     // over: a better road on an old one, which connects nothing new. carts: roads or horses are new. moves: carts may go another way.
     const over = gone[0]?.type === 'Road', carts = type === 'Road' && f.level > 1 || type === 'Stable', traded = TRADED.has(type) || gone.some(o => TRADED.has(o.type)), moves = carts || traded && known.get('good roads').size > 0;
     const roads = built && t.road && !over, stirred = new Set([...STIRS[type] ?? [], ...!roads && t.cap ? FOR_PEOPLE : []]);
-    for (const k of [type, 'staffing', 'comforts']) known.delete(k);
+    for (const k of [type, 'staffing', 'comforts', 'winter homes', 'cold']) known.delete(k);
     if (!built || type === 'Guildhall') { known.delete('population'); known.delete('jobs'); }
     else { known.set('population', base.population + room); known.set('jobs', base.jobs + this.jobsOf(f)); }
     if (built) { const there = base.known.get(land); if (there) known.set(land, [...gone.length ? there.filter(o => !gone.includes(o)) : there, f]); }
@@ -1650,6 +1679,7 @@ export class Kingdom {
         else if (list.some(d => d.figure === f)) look.add(o);
       }
       if (this.goods.length !== base.goods) stirred.add('Market');
+      if (base.snug.length) { const cold = this.coldHomes; for (const o of base.snug) if (cold.has(o) !== base.cold.has(o)) look.add(o); } // stoves went on or out where winter never ends
       for (const kind of stirred) for (const o of base.kinds.get(kind) ?? []) if (!gone.includes(o)) look.add(o);
       if (roads) for (const kind of ALONG_ROADS) for (const o of base.kinds.get(kind) ?? []) if (kind === 'Church' ? isBuilding(f) && landAt(o.x, o.y) === land : kind === 'Library' ? room : net.has(o)) look.add(o);
       // A sawmill with other wood is something else to a carpenter, and a farm with another flock to weavers and shepherds.
@@ -1664,7 +1694,7 @@ export class Kingdom {
       if (!over) for (const o of gone) count(base.parts.get(o), -1, o);
       const changed = Object.keys(units).filter(g => units[g]);
       if (changed.length) { const made = { ...base.made }; for (const g of changed) made[g] = (made[g] ?? 0) + units[g]; this.#memo.set('made', made); }
-      const burden = room || this.season.id === 'winter' ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
+      const burden = room || this.season.id === 'winter' || base.snug.length ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
       return {
         money: (free + (base.hands + hands) * this.staffing - base.hands * base.staffing) * base.incomeFactor - this.upkeep + base.upkeep,
         love: love - burden * (1 - relief) + base.burden * (1 - base.relief), more: more?.() ?? 0,
@@ -1758,9 +1788,9 @@ export class Kingdom {
   /** A nursery or farm grows one plant within its reach, or tends to one when there is no room. */
   sow(f) {
     const { every, type, tends, tend } = TYPES[f.type].sows, r = TYPES[f.type].reach(f);
-    if ((this.day + f.x + f.y) % every(f) || this.season.id === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
+    if ((this.day + f.x + f.y) % every(f) || this.seasonOf(f).id === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
     const out = [], land = landAt(f.x, f.y), [w, h] = spanOf(f);
-    for (let n = this.season.id === 'spring' ? 2 : 1; n > 0; n--) {
+    for (let n = this.seasonOf(f).id === 'spring' ? 2 : 1; n > 0; n--) {
       const free = [];
       for (let y = f.y - r; y < f.y + h + r; y++) for (let x = f.x - r; x < f.x + w + r; x++)
         if (landAt(x, y) === land && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
@@ -1792,7 +1822,7 @@ export class Kingdom {
       // Levels change what waters and shades nothing, so one look at the water is enough for the night.
       for (const f of this.figures) {
         const t = TYPES[f.type], water = t.maxLife && at.get(tileKey(f.x, f.y));
-        if (t.selfGrows && this.season.id !== 'winter') {
+        if (t.selfGrows && this.seasonOf(f).id !== 'winter') {
           const { level } = this.fieldOf(f);
           if (level !== f.level) { f.level = level; grown.add(f); }
         }

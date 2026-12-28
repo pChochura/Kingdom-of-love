@@ -24,9 +24,17 @@ const KINDS = {
   // Only in the open sea.
   volcano: { text: 'A sleeping volcano. Glass and iron are made here.', names: ['Emberfell', 'Cinder Peak', 'Ashmoor', 'Smoky Rock', 'Lava Isle', 'Firefly Peak', 'Copper Peak', 'Sleeping Giant'] },
   ruins: { text: 'Old walls that nobody remembers. The ground hides old things.', names: ['Lost Harbour', 'Old Pillars', 'Ivy Walls', 'Forgotten Isle', 'Marble Bay', 'Echo Isle', 'Mosaic Isle', 'Silent Stones'] },
+  snowy: { text: 'It is always winter here. Nothing grows, but warm homes are cosy.', names: ['Frostholm', 'Snowcap', 'Icicle Isle', 'Winterwick', 'Polar Rock', 'White Haven', 'Northern Light', 'Penguin Isle'] },
 };
 /** What stands on an island of a kind before anybody comes: a crater of 2 by 2 tiles, or old walls of one tile each. See TYPES. */
 export const STANDS = { volcano: 'Crater', ruins: 'OldWall' };
+/** The kinds of islands that only the open sea has, with something of their own to build. */
+export const SEA_KINDS = new Set([
+  ...Object.keys(STANDS),
+  'snowy',
+]);
+/** The season that never ends on an island of a kind. Everywhere else the calendar decides, see Kingdom.seasonAt(). */
+export const ALWAYS = { snowy: 'winter' };
 
 // Names for the islands of the open sea, on top of those above that a map has not used.
 const MORE_NAMES = ['Driftwood Isle', 'Heron Island', 'Willow Isle', 'Foxglove Isle', 'Seal Rock', 'Thyme Island', 'Cloudberry Isle', 'Puffin Island', 'Amber Isle', 'Rowan Isle', 'Dolphin Island', 'Evening Isle',
@@ -213,7 +221,7 @@ function landingOn(l, taken) {
 // ---------- the land in use ----------
 // These stay the same arrays for ever; useStart() fills them anew. An island that comes during play is added at the end, and what is there already stays the same object.
 /**
- * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also volcano or ruins. x, y, w, h: the box around it.
+ * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also one of SEA_KINDS. x, y, w, h: the box around it.
  * Land of the map is square, with a `size`; an island of the open sea has a `shape` instead, and not every tile of its box belongs to it: ask TILES or landAt().
  */
 export const LANDS = [];
