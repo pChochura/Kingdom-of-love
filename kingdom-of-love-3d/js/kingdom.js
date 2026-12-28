@@ -9,8 +9,8 @@ import { megaTypes, noiseLeft, strengthOf, goodSite, STAGE_DAYS } from './mega.j
 export const SIZE = 15;
 const SIDES = [[-1, 0], [0, -1], [1, 0], [0, 1]]; // bits 1, 2, 4, 8 of the masks
 
-/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
-export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2;
+/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. LASTING: how much of what a season adds to money is left where it never ends. */
+export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2, LASTING = 0.4;
 /** Love never fades by more than this in one night: there is always time to put things right. */
 export const MOST_FADE = 6;
 /** People who fix up homes give back at most this much in one night, or enough of them would make up for any shortage of love. */
@@ -765,6 +765,11 @@ export class Kingdom {
   seasonAt(land) { const own = this.ownSeason(land); return own ? SEASONS.find(s => s.id === own) : this.season; }
   /** The season where a figure stands, or anything with x and y. */
   seasonOf(f) { return this.seasonAt(landAt(f.x, f.y)); }
+  /** What a season does for the money of a figure. One that the Season Clock holds brings little more than a year with all four: there is no hurry to buy what is always there. */
+  #inSeason(f) {
+    const land = landAt(f.x, f.y), more = (TYPES[f.type].season?.[this.seasonAt(land).id] ?? 1) - 1;
+    return 1 + (more && this.ownSeason(land) && !ALWAYS[land.kind] ? more * LASTING : more);
+  }
   get seasonDay() { let day = this.yearDay; for (const s of SEASONS) { if (day <= s.days) return day; day -= s.days; } }
 
   // ---- looking things up. Others may change `figures` too, so the index checks that it still fits.
@@ -812,6 +817,8 @@ export class Kingdom {
   }
   /** Trodden ground: a tile with something on it or beside it. The player can build anywhere; rivals only build here, and plants only spread here. */
   isAvailable(x, y) { return Boolean(landAt(x, y)) && (Boolean(this.figureAt(x, y)) || this.around({ x, y }, 1).length > 0); }
+  /** Why nobody can use a tile of a land that is theirs; '' for nearly all, see storm.js. */
+  shut() { return ''; }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */
   obstacle(type, x, y, turned) {
     const l = landAt(x, y), t = TYPES[type], there = this.#under(type, x, y);
@@ -819,6 +826,7 @@ export class Kingdom {
     if (l.old) return 'This is the old kingdom. Nobody builds here.';
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
+    if (this.shut(x, y)) return this.shut(x, y);
     const foreign = !t || suits(type, l) ? '' : freezes(type, l) ? tx`It is always winter on ${l.name}. Nothing grows here.` : t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
     if (t?.mega) { // no other tile of this island would do
       if (foreign) return foreign;
@@ -829,6 +837,7 @@ export class Kingdom {
     if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
       const o = this.figureAt(i, j);
       if (landAt(i, j) !== l) return 'Part of it would stand in the water.';
+      if (this.shut(i, j)) return this.shut(i, j);
       if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something stands on one of its tiles.';
     }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
@@ -1217,7 +1226,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.staffing) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * (t.season?.[this.seasonOf(f).id] ?? 1) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands : 1) * this.#inSeason(f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1794,7 +1803,7 @@ export class Kingdom {
     for (let n = this.seasonOf(f).id === 'spring' ? 2 : 1; n > 0; n--) {
       const free = [];
       for (let y = f.y - r; y < f.y + h + r; y++) for (let x = f.x - r; x < f.x + w + r; x++)
-        if (landAt(x, y) === land && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
+        if (landAt(x, y) === land && !this.shut(x, y) && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
       if (free.length) {
         const [x, y] = free[Math.floor(this.random() * free.length)], p = { type: type(f), x, y, level: 1, grown: true };
         p.life = this.maxLife(p); this.figures.push(p); out.push(p);

@@ -310,7 +310,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (tile && !looking && game().canPlace(tile.x, tile.y)) return openBuild(tile);
     ui.closeBuild();
     if (island?.old) { play('select'); return ui.showOld(game()); }
-    if (island && !looking && !game().isSettled(island)) { play('select'); ui.showSea(game()); }
+    const castle = island?.kind === 'storm' && (!tile || landAt(tile.x, tile.y) !== island || game().shut(tile.x, tile.y)); // or a part that is not won yet
+    if (island && !looking && (castle || !game().isSettled(island))) { play('select'); ui.showSea(game(), castle || island.kind === 'storm' ? 'storm' : 'home'); }
   }
   // On the window and before the map's own controls, which must find themselves switched on or off already.
   const early = { capture: true };

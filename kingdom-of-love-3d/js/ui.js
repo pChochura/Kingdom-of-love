@@ -17,6 +17,7 @@ import { STARTS, startNow, codeOf } from './lands.js';
 import { createReign } from './reign-ui.js';
 import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
+import { createStorm } from './storm-ui.js';
 import { createGuide } from './guide-ui.js';
 import { createMega } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
@@ -24,7 +25,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -155,7 +156,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     shortHands.hidden = staffing >= 1;
     if (staffing < 1) setText(shortHands, tx`Too few workers: ${percent(staffing)} of ${game.jobs} jobs filled`);
     setText(goalsCount, `${game.done.length}/${DEEDS.length}`);
-    kingdomButton.classList.toggle('calls', reign.calls(game)); seaButton.classList.toggle('calls', game.freeShips > 0); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
+    kingdomButton.classList.toggle('calls', reign.calls(game)); seaButton.classList.toggle('calls', game.freeShips > 0 || Boolean(game.storm?.asks || game.clockOffer?.ok)); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
     const { saving } = game;
     goalLine.hidden = !saving; goalLine.classList.toggle('ready', !!saving?.ready);
     if (saving) {
@@ -224,7 +225,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   /** Where a trouble can be dealt with, when it is not a building on the map. */
   function openTrouble(what) {
-    ({ visitor: showVisitor, wish: showWish, army: showArmy, sea: showSea, goal: () => onGoal?.(), people: g => showKingdom(g, 'people') })[what]?.(lastGame);
+    ({ visitor: showVisitor, wish: showWish, army: showArmy, sea: showSea, storm: g => showSea(g, 'storm'), goal: () => onGoal?.(), people: g => showKingdom(g, 'people') })[what]?.(lastGame);
   }
   function showWish(game) {
     const w = game.wish;
@@ -241,6 +242,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     const list = [], v = game.visitor, threats = [...(game.rivals.threats)].sort((a, b) => a.until - b.until), t = threats[0];
     if (v) { const left = v.until - game.day; list.push({ icon: 'guest', short: left <= 1 ? 'Last day' : days(left), text: v.name, sub: left <= 1 ? 'Leaves tomorrow' : tx`Waits ${days(left)} for an answer`, run: () => showVisitor(lastGame) }); }
     if (t) list.push({ icon: 'shield', short: t.until - game.day <= 1 ? 'Tomorrow' : days(t.until - game.day), cls: 'chip-threat', text: threats.length > 1 ? tx`${threats.length} attacks on the way` : tx`${rivalName(t.rival)} is coming`, sub: t.kind === 'invade' ? tx`Invasion of ${t.land} ${inDays(t.until - game.day)}` : tx`Raid on ${t.land} ${inDays(t.until - game.day)}`, run: () => showArmy(lastGame) });
+    const queen = game.storm?.threat;
+    if (queen) list.push({ icon: 'shield', short: queen.until - game.day <= 1 ? 'Tomorrow' : days(queen.until - game.day), cls: 'chip-threat', text: 'The Storm Queen is coming', sub: tx`Attack on Stormwatch ${inDays(queen.until - game.day)}`, run: () => showSea(lastGame, 'storm') });
     const key = JSON.stringify(list);
     if (key === chipsKey) return;
     chipsKey = key;
@@ -351,7 +354,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   /** The season in which a flower starts or stops blooming next. */
   function bloomTurn(game, f, now) {
     const { day } = game;
-    try { for (let i = 1; i < SEASONS.length; i++) { game.day += game.season.days; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } } finally { game.day = day; } // only a look ahead
+    try { for (let i = 1; i < SEASONS.length; i++) { game.day += game.season.days; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } return ''; } finally { game.day = day; } // only a look ahead
   }
   /** Why a field is no taller, or what the night will do to it; '' when it is as tall as wheat gets. */
   function fieldWords(game, f) {
@@ -377,10 +380,10 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (type === 'DigSite') add('search', 'Finds', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length < FINDS.length ? tx`The chance for tonight is ${percent(game.findChance(f) * game.staffing)}.` : 'Everything is found.');
     if (type === 'Museum') add('star', 'On show', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length ? game.finds.length < FINDS.length ? 'Every new find raises more love.' : 'Everything is found.' : 'A dig site has to find something first.');
     if (type === 'IceCellar') { const { larder, larderRoom } = game; add('crate', 'In the ice', tx`${larder} of ${larderRoom}`, larder >= larderRoom ? 'It is full.' : 'Every night the food goes in that homes and deals leave.'); }
-    if (type === 'House' && game.ownSeason(landAt(f.x, f.y)) === 'winter') { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
+    if (type === 'House' && (game.isCosy(f) || game.coldHomes.has(f) && game.ownSeason(landAt(f.x, f.y)))) { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
     if (type === 'Wheat') { const why = fieldWords(game, f); if (why) add('up', 'What holds it back', '', why, 'field'); }
     if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
-    if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
+    if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', !turn ? now ? 'In bloom all year' : 'Resting all year' : now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
     const wear = game.wearOf(f);
     if (wear) {
       const n = wear.by.length, wheat = type === 'Wheat';
@@ -689,9 +692,16 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
 
   // ---------- sea: ships and islands ----------
-  function showSea() { openPanel({ title: 'The sea', render: game => [!visited && sea.part(game), shipsPart(game), islandsPart(game)] }); }
+  /** start: 'storm' for the page of Stormwatch. */
+  function showSea(game, start = 'home') {
+    openPanel({ start, pages: {
+      home: { title: 'The sea', render: (game, nav) => [!visited && storm.link(game, nav), !visited && sea.part(game), shipsPart(game), islandsPart(game)] },
+      storm: { title: 'Stormwatch', back: 'home', render: storm.page },
+    } });
+  }
   const sea = createSea({ openDialog, order, entry, why: reason => why(reason), onBuy: onBuyIsland });
   const visit = (land, name = land.name) => iconButton('look', tx`Look at ${name}`, 'search', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
+  const storm = createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, held, oddsWord, inDays, visit, pageLink, onStorm, onClock });
   const shipsText = game => game.ships ? tx`${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every settled island keeps one busy.`
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
   /** A list of offers. A reason that holds for all of them is said once, above. row(o, reason) draws one. */
@@ -708,7 +718,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
         entry(VOYAGES[o.kind].name, [text(VOYAGES[o.kind].text), offer(o), why(reason)], orderButton(`send-${o.kind}`, 'Send', () => onSail?.(o.kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''))];
   }
   function islandsPart(game) {
-    const free = ISLANDS.filter(l => !game.isSettled(l)), mine = LANDS.filter(l => ISLANDS.includes(l) ? game.isSettled(l) : l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)), start = startNow();
+    const free = ISLANDS.filter(l => l.kind !== 'storm' && !game.isSettled(l)), mine = LANDS.filter(l => ISLANDS.includes(l) ? game.isSettled(l) : l.rival && game.lands.includes(l.name) && game.figures.some(f => landAt(f.x, f.y) === l)), start = startNow();
     return [offers('New land', free.map(l => ({ ...game.voyageOffer('settle', l), l })), (o, reason) =>
         entry(o.l.name, [text(o.l.text), offer(o), why(reason)], h('div', { class: 'sea-buttons' }, visit(o.l), orderButton(`settle-${o.l.name}`, 'Settle', () => onSail?.('settle', o.l), { disabled: !!o.reason })), o.reason ? 'blocked' : '')),
       h('section', {}, h('h3', {}, 'Your islands'), h('ul', { class: 'sea-list' }, [LANDS[0], ...mine].map(l => entry(l.name, text(people(game.peopleOn(l))), visit(l))), old.entryFor(game, entry))),
@@ -901,7 +911,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const showBadLink = then => openDialog({ onDismiss: then, title: 'This link does not work', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'No kingdom could be read from it. It may have been cut off on the way. Copy it again. Nothing has changed here.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true, run: then }] });
   const showNotKept = () => openDialog({ title: 'This map cannot open here', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'This browser cannot keep a kingdom, so only the land you see can be played.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
 
-  const needs = r => r.love ? tx`${r.population} people, ${r.love}% love, love not falling${r.islands ? r.islands < ISLANDS.length ? tx`, ${r.islands} islands settled` : tx`, all ${r.islands} islands settled` : ''}${r.rivals ? r.rivals === 1 ? ', one rival allied, joined or conquered' : ', both rivals allied, joined or conquered' : ''}` + (r.wedding ? tr(', a Great Wedding') : '') : r.population ? people(r.population) : 'Where you start';
+  const needs = r => r.love ? tx`${r.population} people, ${r.love}% love, love not falling${r.islands ? r.islands < ISLANDS.filter(l => !l.shape).length ? tx`, ${r.islands} islands settled` : tx`, all ${r.islands} islands settled` : ''}${r.rivals ? r.rivals === 1 ? ', one rival allied, joined or conquered' : ', both rivals allied, joined or conquered' : ''}` + (r.wedding ? tr(', a Great Wedding') : '') : r.population ? people(r.population) : 'Where you start';
   /** How far it is to the next rank, in a few words. */
   const wayUp = game => { const next = RANKS[game.rank + 1]; return next ? tx`${game.population} of ${next.population} people for ${next.name}` : 'Highest rank'; };
   const showRanks = game => openDialog({ title: 'Ranks and moods', cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, ranksPage(game)) });
@@ -1213,7 +1223,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {

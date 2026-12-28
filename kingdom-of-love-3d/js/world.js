@@ -29,6 +29,7 @@ const NATURE = {
   volcano: { margin: 0.7, hills: 2, phase: 2.2, meadow: ['#6f6660', 0.7], wild: { rock: 5, grass: 0.7, flowers: 0.5, wildTree: 0.25, wildPine: 1 }, tries: 1100, of: 7 },
   ruins: { margin: 0.7, hills: 0.8, phase: 3.8, meadow: ['#a9a663', 0.5], wild: { rock: 1.6, grass: 1.3, flowers: 1.5, wildTree: 0.9, wildPine: 0.2 }, tries: 1000, of: 7 },
   snowy: { margin: 0.7, hills: 1.7, phase: 1.2, meadow: ['#dfe8ee', 0.8], wild: { rock: 2.6, grass: 0.12, flowers: 0, bush: 0.25, wildTree: 5, wildPine: 1.4 }, pines: true, tries: 2000, of: 7 },
+  storm: { margin: 0.7, hills: 2.1, phase: 4.7, meadow: ['#66786a', 0.55], wild: { rock: 3.2, grass: 1.1, flowers: 0.4, wildTree: 0.45, wildPine: 2 }, tries: 1100, of: 7 },
   rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300, of: 9 },
   ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300, of: 9 },
   old: { margin: 0.7, hills: 1.1, phase: 0.4, meadow: ['#93a05c', 0.4], wild: { grass: 0.35, flowers: 0.5, rock: 2, wildTree: 0.6 }, tries: 800, of: 15 },
@@ -1003,14 +1004,14 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (cleared.has(key)) cleared.get(key).kept = true; else { cleared.set(key, { b, i, kept: true }); showTile(b, i); }
     }
   }
-  /** kingdoms: everybody whose land is raked and lit, the player first. */
-  function setTiles(game, kingdoms = [game]) {
-    today = game.day;
+  /** kingdoms: everybody whose land is raked and lit, the player first. sights: what else stands on the land, as [{ x, y, w, h, lit, tiles }]. */
+  function setTiles(game, kingdoms = [game], sights = []) {
+    today = game.day; const under = new Set(sights.flatMap(o => o.tiles.map(String)));
     const lamps = kingdoms.flatMap(k => k.figures.filter(f => !UNLIT.has(f.type)));
     for (const b of boards) {
-      const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => landAt(f.x, f.y).name === l.name).map(f => [f.x, f.y, ...spanOf(f)]);
+      const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => landAt(f.x, f.y).name === l.name).map(f => [f.x, f.y, ...spanOf(f)]).concat(sights.filter(o => o.lit && landAt(o.x, o.y) === l.land).map(o => [o.x, o.y, o.w, o.h]));
       for (let i = 0; i < shown.length; i++) {
-        const tx = i % l.w, ty = Math.floor(i / l.w), x = l.x + tx, y = l.y + ty, want = kingdoms.some(k => k.isAvailable(x, y)) ? 1 : 0;
+        const tx = i % l.w, ty = Math.floor(i / l.w), x = l.x + tx, y = l.y + ty, want = kingdoms.some(k => k.isAvailable(x, y)) || under.has(x + ',' + y) ? 1 : 0;
         data[i * 4 + 1] = 255 * Math.min(1, lit.reduce((sum, [fx, fy, w, h]) => { const d = Math.max(fx - x, 0, x - fx - w + 1) ** 2 + Math.max(fy - y, 0, y - fy - h + 1) ** 2; return d > 9 ? sum : sum + 0.75 * Math.exp(-d * 1.3); }, 0));
         if (want === wanted[i]) continue;
         wanted[i] = want; wait[i] = ((tx * 7 + ty * 13) % 5) * 0.05; changing = true;

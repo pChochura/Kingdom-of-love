@@ -677,7 +677,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     else changeHat(p);
   }
   /** The season where a town is. */
-  const seasonIn = town => town.kingdom.ownSeason?.(town.land) ?? season;
+  const seasonIn = town => town.own ?? season;
   function changeHat(p) {
     if (p.soldier) return;
     const season = seasonIn(p.town);
@@ -785,10 +785,10 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       const n = land.w * land.h;
       if (n > cost.length) { cost = new Float32Array(n); next = new Int16Array(n); }
       if (!towns.has(land)) towns.set(land, { land, size: land.w, deep: land.h, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int16Array(n), doors: [], away: 0 });
-      const town = towns.get(land), was = town.party;
+      const town = towns.get(land), was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
       if (town.kingdom && town.kingdom !== kingdom) for (const p of people) if (p.town === town) p.used = false; // new masters
       town.kingdom = kingdom; survey(town, kingdom === game ? chores : []);
-      if (town.party !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
+      if (town.party + town.own !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
     }
     for (const p of people) if (p.used) check(p);
     measure(); recruit(fresh);

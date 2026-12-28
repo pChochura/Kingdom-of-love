@@ -3,6 +3,7 @@
 // Also here: what the seasons and the highlight do to the shared materials, for figures and wild plants alike.
 import * as THREE from 'three';
 import { matte, water, glow, rngFrom } from './kit.js';
+import { SIZE } from './kingdom.js';
 
 /** Random values for the shaders. One smooth texture read replaces four hashes per noise sample. */
 function noiseTexture() {
