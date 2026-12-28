@@ -112,7 +112,7 @@ export const SOLDIER_COST = 40, SOLDIER_UPKEEP = 2;
 // What the wood of a tree is worth beside that of a plain one.
 const QUALITY = { Tree: 1, Conifer: 1.25, Cherry: 1.5, Walnut: 2 };
 export const woodQuality = type => QUALITY[type] ?? 0;
-const isTree = f => f.type in QUALITY;
+export const isTree = f => f.type in QUALITY;
 const isPlant = f => Boolean(TYPES[f.type].maxLife);
 const alive = f => f.life > 0;
 /** The wood a sawmill finds here, in levels of a tree. A nursery always has young trees to spare, so cutting never wears it down. */
@@ -575,11 +575,11 @@ const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR
 const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const NAMES = { Wheat: 'wheat field', Cherry: 'cherry tree', Walnut: 'walnut tree', Clover: 'patch of clover', Wildflowers: 'patch of wildflowers', Heather: 'patch of heather' };
 const PLURALS = { Church: 'churches', Barracks: 'barracks', Clover: 'patches of clover', Wildflowers: 'patches of wildflowers', Heather: 'patches of heather' };
-/** 'a house', '3 houses', '4 buildings' for a mix. */
+/** 'a house', '3 houses', '4 buildings' for a mix, '4 trees' for a mix of trees. */
 export const countOf = figures => {
   const n = figures.length, type = kindOf(figures[0]), one = NAMES[type] ?? labelOf(type).toLowerCase();
   if (n === 1) return `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`;
-  return `${n} ${figures.every(f => kindOf(f) === type) ? PLURALS[type] ?? (one + 's').replace(/ys$/, 'ies') : 'buildings'}`;
+  return `${n} ${figures.every(f => kindOf(f) === type) ? PLURALS[type] ?? (one + 's').replace(/ys$/, 'ies') : figures.every(isTree) ? 'trees' : 'buildings'}`;
 };
 
 /** Days until money is back that brings this much a day, or null. */
@@ -1134,6 +1134,14 @@ export class Kingdom {
     const plans = this.figures.some(o => o.type === 'Library' && o.level > 7) ? 0.05 : 0, masters = this.landmark('Guildhall', f)?.level > 3 ? 0.1 : 0;
     return nice(TYPES[f.type].cost[f.level] * (1 - plans - masters - this.extras.upgrades));
   }
+  /** What the next level costs, and what stands in the way of it besides money: { cost, reason }; without cost when there is no next level. */
+  #nextLevel(f) {
+    const t = TYPES[f.type];
+    if (t.noLevels) return { reason: 'This cannot be upgraded.' };
+    if (t.selfGrows) return { reason: 'Wheat grows by itself where pond water reaches it.' };
+    if (t.cost[f.level] === undefined) return { reason: 'Already at its highest level.' };
+    return { cost: this.#upgradeCost(f), reason: t.gate && f.level >= t.gate(this, f) ? t.gateHint : '' };
+  }
   /**
    * { ok, cost, reason, before, after, perk, gain, payback, worth }; without cost, after and the rest when there is no next level.
    * gain: what the whole kingdom gains a day { money, love, people }, neighbours too. payback: days until the money alone is back, or null.
@@ -1142,12 +1150,10 @@ export class Kingdom {
   upgradeInfo(f) {
     const t = TYPES[f.type], snap = () => ({ ...this.production(f), capacity: this.capacity(f), jobs: this.jobsOf(f), text: t.describe(f) });
     const before = snap(), none = { perk: '', gain: null, payback: null, worth: null };
-    if (t.noLevels) return { ok: false, reason: 'This cannot be upgraded.', before, ...none };
-    if (t.selfGrows) return { ok: false, reason: 'Wheat grows by itself where pond water reaches it.', before, ...none };
-    if (t.cost[f.level] === undefined) return { ok: false, reason: 'Already at its highest level.', before, ...none };
-    const cost = this.#upgradeCost(f);
+    const { cost, reason: held } = this.#nextLevel(f);
+    if (cost === undefined) return { ok: false, reason: held, before, ...none };
     f.level++; const after = snap(); f.level--;
-    const reason = t.gate && f.level >= t.gate(this, f) ? t.gateHint : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
+    const reason = held || lack(this.money, cost);
     const g = this; let gain;
     return {
       ok: !reason, cost, reason, before, after, perk: perkOf(f.type, f.level + 1, f.path, this.choosing),
@@ -1180,10 +1186,11 @@ export class Kingdom {
     f.path = path; this.settle();
     return true;
   }
-  raise(f, info) {
+  /** room: for how many more people it makes room. */
+  raise(f, cost, room = 0) {
     const share = f.life / this.maxLife(f);
-    this.money -= info.cost; f.paid = (f.paid ?? 0) + info.cost;
-    this.addLove(info.after.capacity - info.before.capacity);
+    this.money -= cost; f.paid = (f.paid ?? 0) + cost;
+    this.addLove(room);
     f.level++;
     if (TYPES[f.type].maxLife) f.life = Math.ceil(share * this.maxLife(f));
   }
@@ -1191,7 +1198,7 @@ export class Kingdom {
   upgrade(f, path) {
     const info = this.upgradeInfo(f);
     if (!info.ok || path && (!this.choosing || f.level !== 3 || !TYPES[f.type].paths?.some(p => p.id === path))) return false;
-    this.raise(f, info);
+    this.raise(f, info.cost, info.after.capacity - info.before.capacity);
     if (path) f.path = path;
     this.settle();
     return true;
@@ -1267,6 +1274,27 @@ export class Kingdom {
     const { placed, cost } = this.#buildAll(type, tiles);
     if (placed.length) this.settle();
     return { placed, cost };
+  }
+  /**
+   * What raising these trees by one level each, in this order, would come to: { cost, count, able, total, highest, held, trees: [{ figure, ok, price, reason }] }.
+   * able: how many could go up if money were no matter, total: what those cost. highest, held: how many cannot, as they are at the top or lack a forester.
+   */
+  planRaise(figures) {
+    const own = new Set(this.figures), plan = { cost: 0, count: 0, able: 0, total: 0, highest: 0, held: 0 };
+    plan.trees = this.batch(() => [...new Set(figures)].filter(f => own.has(f) && isTree(f)).map(f => {
+      const { cost: price, reason: held } = this.#nextLevel(f), reason = held || lack(this.money - plan.cost, price);
+      if (held) plan[price === undefined ? 'highest' : 'held']++; else { plan.able++; plan.total += price; }
+      if (!reason) { plan.count++; plan.cost += price; }
+      return { figure: f, ok: !reason, price, reason };
+    }));
+    return plan;
+  }
+  /** Raises those of the trees that can go up, as far as the money reaches: { raised, cost, left }, left: how many it did not reach. */
+  raiseMany(figures) {
+    const { trees, cost, count, able } = this.planRaise(figures), done = trees.filter(t => t.ok);
+    for (const t of done) this.raise(t.figure, t.price);
+    if (count) this.settle();
+    return { raised: done.map(t => t.figure), cost, left: able - count };
   }
   // ---- "what if" for a whole map or a whole list: works out only what one figure can have an effect on
   /** What one figure adds to the sums: money made without hands, money that waits for hands, love, units of its goods. */

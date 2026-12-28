@@ -308,14 +308,15 @@ function apart(labels) {
   return kept;
 }
 const cursor = new THREE.Vector2();
-/** Where a point of the screen meets the ground, or null: it may point at the sky. */
-function groundAt(clientX, clientY) {
+/** Where a point of the screen meets the ground, or a level that many tiles above it, or null: it may point at the sky. */
+function groundAt(clientX, clientY, height = 0) {
+  ground0.constant = -height;
   ray.setFromCamera(cursor.set(clientX / innerWidth * 2 - 1, 1 - clientY / innerHeight * 2), camera);
   return ray.ray.intersectPlane(ground0, v);
 }
-/** The tile under a point of the screen, on land or not; null far out at sea. */
-function tileAt(clientX, clientY) {
-  const p = groundAt(clientX, clientY);
+/** The tile under a point of the screen, on land or not; null far out at sea. height: for what stands on the tiles. */
+function tileAt(clientX, clientY, height) {
+  const p = groundAt(clientX, clientY, height);
   return p && Math.abs(p.x) < 80 && Math.abs(p.z) < 80 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
 }
 function pick(clientX, clientY) {

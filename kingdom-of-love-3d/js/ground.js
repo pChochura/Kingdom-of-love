@@ -7,7 +7,7 @@ import { LOOK } from './figures.js';
 const HALF = (SIZE - 1) / 2, MOST = LANDS.reduce((n, l) => n + l.size ** 2, 0), RINGS = 40;
 const BEST = new THREE.Color('#00b32a');
 const RING = new THREE.Color('#ff9a1f');
-const COLOURS = { good: new THREE.Color('#5fe04a'), bad: new THREE.Color('#ff2f3f'), gold: new THREE.Color('#ffc62e'), plan: new THREE.Color('#0a4cff') };
+export const COLOURS = { good: new THREE.Color('#5fe04a'), bad: new THREE.Color('#ff2f3f'), gold: new THREE.Color('#ffc62e'), plan: new THREE.Color('#0a4cff') };
 
 // One piece of the way of goods, from the middle of a tile to the middle of the next: a thin line with small loads moving along it.
 // Loads are half a tile apart, so they pass from piece to piece without knowing how long the way is.

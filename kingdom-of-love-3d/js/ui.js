@@ -1013,34 +1013,39 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   // ---------- a plan: a bar that says what to do, and the buttons beside the plan ----------
   const TAP = matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Click' : 'Tap';
   let placing = null;
-  /** onSpots: marks the best places; left out where no place is better than another. */
-  function showPlacing(type, { onConfirm, onClear, onDone, onSpots, rows = false, mode = 'build' } = {}) {
+  /**
+   * onSpots: marks the best places; left out where no place is better than another.
+   * words(state, { tap, slim }): all that a plan has to say that builds nothing: { name, status, bad, go, undo }. onBack: takes back what it did, offered when undo says so.
+   */
+  function showPlacing(type, { onConfirm, onClear, onDone, onSpots, words, onBack, rows = false, mode = 'build' } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
     const slim = compact.matches, moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
     const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' });
     const spots = onSpots && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
+    const back = onBack && button('btn-plain spots-btn', 'Undo', () => onBack(), 'undo');
     const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
     const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, go);
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
-      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, many = planned > 1, amount = planned ? sum : moving ? undefined : lastGame.price(type);
-      setText(name, many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
+      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
+      setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
       cost.hidden = amount === undefined || slim && planned > 0; setText(price, cash(amount ?? 0));
       const short = !!reason && planned > 0;
-      setText(status, note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
+      setText(status, own ? own.status : note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
         : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.')].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
         : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
-      placing.el.classList.toggle('bad', !!note || short);
+      placing.el.classList.toggle('bad', own ? own.bad : !!note || short);
+      if (back) back.hidden = !own?.undo;
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
-      const label = tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
+      const label = own ? own.go : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       placing.w = 0; // measured again when it is moved
     };
-    placing = { slim, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': moving ? tx`Move ${noun}` : tx`Place ${noun}` },
-      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status), h('div', { class: 'placing-actions' }, spots, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', 'Cancel', dismiss)))) };
+    placing = { slim, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': words ? 'Raise trees' : moving ? tx`Move ${noun}` : tx`Place ${noun}` },
+      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status), h('div', { class: 'placing-actions' }, spots, back, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', words ? 'Done' : 'Cancel', dismiss)))) };
     if (!slim) root.append(buttons);
     root.append(placing.el); layout(); draw();
     placing.top = placing.el.offsetTop;
@@ -1068,7 +1073,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   // ---------- figure menu ----------
   let menu = null;
   /** at, of: which one of its kind it is. onStep(by): goes to the one before or after; from: the step that led here. */
-  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onChoose, onInfo, onShips, onDestroy, onMove, onBetter, onClose } = {}) {
+  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onRaise, onChoose, onInfo, onShips, onDestroy, onMove, onBetter, onClose } = {}) {
     const where = menu && { x: menu.x, y: menu.y }, t = TYPES[figure.type];
     hideFigureMenu(); hideAgain();
     const name = h('b', { class: 'menu-name' }), level = h('span', { class: 'menu-level' }), life = h('div', { class: 'menu-life' }), limit = h('p', { class: 'menu-limit' }), limitText = h('span');
@@ -1082,7 +1087,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     const back = step(-1, tx`The one before, of your ${many}`, 'back'), on = step(1, tx`The next one, of your ${many}`, '');
     const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure) },
       h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts,
-      h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, better, onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
+      h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
         h('div', { class: 'menu-row menu-more' }, onMove && action('', 'Move', 'move', onMove), destroy)));
     const update = g => {
       const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = g.choosing && t.paths && figure.level > 3 && !figure.path, way = figure.path && tr(t.paths.find(p => p.id === figure.path).name);

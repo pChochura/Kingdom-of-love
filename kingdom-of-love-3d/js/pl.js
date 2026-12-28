@@ -465,4 +465,12 @@ export const TEXTS = {
   'There is too little {0} for the deal with {1}. Only what comes is paid for.': 'Jest za mało {0:gen} na umowę z {1:ins}. Płaci się tylko za to, co dotrze.',
   '{0} is short of money and pays you less for now.': '{0} ma mało pieniędzy i na razie płaci ci mniej.', 'The swap of {0} for {1} with {2} is done.': 'Wymiana z {2:ins} zakończona: {0} za {1:acc}.',
   'The {0} deal with {1} is over.': 'Umowa na {0:acc} z {1:ins} dobiegła końca.',
+
+  // ---- raising trees by drawing
+  'Raise trees': 'Ulepsz drzewa', 'Raise': 'Ulepsz', 'Raise {0} for {1}': 'Ulepsz {0} za {1}', 'There is no tree of yours here.': 'Nie ma tu twojego drzewa.',
+  '{0} the trees that should go up one level, or hold and drag over them.': 'Wskaż drzewa, które mają urosnąć o jeden poziom, albo przytrzymaj i przeciągnij po nich.',
+  'Each goes up one level. {0} a tree to add it or to leave it out.': 'Każde urośnie o jeden poziom. Wskaż drzewo, żeby je dodać lub pominąć.',
+  'Let go when you have them all. Nothing is raised yet.': 'Puść, gdy wybierzesz wszystkie. Nic jeszcze nie zostało ulepszone.', 'Skipped: {0}.': 'Pominięte: {0}.',
+  '{0} at the highest level': '{0} na najwyższym poziomie', '{0} waiting for a better sawmill or nursery nearby': '{0} bez lepszego tartaku lub szkółki w pobliżu',
+  '{0} went up one level.': 'O poziom wyżej: {0}.', 'The money ran out before {0}.': 'Na {0:acc} zabrakło pieniędzy.',
 };
