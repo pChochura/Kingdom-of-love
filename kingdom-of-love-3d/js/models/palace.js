@@ -14,15 +14,15 @@ const round = (n, f, from = 0, to = TAU) => Array.from({ length: n }, (_, i) => 
 const flash = (s, d, color, pos) => prism([[-0.1, 0.5], [0.24, 0.5], [0.08, 0.12], [0.27, 0.12], [-0.16, -0.5], [-0.01, -0.06], [-0.22, -0.06]].map(p => p.map(k => k * s)), d, color, pos);
 /** Several arched windows of one size as three parts. spots: [x, y, z, turn], y is the sill. */
 function windows(w, h, spots, fill, frame = SHADE) {
-  const flat = (o, d, out) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(o.map(p => new THREE.Vector2(...p))), { depth: d, bevelEnabled: false }); return g.translate(0, 0, out); };
-  return group(many(flat(arch(w + 0.04, h + 0.022, 5), 0.016, -0.004), frame, spots), many(flat(arch(w, h, 5), 0.006, 0.013), fill, spots), many(new THREE.BoxGeometry(w + 0.06, 0.016, 0.05), frame, spots.map(([x, y, z, turn]) => [x, y - 0.012, z, turn])));
+  const outline = (a, b) => new THREE.Shape(arch(a, b, 4).map(p => new THREE.Vector2(...p))), rim = new THREE.ExtrudeGeometry(outline(w + 0.04, h + 0.022), { depth: 0.016, bevelEnabled: false }).translate(0, 0, -0.004);
+  return group(many(rim, frame, spots), many(new THREE.ShapeGeometry(outline(w, h)).translate(0, 0, 0.018), fill, spots), many(new THREE.BoxGeometry(w + 0.06, 0.016, 0.05), frame, spots.map(([x, y, z, turn]) => [x, y - 0.012, z, turn])));
 }
 /** A dome that swells out over its wall and ends in a point. */
 const onion = (r, h, color, pos, sides = 12) => part(new THREE.LatheGeometry([[r * 0.9, 0], [r * 1.12, h * 0.16], [r * 1.06, h * 0.32], [r * 0.7, h * 0.52], [r * 0.3, h * 0.7], [r * 0.1, h * 0.86], [0.001, h]].map(p => new THREE.Vector2(...p)), sides), color, pos);
 
 /** Five tiles by five, its gate to +z: a round hall under a great dome, two wings, two high towers, and arcades that hold a court with a pool and gardens. */
 function StormPalace(level, seed, stage = DONE) {
-  const root = group(), ticks = [], rng = rngFrom(seed), done = stage === DONE, Y = 0.2, Z = -0.72, C = [0, Z];
+  const root = group(), ticks = [], rng = rngFrom(seed), done = stage === DONE, Y = 0.2, Z = -0.72;
   const wingX = 1.13, pavX = 1.86, towers = [[-1.02, -1.72], [1.02, -1.72]], pane = stage > 2 ? glow : dark(BLUE, 0.4), gold = done ? metal : SHADE;
   const R = 0.74, court = 0.86; // the round hall, and the middle of the court along z
   // the ground, and the terrace that everything stands on
@@ -62,7 +62,7 @@ function StormPalace(level, seed, stage = DONE) {
     root.add(...[0.95, 1.5].map(y => cyl(0.245, 0.245, 0.035, SHADE, [x, Y + y, z], { sides: 12 })), windows(0.08, 0.2, [0.62, 1.12, 1.62].flatMap(y => [0, PI, x < 0 ? -HALF : HALF].map(a => [x + sin(a) * (0.243 - y * 0.02), Y + y, z + cos(a) * (0.243 - y * 0.02), a])), pane));
     // a balcony under the lantern room
     root.add(cyl(0.3, 0.2, 0.09, SHADE, [x, Y + h - 0.06, z], { sides: 12 }), cyl(0.17, 0.17, 0.3, stage > 2 ? glow : INSIDE, [x, Y + h, z], { sides: 10 }), posts(0.017, 0.31, PEARL, round(8, a => [x + sin(a) * 0.19, Y + h + 0.02, z + cos(a) * 0.19]), 5), cyl(0.24, 0.24, 0.04, SHADE, [x, Y + h + 0.32, z], { sides: 12 }));
-    root.add(boxes(0.1, 0.05, 0.02, PEARL, round(12, a => [x + sin(a) * 0.29, Y + h + 0.03, z + cos(a) * 0.29, a])));
+    root.add(boxes(0.1, 0.05, 0.02, PEARL, round(10, a => [x + sin(a) * 0.29, Y + h + 0.03, z + cos(a) * 0.29, a])));
   }
   if (part1) {
     root.add(cyl(R - 0.12, R - 0.12, 0.012, INSIDE, [0, top, Z], { sides: 24 }), scaffold(1.2, 0.7, [0, Y, Z + R + 0.1]), scaffold(0.9, 0.5, [-wingX - 0.1, Y, Z + 0.47]), scaffold(0.9, 0.5, [wingX + 0.1, Y, Z + 0.47]), scaffold(0.6, 0.9, [towers[1][0], Y, towers[1][1] - 0.36], PI), crane(2.1, [0.42, Y, -1.78], ticks), crane(1.3, [-1.85, 0.02, 0.75], ticks));
@@ -74,7 +74,7 @@ function StormPalace(level, seed, stage = DONE) {
   // ---- upper windows of the hall, its cornice, and the drum that carries the dome
   const drum = top + 0.08, dr = 0.55, ds = drum + 0.36;
   root.add(windows(0.13, 0.28, [-0.86, -0.43, 0, 0.43, 0.86, ...back].map(a => wall(a, Y + 0.84)), pane), cyl(R + 0.015, R + 0.015, 0.035, SHADE, [0, Y + 0.72, Z], { sides: 24 }), cyl(R + 0.09, R + 0.02, 0.08, SHADE, [0, top, Z], { sides: 24 }));
-  root.add(cyl(dr, dr + 0.03, 0.36, PEARL, [0, drum, Z], { sides: 20 }), windows(0.1, 0.22, round(12, a => [sin(a) * dr, drum + 0.06, Z + cos(a) * dr, a]), pane), posts(0.022, 0.34, SHADE, round(12, a => [sin(a + PI / 12) * (dr + 0.035), drum, Z + cos(a + PI / 12) * (dr + 0.035)]), 6), cyl(dr + 0.09, dr + 0.06, 0.05, SHADE, [0, ds, Z], { sides: 24 }));
+  root.add(cyl(dr, dr + 0.03, 0.36, PEARL, [0, drum, Z], { sides: 20 }), windows(0.1, 0.22, round(12, a => [sin(a) * (dr + 0.022), drum + 0.06, Z + cos(a) * (dr + 0.022), a]), pane), posts(0.022, 0.34, SHADE, round(12, a => [sin(a + PI / 12) * (dr + 0.035), drum, Z + cos(a + PI / 12) * (dr + 0.035)]), 6), cyl(dr + 0.09, dr + 0.06, 0.05, SHADE, [0, ds, Z], { sides: 24 }));
   // the porch: four pillars, a gable with a flash of lightning, and stairs into the court
   const pz = Z + R + 0.13;
   root.add(box(0.94, 0.62, 0.3, PEARL, [0, Y, pz - 0.2]), prism(arch(0.3, 0.48), 0.05, SHADE, [0, Y, pz - 0.045]), prism(arch(0.23, 0.44), 0.06, stage > 2 ? VIOLET : P.woodDark, [0, Y, pz - 0.035]), posts(0.034, 0.6, PEARL, [-0.42, -0.24, 0.24, 0.42].map(x => [x, Y, pz + 0.1]), 9), box(1.02, 0.07, 0.42, SHADE, [0, Y + 0.6, pz - 0.05]));
@@ -88,7 +88,7 @@ function StormPalace(level, seed, stage = DONE) {
     for (const s of [-1, 1]) root.add(many(new THREE.BoxGeometry(0.025, 0.025, 0.5).rotateX(0.72), P.wood, [0.75, 0.95, 1.15, 1.35, 1.55].map(x => [s * x, Y + sideH + 0.05, Z + 0.19])), many(new THREE.BoxGeometry(0.025, 0.025, 0.5).rotateX(-0.72), P.wood, [0.75, 0.95, 1.15, 1.35, 1.55].map(x => [s * x, Y + sideH + 0.05, Z - 0.19])), box(0.95, 0.025, 0.03, P.woodDark, [s * wingX, Y + sideH + 0.36, Z]),
       many(new THREE.TorusGeometry(0.29, 0.013, 4, 10, PI), P.wood, [0, 1, 2].map(i => [s * pavX, Y + pavH + 0.06, Z, i * PI / 3])), many(new THREE.CylinderGeometry(0.01, 0.014, 0.55, 4), P.wood, [[-0.1, 0], [0.1, 0], [0, 0.1], [0, -0.1]].map(([a, b]) => [towers[s < 0 ? 0 : 1][0] + a, Y + towerH + 0.34, towers[0][1] + b])));
   } else {
-    root.add(part(new THREE.SphereGeometry(DR, 24, 8, 0, TAU, 0, HALF), BLUE, [0, dy, Z], { scale: [1, dh / DR, 1] }), many(new THREE.TorusGeometry(DR + 0.004, 0.012, 4, 16, PI).scale(1, dh / DR, 1), gold, round(6, (a, i) => [0, dy, Z, i * PI / 6 + PI / 12])), ring(DR + 0.02, 0.02, gold, [0, dy + 0.01, Z], { rot: [HALF, 0, 0] }));
+    root.add(part(new THREE.SphereGeometry(DR, 24, 7, 0, TAU, 0, HALF), BLUE, [0, dy, Z], { scale: [1, dh / DR, 1] }), many(new THREE.TorusGeometry(DR + 0.004, 0.013, 3, 14, PI).scale(1, dh / DR, 1), gold, round(6, (a, i) => [0, dy, Z, i * PI / 6 + PI / 12])), ring(DR + 0.02, 0.02, gold, [0, dy + 0.01, Z], { rot: [HALF, 0, 0] }));
     for (const s of [-1, 1]) {
       root.add(at([s * wingX, Y + sideH + 0.05, Z], 0, taper(1.12, 0.32, 0.8, 1.12, 0.1, BLUE, [0, 0, 0]), box(1.1, 0.03, 0.05, gold, [0, 0.315, 0])));
       root.add(boxes(0.13, 0.13, 0.16, PEARL, [0.95, 1.27].map(x => [s * x, Y + sideH + 0.05, Z + 0.3])), many(new THREE.ConeGeometry(0.11, 0.1, 4), SKY, [0.95, 1.27].map(x => [s * x, Y + sideH + 0.18, Z + 0.3, PI / 4])), boxes(0.055, 0.075, 0.012, pane, [0.95, 1.27].map(x => [s * x, Y + sideH + 0.08, Z + 0.382])));
@@ -101,7 +101,7 @@ function StormPalace(level, seed, stage = DONE) {
   // ---- arcades around the court, down to the gate
   const pillars = [0.36, 0.66, 0.96, 1.26, 1.56, 1.86], arcade = stage > 2 ? pillars : pillars.slice(0, 3), long = arcade.at(-1) - 0.24 + 0.12, mid = (0.24 + arcade.at(-1) + 0.12) / 2;
   for (const s of [-1, 1]) {
-    root.add(box(0.42, 0.05, long + 0.06, PLINTH, [s * 2.06, 0.02, mid]), posts(0.032, 0.42, PEARL, arcade.flatMap(z => [[s * 1.92, 0.07, z], [s * 2.2, 0.07, z]]), 8), box(0.42, 0.055, long, SHADE, [s * 2.06, 0.49, mid]));
+    root.add(box(0.42, 0.05, long + 0.06, PLINTH, [s * 2.06, 0.02, mid]), posts(0.032, 0.42, PEARL, arcade.flatMap(z => [[s * 1.92, 0.07, z], [s * 2.2, 0.07, z]]), 6), box(0.42, 0.055, long, SHADE, [s * 2.06, 0.49, mid]));
     if (stage > 2) root.add(at([s * 2.06, 0.545, mid], HALF, taper(long + 0.05, 0.13, 0.46, long, 0.05, BLUE, [0, 0, 0])), box(0.44, 0.62, 0.44, PEARL, [s * 2.06, 0.02, 2.14]), box(0.5, 0.045, 0.5, SHADE, [s * 2.06, 0.64, 2.14]), onion(0.2, 0.42, BLUE, [s * 2.06, 0.685, 2.14], 10), windows(0.14, 0.32, [[s * 2.06, 0.14, 2.36, 0], [s * 2.28, 0.14, 2.14, s * HALF], [s * 1.84, 0.14, 2.14, -s * HALF]], pane));
   }
   // ---- the pool
@@ -114,12 +114,12 @@ function StormPalace(level, seed, stage = DONE) {
   }
 
   // ---- finished: the great lamp on the dome, where a small storm sleeps
-  root.add(cyl(0.17, 0.2, 0.09, PEARL, [0, cap - 0.03, Z], { sides: 12 }), cyl(0.19, 0.19, 0.025, metal, [0, cap + 0.06, Z], { sides: 12 }), ball(0.15, storm, [0, cap + 0.24, Z], { detail: 2, smooth: true }), many(new THREE.TorusGeometry(0.18, 0.011, 4, 14, PI), metal, [0, 1, 2].map(i => [0, cap + 0.24, Z, i * PI / 3])), posts(0.013, 0.18, metal, round(6, a => [sin(a) * 0.18, cap + 0.07, Z + cos(a) * 0.18]), 5));
-  const crown = live([0, cap + 0.52, Z], flash(0.34, 0.05, metal, [0, 0.06, 0])), clouds = live([0, cap + 0.24, Z], many(new THREE.IcosahedronGeometry(0.052, 1), '#f7f5fb', round(9, (a, i) => { const k = i % 3 - 1; return [sin(a) * 0.29 + k * 0.012, k * 0.018 - 0.05, cos(a) * 0.29]; })));
+  root.add(cyl(0.17, 0.2, 0.09, PEARL, [0, cap - 0.03, Z], { sides: 12 }), cyl(0.19, 0.19, 0.025, metal, [0, cap + 0.06, Z], { sides: 12 }), ball(0.15, storm, [0, cap + 0.24, Z], { detail: 1, smooth: true }), many(new THREE.TorusGeometry(0.18, 0.011, 3, 12, PI), metal, [0, 1, 2].map(i => [0, cap + 0.24, Z, i * PI / 3])), posts(0.013, 0.18, metal, round(6, a => [sin(a) * 0.18, cap + 0.07, Z + cos(a) * 0.18]), 5));
+  const crown = live([0, cap + 0.52, Z], flash(0.34, 0.05, metal, [0, 0.06, 0])), clouds = live([0, cap + 0.24, Z], many(new THREE.IcosahedronGeometry(0.055, 0), '#f7f5fb', round(9, (a, i) => { const k = i % 3 - 1; return [sin(a) * 0.29 + k * 0.012, k * 0.018 - 0.05, cos(a) * 0.29]; })));
   root.add(crown, clouds); ticks.push(t => { crown.rotation.y = t * 0.45; clouds.rotation.y = -t * 0.22; });
   // pearls on every point
   root.add(many(new THREE.IcosahedronGeometry(0.045, 1), '#fffaf3', [...[-1, 1].flatMap(s => [[s * pavX, Y + pavH + 0.66, Z], [s * 2.06, 1.09, 2.14]]), ...towers.map(([x, z]) => [x, Y + towerH + 1.17, z])]), ...towers.map(([x, z]) => ring(0.235, 0.012, metal, [x, Y + towerH + 0.36, z], { rot: [HALF, 0, 0] })));
-  root.add(many(new THREE.SphereGeometry(0.028, 8, 5), metal, round(24, a => [sin(a) * (R + 0.08), top + 0.08, Z + cos(a) * (R + 0.08)])));
+  root.add(many(new THREE.OctahedronGeometry(0.032), metal, round(24, a => [sin(a) * (R + 0.08), top + 0.08, Z + cos(a) * (R + 0.08)])));
   root.add(flash(0.2, 0.03, metal, [0, Y + 0.78, pz + 0.155]), puffyHeart(0.11, 0.05, metal, [0, Y + 0.56, pz + 0.005]));
   // long cloths on the pavilions, flags on the towers
   for (const s of [-1, 1]) root.add(at([s * (pavX - 0.21), Y + 1.02, Z + 0.325], 0, box(0.12, 0.016, 0.02, metal), prism([[-0.045, 0], [-0.045, -0.4], [0, -0.35], [0.045, -0.4], [0.045, 0]], 0.012, s < 0 ? P.heart : VIOLET)), at([s * (pavX + 0.21), Y + 1.02, Z + 0.325], 0, box(0.12, 0.016, 0.02, metal), prism([[-0.045, 0], [-0.045, -0.4], [0, -0.35], [0.045, -0.4], [0.045, 0]], 0.012, s < 0 ? P.heart : VIOLET)));
@@ -134,7 +134,7 @@ function StormPalace(level, seed, stage = DONE) {
     for (const [bx, bz] of bed) {
       root.add(box(0.86, 0.045, 0.62, P.leafDark, [bx, 0.02, bz]), box(0.74, 0.05, 0.5, P.soil, [bx, 0.02, bz]), ball(0.1, P.leaf, [bx, 0.13, bz], { scale: [1, 1.1, 1] }), cone(0.065, 0.2, P.leafDark, [bx, 0.2, bz], { sides: 8 }));
       const spots = Array.from({ length: 15 }, (_, i) => [bx + (i % 5 - 2) * 0.145 + (rng() - 0.5) * 0.03, bz + (Math.floor(i / 5) - 1) * 0.165 + (rng() - 0.5) * 0.03]).filter(([a, b]) => Math.hypot(a - bx, b - bz) > 0.1);
-      root.add(many(new THREE.IcosahedronGeometry(0.036, 0), P.leaf, spots.map(([a, b]) => [a, 0.055, b])), ...[P.heart, '#fff3e0', '#c79bff', '#ffd166'].map((c, k) => many(new THREE.OctahedronGeometry(0.026), c, spots.filter((_, i) => i % 4 === k).map(([a, b]) => [a, 0.105, b]))));
+      root.add(many(new THREE.OctahedronGeometry(0.042), P.leaf, spots.map(([a, b]) => [a, 0.055, b])), ...[P.heart, '#fff3e0', '#c79bff', '#ffd166'].map((c, k) => many(new THREE.OctahedronGeometry(0.026), c, spots.filter((_, i) => i % 4 === k).map(([a, b]) => [a, 0.105, b]))));
     }
     root.add(streetLamp(s * 0.72, 0.62, 0.3), streetLamp(s * 0.72, 1.62, 0.3), streetLamp(s * 0.5, 2.2, 0.36), at([s * 0.86, 0.02, 1.07], -s * HALF, box(0.26, 0.05, 0.09, PEARL), box(0.3, 0.02, 0.12, SHADE, [0, 0.05, 0])));
     // sea horses would need too many triangles: two waves of stone guard the gate
