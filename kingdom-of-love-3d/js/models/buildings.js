@@ -337,4 +337,4 @@ function Well(level, seed) {
 export const models = { House, Sawmill, Mill, Granary, Well };
 
 // Shared with models/isles.js
-export { mix, dark, group, at, live, shingles, cabin, pane, door, chimney, bush, flower, sack, lantern, log, heart, beam, flag, finish };
+export { mix, dark, group, at, live, shingles, cabin, pane, door, vent, chimney, bush, flower, sack, lantern, log, heart, beam, flag, finish };

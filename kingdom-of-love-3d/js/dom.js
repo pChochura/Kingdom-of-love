@@ -1,6 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
-import { kindOf, placesFor, num, dec, signedCash, signedLove } from './kingdom.js';
+import { kindOf, placesFor, isSea, num, dec, signedCash, signedLove } from './kingdom.js';
 export { num, dec, signedCash, signedLove } from './kingdom.js';
 import { tx, tr } from './lang.js';
 
@@ -155,6 +155,7 @@ export const NOUNS = {
   PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
   Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
+  Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
 export const BETTER_ROADS = Object.keys(TYPES).filter(t => TYPES[t].lays).sort((a, b) => TYPES[a].lays - TYPES[b].lays);
@@ -163,7 +164,8 @@ export const nameOf = what => labelOf(typeof what === 'string' ? what : kindOf(w
 export const nounOf = (type, many) => NOUNS[type]?.[many ? 1 : 0] ?? (many ? `${nameOf(type)}s` : `a ${nameOf(type)}`).toLowerCase();
 export const ownedOf = (game, type) => game.figures.filter(f => kindOf(f) === type).length;
 export const mayFight = game => DIFFICULTIES[game.difficulty].raids;
-export const allowed = (game, type) => !TYPES[type].military || mayFight(game);
+/** Whether the player may know about a type. What only the open sea has stays a secret until there is an island for it. */
+export const allowed = (game, type) => isSea(type) ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
 export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;
 export const FAR = { road: 'Along its roads', land: 'All over its island', canal: 'Along canals too' };
 export const tiles = n => `${n} ${n === 1 ? 'tile' : 'tiles'}`;

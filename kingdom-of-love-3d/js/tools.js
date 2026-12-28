@@ -252,7 +252,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     stop();
     if (tile) ground.tiles([{ ...tile, look: 'good' }]);
     play('select');
-    ui.openBuild(game(), { onPick: type => startPlacing(type, tile), onClose: () => ground.tiles() });
+    ui.openBuild(game(), { onPick: type => startPlacing(type, tile), onClose: () => ground.tiles(), land: tile && landAt(tile.x, tile.y) });
   }
 
   // ---- Drawing a row
