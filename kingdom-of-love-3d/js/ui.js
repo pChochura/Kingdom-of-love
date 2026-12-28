@@ -18,12 +18,13 @@ import { createReign } from './reign-ui.js';
 import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createGuide } from './guide-ui.js';
+import { createMega } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -324,7 +325,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const rest = createRest({ root, openDialog, onRest, onWake, onOpen });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
-  const levelText = f => TYPES[f.type].noLevels ? 'Has no levels' : tx`Level ${f.level} of ${maxLevel(f.type)}`;
+  const mega = createMega({ openDialog, row, figureHead, onStage, onGames });
+  const levelText = f => TYPES[f.type].mega ? mega.stateOf(f) : TYPES[f.type].noLevels ? 'Has no levels' : tx`Level ${f.level} of ${maxLevel(f.type)}`;
   const lifeMeter = (game, f) => { const m = meter('meter-leaf', 'Life'), max = game.maxLife(f); m.set(f.life / max, tx`${dec(f.life)} of ${max}`); m.el.classList.toggle('low', f.life / max <= 0.34); return m.el; };
 
   /** Every perk of a type: what it has, and what still waits at which level. */
@@ -364,6 +366,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   /** What only some figures have to say about themselves: [{ icon, label, value, hint, cls }]. A hint says how to get more. What is still locked is not mentioned. */
   function notesOf(game, f) {
+    if (TYPES[f.type].mega) return mega.notesOf(game, f);
     const { type } = f, out = [], add = (icon, label, value, hint, cls = '') => out.push({ icon, label, value, hint, cls }), { used, most, near } = game.deliveryRoom(f);
     if (SUPPLIES[type] && (most || game.unlocked('PavedRoad'))) {
       const what = SUPPLIES[type], more = used === most && most < 8 && game.unlocked('Stable') ? tr(most > 3 ? 'A better stable on its road brings more.' : 'A stable on its road brings more.') : '';
@@ -397,12 +400,12 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       const p = game.production(f), money = Math.round(p.money * game.incomeFactor);
       if (p.money) facts.push(row('coin', 'Money a day', signedCash(money), game.mood.income !== 1 && tx`×${game.mood.income} while people are ${game.mood.name.toLowerCase()}`, tone(money)));
       if (p.love) facts.push(row('heart', f.type === 'Road' ? 'Love a day, whole road' : 'Love a day', signedLove(p.love), null, tone(p.love)));
-    } else {
+    } else if (t.mega) facts.push(...mega.factsOf(f.type)); else {
       const { price, land } = priceAt(game, f.type), sea = LANDS.some(l => l.shape && game.isOpen(l)), owned = sea ? game.figures.filter(o => kindOf(o) === f.type && (landAt(o.x, o.y).shape ? landAt(o.x, o.y) : null) === land).length : ownedOf(game, f.type);
       facts.push(row('coin', 'Cost', price ? cash(price) : 'Free', price > t.cost[0] && (sea ? tx`${land?.name ?? 'Home and the islands around it'}: you own ${owned} there. Each one makes the next dearer there; the first cost ${cash(t.cost[0])}.` : tx`You own ${owned}. Each one makes the next dearer; the first cost ${cash(t.cost[0])}.`)), !t.keepsake && row('heart', 'Love when built', signedLove(t.love), null, tone(t.love)));
       if (!game.unlocked(f.type)) facts.push(rank ? row('lock', 'Unlocks at', rank.name, tx`${rank.population} people`) : row('lock', 'Unlocks when you', tx`settle ${placesFor(f.type)[0]}`));
     }
-    if (exists) for (const n of notesOf(game, f)) facts.push(row(n.icon, n.label, n.value || h('span', { class: 'fact-hint' }, n.hint), n.value && n.hint, n.cls));
+    if (exists) for (const n of notesOf(game, f)) if (n.cls !== 'told') facts.push(row(n.icon, n.label, n.value || h('span', { class: 'fact-hint' }, n.hint), n.value && n.hint, n.cls));
     else if (woodQuality(f.type) > 1) facts.push(row('leaf', 'Wood', `×${woodQuality(f.type)}`, 'Sawmills earn that much more from it than from a plain tree.'));
     if (!exists && trufflesFor(game, f.type)) facts.push(row('truffle', 'Truffles', h('span', { class: 'fact-hint' }, TRUFFLES[f.type]), null, 'truffles'));
     const jobs = game.jobsOf(f), reach = reachOf(f);
@@ -415,7 +418,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       : row('leaf', 'Life', String(lifeMax), tx`Lives ${lifeMax * 5} days without water`));
     openDialog({
       title: nameOf(f), cls: 'dialog-info',
-      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), levelText(f), exists && lifeMax > 0 && lifeMeter(game, f)), limit && h('p', { class: 'limit' }, icon('alert'), limit), h('p', { class: 'describe' }, TYPES[kindOf(f)].describe(f)), facts.length > 0 && h('dl', { class: 'facts' }, facts), perkList(f.type, exists ? f.level : 0, f.path, game.choosing), exists && f.type === 'Museum' && sea.finds(game)),
+      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), exists || !t.mega ? levelText(f) : 'Four stages', exists && lifeMax > 0 && lifeMeter(game, f)), limit && h('p', { class: 'limit' }, icon('alert'), limit), h('p', { class: 'describe' }, TYPES[kindOf(f)].describe(f)), facts.length > 0 && h('dl', { class: 'facts' }, facts), perkList(f.type, exists ? f.level : 0, f.path, game.choosing), exists && f.type === 'Museum' && sea.finds(game)),
     });
   }
 
@@ -459,7 +462,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function showDestroy(game, f, onConfirm) {
     const back = game.destroyInfo(f);
     if (!back) return;
-    if (onUndo && game.love + back.love > 0) {
+    if (onUndo && game.love + back.love > 0 && !TYPES[f.type].mega) { // that is too much to lose by one tap
       onConfirm?.();
       if (!game.figures.includes(f)) showUndo(TYPES[f.type].keepsake ? tx`${nameOf(f)} taken back` : TYPES[f.type].digs ? tx`${nameOf(f)} dug out` : tx`${nameOf(f)} destroyed`);
       return;
@@ -469,7 +472,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (back.capacity) facts.push(row('people', 'People who leave', num(back.capacity), null, 'loss'));
     openDialog({
       title: tx`Destroy this ${nameOf(f).toLowerCase()}?`, cls: 'dialog-destroy',
-      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), levelText(f)), h('dl', { class: 'facts' }, facts), game.love + back.love <= 0 && h('p', { class: 'reason' }, 'This uses up the last of the love and ends your kingdom.')),
+      body: h('div', { class: 'dialog-body' }, figureHead(kindOf(f), levelText(f)), h('dl', { class: 'facts' }, facts), TYPES[f.type].mega && h('p', { class: 'hint' }, 'That is half of what you paid. The goods are gone.'), game.love + back.love <= 0 && h('p', { class: 'reason' }, 'This uses up the last of the love and ends your kingdom.')),
       actions: [{ label: 'Keep it', cls: 'btn-plain', focus: true }, { label: 'Destroy', cls: 'btn-rose', icon: 'destroy', run: onConfirm }],
     });
   }
@@ -969,7 +972,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
 
   // ---------- build menu: the whole screen, by kind or by search ----------
   let build = null;
-  const KINDS = [['Structure', 'Buildings'], ['Animal', 'Animals'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Defence', 'Defence'], ['Keepsake', 'Keepsakes']];
+  const KINDS = [['Structure', 'Buildings'], ['Animal', 'Animals'], ['Plant', 'Plants'], ['Shore', 'Shore'], ['Island', 'Islands'], ['Landmark', 'Landmarks'], ['Mega', 'Mega structures'], ['Defence', 'Defence'], ['Keepsake', 'Keepsakes']];
   // Whoever looks for wool or cheese finds everything about animals in one place.
   const ANIMALS = ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable', 'Apiary'];
   const groupOf = type => ANIMALS.includes(type) ? 'Animal' : TYPES[type].category;
@@ -990,7 +993,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     let shown = game, locked = false; // whether what is still locked is shown too
     const cards = [...inOrder(BUILDABLE.filter(type => allowed(game, type))), ...KEEPSAKES.filter(type => game.unlocked(type))].map(type => {
       const t = TYPES[type], about = tr(t.describe({ type, level: 1 })), room = t.cap?.[0] ?? 0, work = t.jobs?.[0] ?? 0, folk = room ? tx`${people(room)} can live here.` : work ? tx`Workers it needs: ${work}.` : '', cost = h('span', { class: 'cost' }), note = h('span', { class: 'card-note' }), owned = h('span', { class: 'card-owned' });
-      const badge = trufflesFor(game, type) && h('span', { class: 'card-truffles' }, icon('truffle'), h('span', {}, h('b', {}, 'Truffles'), ' ', h('span', {}, TRUFFLES[type])));
+      const badge = t.mega ? mega.cardNote(type) : trufflesFor(game, type) && h('span', { class: 'card-truffles' }, icon('truffle'), h('span', {}, h('b', {}, 'Truffles'), ' ', h('span', {}, TRUFFLES[type])));
       const pick = h('button', { type: 'button', class: 'card-pick', onclick: () => {
         if (pick.getAttribute('aria-disabled') === 'true') return bump(note);
         closeBuild(); onPick?.(type);
@@ -998,7 +1001,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
         h('span', { class: 'card-row' }, cost, t.love !== 0 && h('span', { class: `card-love ${tone(t.love)}` }, icon(t.love < 0 ? 'broken' : 'heart'), signedLove(t.love)), folk && h('span', { class: 'card-folk' }, icon(room ? 'people' : 'tools'), room ? `+${room}` : String(work))), badge, note, owned);
       const save = h('button', { type: 'button', class: 'card-save', onclick: () => { const { land: on } = priceAt(shown, type, land); onSave?.(save.getAttribute('aria-pressed') === 'true' ? null : { type, land: on?.name }); } });
       const group = groupOf(type), kind = KINDS.find(([id]) => id === group)[1];
-      return { type, pick, cost, note, owned, about, folk, category: group, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${type === 'Farm' ? '' : tr(t.good ?? '')} ${tr(ALSO[type] ?? '')} ${badge ? tr('Truffles') : ''} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
+      return { type, pick, cost, note, owned, about, folk, category: group, name: ` ${plain(`${tr(nameOf(type))} ${tr(nounOf(type, true))}`)}`, words: ` ${plain(`${tr(kind)} ${type === 'Farm' ? '' : tr(t.good ?? '')} ${tr(ALSO[type] ?? '')} ${badge && !t.mega ? tr('Truffles') : ''} ${/(earns?|zarabia\S*) \$/i.test(about) ? tr('Money') : ''} ${about}`)}`,
         save, el: h('li', { class: 'card' }, pick, save, iconButton('card-info', tx`About ${nounOf(type, true)}`, 'info', () => showInfo(shown, { type, level: 1 }, false))) };
     });
     const update = g => {
@@ -1077,17 +1080,18 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
    * onSpots: marks the best places; left out where no place is better than another.
    * words(state, { tap, slim }): all that a plan has to say that builds nothing: { name, status, bad, go, top, undo }. onTop: goes as far as possible at once, offered when top has words. onBack: takes back what it did, offered when undo says so.
    */
-  function showPlacing(type, { onConfirm, onTop, onClear, onDone, onSpots, words, onBack, rows = false, mode = 'build' } = {}) {
+  function showPlacing(type, { onConfirm, onTop, onClear, onDone, onSpots, onTurn, words, onBack, rows = false, mode = 'build' } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
     const slim = compact.matches, moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
     const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' }), hint = mode === 'build' && guide.hint(lastGame, [type]);
     const spots = onSpots && !TYPES[type].keepsake && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
+    const turn = onTurn && button('btn-plain spots-btn turn-btn', 'Turn', () => onTurn(), 'turn', { title: 'Turn it the other way round (R)', 'aria-keyshortcuts': 'r' });
     const back = onBack && button('btn-plain spots-btn', 'Undo', () => onBack(), 'undo');
     const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), top = onTop && button('btn-wood plan-top', '', () => onTop(), 'up'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
     const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, top, go);
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
-      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null, swap } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : priceAt(lastGame, type).price;
+      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null, swap, place } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : priceAt(lastGame, type).price;
       setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : swap ? tx`Swap: ${nameOf(type)} and ${nameOf(swap)}` : moving ? tx`Move the ${your}` : nameOf(type));
       cost.hidden = !amount || slim && planned > 0; setText(price, cash(amount ?? 0));
       const short = !!reason && planned > 0, orange = dry ? tx`Orange is still dry: ${`${dry} ${dry === 1 ? 'plant' : 'plants'}`}.` : 'No plant is left dry.';
@@ -1096,20 +1100,20 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
         : !planned ? moving ? tx`${TAP} the tile it should move to, or a building to swap places with.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.'), dry && orange].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
         : !slim && dry !== null ? orange
         : !slim && swap ? 'Costs as much as moving them one after the other.'
-        : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
+        : place ? place : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
       placing.el.classList.toggle('bad', own ? own.bad : !!note || short);
       if (back) back.hidden = !own?.undo;
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
-      const label = own ? own.go : swap ? sum ? tx`Swap for ${cash(sum)}` : 'Swap places' : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here' : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
+      const label = own ? own.go : swap ? sum ? tx`Swap for ${cash(sum)}` : 'Swap places' : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here'  : TYPES[type].mega ? tx`Begin for ${cash(sum ?? 0)}` : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       if (top) { top.hidden = !own.top; setText(top.lastElementChild, own.top); }
       placing.w = 0; // measured again when it is moved
     };
     buttons.classList.toggle('raising', Boolean(onTop));
     placing = { slim, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': words ? 'Raise trees' : moving ? tx`Move ${noun}` : tx`Place ${noun}` },
-      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status, hint), h('div', { class: 'placing-actions' }, spots, back, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', words ? 'Done' : 'Cancel', dismiss)))) };
+      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status, hint), h('div', { class: 'placing-actions' }, turn, spots, back, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', words ? 'Done' : 'Cancel', dismiss)))) };
     if (!slim) root.append(buttons);
     root.append(placing.el); layout(); draw();
     placing.top = placing.el.offsetTop;
@@ -1146,19 +1150,20 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     const cost = h('small', {}), action = (cls, label, i, run, extra) => h('button', { type: 'button', class: `menu-btn ${cls}`, onclick: () => run?.() }, icon(i), h('span', {}, label), extra);
     const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = t.keepsake ? action('menu-back', 'Take back', 'undo', onDestroy) : action('menu-destroy', t.digs ? 'Dig out' : 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
     const sprinkler = action('', 'Sprinkler', 'drop', onSprinkler), betterCost = h('small'), better = action('menu-better', '', 'up', () => onBetter?.(better.dataset.type), betterCost), betterText = better.querySelector('span:not(.icon)');
+    const special = t.mega && mega.buttonsFor(figure, action, () => lastGame);
     const dismiss = () => { hideFigureMenu(); onClose?.(); };
     const many = nounOf(kindOf(figure), true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
     const back = step(-1, tx`The one before, of your ${many}`, 'back'), on = step(1, tx`The next one, of your ${many}`, '');
     const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure) },
       h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts, hint,
-      visited ? h('div', { class: 'menu-rows' }, h('div', { class: 'menu-row' }, action('', 'Info', 'info', onInfo))) : h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
+      visited ? h('div', { class: 'menu-rows' }, h('div', { class: 'menu-row' }, action('', 'Info', 'info', onInfo))) : h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, special?.list, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
         h('div', { class: 'menu-row menu-more' }, sprinkler, onMove && action('', 'Move', 'move', onMove), destroy)));
     const update = g => {
       const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = g.choosing && t.paths && figure.level > 3 && !figure.path, way = figure.path && tr(t.paths.find(p => p.id === figure.path).name);
       const short = !held && !info.ok && savesFor(g, figure) && cash(Math.ceil(info.cost - g.money));
       setText(limitText, short ? tx`${short} short. Saving up.` : held); limit.hidden = !held && !short; limit.classList.toggle('saves', Boolean(short));
       sprinkler.hidden = !onSprinkler || !g.sprinklerAt(figure.x, figure.y);
-      setText(name, nameOf(figure)); setText(level, [t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
+      setText(name, nameOf(figure)); setText(level, [t.mega ? mega.stateOf(figure) : t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
       const now = gainText(made.money * g.incomeFactor, made.love), more = info.cost !== undefined && gainText(info.gain.money, info.gain.love), room = info.gain?.people;
       setText(brings, now ? tx`Brings ${now} a day` : ''); brings.hidden = !now;
       setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths && g.choosing ? 'Level 4: you choose what it becomes' : tx`Level ${figure.level + 1}: ${[more && tx`${more} a day`, room > 0 && tx`room for ${room} more`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? tx`, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${tr(info.perk)}` : ''}`);
@@ -1170,7 +1175,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       const told = notesOf(g, figure).filter(n => n.cls !== 'later'); // what is not there yet is told in the info dialog
       notes.replaceChildren(...told.map(n => h('p', { class: `menu-note ${n.cls}` }, icon(n.icon), h('span', {}, h('b', {}, n.label, ': '), n.value, n.hint && h('span', { class: n.value ? 'menu-hint' : '' }, n.value && '. ', n.hint)))));
       notes.hidden = !told.length; facts.hidden = brings.hidden && next.hidden && notes.hidden;
-      choose.hidden = !open;
+      choose.hidden = !open; special?.update(g);
       up.hidden = info.cost === undefined; // no next level at all
       if (!up.hidden) { setText(cost, cash(info.cost)); up.classList.toggle('blocked', !info.ok); short ? up.setAttribute('aria-pressed', 'true') : up.removeAttribute('aria-pressed'); up.title = tr(info.reason || ''); }
       destroy.hidden = !g.destroyInfo(figure);
@@ -1204,7 +1209,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { mega: 'hammer', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {
@@ -1374,6 +1379,6 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
+  return { ...rest, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

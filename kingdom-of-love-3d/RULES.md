@@ -329,13 +329,32 @@ A kingdom can own islands beyond its map.
 
 ### Buildings on several tiles
 
-A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. There is none yet.
+A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The [mega structures](#mega-structures) do.
 
 - The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
 - `obstacle`, `canPlace`, `refusal`, `put` and `place` take `turned` last; `placeMany`, `planMany` and `spots` have it in every tile. All of it has to fit on one land, on free ground without a sprinkler; what a nursery or farm grew makes way. It cannot be moved or trade places.
 - Reach, neighbours and roads count from its closest tile, and it counts once however many of its tiles are near.
-- With `stages: n` in its type the figure may carry `stage` (from 0) and `days`. They are saved and checked, but no rule looks at them yet.
-- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned `tools.turn()` turns it; there is no button for that yet.
+- With `stages: n` in its type it is built in that many stages, see [mega structures](#mega-structures).
+- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned the Turn button or the key R turns it.
+
+### Mega structures
+
+Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/mega.js`, what the player sees in `js/mega-ui.js`, the models in `js/models/mega.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
+
+| Structure | Tiles | Island | Price | Goods a day | Wants within 2 tiles | Ability at full strength |
+|---|---|---|---|---|---|---|
+| Gallery | 1×4 | Ruins | $150,000 | 10 stone, 5 glass | a museum, 3 patches of flowers | 5% love a day for every different keepsake and find |
+| Cathedral | 3×4 | Any of the open sea | $300,000 | 20 stone, 10 glass | a plaza, 3 houses | Noise takes 80% less love from homes on every island, and every level of every house brings 0.15% love a day |
+| Colosseum | 4×4 | Volcano | $400,000 | 20 stone, 5 iron | an inn, 4 pieces of road | Games once a season: 8 days, 25% more income, love for every inhabitant |
+
+- **Four stages:** foundations, walls, roof, decoration. Each costs a quarter of the price, paid when the player begins it and never by itself, and then takes goods on five days. Until it is finished it has no ability.
+- **Goods** come from what is left in the evening after deals and homes. A site takes all it needs for a day or nothing. When something is short, building waits and nothing is lost. Of several sites the one begun first comes first. Rivals offer what a site lacks.
+- **Strength:** without everything it wants nearby it works at half strength.
+- **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works.
+- It **cannot be moved**. Taking it down gives back half of the money paid and no goods.
+- **The games** cost two days of income. They need no rest after a festival, but never run beside one, and do not count for royal wishes about festivals.
+- **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival.
+- **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
 ## Royal wishes and keepsakes
 

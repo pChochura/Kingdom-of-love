@@ -4,6 +4,7 @@ import { tx, tr } from './lang.js';
 import { LANDS, ISLANDS, STANDS, TILES, landAt, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
 export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
+import { megaTypes, noiseLeft, strengthOf, goodSite, STAGE_DAYS } from './mega.js';
 /** The home of the classic map. Tiles and the centre of the world are counted from it on every map; how large a home really is stands in LANDS[0]. */
 export const SIZE = 15;
 const SIDES = [[-1, 0], [0, -1], [1, 0], [0, 1]]; // bits 1, 2, 4, 8 of the masks
@@ -190,7 +191,7 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 // sows: grows plants there by itself. shore: only at the edge of the land. land: only on islands of this kind. unique: one per land. love: one-off love on building.
 // paths: at level 4 a building becomes one of two things, for good; see took().
 // size: [w, h], the tiles of a building that needs more than one, up to 5 by 5. The player can turn it, but never move it. It needs free ground, without a sprinkler, and all of it on one land;
-//   what is `shore` needs one tile there. stages: in how many it is built. Then the figure may carry `stage`, from 0, and `days`, spent on that stage; so far no rule looks at them.
+//   what is `shore` needs one tile there. stages: in how many it is built, see mega.js. Until then the figure carries `stage`, from 0, `days`, spent on that stage, and `paused` when goods were short last night.
 // season: what the money is multiplied by in a season. cost: the first one, then every upgrade.
 export const TYPES = {
   House: {
@@ -201,7 +202,7 @@ export const TYPES = {
       const by = g.around(f, 2), green = by.filter(o => isGreen(o, f)), noise = f.level > 6 || g.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f));
       if (!green.length && g.landmark('GreatOak', f)?.level > 3) add(f, 0, f.level * VIEW);
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
-      for (const o of noise) add(o, 0, -f.level * VIEW / noise.length);
+      for (const o of noise) add(o, 0, -f.level * VIEW / noise.length * noiseLeft(g));
     },
     describe: f => tx`Earns $${short(at(houseMoney, f))} a day for every inhabitant. A tree or pond beside it adds ${short(f.level * VIEW)}% love a day, a sawmill, mill or quarry takes as much away.`,
   },
@@ -533,6 +534,7 @@ export const TYPES = {
     defence: (g, f, add) => add(f, shoreSides(f.x, f.y).length ? 2 : 1),
     describe: () => 'Adds 1 to the defence of its island, 2 at the edge of the land where attackers come ashore.',
   },
+  ...megaTypes,
   // ---- keepsakes: for royal wishes and from long journeys, see reign.js. They cost nothing, and there are only as many as the player was given.
   ...Object.fromEntries([
     ['Statue', 'Statue', 1, 'Two lovers of white stone, dancing.'], ['Maypole', 'Maypole', 1, 'Long ribbons turn in the wind around a wreath of flowers.'], ['Fountain', 'Fountain', 1, 'Water falls from bowl to bowl. People toss in a coin and make a wish.'],
@@ -565,13 +567,15 @@ export const canMove = type => !TYPES[type].fixed && !TYPES[type].size;
 /** Whether a figure stands at the sea with one of its tiles. */
 export const atShore = f => tilesOf(f).some(([x, y]) => shoreSides(x, y).length > 0);
 /**
- * Whether what a save says about the tiles and the building of a figure can be true: all of it on the land where it begins, `turned` only where that matters, and `stage` and `days` only for what is built in stages.
+ * Whether what a save says about the tiles and the building of a figure can be true: all of it on the land where it begins, `turned` only where that matters, and how far it is and what was paid for it, see goodSite().
  * Whether something else stands there too is up to whoever knows the other figures.
  */
 export const goodBuild = f => {
-  const { size, stages } = TYPES[f.type], land = landAt(f.x, f.y), count = (n, most) => n === undefined || Boolean(stages) && Number.isInteger(n) && n >= 0 && n <= most;
-  return (f.turned === undefined || f.turned === true && canTurn(f.type)) && (!size || tilesOf(f).every(([x, y]) => landAt(x, y) === land)) && count(f.stage, stages - 1) && count(f.days, 1000);
+  const t = TYPES[f.type], land = landAt(f.x, f.y);
+  return (f.turned === undefined || f.turned === true && canTurn(f.type)) && (!t.size || tilesOf(f).every(([x, y]) => landAt(x, y) === land)) && goodSite(f, t);
 };
+/** Whether this kind of land is right for a type: some need a special island, mega structures one of the open sea. */
+export const suits = (type, land) => { const t = TYPES[type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)); };
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -677,7 +681,7 @@ const STIRS = {
   Sawmill: ['Sawmill'], Nursery: ['Nursery', 'Sawmill'], Mill: ['Mill'], Market: ['Market'], Library: ['Library'], Inn: ['Inn'], Well: ['Mill'], Pond: ['Mill'], Canal: ['Mill'], Sprinkler: ['Mill'],
   Lighthouse: ['Fishery', 'Pearlery'], GreatOak: [...Object.keys(QUALITY), 'House'], Carpenter: ['Carpenter'], Weaver: ['Weaver'], ShepherdHut: ['ShepherdHut'], Museum: ['Museum'], Guildhall: Object.keys(TYPES).filter(t => TYPES[t].jobs || TYPES[t].harvests),
 };
-const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR_PEOPLE = ['Market', 'Library'];
+const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter'], FOR_PEOPLE = ['Market', 'Library', 'Cathedral'];
 
 const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const LACK = lack(0, 7).split('7')[0]; // how that begins in the language of the player
@@ -727,6 +731,8 @@ export class Kingdom {
   get flows() { return { in: {}, out: {} }; }
   /** Share of what people cost in love that comforts take away. Only the player's people give thanks for them. */
   get relief() { return 0; }
+  /** What is being built in stages, and what it takes tonight, see sitesOf() in mega.js. Only the player builds that way. */
+  get sites() { return []; }
   /** People whose homes want comforts. */
   get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
@@ -791,16 +797,21 @@ export class Kingdom {
     if (l.old) return 'This is the old kingdom. Nobody builds here.';
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
+    const foreign = !t || suits(type, l) ? '' : t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
+    if (t?.mega) { // no other tile of this island would do
+      if (foreign) return foreign;
+      if (this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === l)) return tx`${l.name} already has a mega structure.`;
+    }
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown) return 'Something already stands here.';
     if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
       const o = this.figureAt(i, j);
-      if (landAt(i, j) !== l) return 'There is only water here.';
-      if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something already stands here.';
+      if (landAt(i, j) !== l) return 'Part of it would stand in the water.';
+      if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something stands on one of its tiles.';
     }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
     if (t?.onTop && !this.#nearWater(x, y)) return tx`No water within ${HOSE} tiles. Start nearer to the sea, a well, a pond or another sprinkler.`;
-    if (t?.land && t.land !== l.kind) return tx`This only works on ${placesFor(type).join(', ')}.`;
+    if (foreign) return foreign;
     if (t?.shore && !atShore({ type, x, y, turned })) return 'This needs a tile at the edge of the land.';
     if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
     return '';
@@ -810,9 +821,12 @@ export class Kingdom {
   get mood() { return MOODS.find(m => this.love >= m.love) ?? MOODS[MOODS.length - 1]; }
   /** How many there are. A better road counts as every road it is better than. */
   count(type) { const { lays } = TYPES[type]; return this.figures.reduce((n, f) => n + (lays ? f.type === 'Road' && f.level >= lays : f.type === type), 0); }
+  /** Every figure of a type. */
+  allOf(type) { return this.once(type, () => this.figures.filter(o => o.type === type)); }
+  landOf(f) { return landAt(f.x, f.y); }
   /** The landmark of this type on the same land as f. */
   landmark(type, f) {
-    const all = this.once(type, () => this.figures.filter(o => o.type === type));
+    const all = this.allOf(type);
     return all.length ? all.find(o => landAt(o.x, o.y) === landAt(f.x, f.y)) : undefined;
   }
 
@@ -871,13 +885,13 @@ export class Kingdom {
       });
     });
   }
-  /** Units a day of everything: [{ good, made, got, promised, used, spare }]. Only what a kingdom makes itself can be spare: nothing is sold on. */
+  /** Units a day of everything: [{ good, made, got, promised, used, building, spare }]. building: what sites take, of what homes leave. Only what a kingdom makes itself can be spare: nothing is sold on. */
   get stock() {
     return this.once('stock', () => this.batch(() => {
-      const { made: own, flows, comforts } = this;
+      const { made: own, flows, comforts, sites } = this;
       return [...ALL_GOODS, ...SEA_GOODS.filter(good => own[good])].map(good => {
-        const made = own[good] ?? 0, got = flows.in[good] ?? 0, promised = flows.out[good] ?? 0, used = comforts.reduce((n, c) => n + (c.goods[good] ?? 0), 0);
-        return { good, made, got, promised, used, spare: Math.max(0, Math.min(made - promised, made + got - promised - used)) };
+        const made = own[good] ?? 0, got = flows.in[good] ?? 0, promised = flows.out[good] ?? 0, used = comforts.reduce((n, c) => n + (c.goods[good] ?? 0), 0), building = sites.reduce((n, s) => s.works ? n + (s.goods[good] ?? 0) : n, 0);
+        return { good, made, got, promised, used, building, spare: Math.max(0, Math.min(made - promised, made + got - promised - used - building)) };
       });
     }));
   }
@@ -1321,7 +1335,7 @@ export class Kingdom {
   }
   // put, raise and remove do one thing without a look at the kingdom afterwards; whoever calls them ends with settle().
   put(type, x, y, turned) {
-    const t = TYPES[type], cost = this.price(type, x, y), all = this.#allUnder({ type, x, y, turned }), [gone] = all, over = gone?.type === 'Road', f = { ...laid(type), x, y, ...(turned && canTurn(type) && { turned: true }), paid: cost + (over ? gone.paid ?? 0 : 0) };
+    const t = TYPES[type], cost = this.price(type, x, y), all = this.#allUnder({ type, x, y, turned }), [gone] = all, over = gone?.type === 'Road', f = { ...laid(type), x, y, ...(turned && canTurn(type) && { turned: true }), ...(t.stages && { stage: 0, days: 0 }), paid: cost + (over ? gone.paid ?? 0 : 0) };
     for (const o of all) this.figures.splice(this.figures.indexOf(o), 1);
     if (t.maxLife) f.life = t.maxLife(f);
     this.money -= cost; if (!over) this.addLove(t.love); // the old road was a joy already
@@ -1405,6 +1419,21 @@ export class Kingdom {
     if (!info.ok || path && (!this.choosing || f.level !== 3 || !TYPES[f.type].paths?.some(p => p.id === path))) return false;
     this.raise(f, info.cost, info.after.capacity - info.before.capacity);
     if (path) f.path = path;
+    this.settle();
+    return true;
+  }
+
+  // ---- building in stages, see mega.js
+  /** What the next stage of a building site costs: null when there is none or the present one still goes on, else { stage, cost, reason }. */
+  stageOffer(f) {
+    const { stages, cost: [cost] } = TYPES[f.type];
+    return f.stage === undefined || f.days < STAGE_DAYS || f.stage + 1 >= stages ? null : { stage: f.stage + 1, cost, reason: lack(this.money, cost) };
+  }
+  /** Pays for the next stage, and it begins. */
+  beginStage(f) {
+    const o = this.stageOffer(f);
+    if (!o || o.reason || !this.figures.includes(f)) return false;
+    this.money -= o.cost; f.paid += o.cost; f.stage = o.stage; f.days = 0;
     this.settle();
     return true;
   }
@@ -1649,6 +1678,7 @@ export class Kingdom {
     if (isPlant(f)) return this.watered(f) ? 2 : 0;
     if (t.sows) return this.area(f).tiles.filter(([x, y]) => !this.figureAt(x, y)).length + dry.filter(p => t.sows.tends(p) && within(p, f, t.reach(f))).length;
     if (f.type === 'DigSite') return this.finds.length < FINDS.length ? 200 * this.findChance(f) : 0;
+    if (t.mega) return 100 * strengthOf(this, f);
     if (WATER.includes(f.type)) return 2 * dry.filter(p => this.waterAt(p)).length;
     let guard = 0; t.defence?.(this, f, (_, n) => { guard += n; });
     return 5 * guard;

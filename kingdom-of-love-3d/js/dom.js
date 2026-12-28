@@ -55,6 +55,7 @@ export const ICONS = {
   grip: svg('<g fill="currentColor"><circle cx="9" cy="6" r="1.700"/><circle cx="15" cy="6" r="1.700"/><circle cx="9" cy="12" r="1.700"/><circle cx="15" cy="12" r="1.700"/><circle cx="9" cy="18" r="1.700"/><circle cx="15" cy="18" r="1.700"/></g>'),
   home: svg('<path d="M5.5 11v8.500h13V11" fill="#fff8ec" stroke="#6b3f16" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19.500v-5h4v5" fill="#2f7f86"/><path d="M2.5 12L12 3.500l9.500 8.500z" fill="#d0405a" stroke="#8c1f38" stroke-width="1.4" stroke-linejoin="round"/>'),
   undo: svg(line('M8.500 4.500L4 9l4.500 4.500M4.500 9H14a5.500 5.500 0 0 1 0 11H9')),
+  turn: svg(line('M19.500 12a7.500 7.500 0 1 1-2.600-5.700M17.500 2.500v4.300h-4.300')),
   move: svg(line('M12 3v18M3 12h18M9.300 5.700L12 3l2.700 2.700M9.300 18.300L12 21l2.700-2.700M5.700 9.300L3 12l2.700 2.700M18.300 9.300L21 12l-2.700 2.700')),
   select: svg('<rect x="3.500" y="3.500" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="4 3"/>' + line('M8 12.200l2.800 2.800L16 9.500')),
   list: svg(line('M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01')),
@@ -154,6 +155,7 @@ export const NOUNS = {
   Cherry: ['a cherry tree', 'cherry trees'], Walnut: ['a walnut tree', 'walnut trees'], Clover: ['a patch of clover', 'patches of clover'], Wildflowers: ['a patch of wildflowers', 'patches of wildflowers'], Heather: ['a patch of heather', 'patches of heather'],
   PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
+  Gallery: ['a gallery', 'galleries'], Cathedral: ['a cathedral', 'cathedrals'], Colosseum: ['a colosseum', 'colosseums'],
   Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
   Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
 };
@@ -165,7 +167,7 @@ export const nounOf = (type, many) => NOUNS[type]?.[many ? 1 : 0] ?? (many ? `${
 export const ownedOf = (game, type) => game.figures.filter(f => kindOf(f) === type).length;
 export const mayFight = game => DIFFICULTIES[game.difficulty].raids;
 /** Whether the player may know about a type. What only the open sea has stays a secret until there is an island for it. */
-export const allowed = (game, type) => isSea(type) ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
+export const allowed = (game, type) => isSea(type) || TYPES[type].mega ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
 export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;
 export const FAR = { road: 'Along its roads', land: 'All over its island', canal: 'Along canals too' };
 export const tiles = n => `${n} ${n === 1 ? 'tile' : 'tiles'}`;

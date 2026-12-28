@@ -1,6 +1,7 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
 import { TILES } from './lands.js';
-import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, MOST_FIGURES, Kingdom } from './kingdom.js';
+import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, suits, MOST_FIGURES, Kingdom } from './kingdom.js';
+import { lackOf } from './mega.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -434,12 +435,12 @@ export class Rivals {
       return [buys, sells].flatMap(list => list.sort((a, b) => b.rank - a.rank)).map(({ rank, ...o }) => o);
     });
   }
-  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, with the next guests of the Great Wedding, or spices and iron for it. */
+  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, with the next guests of the Great Wedding, spices and iron for it, or what a building site waits for. */
   #need(good) {
-    const g = this.#game;
-    if (FOREIGN[good]) return Math.max(0, (g.wedding ? WEDDING[good] : 1) - (s => s ? s.got + s.made : 0)(g.stock.find(s => s.good === good)));
+    const g = this.#game, site = lackOf(g, good);
+    if (FOREIGN[good]) return Math.max(site, (g.wedding ? WEDDING[good] : 1) - (s => s ? s.got + s.made : 0)(g.stock.find(s => s.good === good)));
     const c = (g.wedding?.comforts ?? g.comforts).find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
-    return c ? Math.max(0, Math.ceil(c.need - c.have - 1e-9)) : 0;
+    return c ? Math.max(site, Math.ceil(c.need - c.have - 1e-9)) : site;
   }
   acceptDeal(id, offerId) {
     const o = this.dealOffers(id).find(o => o.id === offerId), r = this.get(id);
@@ -853,13 +854,13 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) || t.land && t.land !== l.kind || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) || !suits(f.type, l) || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
         for (const s of spots(f)) taken.add(s);
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
       const { money, love, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins } = v;
       Object.assign(r, { money, love, day: v.day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, lands: [...v.lands] });
-      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...Object.fromEntries(['turned', 'stage', 'days'].filter(k => f[k] !== undefined).map(k => [k, f[k]])), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
+      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...Object.fromEntries(['turned', 'stage', 'days', 'paused'].filter(k => f[k] !== undefined).map(k => [k, f[k]])), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
       r.request = v.request && { money: v.request.money, until: v.request.until };
       return r;
     });
