@@ -127,7 +127,7 @@ export function bake(root) {
   const placed = [];
   const visit = o => {
     if (o !== root && o.userData.live) { live.push(o); return; }
-    if (o.userData.vent) vents.push(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inverse));
+    if (o.userData.vent) vents.push(Object.assign(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inverse), { steam: o.userData.vent === 'steam' }));
     if (o.isMesh) {
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       const matrix = new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld);
@@ -151,11 +151,11 @@ export function bake(root) {
   out.clear();
   for (const [material, list] of byMaterial) {
     const m = new THREE.Mesh(mergeGeometries(list), material);
-    m.castShadow = material !== glow; m.receiveShadow = true;
+    m.castShadow = material !== glow && !material.userData.clear; m.receiveShadow = true;
     out.add(m); list.forEach(g => g.dispose());
   }
   for (const [o, m] of liveParents) { m.decompose(o.position, o.quaternion, o.scale); out.add(o); bake(o); }
   dead.forEach(g => g.dispose());
-  if (vents.length) out.userData.vents = vents; // where smoke comes out
+  if (vents.length) out.userData.vents = vents; // where smoke or steam comes out
   return out;
 }

@@ -14,7 +14,8 @@ const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, PORTRAIT_SPAN = 78;
 const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
 
 /** Figures without windows or lanterns: they light no ground at night. */
-const UNLIT = new Set(['Tree', 'Conifer', 'Wheat', 'Road', 'Pond', 'Apiary', 'Vineyard', 'Canal', 'Sprinkler', 'Wall', 'GreatOak', 'Statue', 'Maypole', 'Fountain', 'RoseBed', 'Sundial', 'Dovecote', 'OldWall']);
+const UNLIT = new Set(['HotSpring', 'AncientTree',
+  'Tree', 'Conifer', 'Wheat', 'Road', 'Pond', 'Apiary', 'Vineyard', 'Canal', 'Sprinkler', 'Wall', 'GreatOak', 'Statue', 'Maypole', 'Fountain', 'RoseBed', 'Sundial', 'Dovecote', 'OldWall']);
 /** Figures with a jetty of their own. */
 const JETTY = new Set(['Harbour', 'Fishery', 'Landing', 'Pearlery']);
 
@@ -26,6 +27,8 @@ const NATURE = {
   rock: { margin: 0.7, hills: 2.4, phase: 4.1, meadow: ['#a39a86', 0.72], wild: { rock: 6, grass: 0.5, flowers: 0.2, wildTree: 0.1, wildPine: 1.2 }, tries: 1100, of: 6 },
   coral: { margin: 0.7, hills: 0.45, phase: 2.7, meadow: ['#ead9a4', 0.66], wild: { rock: 0.6, grass: 0.6, flowers: 1.3, wildTree: 0.4, wildPine: 0 }, tries: 900, of: 5 },
   plain: { margin: 0.7, hills: 0.9, phase: 5.3, meadow: ['#8fbf4e', 0.25], wild: { flowers: 1.8, wildTree: 0.8, wildPine: 0.6 }, tries: 1000, of: 7 },
+  springs: { margin: 0.7, hills: 0.8, phase: 6.1, meadow: ['#8ccf7a', 0.35], wild: { flowers: 2.6, grass: 1.2, rock: 1.2, wildTree: 0.7, wildPine: 0 }, tries: 1000, of: 7 },
+  forest: { margin: 0.7, hills: 1.3, phase: 1.6, meadow: ['#3f7d42', 0.55], wild: { flowers: 0.8, grass: 1.5, wildTree: 2.6, wildPine: 1.6 }, tries: 1300, of: 7 },
   volcano: { margin: 0.7, hills: 2, phase: 2.2, meadow: ['#6f6660', 0.7], wild: { rock: 5, grass: 0.7, flowers: 0.5, wildTree: 0.25, wildPine: 1 }, tries: 1100, of: 7 },
   ruins: { margin: 0.7, hills: 0.8, phase: 3.8, meadow: ['#a9a663', 0.5], wild: { rock: 1.6, grass: 1.3, flowers: 1.5, wildTree: 0.9, wildPine: 0.2 }, tries: 1000, of: 7 },
   snowy: { margin: 0.7, hills: 1.7, phase: 1.2, meadow: ['#dfe8ee', 0.8], wild: { rock: 2.6, grass: 0.12, flowers: 0, bush: 0.25, wildTree: 5, wildPine: 1.4 }, pines: true, tries: 2000, of: 7 },
@@ -672,25 +675,28 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       }` }));
   air.frustumCulled = false; air.visible = false; scene.add(air);
 
-  // Smoke over heated homes in winter: a few soft puffs above each chimney, moved by the shader alone.
+  // Smoke over heated homes in winter, steam over warm water all year: a few soft puffs above each chimney, moved by the shader alone.
   const smokeShape = new THREE.BufferGeometry(), smoke = new THREE.Points(smokeShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     uniforms: { ...LOOK, uTime: time, uScale: air.material.uniforms.uScale },
-    vertexShader: /* glsl */`${YEAR_AT} attribute float age; uniform float uTime, uScale; varying float vThick;
+    vertexShader: /* glsl */`${YEAR_AT} attribute float age, steam; uniform float uTime, uScale; varying float vThick, vSteam;
       void main() {
         float own = fract( position.x * 3.7 + position.z * 5.3 ), u = fract( uTime * 0.17 + own + age );
         vec3 p = position + vec3( u * u * 0.22 + 0.03 * sin( u * 9.0 + own * 6.0 ), u * 0.62, u * 0.05 );
-        vThick = yearAt( position.xz ).z * smoothstep( 0.0, 0.12, u ) * ( 1.0 - u ) * 0.95;
-        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = 1427.0 * uScale * ( 0.10 + 0.22 * u ) / -v.z;
+        vSteam = steam; vThick = max( yearAt( position.xz ).z, steam ) * smoothstep( 0.0, 0.12, u ) * ( 1.0 - u ) * mix( 0.95, 0.55, steam );
+        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v; gl_PointSize = 1427.0 * uScale * ( 0.10 + 0.22 * u ) * ( 1.0 + 0.5 * steam ) / -v.z;
       }`,
-    fragmentShader: /* glsl */`uniform float uNight; varying float vThick;
-      void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( vec3( 0.66, 0.65, 0.70 ) * mix( 1.0, 0.35, uNight ), vThick * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }` }));
+    fragmentShader: /* glsl */`uniform float uNight; varying float vThick, vSteam;
+      void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( mix( vec3( 0.66, 0.65, 0.70 ), vec3( 0.95, 0.97, 0.98 ), vSteam ) * mix( 1.0, 0.35, uNight ), vThick * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }` }));
   smoke.frustumCulled = false; smoke.visible = false; scene.add(smoke);
-  /** spots: where smoke leaves the houses, [x, y, z] each. */
+  let steaming = false;
+  /** spots: where smoke leaves the houses, [x, y, z] each, and steam: 1 for warm water, which steams all year. */
   function setSmoke(spots) {
-    const each = [0, 0.25, 0.5, 0.75], all = spots.length ? spots : [[0, -9, 0]];
+    const each = [0, 0.25, 0.5, 0.75], all = spots.length ? spots : [[0, -9, 0, 0]]; steaming = spots.some(s => s[3]);
     smokeShape.dispose();
-    smokeShape.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap(s => each.flatMap(() => s)), 3));
+    smokeShape.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap(s => each.flatMap(() => s.slice(0, 3))), 3));
+    smokeShape.setAttribute('steam', new THREE.Float32BufferAttribute(all.flatMap(s => each.map(() => s[3] ?? 0)), 1));
     smokeShape.setAttribute('age', new THREE.Float32BufferAttribute(all.flatMap(() => each), 1));
+    smoke.visible ||= steaming && !reducedMotion;
   }
   setSmoke([]);
 
@@ -915,12 +921,13 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   // ---------- seasons ----------
   const TINTED = [['light', 3], ['sky', 6], ['zenith', 9], ['horizon', 12]], TURN = 1.8;
-  const year = [...YEAR.summer]; let yearFrom = null, yearTo = YEAR.summer, yearAge = 0, moment = 0, mildness = 1, places = null, placesKey = ''; // places: { data, texture, snow }, see paintPlaces
+  const year = [...YEAR.summer]; let yearFrom = null, yearTo = YEAR.summer, yearAge = 0, moment = 0, mildness = 1, places = null, placesKey = ''; // places: see findPlaces
   const inAir = [0, 0, 0];
+  const smokes = () => { smoke.visible = !reducedMotion && (steaming || year[2] > 0.02 || Boolean(places?.snow)); };
   function dressWorld(k) {
     for (let i = 0; i < year.length; i++) year[i] = yearFrom ? THREE.MathUtils.lerp(yearFrom[i], yearTo[i], k) : yearTo[i];
     LOOK.uSpring.value = year[0]; LOOK.uAutumn.value = year[1]; LOOK.uSnow.value = year[2]; uSea.value.fromArray(year, 15);
-    smoke.visible = !reducedMotion && (year[2] > 0.02 || Boolean(places?.snow));
+    paintPlaces(k); smokes();
   }
   /** What is in the air belongs to the place under the view. */
   function fillAir(x, z, dt) {
@@ -928,25 +935,38 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     ['uSpring', 'uAutumn', 'uSnow'].forEach((k, i) => { const want = year[i] * (1 - own(3)) + own(i); inAir[i] += (want - inAir[i]) * (Math.abs(want - inAir[i]) < 0.004 ? 1 : 1 - Math.exp(-4 * dt)); u[k].value = inAir[i]; });
     air.visible = !reducedMotion && Math.max(...inAir) > 0.02;
   }
-  /** Paints where the season is not that of the calendar: ownOf(land) tells the id of a season, or null. Only when it changed: the calendar alone never makes work here. */
-  function paintPlaces(ownOf) {
-    const list = LANDS.map(l => [l, ownOf(l)]).filter(([, id]) => id), key = list.map(([l, id]) => `${l.name} ${l.x},${l.y} ${id}`).join();
-    if (key === placesKey) return;
-    placesKey = key; places?.texture.dispose(); places = null; LOOK.uPlaces.value = NOWHERE;
-    if (list.length) {
-      const data = new Uint8Array(PLACES * PLACES * 4), R = 4;
-      for (const [l, id] of list) for (const [x, y] of TILES.get(l)) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-        const a = 1 - smooth(2.2, 3.8, Math.hypot(i, j)), k = ((y + j + PLACES / 2) * PLACES + x + i + PLACES / 2) * 4;
-        if (a * 255 > data[k + 3]) data.set([...YEAR[id].slice(0, 3), 1].map(v => Math.round(v * a * 255)), k);
+  /** Finds the places whose season is not that of the calendar, or was not until now, so that they too turn from one look to the next: the grass of a warm island must not see a moment of snow. ownOf(land) tells the id of a season, or null. */
+  function findPlaces(id, ownOf) {
+    const list = LANDS.map(land => ({ land, own: ownOf(land), old: places?.list.find(p => p.land === land) })).filter(p => p.own || p.old), R = 4;
+    places?.texture.dispose(); places = null; LOOK.uPlaces.value = NOWHERE;
+    if (!list.length) return;
+    const data = new Uint8Array(PLACES * PLACES * 4), much = new Float32Array(PLACES * PLACES), whose = new Map();
+    for (const p of list) {
+      p.from = p.old?.looks ?? year.slice(0, 3); p.to = YEAR[p.own ?? id].slice(0, 3); p.looks = p.from; p.spots = [];
+      for (const [x, y] of TILES.get(p.land)) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+        const a = 1 - smooth(2.2, 3.8, Math.hypot(i, j)), k = (y + j + PLACES / 2) * PLACES + x + i + PLACES / 2;
+        if (a > much[k]) { much[k] = a; whose.set(k, p); }
       }
-      places = { data, texture: placesTexture(data), snow: list.some(([, id]) => YEAR[id][2]) }; LOOK.uPlaces.value = places.texture;
     }
-    dressWorld(yearFrom ? smooth(0, 1, yearAge) : 1); renderer.shadowMap.needsUpdate = true;
+    for (const [k, p] of whose) p.spots.push(k);
+    places = { data, much, list, texture: placesTexture(data), snow: list.some(p => p.from[2] || p.to[2]) }; LOOK.uPlaces.value = places.texture;
+  }
+  /** Paints them. k: how far they are on their way to the new season. */
+  function paintPlaces(k) {
+    if (!places) return;
+    const { data, much, list, texture } = places;
+    for (const p of list) {
+      p.looks = p.to.map((v, i) => THREE.MathUtils.lerp(p.from[i], v, k)); const all = [...p.looks, 1];
+      for (const at of p.spots) for (let i = 0; i < 4; i++) data[at * 4 + i] = Math.round(all[i] * much[at] * 255);
+    }
+    texture.needsUpdate = true;
   }
   /** id: spring, summer, autumn or winter. animate: let it change over a second or two. ownOf: the season of a land that has its own, see Kingdom.ownSeason. */
   function setSeason(id, animate = false, ownOf = () => null) {
-    paintPlaces(ownOf);
-    if (yearTo === YEAR[id]) return;
+    const key = LANDS.map(l => [l, ownOf(l)]).filter(([, own]) => own).map(([l, own]) => `${l.name} ${l.x},${l.y} ${own}`).join();
+    if (yearTo === YEAR[id] && key === placesKey) return; // the calendar alone never makes work here
+    if (key || placesKey) findPlaces(id, ownOf);
+    placesKey = key;
     yearTo = YEAR[id]; yearFrom = animate && !reducedMotion ? [...year] : null; yearAge = 0;
     if (!yearFrom) { dressWorld(1); setTime(moment, mildness); renderer.shadowMap.needsUpdate = true; }
   }
@@ -1032,7 +1052,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(p); }
     if (yearFrom) {
       yearAge = Math.min(1, yearAge + dt / TURN); dressWorld(smooth(0, 1, yearAge));
-      if (yearAge === 1) yearFrom = null;
+      if (yearAge === 1) { yearFrom = null; if (places && !placesKey) { places.texture.dispose(); places = null; LOOK.uPlaces.value = NOWHERE; } } // all go with the calendar again
       setTime(moment, mildness);
     }
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);

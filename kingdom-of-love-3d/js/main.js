@@ -34,10 +34,14 @@ import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
+import { models as springs } from './models/springs.js';
+import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
 const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas,
   ...snowy,
+  ...springs,
+  ...forest,
 };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {

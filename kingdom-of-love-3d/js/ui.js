@@ -19,6 +19,7 @@ import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createStorm } from './storm-ui.js';
 import { createGuide } from './guide-ui.js';
+import { calmOf } from './mega.js';
 import { createMega } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { FINDS } from './finds.js';
@@ -351,7 +352,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const TRUFFLES = { Farm: 'Its pigs find them under walnut trees.', Walnut: 'Pigs of a farm nearby find them here.' };
   /** Whether a card says how truffles are found: a farm keeps quiet about it until there are walnut trees. */
   const trufflesFor = (game, type) => TRUFFLES[type] && (type === 'Walnut' || game.unlocked('Walnut'));
-  /** The season in which a flower starts or stops blooming next. */
+  /** The season in which a flower starts or stops blooming next; undefined when it never does. */
   function bloomTurn(game, f, now) {
     const { day } = game;
     try { for (let i = 1; i < SEASONS.length; i++) { game.day += game.season.days; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } return ''; } finally { game.day = day; } // only a look ahead
@@ -417,7 +418,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (jobs) facts.push(row('tools', 'Work here', people(jobs), !exists ? 'They come from anywhere in the kingdom' : game.staffing === 1 ? 'Every job is filled' : game.slowed(f) ? tx`Only ${percent(game.staffing)} filled, so it earns less` : tx`Only ${percent(game.staffing)} filled, but it brings as much love`));
     if (reach || FAR[t.via]) facts.push(row('reach', 'Reach', reach ? tiles(reach) : FAR[t.via], reach ? FAR[t.via] ?? 'In every direction' : null));
     if (t.good && (f.type !== 'Farm' || exists && game.makes(f))) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
-    if (cap) facts.push(row('people', 'Live here', people(cap), tx`They use up ${dec(cap * game.drainEach)}% love a day`));
+    if (cap) facts.push(row('people', 'Live here', people(cap), exists && calmOf(game).has(game.landOf(f)) ? 'Thanks to the great treehouse they feel less crowded' : tx`They use up ${dec(cap * game.drainEach)}% love a day`));
     if (lifeMax) facts.push(exists
       ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? !game.wearOf(f) ? 'Cared for, so it does not age' : f.type === 'Wheat' ? 'Cared for, but the mill still wears it down' : 'Cared for, but the sawmill still wears it down' : 'Ages without a well, a pond or a gardener')
       : row('leaf', 'Life', String(lifeMax), tx`Lives ${lifeMax * 5} days without water`));
@@ -845,7 +846,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function showFestival(game) {
     const on = game.festival, o = game.festivalOffer(), no = blockedBy(o);
     openDialog({ title: on ? on.ball ? 'The winter ball is on' : 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
-      h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null),
+      h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null,
+        !on && o.played ? row('star', 'Music', `+${percent(o.played)}`, 'Your own instruments make it stronger. This is counted already.', 'gain') : null),
       !on && no && h('p', { class: 'reason' }, no)),
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
   }
@@ -998,6 +1000,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     Road: 'path street transport', PavedRoad: 'transport deliveries goods street', CartRoad: 'transport deliveries goods cart street', Stable: 'horse horses transport deliveries cart animals', Tree: 'wood timber forest', Conifer: 'wood timber forest spruce', Cherry: 'wood timber fruit blossom', Walnut: 'wood timber nuts truffles pigs',
     Nursery: 'wood timber forest', Sawmill: 'wood timber boards', Carpenter: 'wood timber furniture', Clover: 'flowers bees honey', Wildflowers: 'flowers bees honey meadow', Heather: 'flowers bees honey', Apiary: 'bees honey flowers', Farm: 'sheep pigs animals wool ham',
     Well: 'water', Pond: 'water', Canal: 'water irrigation', Sprinkler: 'water irrigation sprinkle', Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
+    Bathhouse: 'hot springs water bath', TeaGarden: 'hot springs tea', BotanicalGarden: 'hot springs flowers plants glass', Treehouse: 'old forest home house', InstrumentMaker: 'old forest music violin festival', GreatTreehouse: 'old forest home house',
     Glassworks: 'glass sand volcano timber', Forge: 'iron smith volcano', DigSite: 'finds ruins museum old', Museum: 'finds ruins old',
     IceCellar: 'food snow winter store stock', SledgeRun: 'snow winter love', IcePalace: 'snow winter ball dance glass',
   };

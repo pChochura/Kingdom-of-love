@@ -1,6 +1,7 @@
 // Stormwatch on the pages of the sea: how far the player is, what the next step needs, the Storm Queen's favours, and the Season Clock. The rules are in storm.js and clock.js.
 import { SEASONS } from './kingdom.js';
 import { WARES, MOST_TOWERS, TOWER_WORTH, LONG, LOGS } from './storm.js';
+import { seasonsFor } from './clock.js';
 import { h, icon, iconButton, button, setText, cash, days, percent, num, clamp, signedLove } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -118,12 +119,14 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     const o = game.clockOffer, seasonName = id => SEASONS.find(s => s.id === id).name;
     if (!o) return null;
     if (!o.lands.some(l => l.name === choice.land)) choice.land = '';
+    const seasons = seasonsFor(o.lands.find(l => l.name === choice.land));
+    if (!seasons.some(s => s.id === choice.season)) choice.season = '';
     const pickOf = (key, value, content) => h('label', { class: 'choice' }, h('input', { type: 'radio', class: 'sr', name: `clock-${key}`, checked: choice[key] === value, 'data-k': `clock-${key}-${value}`, onchange: order(() => { choice[key] = value; }) }), content);
     return h('section', { class: 'clock' }, h('h3', {}, 'The Season Clock'), h('p', {}, 'Once a year, in spring, it holds one season on one island until the year is over. It does not work on your first island.'),
       o.now && h('p', { class: 'rival-state' }, icon(o.now.season.id), tx`${o.now.land.name}: ${lower(o.now.season.name)} until the end of the year`),
       o.reason ? h('p', { class: 'hint' }, o.reason) : [
         h('fieldset', { class: 'choices' }, h('legend', {}, 'Island'), o.lands.map(l => pickOf('land', l.name, h('span', {}, l.name)))),
-        h('fieldset', { class: 'choices' }, h('legend', {}, 'Season'), SEASONS.map(s => pickOf('season', s.id, [icon(s.id), h('span', {}, s.name)]))),
+        h('fieldset', { class: 'choices' }, h('legend', {}, 'Season'), seasons.map(s => pickOf('season', s.id, [icon(s.id), h('span', {}, s.name)]))),
         choice.season && h('p', { class: 'hint' }, SEASONS.find(s => s.id === choice.season).text),
         h('p', { class: 'hint' }, 'What a season adds to the money counts less when it lasts all year.'),
         button('btn-rose', 'Set the clock', () => openDialog({ title: 'Set the Season Clock?', cls: 'dialog-storm', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, tx`${choice.land}: ${lower(seasonName(choice.season))} until the end of the year`), h('p', {}, 'It cannot be changed before next spring.')),
