@@ -288,7 +288,7 @@ export class Game extends Kingdom {
   }
   /**
    * The islands for sale: null before the open sea begins, else { offers, coming: [record], owned, most }. An offer: { kind, name, shape, stands?, cost, reason, large }.
-   * owned: how many were bought so far. reason: why it cannot be bought now, or ''. large: the types of large buildings made for its kind of land, or for any land, as [{ type, fits }].
+   * owned: how many were bought so far. reason: why it cannot be bought now, or ''. large: the types of large buildings made for its kind of land, as [{ type, fits }].
    */
   get seaOffers() {
     if (!this.sea || !this.openSea()) return null;
@@ -306,7 +306,7 @@ export class Game extends Kingdom {
     const { offers, coming } = this.sea, sold = offers.find(o => o.name === name), record = placeIsland(sold, coming);
     if (!record) return false;
     this.money -= offer.cost;
-    this.sea = { ...this.sea, offers: offers.filter(o => o !== sold), coming: [...coming, { ...record, paid: offer.cost }] };
+    this.sea = { told: true, offers: offers.filter(o => o !== sold), coming: [...coming, { ...record, paid: offer.cost }] };
     this.#fillSea(); this.settle();
     return true;
   }
@@ -829,7 +829,7 @@ export class Game extends Kingdom {
     const figure = goal.kind === 'upgrade' ? this.figureAt(goal.x, goal.y) : undefined, info = figure && this.upgradeInfo(figure), name = labelOf(goal.type);
     const cost = figure ? info.cost : goal.land ? this.priceOn(goal.type, LANDS.find(l => l.name === goal.land)) : this.price(goal.type), left = cost - this.money, reason = info && !noMoney(info.reason) ? info.reason : '';
     return {
-      text: figure ? tx`${name} to level ${goal.level + 1}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
+      text: figure ? tx`${name} to level ${goal.level + 1}` : goal.land ? `${tr(name)}, ${tr(goal.land)}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
       days: left <= 0 ? 0 : this.moneyProduction > 0 ? Math.ceil(left / this.moneyProduction) : null, ready: left <= 0 && !reason, reason,
     };
   }
