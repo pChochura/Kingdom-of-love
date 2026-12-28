@@ -1032,7 +1032,7 @@ export const TEXTS = {
   // the Storm Palace
   'Storm Palace': 'Pałac Burz', 'The Storm Queen': 'Królowa Burz',
   '4 patches of flowers or cherry trees': '4 łąki kwiatów lub wiśnie',
-  'The Storm Queen lives here and comes to your feasts. Festivals last {0} days longer: days of love, without extra money. Games and winter balls bring {1}% more love.': 'Mieszka tu Królowa Burz i przychodzi na twoje święta. Festyny trwają {0} dni dłużej: to dni miłości, bez dodatkowych pieniędzy. Igrzyska i bale zimowe dają o {1}% więcej miłości.',
+  'The Storm Queen lives here and comes to your feasts. Festivals last {0} days longer: days of love, without extra money. Games and winter balls bring {1}% more love. Only the land beside her castle has room for it.': 'Mieszka tu Królowa Burz i przychodzi na twoje święta. Festyny trwają {0} dni dłużej: to dni miłości, bez dodatkowych pieniędzy. Igrzyska i bale zimowe dają o {1}% więcej miłości. Dość miejsca jest tylko obok jej zamku.',
   'Guest of honour': 'Gość honorowy',
   '{0}% more love with her': 'Z nią o {0}% więcej miłości',
   'She stays {0} longer: love, but no extra money': 'Zostaje {0} dłużej: jest miłość, ale bez dodatkowych pieniędzy',

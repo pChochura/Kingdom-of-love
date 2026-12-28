@@ -50,7 +50,7 @@ export const MEGA = {
   StormPalace: {
     label: 'Storm Palace', size: [5, 5], land: 'storm', price: 1000000, goods: { Stone: 20, Glass: 10, Pearls: 5 },
     wants: [{ what: 'a plaza', n: 1, types: ['Plaza'] }, { what: '4 patches of flowers or cherry trees', n: 4, types: ['Clover', 'Wildflowers', 'Heather', 'RoseBed', 'Cherry'] }],
-    describe: () => tx`The Storm Queen lives here and comes to your feasts. Festivals last ${QUEEN.days} days longer: days of love, without extra money. Games and winter balls bring ${QUEEN.love * 100}% more love.`,
+    describe: () => tx`The Storm Queen lives here and comes to your feasts. Festivals last ${QUEEN.days} days longer: days of love, without extra money. Games and winter balls bring ${QUEEN.love * 100}% more love. Only the land beside her castle has room for it.`,
   },
 };
 /** The same as entries of TYPES. mega: one of these on an island, and only on those of the open sea. */
