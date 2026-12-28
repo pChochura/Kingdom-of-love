@@ -104,8 +104,8 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
     }
     seen = values;
     if (seasonButton.dataset.season !== season.id) { seasonButton.dataset.season = season.id; seasonIcon.innerHTML = ICONS[season.id]; }
-    setText(el.season, `${tr(season.name)} ${game.seasonDay}/${SEASON_DAYS}`);
-    seasonButton.title = tx`Day ${game.seasonDay} of ${SEASON_DAYS} of ${season.name.toLowerCase()}. ${season.text}`;
+    setText(el.season, `${tr(season.name)} ${game.seasonDay}/${season.days}`);
+    seasonButton.title = tx`Day ${game.seasonDay} of ${season.days} of ${season.name.toLowerCase()}. ${season.text}`;
     seasonButton.setAttribute('aria-label', tx`Day ${game.day}. ${seasonButton.title}`);
     el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
     el.loveDay.className = `delta ${tone(tonight)}`;
@@ -318,7 +318,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
   /** The season in which a flower starts or stops blooming next. */
   function bloomTurn(game, f, now) {
     const { day } = game;
-    try { for (let i = 1; i < SEASONS.length; i++) { game.day += SEASON_DAYS; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } } finally { game.day = day; } // only a look ahead
+    try { for (let i = 1; i < SEASONS.length; i++) { game.day += game.season.days; if (Boolean(game.bloomMask(f.x, f.y)) !== now) return game.season.name.toLowerCase(); } } finally { game.day = day; } // only a look ahead
   }
   /** What only some figures have to say about themselves: [{ icon, label, value, hint, cls }]. A hint says how to get more. What is still locked is not mentioned. */
   function notesOf(game, f) {
@@ -790,7 +790,7 @@ export function createUI({ thumbnails = new Map(), onNextDay, onHome, onToggleSo
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
   }
   function showSeasons(game) {
-    openDialog({ title: tx`${game.season.name}, day ${game.seasonDay} of ${SEASON_DAYS}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, SEASONS.map(s =>
+    openDialog({ title: tx`${game.season.name}, day ${game.seasonDay} of ${game.season.days}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, SEASONS.map(s =>
       h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name), s.id === game.season.id && h('span', { class: 'badge' }, 'Now'), h('p', {}, s.text)))))) });
   }
   /** Each language is offered in its own words. */

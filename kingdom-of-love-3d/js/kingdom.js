@@ -31,11 +31,12 @@ export const MOST_FADE = 6;
 export const MOST_CHEER = 3;
 
 export const SEASON_DAYS = 10;
+/** days: how long each lasts. A year is all of them. */
 export const SEASONS = [
-  { id: 'spring', name: 'Spring', text: 'Nurseries and farms grow two plants at a time.' },
-  { id: 'summer', name: 'Summer', text: 'Inns earn half more. Clover blooms.' },
-  { id: 'autumn', name: 'Autumn', text: 'Harvest: mills, farms and vineyards earn half more. Heather blooms.' },
-  { id: 'winter', name: 'Winter', text: 'Nothing grows by itself. Without timber to burn, people cost a fifth more love. Heated homes have bright windows and smoke.' },
+  { id: 'spring', name: 'Spring', days: SEASON_DAYS, text: 'Nurseries and farms grow two plants at a time.' },
+  { id: 'summer', name: 'Summer', days: SEASON_DAYS, text: 'Inns earn half more. Clover blooms.' },
+  { id: 'autumn', name: 'Autumn', days: SEASON_DAYS, text: 'Harvest: mills, farms and vineyards earn half more. Heather blooms.' },
+  { id: 'winter', name: 'Winter', days: SEASON_DAYS, text: 'Nothing grows by itself. Without timber to burn, people cost a fifth more love. Heated homes have bright windows and smoke.' },
 ];
 // income and drain multiply what the kingdom earns and what its people cost in love. choices: whether the player decides what a building becomes at level 4.
 export const DIFFICULTIES = {
@@ -618,8 +619,12 @@ export class Kingdom {
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
   settle() { this.recount(); }
 
-  get season() { return SEASONS[Math.floor((this.day - 1) / SEASON_DAYS) % SEASONS.length]; }
-  get seasonDay() { return (this.day - 1) % SEASON_DAYS + 1; }
+  get yearDays() { return SEASONS.reduce((n, s) => n + s.days, 0); }
+  /** The first year is 1, and so is the first day of each. */
+  get year() { return Math.floor((this.day - 1) / this.yearDays) + 1; }
+  get yearDay() { return (this.day - 1) % this.yearDays + 1; }
+  get season() { let day = this.yearDay; return SEASONS.find(s => (day -= s.days) <= 0); }
+  get seasonDay() { let day = this.yearDay; for (const s of SEASONS) { if (day <= s.days) return day; day -= s.days; } }
 
   // ---- looking things up. Others may change `figures` too, so the index checks that it still fits.
   #tiles() {
