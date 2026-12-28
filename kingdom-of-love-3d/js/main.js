@@ -492,6 +492,7 @@ function pick(clientX, clientY) {
   const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
+addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same
 canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
 canvas.addEventListener('pointerdown', () => { flight = null; });
 
