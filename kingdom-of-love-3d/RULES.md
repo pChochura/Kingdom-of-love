@@ -341,6 +341,13 @@ A year is the four seasons together. On the first morning of a new one a page ta
 
 **Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
 
+### Showing a kingdom
+
+**Show your kingdom** in the menu offers a picture of the town (name, day, people, islands) and a link to look around. Both are made on the device, and nothing is sent before the player presses a button. A link cannot be taken back, and it holds the whole save, so whoever really wants to can play on from it.
+
+- **Two kinds of links.** `#kingdom=` holds a save, and whoever opens it goes on playing it. `#visit=` holds `{ name, save }` and only shows it. Both are read by `js/transfer.js`, and the save goes through the same checks as every other.
+- **A visit** is the address: `js/visit.js` looks at it once, while the page loads, and `visited` is set or null from then on. The visitor can move about, select buildings and read the numbers. No day ends, no order reaches the rules, and nothing about kingdoms is written to the browser. A reload stays there; "Back to my kingdom" or the Back button leads home.
+
 ### An old kingdom across the sea
 
 After the first win a kingdom can be **retired**, on the page of the win or under "Your kingdom". It goes to the shelf whole, with the mark "Retired", and the next kingdom begins. Until Start is pressed there, nothing changes. Opening it again takes the mark off. When a new kingdom begins, one of the retired ones, or none, can be chosen as the old kingdom.

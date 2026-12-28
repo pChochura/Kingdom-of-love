@@ -1,22 +1,40 @@
-// Carries a kingdom to another browser inside a link. It stands behind the #, which browsers never send to a server.
-const MARK = '#kingdom=', LONGEST = 200000;
+// Carries a kingdom to another browser inside a link: to go on playing it there, or only to look around. It stands behind the #, which browsers never send to a server.
+const KINGDOM = '#kingdom=', VISIT = '#visit=', LONGEST = 200000, MOST = 4e6; // letters of a link, and bytes of what is packed in it
 const WEB = 'https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/'; // where a link made in the app leads: the app has no address of its own
 
-const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+/** Sends bytes through a stream. A small link can unpack to anything, so there is an end to it. */
+async function through(bytes, stream) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = [];
+  for (let size = 0, piece; !(piece = await reader.read()).done; parts.push(piece.value)) if ((size += piece.value.length) > MOST) { reader.cancel().catch(() => {}); throw new Error('Too much in one link'); }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
 const toText = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const toBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
-/** The link that holds this kingdom. The first letter says how: z is packed, j is not, for browsers that cannot pack. */
-export async function linkFor(game) {
-  const plain = new TextEncoder().encode(JSON.stringify(game));
+/** The first letter says how: z is packed, j is not, for browsers that cannot pack. */
+async function link(mark, what) {
+  const plain = new TextEncoder().encode(JSON.stringify(what));
   const text = window.CompressionStream ? 'z' + toText(await through(plain, new CompressionStream('deflate-raw'))) : 'j' + toText(plain);
-  return (window.Capacitor?.isNativePlatform() ? WEB : location.origin + location.pathname) + MARK + text;
+  return (window.Capacitor?.isNativePlatform() ? WEB : location.origin + location.pathname) + mark + text;
 }
-export const holdsKingdom = text => text.includes(MARK);
-/** What a link holds, not checked yet: that is up to new Game(). Throws when it is damaged. */
-export async function readLink(text) {
-  const code = text.slice(text.indexOf(MARK) + MARK.length).replace(/\s/g, '');
-  if (!holdsKingdom(text) || code.length > LONGEST || !/^[zj][\w-]+$/.test(code)) throw new Error('Not a link with a kingdom');
+const codeIn = (text, mark) => text.slice(text.indexOf(mark) + mark.length).replace(/\s/g, '');
+async function read(text, mark) {
+  const code = codeIn(text, mark);
+  if (!text.includes(mark) || code.length > LONGEST || !/^[zj][\w-]+$/.test(code)) throw new Error('Not a link with a kingdom');
   const bytes = toBytes(code.slice(1));
   return JSON.parse(new TextDecoder().decode(code[0] === 'z' ? await through(bytes, new DecompressionStream('deflate-raw')) : bytes));
 }
+
+/** The link that holds this kingdom, to go on with it elsewhere. */
+export const linkFor = game => link(KINGDOM, game);
+export const holdsKingdom = text => text.includes(KINGDOM);
+/** What a link holds, not checked yet: that is up to new Game(). Throws when it is damaged. */
+export const readLink = text => read(text, KINGDOM);
+
+/** The link that shows this kingdom to others, see visit.js. */
+export const visitLinkFor = (game, name) => link(VISIT, { name, save: game });
+export const holdsVisit = text => text.includes(VISIT);
+/** What such a link shows: { name, save }, neither of them checked. Throws when it is damaged. */
+export async function readVisit(text) { const { name, save } = await read(text, VISIT); return { name, save }; }
+/** The end of the address at which this page opens it. */
+export const visitAddress = text => VISIT + codeIn(text, VISIT);

@@ -34,9 +34,10 @@ function walkTo(walk, to) {
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
+ * looking: figures can only be selected, nothing can be planned or changed.
  * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
-export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onLooked }) {
+export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onLooked, looking = false }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure? }: tiles: the plan, best: the good spots while they are shown
   // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
   let mode = null;
@@ -70,6 +71,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     try { return ask(); } finally { g.figures = real; }
   }
   function undo() {
+    if (looking) return;
     if (stroke) return giveUp();
     if (!game().undo()) return play('error');
     if (raising()) mode.done = null;
@@ -102,12 +104,11 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     mode = { kind: 'figure', figure: f };
     play('select');
     const all = kin(f), step = by => { const next = all[(all.indexOf(f) + by + all.length) % all.length]; if (own(next)) visit(next, by); };
-    game().batch(() => { showInfluence(f); ui.showFigureMenu(game(), f, {
-      at: all.indexOf(f) + 1, of: all.length, onStep: all.length > 1 ? step : undefined, from,
-      onUpgrade: () => upgrade(f), onSprinkler: f.type === 'Sprinkler' ? undefined : () => { const s = game().sprinklerAt(f.x, f.y); if (s) select(s); },
+    const look = { at: all.indexOf(f) + 1, of: all.length, onStep: all.length > 1 ? step : undefined, from, onInfo: () => ui.showInfo(game(), f, true), onClose: stop };
+    game().batch(() => { showInfluence(f); ui.showFigureMenu(game(), f, looking ? look : {
+      ...look, onUpgrade: () => upgrade(f), onSprinkler: f.type === 'Sprinkler' ? undefined : () => { const s = game().sprinklerAt(f.x, f.y); if (s) select(s); },
       onRaise: isTree(f) && trees().length > 1 ? () => { if (!busy()) startRaising(f); } : undefined,
       onChoose: () => ui.showChoice(game(), f, path => { if (!game().choose(f, path)) return play('error'); play('upgrade'); changed(); }),
-      onInfo: () => ui.showInfo(game(), f, true),
       onShips: TYPES[f.type].ships && (() => ui.showSea(game())),
       onDestroy: () => ui.showDestroy(game(), f, () => {
         if (!game().destroy(f)) return play('error');
@@ -115,13 +116,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       }),
       onMove: TYPES[f.type].fixed ? undefined : () => take({ kind: 'move', type: f.type, level: f.level, figure: f }),
       onBetter: type => { if (!busy()) startPlacing(type, { x: f.x, y: f.y }); },
-      onClose: stop,
     }); }); // both ask much the same of the rules
   }
   /** Selects a figure and brings it into view. */
   function visit(f, from) { select(f, from); if (!inView(f)) flyTo(f.x - HALF, f.y - HALF); }
   /** One level up, without a question. Only a building that has to choose its way asks (where the difficulty lets it choose), and for one that is too dear the player saves up, or stops doing so. What else stands in the way is written in its menu. */
   function upgrade(f) {
+    if (looking) return;
     const info = game().upgradeInfo(f), raise = path => {
       const gain = path ? game().choices(f).find(c => c.id === path) : info.gain;
       if (!game().upgrade(f, path)) return play('error');
@@ -135,6 +136,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** Takes something in hand. Nothing shows on the map until the player points at a tile. */
   function take(next, tile) {
     stop();
+    if (looking) return;
     mode = { ...next, tiles: [], note: '', best: null };
     const { type } = mode, moving = mode.kind === 'move';
     ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
@@ -282,10 +284,10 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (rival) { stop(); ui.closeBuild(); play('select'); return ui.showRivals(game(), rival.id); }
     if (figure && figure !== mode?.figure) { ui.closeBuild(); return ui.sheet() ? visit(figure) : select(figure); } // a sheet could lie over the building
     if (mode) return stop();
-    if (tile && game().canPlace(tile.x, tile.y)) return openBuild(tile);
+    if (tile && !looking && game().canPlace(tile.x, tile.y)) return openBuild(tile);
     ui.closeBuild();
     if (island?.old) { play('select'); return ui.showOld(game()); }
-    if (island && !game().isSettled(island)) { play('select'); ui.showSea(game()); }
+    if (island && !looking && !game().isSettled(island)) { play('select'); ui.showSea(game()); }
   }
   // On the window and before the map's own controls, which must find themselves switched on or off already.
   const early = { capture: true };

@@ -1,6 +1,7 @@
 // The pages of the old kingdom: retiring from one, and what it is to the next one. No game logic.
 import { heirloomOf, purseOf, nextGift } from './old.js';
 import { keeps } from './shelf.js';
+import { visited } from './visit.js';
 import { h, icon, button, num, cash, lovePercent, nounOf, nameOf } from './dom.js';
 import { tx } from './lang.js';
 
@@ -33,13 +34,13 @@ export function createOld({ openDialog, thumb, onPlace, onSea, onVisit }) {
     const { old } = game, waits = game.waiting(old.gift) > 0, fact = (name, label, value) => h('div', { class: 'fact' }, icon(name), h('dt', {}, label), h('dd', {}, value));
     const dialog = openDialog({
       title: nameOfOld(old), cls: 'dialog-old', body: h('div', { class: 'dialog-body' },
-        h('p', { class: 'describe' }, 'Where your people came from. This is how it looked on the day you left.'),
+        h('p', { class: 'describe' }, visited ? 'The people here came from this kingdom.' : 'Where your people came from. This is how it looked on the day you left.'),
         h('dl', { class: 'facts' }, fact('crown', 'Years you reigned', num(old.year)), fact('people', 'People', num(old.people)), fact('heart', 'Love', lovePercent(old.love) + '%')),
-        h('ul', { class: 'old-points' },
+        !visited && h('ul', { class: 'old-points' },
           point(thumb(old.gift), h('b', {}, tx`Heirloom: ${nameOf(old.gift)}`), h('br'), waits ? 'It waits in the build menu.' : 'It stands in your town.', waits && [' ', button('btn-small btn-wood', 'Place it', () => { dialog.shut(); onPlace(old.gift); })]),
           point(icon('ship'), tx`Every spring its ship brings a gift. The next one comes on day ${nextGift(game)}.`),
           point(icon('coin'), 'Your ships earn a little more there than elsewhere, and come home happy.'))),
-      actions: [{ label: 'The sea', cls: 'btn-plain', run: onSea }, { label: 'Close', cls: 'btn-rose', focus: true }],
+      actions: [!visited && { label: 'The sea', cls: 'btn-plain', run: onSea }, { label: 'Close', cls: 'btn-rose', focus: true }].filter(Boolean),
     });
   }
 

@@ -47,3 +47,9 @@
 }
 @media (max-height: 480px) and (max-width: 899px) { .dialog-menu { width: min(680px, calc(100% - 24px)); } .menu-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 380px) { .menu-switches { gap: 0; } .menu-switch { font-size: 12px; } .switch-mark { width: 52px; } .menu-tile { font-size: 13.5px; } }
+
+/* Showing a kingdom to others, and looking around in one: see js/share.js and js/visit.js */
+.postcard.share-card { width: calc(100% - 14px); margin: 7px auto; aspect-ratio: 4 / 3; }
+.visit-sign { display: grid; align-content: center; max-width: 340px; padding: 6px 16px 8px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge); font-size: 14px; line-height: 1.2; }
+.visit-sign b { font: 600 20px/1.2 var(--display); overflow-wrap: anywhere; }
+.list.looking { --columns: minmax(180px, 1.7fr) 90px 120px 110px; }

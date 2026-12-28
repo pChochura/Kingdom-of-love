@@ -690,4 +690,16 @@ export const TEXTS = {
   'Swap places': 'Zamień miejscami', 'Costs as much as moving them one after the other.': 'Kosztuje tyle, co przenoszenie ich po kolei.',
   'Both are the same, so a swap would change nothing.': 'Oba są takie same, więc zamiana nic nie zmieni.', '{0} cannot go to the other place. {1}': '{0} nie może stanąć na drugim miejscu. {1}',
   'Swapped {0} and {1}': 'Zamiana: {0} i {1}',
+
+  // ---- showing a kingdom, and looking around in one
+  'Show your kingdom': 'Pokaż swoje królestwo', 'The picture that others get': 'Obrazek, który zobaczą inni', 'Share the picture': 'Udostępnij obrazek', 'Save the picture': 'Zapisz obrazek', '1 island': '1 wyspa',
+  'The picture could not be shared here.': 'Tutaj nie udało się udostępnić obrazka.', 'Sharing did not work here. Copy the link instead.': 'Udostępnianie tutaj nie zadziałało. Skopiuj link.',
+  'A link to look around': 'Link do zwiedzania', 'Link to look around': 'Link do zwiedzania',
+  'Whoever opens it walks through your kingdom as it is on day {0} and sees its name and all its numbers. They can change nothing.': 'Kto go otworzy, zwiedzi twoje królestwo z dnia {0} i zobaczy jego nazwę oraz wszystkie liczby. Niczego nie może zmienić.',
+  'They also see the old kingdom across the sea and its name: ': 'Widać też stare królestwo za morzem i jego nazwę: ',
+  'The link holds the whole kingdom. Once you have sent it, you cannot take it back.': 'Link zawiera całe królestwo. Po wysłaniu nie da się go cofnąć.',
+  'Copied. Whoever gets the link can look around.': 'Skopiowano. Każdy, kto dostanie link, może zwiedzać.',
+  'Paste a link that you copied in another browser, or one to look around.': 'Wklej link skopiowany w innej przeglądarce albo link do zwiedzania.',
+  'You are visiting': 'Zwiedzasz', 'Back to my kingdom': 'Wróć do siebie', 'Play yourself': 'Zagraj', 'About this kingdom': 'O tym królestwie', 'Back to the first island': 'Wróć na pierwszą wyspę', 'First island': 'Pierwsza wyspa',
+  'The people here came from this kingdom.': 'Stąd pochodzą tutejsi mieszkańcy.', 'Rank': 'Ranga', 'Season': 'Pora roku', 'Year {0}': 'Rok {0}', 'Map': 'Mapa', 'Ruler': 'Na tronie',
 };

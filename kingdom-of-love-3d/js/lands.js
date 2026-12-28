@@ -1,6 +1,8 @@
 // The land of a kingdom: where every island lies, and the goals that fit it. Which map it is stands in the save as `start`; without one it is the classic map.
 // A save holds only the id and the seed. So whatever landsFor() makes of them must stay the same for ever, or old kingdoms would find themselves in the sea:
 // never change the order of anything random here, a size, a place or a list of names. A new kind of map gets a new id.
+import { visited } from './visit.js';
+
 const SAVE = 'kingdom-of-love';
 
 /** The ways to begin. */
@@ -192,8 +194,8 @@ export function apart(work) {
   try { return work(); } finally { useStart(before); }
 }
 
-/** The start of the kingdom this browser keeps. Anything odd means the classic map; whether the rest can be read is up to Game. */
+/** The start of the kingdom this browser keeps, or of the one that is visited. Anything odd means the classic map; whether the rest can be read is up to Game. */
 function kept() {
-  try { const { start } = JSON.parse(localStorage.getItem(SAVE)); return goodStart(start) ? start : null; } catch { return null; }
+  try { const { start } = visited ? visited.save : JSON.parse(localStorage.getItem(SAVE)); return goodStart(start) ? start : null; } catch { return null; }
 }
 useStart(kept());

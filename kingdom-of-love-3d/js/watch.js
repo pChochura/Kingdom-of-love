@@ -148,7 +148,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
 
   // ---------- the list of all buildings ----------
   const prefs = { filter: 'all', sort: 'name', down: false }; // kept while the game is open
-  const COLUMNS = [['name', 'Building'], ['level', 'Level'], ['money', 'Money a day'], ['love', 'Love a day'], ['trouble', 'Problem'], ['upgrade', 'Next upgrade']];
+  const COLUMNS = [['name', 'Building'], ['level', 'Level'], ['money', 'Money a day'], ['love', 'Love a day'], ['trouble', 'Problem'], ['upgrade', 'Next upgrade']].slice(0, onUpgrade ? 6 : 4); // a visitor has nothing to decide
   const FILTERS = [['all', 'All'], ['problems', 'Problems'], ['best', 'Best upgrades']];
   const FALLING = ['money', 'love']; // the most first
 
@@ -168,17 +168,17 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
     const numbers = () => { const level = h('span'), money = h('b'), love = h('b'); return { level, money, love, cells: [cell('level', level), cell('money', icon('coin'), money), cell('love', icon('heart'), love)] }; };
 
     function makeRow(f) {
-      const key = `${f.x},${f.y}`, name = nameOf(f), land = landAt(f.x, f.y)?.name ?? '';
+      const key = `${f.x},${f.y}`, name = nameOf(f), { name: at = '' } = landAt(f.x, f.y) ?? {}, land = at === 'Home' && !onUpgrade ? 'First island' : at; // it is not the home of a visitor
       const n = numbers(), trouble = h('span'), note = h('small');
       const up = button('btn-small btn-wood', '', () => { onUpgrade?.(f); if (up.hidden || up.disabled) el.querySelector('.list-show').focus({ preventScroll: true }); }, 'up', { 'data-k': `up ${key}` }), price = up.lastElementChild;
       const show = () => { shut(); onFly?.(f); };
       const el = h('div', { class: 'list-row', role: 'row', onclick: e => { if (!e.target.closest('button, label')) show(); } }, 
         cell('name', h('button', { type: 'button', class: 'list-show', title: 'Show it on the map', 'data-k': `show ${key}`, onclick: show }, thumb(kindOf(f)), h('span', {}, h('b', {}, name), h('small', {}, land)))),
-        n.cells, cell('trouble', trouble), cell('upgrade', up, note));
+        n.cells, onUpgrade && [cell('trouble', trouble), cell('upgrade', up, note)]);
       return { el, update({ level, money, love, trouble: t, upgrade: u }) {
         setText(n.level, TYPES[f.type].noLevels ? '–' : tx`${level} of ${maxLevel(f.type)}`);
         bring(n, money, love);
-        setText(trouble, t ? t.short : ''); trouble.title = t ? tr(t.text) : ''; trouble.className = t?.urgent ? 'loss' : ''; el.classList.toggle('troubled', !!t);
+        setText(trouble, t ? t.short : ''); trouble.title = t ? tr(t.text) : ''; trouble.className = t?.urgent ? 'loss' : ''; el.classList.toggle('troubled', !!t && !!onUpgrade);
         up.hidden = !u;
         if (u) { up.disabled = !!u.reason; setText(price, cash(u.cost)); up.setAttribute('aria-label', tx`Upgrade this ${name.toLowerCase()} for ${cash(u.cost)}`); }
         setText(note, noteOf(f, u)); note.title = tr(u?.reason ?? '');
@@ -198,7 +198,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
     const flip = iconButton('list-flip', 'Turn the order around', 'up', () => sortBy(prefs.sort), { 'data-k': 'flip' });
     const sorting = h('div', { class: 'list-sorting' }, picked.el, flip);
     const body = h('div', { class: 'list-body', role: 'rowgroup' }), none = h('p', { class: 'list-none' }), found = h('p', { class: 'sr', role: 'status' });
-    const el = h('div', { class: 'list' }, h('div', { class: 'list-tools' }, h('div', { class: 'build-search-box' }, icon('search'), search, wipe), h('div', { class: 'choices', role: 'group', 'aria-label': 'What to show' }, filters), sorting),
+    const el = h('div', { class: `list ${onUpgrade ? '' : 'looking'}` }, h('div', { class: 'list-tools' }, h('div', { class: 'build-search-box' }, icon('search'), search, wipe), onUpgrade && h('div', { class: 'choices', role: 'group', 'aria-label': 'What to show' }, filters), sorting),
       h('div', { class: 'list-table', role: 'table', 'aria-label': 'All buildings' }, h('div', { class: 'list-row list-heads', role: 'row' }, heads), body), none, found);
 
     // What a column sorts by.
