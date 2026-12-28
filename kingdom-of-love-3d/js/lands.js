@@ -24,9 +24,17 @@ const KINDS = {
   // Only in the open sea.
   volcano: { text: 'A sleeping volcano. Glass and iron are made here.', names: ['Emberfell', 'Cinder Peak', 'Ashmoor', 'Smoky Rock', 'Lava Isle', 'Firefly Peak', 'Copper Peak', 'Sleeping Giant'] },
   ruins: { text: 'Old walls that nobody remembers. The ground hides old things.', names: ['Lost Harbour', 'Old Pillars', 'Ivy Walls', 'Forgotten Isle', 'Marble Bay', 'Echo Isle', 'Mosaic Isle', 'Silent Stones'] },
+  springs: { text: 'Hot springs. Winter never comes here.', names: ['Misty Pools', 'Kettle Isle', 'Lotus Isle', 'Bubbling Bay', 'Jasmine Isle', 'Warmwater', 'Pearl Mist', 'Steamy Hollow'] },
+  forest: { text: 'An old forest. Nobody may fell its ancient trees.', names: ['Elderwood', 'Owl Island', 'Mossy Hollow', 'Whispering Wood', 'Greenshade', 'Acorn Isle', 'Deepwood', 'Hollow Oak'] },
 };
-/** What stands on an island of a kind before anybody comes: a crater of 2 by 2 tiles, or old walls of one tile each. See TYPES. */
-export const STANDS = { volcano: 'Crater', ruins: 'OldWall' };
+/** What stands on an island of a kind before anybody comes: a crater of 2 by 2 tiles, or old walls, a hot spring or ancient trees of one tile each. See TYPES. */
+export const STANDS = {
+  volcano: 'Crater', ruins: 'OldWall',
+  springs: 'HotSpring',
+  forest: 'AncientTree',
+};
+/** Kinds with one of these and no more. */
+const SINGLE = ['volcano', 'springs'];
 
 // Names for the islands of the open sea, on top of those above that a map has not used.
 const MORE_NAMES = ['Driftwood Isle', 'Heron Island', 'Willow Isle', 'Foxglove Isle', 'Seal Rock', 'Thyme Island', 'Cloudberry Isle', 'Puffin Island', 'Amber Isle', 'Rowan Isle', 'Dolphin Island', 'Evening Isle',
@@ -164,7 +172,7 @@ export const goodName = n => typeof n === 'string' && n.length <= 30 && /^\p{L}+
 export function goodStands(kind, stands, tiles, landing) {
   if (!Object.hasOwn(STANDS, kind)) return stands === undefined;
   const crater = kind === 'volcano', land = new Set(tiles.map(String)), used = new Set(landing && [String(landing)]);
-  return Array.isArray(stands) && (crater ? stands.length === 1 : stands.length > 0 && stands.length < 30) && stands.every(s => Array.isArray(s) && s.length === 2 && s.every(Number.isInteger)
+  return Array.isArray(stands) && (SINGLE.includes(kind) ? stands.length === 1 : stands.length > 0 && stands.length < 30) && stands.every(s => Array.isArray(s) && s.length === 2 && s.every(Number.isInteger)
     && (crater ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).every(([i, j]) => { const t = String([s[0] + i, s[1] + j]); return land.has(t) && !used.has(t) && used.add(t); }));
 }
 /** The land that a record stands for; null when there is something wrong with it. others: all land so far. */
@@ -213,7 +221,7 @@ function landingOn(l, taken) {
 // ---------- the land in use ----------
 // These stay the same arrays for ever; useStart() fills them anew. An island that comes during play is added at the end, and what is there already stays the same object.
 /**
- * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also volcano or ruins. x, y, w, h: the box around it.
+ * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also volcano, ruins, springs or forest. x, y, w, h: the box around it.
  * Land of the map is square, with a `size`; an island of the open sea has a `shape` instead, and not every tile of its box belongs to it: ask TILES or landAt().
  */
 export const LANDS = [];

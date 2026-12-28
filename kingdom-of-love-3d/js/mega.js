@@ -15,12 +15,19 @@ const HALF = 0.5; // strength without all of that
 
 // Love a day for every different keepsake and find; how much of the noise the bells drown, and love a day for every level of every home; the games.
 const SHOWN = 5, DROWNED = 0.8, CHIME = 0.15;
+const BLOOM = 8; // love a day for every kind of plant
 const GAMES = { days: 8, love: 0.24, income: 0.25, price: 2 }; // as a festival: love for every inhabitant, income a share on top, price in days of income
 
 /** Everything different that a gallery can show. Finds come with the open sea; a rival has neither. */
 const shownIn = g => Object.values(g.reign?.keepsakes ?? {}).filter(n => n > 0).length + new Set(g.finds ?? []).size;
 
+/** What a botanical garden counts, each kind once. */
+export const GREENERY = ['Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Clover', 'Wildflowers', 'Heather', 'Vineyard', 'GreatOak', 'TeaGarden', 'AncientTree', 'Treehouse'];
+/** The kinds of plants in a kingdom. A treehouse stands on an ancient tree. */
+const plantsOf = g => new Set(g.figures.filter(f => GREENERY.includes(f.type)).map(f => f.type === 'Treehouse' ? 'AncientTree' : f.type)).size;
+
 // size: the tiles, see TYPES. land: the kind of island, none: any of the open sea. price: all four stages together. goods: units a day while it is built.
+// each: it only works for its own island, so several of a kind do not get in each other's way.
 // wants: what has to stand near it for its full strength: at least n of these types. work: what it gives a day, as in TYPES, power: 0.5 or 1.
 export const MEGA = {
   Gallery: {
@@ -40,9 +47,22 @@ export const MEGA = {
     wants: [{ what: 'an inn', n: 1, types: ['Inn'] }, { what: '4 pieces of road', n: 4, types: ['Road'] }],
     describe: () => tx`Hold games here once a season: ${GAMES.days} days of joy for the whole kingdom.`,
   },
+  GreatTreehouse: {
+    size: [3, 3], land: 'forest', price: 200000, goods: { Timber: 40, Cloth: 5 }, each: true,
+    wants: [{ what: '3 ancient trees', n: 3, types: ['AncientTree', 'Treehouse'] }],
+    describe: () => tx`Homes on its island are never crowded: however large the kingdom grows, people there cost as little love as in a small town.`,
+  },
+  BotanicalGarden: {
+    size: [3, 3], land: 'springs', price: 250000, goods: { Glass: 10, Stone: 10 },
+    wants: [{ what: 'a pond', n: 1, types: ['Pond'] }, { what: '3 patches of flowers', n: 3, types: ['Clover', 'Wildflowers', 'Heather'] }],
+    work: (g, f, add, power) => add(f, 0, BLOOM * plantsOf(g) * power),
+    describe: () => tx`Every plant of the kingdom grows here: ${BLOOM}% love a day for every different kind you have, from trees and flowers to wheat, grapes and tea.`,
+  },
 };
 /** The same as entries of TYPES. mega: one of these on an island, and only on those of the open sea. */
+const LABELS = { GreatTreehouse: 'Great treehouse', BotanicalGarden: 'Botanical garden' };
 export const megaTypes = Object.fromEntries(Object.entries(MEGA).map(([type, m]) => [type, {
+  ...(LABELS[type] && { label: LABELS[type] }),
   category: 'Mega', mega: true, love: 0, road: true, dearer: 1, cost: [m.price / STAGES.length], noLevels: true, size: m.size, stages: STAGES.length, ...(m.land && { land: m.land }), reach: () => AROUND,
   work: (g, f, add) => { const power = m.work && powerOf(g, f); if (power) m.work(g, f, add, power); }, describe: m.describe,
 }]));
@@ -66,6 +86,8 @@ export function powerOf(g, f) {
 const best = (g, type) => Math.max(0, ...g.allOf(type).map(f => strengthOf(g, f)));
 /** What the bells of a cathedral leave of the noise at homes: 1 without one. */
 export const noiseLeft = g => 1 - DROWNED * best(g, 'Cathedral');
+/** Where people never feel crowded: land -> how much of it, 0.5 or 1. */
+export const calmOf = g => new Map(g.allOf('GreatTreehouse').map(f => [g.landOf(f), strengthOf(g, f)]));
 
 /** The games of the Colosseum: null without one, else as festivalOffer() in game.js. Once a season; they need no rest after a festival, and cost no more or less when it works at half strength. */
 export function gamesOffer(g) {

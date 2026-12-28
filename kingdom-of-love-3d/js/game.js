@@ -113,6 +113,7 @@ const VISIT_DAYS = 4;
 const CARTLOAD = 8; // units a day of what a merchant sold
 
 // What goods from abroad do: every unit of spices a day makes festivals that much stronger, every unit of iron upgrades that much cheaper. Beyond MOST_ABROAD units nothing is added.
+const PLAYED = 0.05; // the same for every instrument made at home
 const SPICED = 0.1, FORGED = 0.02, MOST_ABROAD = 5;
 /** What the town of a rival gives a day of its own goods once it is the player's: always enough for the wedding, and more when it is large. */
 const tribute = people => Math.max(3, Math.round(people / 20));
@@ -332,10 +333,11 @@ export class Game extends Kingdom {
       say('find', tx`Your diggers found something: ${lower(tr(find.name))}. ${find.text}`, 'good', 3, { figure: f });
     }
   }
-  /** Whether craters and old walls are where they were when their island came: every crater, and no wall that never was. */
+  /** Whether what stands on an island from the start is where it was when the island came: nothing that never was, and all of it but what can be dug out. A treehouse stands for its tree. */
   #standsWell() {
-    const all = [...this.figures, ...this.rivals.figures], is = (f, l) => TYPES[f.type].fixed && f.type === STANDS[l.kind] && l.stands?.some(([i, j]) => l.x + i === f.x && l.y + j === f.y);
-    return all.every(f => !Object.values(STANDS).includes(f.type) || is(f, landAt(f.x, f.y))) && LANDS.every(l => l.kind !== 'volcano' || all.some(f => f.type === 'Crater' && landAt(f.x, f.y) === l));
+    const all = [...this.figures, ...this.rivals.figures], typeOf = f => TYPES[f.type].on ?? f.type, at = new Map(all.filter(f => Object.values(STANDS).includes(typeOf(f))).map(f => [`${f.x},${f.y}`, typeOf(f)]));
+    for (const l of LANDS) for (const [i, j] of l.stands ?? []) { const key = `${l.x + i},${l.y + j}`, type = STANDS[l.kind]; if (at.get(key) === type) at.delete(key); else if (!TYPES[type].digs) return false; }
+    return !at.size;
   }
 
   // ---- taking things back: building, upgrading, destroying and moving, until something else happens
@@ -613,14 +615,14 @@ export class Game extends Kingdom {
   }
 
   // ---- festivals
-  /** What a festival would cost and bring: { cost, days, love, income, spiced, reason }. love: per day, income: share on top, spiced: how much stronger spices make it, a share. */
+  /** What a festival would cost and bring: { cost, days, love, income, spiced, played, reason }. love: per day, income: share on top, spiced and played: how much stronger spices and instruments make it, a share. */
   festivalOffer() {
     const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
     const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
     const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
       : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
-    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0);
-    return { cost, days: FESTIVAL.days[i], love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * (1 + spiced)), income: Math.round(FESTIVAL.income[i] * (1 + spiced) * 1000) / 1000, spiced, reason };
+    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0), played = PLAYED * Math.min(MOST_ABROAD, this.count('InstrumentMaker') ? this.made.Instruments ?? 0 : 0), more = 1 + spiced + played;
+    return { cost, days: FESTIVAL.days[i], love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * more), income: Math.round(FESTIVAL.income[i] * more * 1000) / 1000, spiced, played, reason };
   }
   holdFestival() {
     const { cost, days, love, income, reason } = this.festivalOffer();
@@ -754,6 +756,8 @@ export class Game extends Kingdom {
         if (!this.nearMarket(f)) return say('idle', 'No market', 'It sells furniture at the door, for half the price. Lead a road from it to a market.');
       }
       if (f.type === 'Glassworks' && !this.kilnWood(f)) return idle('No timber', this.uses(f).some(o => o.type === 'Sawmill') ? 'The sawmills near it need trees.' : 'Build a sawmill near it, or lead a paved road to one.');
+      if (f.type === 'Bathhouse' && !this.production(f).love) return say('idle', 'No homes nearby', 'Nobody comes to bathe. Build homes up to 2 tiles away.');
+      if (f.type === 'InstrumentMaker' && !this.production(f).money) return idle('No ancient tree nearby', 'It has to stand up to 2 tiles away from one.');
       if (f.type === 'Museum' && !this.finds.length) return say('idle', 'Nothing to show', 'There is nothing to show yet. A dig site finds old things.');
       if (f.type === 'Sprinkler' && !this.sprays(f)) return say('idle', 'No water', 'No water reaches it. Bring some closer: a well, a pond, a canal or another sprinkler, up to 5 tiles away.');
       if (f.type === 'Stable' && this.area(f).tiles.length < 2) return say('idle', 'No good road', 'Its horses have nowhere to go. Build a paved road or a cart road beside it.');
