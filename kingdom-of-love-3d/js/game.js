@@ -1,6 +1,7 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
 import { near, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
+import { EFFECTS, WEATHER, SEVERITY_NAMES } from './weather.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, placeIsland, apart } from './lands.js';
 import { SEA_MOST, fillOffers, fitsOn, priceOf, readSea } from './offers.js';
 import { FINDS, goodFinds } from './finds.js';
@@ -152,6 +153,7 @@ export class Game extends Kingdom {
     this.reign = freshReign(); // royal wishes and keepsakes, see reign.js
     this.guide = null; // who shows a new player around, see guide.js
     this.replant = false; // whether gardeners put back what withers
+    this.climateSeed = saved ? null : seed; // the years and the weather come from this, see weather.js; saves from before have none and no weather
     this.sea = null; // islands for sale and those on their way, once the open sea has begun: { offers, coming, told }, see offers.js
     if (saved) this.#load(saved);
     else {
@@ -242,6 +244,10 @@ export class Game extends Kingdom {
     return e;
   }
   get tier() { return this.rank; }
+  get hasWeather() { return this.climateSeed !== null; }
+  get weatherFeel() { return DIFFICULTIES[this.difficulty].weather; }
+  /** Goods are kept from the weather from the Isles of Love until the Great Wedding is over: a night that fails for want of grain would only make the game longer. */
+  get sheltered() { return this.rank >= RANKS.findIndex(r => r.wedding) - 1 && this.weddingDays < WEDDING.goal; }
   get sites() { return this.once('sites', () => sitesOf(this)); }
   /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. */
   get flows() {
@@ -453,7 +459,7 @@ export class Game extends Kingdom {
         continue;
       }
       let money = v.money;
-      if (v.kind === 'far' && this.random() < (this.count('Lighthouse') ? 0.1 : 0.3)) {
+      if (v.kind === 'far' && this.#stormed(v)) {
         money = Math.round(money / 2); this.addLove(-4);
         this.emit({ kind: 'storm', voyage: v }); say('storm', 'A storm took half the cargo of a ship.', 'bad', 3, { love: -4 });
       }
@@ -914,10 +920,14 @@ export class Game extends Kingdom {
     const say = (kind, text, tone = 'plain', weight = 1, more = {}) => lines.push({ kind, text, tone, weight, ...more });
     this.#steps = [];
     if (wedding?.today) this.money -= wedding.price;
+    const played = this.weather; // the weather of the day that ends now
     this.day++;
     const newSeason = this.seasonDay === 1;
     if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', tx`${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
-    const grown = this.growPlants(helpOf(chores));
+    this.#weatherNews(played, say);
+    this.passing = played;
+    let grown;
+    try { grown = this.growPlants(helpOf(chores)); } finally { this.passing = null; }
     this.#dock(tips, say); this.#landfall(say); this.#dig(say);
 
     const factor = this.incomeFactor, made = new Map(this.recount().map(p => [p.f, p]));
@@ -934,6 +944,8 @@ export class Game extends Kingdom {
     earned = Math.round(earned);
     if (chores.length) say('chores', tx`People without a job did ${some(chores.length, 'chore')}${earned ? tx` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
     this.money += this.moneyProduction + earned;
+    const fix = this.#repairs(played);
+    if (fix) { this.money -= fix; say('weather', tx`The storm damaged homes: repairs cost ${cash(fix)}.`, 'bad', 2, { money: -fix }); }
     this.addLove(this.#loveWith(wedding) + cheer);
     const died = this.clearDead();
     const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? tx`A ${labelOf(died[0].type).toLowerCase()} withered` : tx`${died.length} plants withered`;
@@ -976,6 +988,28 @@ export class Game extends Kingdom {
     if (this.yearDay === 1) { report.past = this.since; this.since = this.#mark(); } // how it was a year ago
     return { report, tips, died, grown, over: this.over };
   }
+  /** What the weather of a new day says to the player, when it changes. */
+  #weatherNews(was, say) {
+    const now = this.weather;
+    if (now.id === was.id && now.severity === was.severity) return;
+    if (now.id === 'fair') { say('weather', 'The weather has cleared.', 'plain', 1); return; }
+    const w = WEATHER[now.id];
+    say('weather', tx`${w.name} begins, for ${now.length === 1 ? 'a day' : tx`${now.length} days`}. ${SEVERITY_NAMES[now.severity]}. ${w.text}`, w.good ? 'good' : 'bad', 2);
+  }
+  /** What a storm costs in repairs: houses below level 7, a little each, never more than a fifth of what a day brings. */
+  #repairs(w) {
+    const e = EFFECTS[w.id];
+    if (!e?.repair || !w.k) return 0;
+    const houses = this.figures.filter(f => f.type === 'House' && f.level < 7).length;
+    return Math.min(Math.round(houses * e.repair * w.k * this.shield), Math.max(20, 0.2 * this.moneyProduction), Math.floor(this.money));
+  }
+  /** Whether a far voyage that comes home now met a storm. With weather it is no luck: a storm over the sea in its days, harder than what the ship rides out. */
+  #stormed(v) {
+    if (!this.hasWeather) return this.random() < (this.count('Lighthouse') ? 0.1 : 0.3);
+    const guard = (this.count('Lighthouse') ? 1 : 0) + (this.drilled ? 1 : 0);
+    for (let d = v.until - VOYAGES.far.days + 1; d <= v.until; d++) { const w = this.weatherOn(d); if (w.id === 'storm' && w.severity > guard) return true; }
+    return false;
+  }
   /** What runs out or begins with the new day: festivals, visitors and their gifts, wishes. */
   #endings(say) {
     if (this.festival && this.day >= this.festival.until) { const { games } = this.festival; this.festival = null; say('festival', games ? 'The games are over. What a time that was!' : 'The festival is over. What a time that was!', 'plain', 2); }
@@ -1010,8 +1044,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, islands, old, guide, sea, finds, gamesDay } = this;
-    return { version, edition, ...(start && { start }), ...(islands.length && { islands }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, ...(gamesDay && { gamesDay }), weddingDays, replant, goal, since, reign, rivals, ...(sea && { sea }), ...(finds.length && { finds }) };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, islands, old, guide, sea, finds, gamesDay, climateSeed } = this;
+    return { version, edition, ...(start && { start }), ...(islands.length && { islands }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, ...(gamesDay && { gamesDay }), weddingDays, replant, goal, since, reign, rivals, ...(sea && { sea }), ...(finds.length && { finds }), ...(climateSeed !== null && { climate: climateSeed }) };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -1042,6 +1076,7 @@ export class Game extends Kingdom {
     ok(list(s.boosts, 50) && s.boosts.every(b => b && VISITORS.some(v => v.id === b.from) && day(b.until) && (b.good === undefined || GOODS.includes(b.good)) && [[b.love, 10], [b.income, 1], [b.upgrades, 0.5], [b.money, 1e9]].every(([n, most]) => n === undefined || num(n, 0, most))));
     ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1) && (s.festival.games === undefined || s.festival.games === true));
     ok(s.gamesDay === undefined || int(s.gamesDay, 1, s.day));
+    ok(s.climate === undefined || int(s.climate, 1, 2147483646)); this.climateSeed = s.climate ?? null;
     ok(s.weddingDays === undefined || int(s.weddingDays, 0, WEDDING.goal)); // older saves know no wedding
     ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
     const guide = readGuide(s.guide); // nor a matchmaker who shows them around

@@ -4,8 +4,10 @@ import { Game, RANKS } from '../js/game.js';
 import { startNow } from '../js/lands.js';
 
 /** A fresh classic kingdom, as main.js starts one. */
-export function freshGame({ seed, difficulty = 'normal', start } = {}) {
-  return new Game(null, seed, difficulty, start ?? { id: 'classic', ...startNow(), old: undefined });
+export function freshGame({ seed, difficulty = 'normal', start, weather = true } = {}) {
+  const g = new Game(null, seed, difficulty, start ?? { id: 'classic', ...startNow(), old: undefined });
+  if (!weather) g.climateSeed = null; // the game as it was before weather
+  return g;
 }
 
 /** Does what the best idea says, as long as the money is there. Returns how many things were done. */
@@ -27,8 +29,8 @@ function spend(g, limit = 40) {
  * Plays one kingdom to its first win (or to maxDays, or to its end).
  * Returns { rankDay: [day each rank was reached], won, over, days, money, love, people }.
  */
-export function play({ seed, difficulty = 'normal', maxDays = 400, until = RANKS.findIndex(r => r.win), start, before } = {}) {
-  const g = freshGame({ seed, difficulty, start });
+export function play({ seed, difficulty = 'normal', maxDays = 400, until = RANKS.findIndex(r => r.win), start, before, weather = true } = {}) {
+  const g = freshGame({ seed, difficulty, start, weather });
   const rankDay = [0];
   while (g.day < maxDays && !g.over && g.rank < until) {
     before?.(g);

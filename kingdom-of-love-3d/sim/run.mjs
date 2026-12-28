@@ -1,5 +1,6 @@
 // Plays many kingdoms with the bot, in parallel, and prints on which day each rank was reached.
 //   node --no-warnings sim/run.mjs [games=40] [difficulty=normal] [maxDays=400] [jobs=cpus-1]
+//   NO_WEATHER=1 plays the same kingdoms without weather and with the old calendar, as before.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 
@@ -12,7 +13,7 @@ if (!isMainThread) {
   const seeds = Array.from({ length: games }, (_, i) => (i + 1) * 7919);
   const chunks = Array.from({ length: Math.min(jobs, games) }, (_, j) => seeds.filter((_, i) => i % Math.min(jobs, games) === j));
   const runs = (await Promise.all(chunks.map(list => new Promise((done, fail) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { seeds: list, options: { difficulty, maxDays } } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { seeds: list, options: { difficulty, maxDays, weather: !process.env.NO_WEATHER } } });
     w.once('message', done); w.once('error', fail);
   })))).flat().sort((a, b) => a.seed - b.seed);
 
