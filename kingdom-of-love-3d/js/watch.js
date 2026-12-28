@@ -99,7 +99,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
   let blocks = null; // what the arrows keep clear of; measured only when something may have changed
   const REACH = 32, EDGE = 38; // from the middle of an arrow to whatever is next to it, and to the edge of the screen
   function measure() {
-    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .side > *, .actions > *, .placing, .figure-menu')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
+    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .watch-btn, .side > *, .actions > *, .placing, .figure-menu')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
       .map(e => { const r = e.getBoundingClientRect(); return { l: r.left - REACH, r: r.right + REACH, t: r.top - REACH, b: r.bottom + REACH }; });
   }
   /** The nearest free spot: out of whatever covers it by the shortest way that stays on the screen. */

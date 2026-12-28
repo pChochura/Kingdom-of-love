@@ -1,0 +1,48 @@
+/* The menu, from the large to the small: the kingdom, places, switches, and quiet lines. See showMenu in js/ui.js */
+.dialog-menu { width: min(480px, calc(100% - 24px)); } .dialog-menu .dialog-body { gap: 15px; }
+.tile-mark { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--tint); color: var(--mark); } .tile-mark .icon { width: 27px; height: 27px; }
+.tile-mark.plum { --tint: #ecd3e2; --mark: #7a3b69; } .tile-mark.sea { --tint: #c4e2e6; --mark: #27707f; } .tile-mark.brick { --tint: #f6cfc4; --mark: #a83c2e; }
+.tile-mark.wood { --tint: #efd2a2; --mark: #7d4c1c; } .tile-mark.sun { --tint: #fbe5a0; --mark: #8a5a14; } .tile-mark.leaf { --tint: #d5e6ba; --mark: #2c5a22; }
+
+.menu-kingdom { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 15px 15px; border: 0; border-radius: 18px; background: linear-gradient(#d74460, var(--rose)); color: #fff8ec; text-align: left; line-height: 1.3; cursor: pointer; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 5px 0 1px var(--rose-edge); }
+.menu-kingdom .tile-mark { --tint: #fff1d6; --mark: var(--rose); width: 54px; height: 54px; } .menu-kingdom .tile-mark .icon { width: 32px; height: 32px; }
+.menu-words { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; } .menu-words b { font: 800 25px/1.15 var(--display); } .menu-words .meter { margin-top: 4px; } .menu-kingdom .meter-plum i { background: #ffd257; } .menu-kingdom .page-arrow { color: inherit; }
+.menu-kingdom:hover { filter: brightness(1.05); } .menu-kingdom:active { transform: translateY(3px); }
+
+.menu-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 4px; }
+.menu-tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 92px; padding: 10px 4px; border: 0; border-radius: 15px; background: #fffaf0; box-shadow: 0 0 0 1.5px var(--paper-line), 0 3px 0 1px #cfae76; font-size: 14.5px; font-weight: 700; line-height: 1.15; text-align: center; cursor: pointer; }
+.menu-tile:hover { background: #fff; } .menu-tile:active { transform: translateY(2px); }
+:is(.menu-tile, .menu-kingdom).calls::after { content: ""; position: absolute; top: 9px; right: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; } .menu-kingdom.calls::after { background: #ffd257; }
+
+/* A switch is dark while it is on. */
+.menu-switches { display: flex; justify-content: space-around; gap: 6px; }
+.menu-switch { flex: 0 1 100px; min-width: min-content; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 4px 0; border: 0; border-radius: 12px; background: none; color: var(--ink-soft); font-size: 13px; line-height: 1.2; text-align: center; cursor: pointer; }
+.switch-mark { display: grid; place-items: center; width: 60px; height: 38px; border-radius: 19px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--paper-line); color: var(--ink); } .switch-mark .icon { width: 22px; height: 22px; }
+.menu-switch[aria-pressed=true] .switch-mark { background: var(--ink); box-shadow: none; color: #ffe7b0; } .menu-switch:hover .switch-mark { filter: brightness(1.08); }
+
+.menu-lines li + li { border-top: 2px dotted var(--paper-line); }
+.menu-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 4px 6px; border: 0; border-radius: 9px; background: none; text-align: left; font-size: 16px; cursor: pointer; } .menu-line .icon { flex: none; width: 21px; height: 21px; color: var(--ink-soft); } .menu-line:hover { background: rgb(138 82 32 / .1); }
+
+/* Your kingdom is one tap away: with its name where there is room for it. */
+.kingdom-btn { background: linear-gradient(#d74460, var(--rose)); color: #fff8ec; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 4px 0 1px var(--rose-edge); } .kingdom-btn:hover { background: linear-gradient(#e0566c, #d43f5b); }
+.kingdom-btn .tool-count { color: var(--ink); } .tool-name { display: none; }
+@media (min-width: 1100px) { .kingdom-btn { display: flex; align-items: center; justify-content: center; gap: 9px; width: auto; padding: 0 17px 0 13px; border-radius: 24px; } .tool-name { display: inline; font: 800 18px/1 var(--display); white-space: nowrap; } }
+
+/* Raising trees: one level, or as far as they can go. */
+.plan-buttons.raising { display: flex; gap: 14px; } .plan-buttons.raising[hidden], .plan-top[hidden] { display: none; }
+
+.pop-goal { display: none; }
+@media (max-width: 899px) {
+  #ui:not(.board-open) .pop-next { display: none; } #ui:not(.board-open) .pop-goal { display: inline-block; }
+  .dialog-menu .dialog-body { gap: 13px; } .menu-kingdom { gap: 11px; padding: 11px 13px 13px; } .menu-kingdom .tile-mark { width: 46px; height: 46px; } .menu-words b { font-size: 20.5px; } .menu-tile { padding: 10px 2px; font-size: 14px; }
+  .tools > .kingdom-btn { display: grid; width: 42px; height: 38px; margin-top: 2px; border-radius: 13px; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 1.5px var(--rose-edge), 0 2px 0 1.5px var(--rose-edge); } .kingdom-btn .icon { translate: none; } .kingdom-btn .tool-count { display: none; }
+  .kingdom-btn.calls::after { top: -4px; right: -4px; background: #ffd257; box-shadow: 0 0 0 2px var(--rose-edge); }
+  #ui:not(.board-open) .tools, #ui:not(.board-open) .tools:has(.watch-btn [hidden]) { right: 5px; }
+  /* The bell comes out below the strip when something needs care. */
+  #ui:not(.board-open) .watch-btn { position: absolute; top: calc(100% + 17px); right: 0; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 3px 0 1px var(--wood-edge); } #ui:not(.board-open) .watch-btn.urgent { background: var(--paper); box-shadow: 0 0 0 2px var(--rose-edge), 0 3px 0 1px var(--rose-edge); }
+  #ui:not(.board-open) .watch-btn .tool-count { bottom: -6px; }
+  .hud-head { padding-right: 142px; }
+  .placing .plan-buttons.raising { order: 4; width: 100%; gap: 9px; padding: 3px 4px 5px 0; } .raising .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 3px 8px 5px; font-size: 15.5px; } .placing-actions:has(.raising) { display: contents; }
+}
+@media (max-height: 480px) and (max-width: 899px) { .dialog-menu { width: min(680px, calc(100% - 24px)); } .menu-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 380px) { .menu-switches { gap: 0; } .menu-switch { font-size: 12px; } .switch-mark { width: 52px; } .menu-tile { font-size: 13.5px; } }
