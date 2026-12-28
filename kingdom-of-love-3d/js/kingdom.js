@@ -105,7 +105,7 @@ export const SOLDIER_COST = 40, SOLDIER_UPKEEP = 2;
 const QUALITY = { Tree: 1, Conifer: 1.25, Cherry: 1.5, Walnut: 2 };
 export const woodQuality = type => QUALITY[type] ?? 0;
 export const isTree = f => f.type in QUALITY;
-const isPlant = f => Boolean(TYPES[f.type].maxLife);
+export const isPlant = f => Boolean(TYPES[f.type].maxLife);
 const alive = f => f.life > 0;
 /** The wood a sawmill finds here, in levels of a tree. A nursery always has young trees to spare, so cutting never wears it down. */
 const woodOf = f => isTree(f) ? (alive(f) ? f.level * QUALITY[f.type] : 0) : f.type === 'Nursery' ? 2 * f.level : 0;
@@ -138,7 +138,7 @@ const split = (add, f, money, love, others, pardon = 0) => {
 };
 const sameKind = (g, f, r) => g.around(f, r).filter(o => o.type === f.type);
 const sameOnLand = (g, f) => g.onLand(f).filter(o => o !== f && o.type === f.type);
-const isGreen = (o, f) => isTree(o) ? within(o, f, o.level > 7 ? 2 : 1) : (o.type === 'Pond' || o.type === 'House' && o.level > 3) && near(o, f);
+export const isGreen = (o, f) => isTree(o) ? within(o, f, o.level > 7 ? 2 : 1) : (o.type === 'Pond' || o.type === 'House' && o.level > 3) && near(o, f);
 const isNoisy = (o, f) => near(o, f) && (o.type === 'Sawmill' && o.level < 8 || o.type === 'Mill' || o.type === 'Quarry' && o.level < 3);
 // How far a tree can be raised here: anywhere to level 3, then it takes foresters.
 const treeGate = (g, f) => g.landmark('GreatOak', f)?.level > 2 ? 8 : Math.max(3, ...g.around(f, 3).map(o => !within(o, f, TYPES[o.type].reach?.(o) ?? 0) ? 0 : o.type === 'Sawmill' ? o.level : o.type === 'Nursery' ? 2 * o.level : 0));
@@ -1575,18 +1575,25 @@ export class Kingdom {
     return out;
   }
   wear(f, amount) { const max = this.maxLife(f); f.life = Math.min(max, Math.max(0, Math.round((Math.min(f.life, max) - amount) * 10) / 10)); }
+  /** How tall wheat grows where it stands: { level, mill: the level of the best one, 0 without any, pond: the level of the best water, seed: 1 when a good farm helps, sprayed: whether its best water is a sprinkler }. */
+  fieldOf(f) { return this.batch(() => this.#fieldOf(f)); }
+  #fieldOf(f) {
+    const { mill, farms } = this.once('fields', () => ({ mill: Math.max(0, ...this.figures.filter(o => o.type === 'Mill').map(o => o.level)), farms: this.figures.filter(o => o.type === 'Farm' && o.level > 2) }));
+    const pond = this.#waters().at.get(tileKey(f.x, f.y))?.pond ?? 0, seed = farms.some(o => within(o, f, TYPES.Farm.reach(o))) ? 1 : 0;
+    const sprayed = pond === 1 && this.figures.some(o => o.type === 'Sprinkler' && this.sprays(o) && within(o, f, SPRAY));
+    return { level: Math.min(TYPES.Wheat.cost.length, Math.min(Math.max(1, mill), 1 + pond) + seed), mill, pond, seed, sprayed };
+  }
   /** One night of ageing and harvesting. helped: extra lives from people doing chores. Returns the wheat that grew or shrank.
    *  told: a Map to fill with what takes life from each plant: { loss: lives a night, by: the mills and sawmills, healed: by water }. */
   age(helped = new Map(), told = new Map()) {
     const grown = new Set();
     this.batch(() => {
-      const millLevel = Math.max(1, ...this.figures.filter(f => f.type === 'Mill').map(f => f.level)), farms = this.figures.filter(f => f.type === 'Farm' && f.level > 2);
       const { at } = this.#waters();
       // Levels change what waters and shades nothing, so one look at the water is enough for the night.
       for (const f of this.figures) {
         const t = TYPES[f.type], water = t.maxLife && at.get(tileKey(f.x, f.y));
         if (t.selfGrows && this.season.id !== 'winter') {
-          const seed = farms.some(o => within(o, f, TYPES.Farm.reach(o))) ? 1 : 0, level = Math.min(t.cost.length, Math.min(millLevel, 1 + (water?.pond ?? 0)) + seed);
+          const { level } = this.fieldOf(f);
           if (level !== f.level) { f.level = level; grown.add(f); }
         }
         if (t.maxLife && !t.perennial) {

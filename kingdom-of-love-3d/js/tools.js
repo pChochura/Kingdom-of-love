@@ -34,12 +34,13 @@ function walkTo(walk, to) {
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
- * inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
+ * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
-export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo }) {
+export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onLooked }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure? }: tiles: the plan, best: the good spots while they are shown
   // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
   let mode = null;
+  let looked = null; // a house whose menu is open: a new player learns to read the map with it
   let stroke = null; // { id, to, walk, moved, dirty }: a row that is being drawn
   const raising = () => mode?.kind === 'raise', trees = () => game().figures.filter(isTree);
   const holding = () => mode?.kind === 'place' || mode?.kind === 'move' || raising();
@@ -51,6 +52,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const was = mode; mode = stroke = null;
     ground.spots(); ground.tiles(); ground.ways(); influence.hide(); figures3D.highlight();
     if (was?.kind === 'figure') ui.hideFigureMenu();
+    if (was?.figure === looked && looked) { looked = null; onLooked(); }
     if (was?.tiles) { veil(); showPlans([]); showLand(false); ui.hidePlacing(); }
   }
   /** What would make way, a plant or an old road, is out of sight while a model stands on its tile. */
@@ -96,6 +98,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** from: the arrow that led here, so that it can be pressed again. */
   function select(f, from) {
     stop();
+    if (f.type === 'House') looked = f;
     mode = { kind: 'figure', figure: f };
     play('select');
     const all = kin(f), step = by => { const next = all[(all.indexOf(f) + by + all.length) % all.length]; if (own(next)) visit(next, by); };
