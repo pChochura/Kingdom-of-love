@@ -30,9 +30,11 @@ import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
+import { models as megas } from './models/mega.js';
+import { models as opensea } from './models/opensea.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -197,7 +199,7 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
-  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) ? 1 : 0); }
+  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' ? 1 : 0); }
   world.setTiles(game, town ? [...all, town] : all);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate);
@@ -244,6 +246,13 @@ function findUrgent() {
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
 const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
+/** The island of the open sea the player looks at, or null: prices there count for themselves. */
+function landHere() {
+  const x = controls.target.x + HALF, y = controls.target.z + HALF;
+  return LANDS.find(l => l.shape && x > l.x - 2 && x < l.x + l.w + 1 && y > l.y - 2 && y < l.y + l.h + 1 && game.isOpen(l)) ?? null;
+}
+let priced = null; // the island whose prices are shown
+function notePrices() { const here = landHere(); if (here !== priced) { priced = here; ui.updatePrices(); } }
 /** Tells the interface in which direction the urgent ones out of view are, and the first island; angle: radians, 0 to the right, clockwise. */
 function pointAway() {
   const away = isAway();
@@ -622,7 +631,7 @@ const orders = {
   onFly: figures => showOnMap([figures].flat()),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
-  onGoal: () => { const { saving } = game; if (busy || !saving) return; saving.figure ? tools.visit(saving.figure) : tools.startPlacing(saving.type); },
+  onGoal: () => { const { saving, goal } = game; if (busy || !saving) return; if (saving.figure) return tools.visit(saving.figure); const land = LANDS.find(l => l.name === goal.land); if (land) orders.onVisit(land); tools.startPlacing(saving.type); },
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
@@ -634,12 +643,14 @@ const orders = {
     again(playing); // every word is made anew; the kingdom is saved after each change
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
+  landHere, onBuyIsland: name => act(game.buyIsland(name)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
+  onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
@@ -741,7 +752,7 @@ function frame(now) {
     ui.moveFigureMenu(p.x, p.y);
   }
   if (planned) { const { x, z } = spotOf(planned), p = toScreen(x, 0, z), q = toScreen(x, 0, z + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
-  pointAway();
+  pointAway(); notePrices();
   influence.update(t, dt);
   onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));

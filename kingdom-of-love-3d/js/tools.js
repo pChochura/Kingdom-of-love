@@ -5,6 +5,7 @@ import { laid, kindOf, isTree, noMoney, WATER, spanOf, tilesOf, canTurn, canMove
 import { COLOURS } from './ground.js';
 import { raiseWords } from './raise.js';
 import { BETTER_ROADS } from './dom.js';
+import { placeWords } from './mega-ui.js';
 
 const HALF = (SIZE - 1) / 2, HOLD = 350, SLOW = 600, SLACK = 8; // ms until a press is long, ms until it is no tap any more, pixels it may tremble
 const JOINS = ['Road', ...BETTER_ROADS, 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
@@ -140,7 +141,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (looking) return;
     mode = { ...next, tiles: [], note: '', best: null };
     const { type } = mode, moving = mode.kind === 'move';
-    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
+    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots, onTurn: moving || !canTurn(type) ? undefined : turn });
     if (tile) tile = fit(tile);
     if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y, ...(tile.turned && { turned: true }) }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
     play('select'); draw();
@@ -198,7 +199,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       const coverage = pretend(swap ? [...others, news[1]] : game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
       ground.ways(pretend([...others, ...news], () => waysOf(news[0], coverage))); influence.show(coverage, { ...tiles[0], span: spanOf(news[0]), ok: true });
     } else { ground.ways(); influence.hide(); }
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap });
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap, place: TYPES[mode.type].mega && tiles.length ? placeWords(game(), news[0]) : '' });
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {
@@ -219,8 +220,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     play('plan'); draw();
   }
   function clear() { mode.tiles = []; mode.done = null; mode.note = ''; play('cancel'); draw(); }
-  /** top: chosen trees go up as far as they can, not only one level. */
-  function confirm(top = false) {
+  /** top: chosen trees go up as far as they can, not only one level. sure: the player has read what a mega structure takes. */
+  function confirm(top = false, sure = false) {
     if (stroke || !mode.tiles.length) return;
     const { kind, type, figure, tiles } = mode;
     if (raising()) {
@@ -229,9 +230,10 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       Object.assign(mode, { note: '', done: { count: raised.length, left, top } }); // they stay chosen: often the next level comes right after
       play('upgrade'); return changed();
     }
+    if (TYPES[type].mega && !sure) return offer(tiles).count ? ui.askStage(game(), planned(tiles[0]), () => confirm(false, true)) : play('error');
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
     stop(); play('build'); changed();
-    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].keepsake) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
+    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].keepsake && !TYPES[type].mega) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
   }
   /** Marks the three best places, or takes the marks away again. */
   function showSpots() {
@@ -252,7 +254,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     stop();
     if (tile) ground.tiles([{ ...tile, look: 'good' }]);
     play('select');
-    ui.openBuild(game(), { onPick: type => startPlacing(type, tile), onClose: () => ground.tiles() });
+    ui.openBuild(game(), { onPick: type => startPlacing(type, tile), onClose: () => ground.tiles(), land: tile && landAt(tile.x, tile.y) });
   }
 
   // ---- Drawing a row
@@ -346,6 +348,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { mine(); return undo(); }
     if (!holding() || stroke || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Enter' && e.target === document.body && !e.repeat) { mine(); confirm(); }
+    if (e.key.toLowerCase() === 'r' && !e.repeat && turn()) return mine();
     if (e.key in ARROWS) {
       // The arrows move the plan as the player sees the map, however it is turned; with Shift they add to a row.
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);

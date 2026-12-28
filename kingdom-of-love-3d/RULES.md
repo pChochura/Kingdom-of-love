@@ -52,7 +52,7 @@ Homes take goods, whatever deals leave of them, from what there is most of. When
 
 Goods are spare when the kingdom makes them itself and neither a deal nor its homes need them. What was bought is not sold on.
 
-**From abroad.** Only Rosmere has spices and only Ironholt has iron. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
+**From abroad.** Only Rosmere has spices and only Ironholt has iron; far out in the [open sea](#the-open-sea) forges make it too. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
 
 **The Great Wedding** begins with the Isles of Love and takes 10 nights, and the party grows with each night that counts.
 
@@ -132,6 +132,11 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Market | $2, 3.5, 5, 7 times the kinds of goods squared (from the 8th kind on each adds 8 instead), and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
 | Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island, up to three |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
+| Glassworks | $60, 120, 200, 300, shared by all at one sawmill |
+| Forge | $50, 100, 165, 240, shared with others up to 2 tiles away, and 1, 2, 3, 4 iron |
+| Dig site | 0.5, 1, 1.5, 2% love, and a find with a chance of 6, 9, 12, 16% a night |
+| Museum | 0.4, 0.6, 0.8, 1% love for every different find, shared by all museums |
+| Old wall | 0.3% love |
 | Tree | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
 | Cherry | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
@@ -185,6 +190,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Vineyard | $350, $345, $400, $520 | **3** Shares the sun with one vineyard less. |
 | Quarry | $500, $550, $700, $850 | **3** Careful blasting: houses no longer mind it. |
 | Pearlery | $450, $520, $635, $745 | **3** Deeper dives: one pearlery nearby no longer takes its pearls. |
+| Glassworks, forge, dig site, museum | $5,000, $10,000, $20,000, $40,000 |  |
 | Plaza | $2,000, $300, $350, $700 | **3** Fireworks: festivals last 2 days longer. **4** Everyone helps: festivals cost a third less. |
 | Great oak | $2,500, $1,380, $1,380, $2,530 | **3** Acorns: trees on its island can grow to level 8 without foresters. **4** Blossom on every sill: all houses on its island count as beside green. |
 | Guildhall | $2,000, $920, $1,035, $1,725 | **3** Apprentices: workplaces on its island need one hand less. **4** Masters: upgrades on its island cost 10% less. |
@@ -293,26 +299,62 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
 - **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
 
-### Islands of the open sea
+### The open sea
 
-A kingdom can own islands beyond its map. Nothing in the game offers them yet: this is what later steps build on.
+It begins on the morning after the Great Wedding, and at once for kingdoms whose wedding is over. Nobody hears of it before. One line in the news tells it; after that the page of the ships has three islands for sale.
+
+- **What is for sale**: an ordinary island, a special one, and one more of either. The first three have a volcano among them. A bought offer makes room for a new one. Offers never run out, so there is no hurry.
+- **Ordinary islands** are green meadows of 20 to 80 tiles in any of the six outlines. **Volcanoes** have 40 to 80 tiles, always with room for a building of 4×4 beside the crater. **Ruins** have 25 to 60, with room for one of 1×4 or 4×1. Beside that at least 12 more tiles are free on both. If there is a large building for a kind, the offer says whether it fits.
+- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Every special island bought makes all others 50% dearer, every ordinary one 25%. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
+- **Buying** is paid at once, and only on the button that names the price. The island comes with the next night, with a landing of level 1. It cannot be undone. Like every island it keeps a ship busy until its landing has level 4. A kingdom can buy 12.
+- **Prices of buildings** count for every such island on its own: ten houses at home do not make the first one there dearer, nor the other way round. Home and all islands of the map count together, as ever. Build menu and quick buttons show the price of the island in view. A building that is moved to where the next one costs more pays the difference.
+- **The crater** covers 2×2 tiles in the middle of a volcano. Nothing can be built on it, and houses beside it lose love as they do beside a quarry.
+- **Old walls**, 5 to 8 on an island with ruins, raise love by 0.3% a day each. They can be dug out for nothing; nobody can build new ones. A dig site finds a quarter more for each of up to four walls beside it.
+- **Glass** is a kind of goods where it is made: it counts for markets and voyages. Merchants and rivals do not know it, so it is not for sale. Iron from forges makes upgrades cheaper like iron from Ironholt, and is not for sale either.
+- **Finds**: twelve different ones, each at most once. When all are found, dig sites still raise love.
+- **War**: on Normal and Hard, rivals can take such an island like any other. It still counts among the 12, and for prices.
+
+In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'` or `land: 'ruins'` in `TYPES` shows up in the offers by itself.
+
+### Islands with an outline of their own
+
+A kingdom can own islands beyond its map.
 
 - **Shapes** are in `js/shapes.js`: `makeShape(outline, tiles, seed)` makes one of six outlines (`OUTLINES`: round, long, crescent, ring, halves, jagged), turned and mirrored by the seed, with exactly so many tiles (20 to 80 are meant, 140 works), the same in every browser. It is a short text: one number to the base of 36 for each row, bit by bit the tiles in it, joined by dots. `readShape(text)` gives `{ w, h, tiles }`, or null for anything that is not 4 to 200 tiles hanging together along their sides within 30×30.
-- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
-- **Place**: the free one closest to home, at least 14 tiles away from it, with room for ships on every side. The coast that faces open water has the landing. Give `x` and `y` for a place of its own. There are names for about twenty; any other name of letters can be given.
-- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y] }]`, the landing counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
+- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. A volcano needs `stands` too, for its crater, and so do ruins, for their walls: `fillOffers` in `js/offers.js` makes such islands. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
+- **Place**: the free one closest to home, at least 14 tiles away from it, with room for ships on every side. The coast that faces open water has the landing. Give `x` and `y` for a place of its own. There are names for more than forty; any other name of letters can be given.
+- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y], stands? }]`, the landing and what stood there from the start counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
 - **In the code** such a land is in `LANDS` and `ISLANDS` after those of the map, with `shape`, `w` and `h` and without `size`. Not all of its box is land: ask `TILES.get(land)` or `landAt(x, y)`. Water a boat cannot reach, as in a ring, is no shore. Its landing keeps a ship busy until level 4, like any other.
 - **In the scene** `world.syncLands()` adds or removes them without loading anew.
 
 ### Buildings on several tiles
 
-A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. There is none yet.
+A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The [mega structures](#mega-structures) do.
 
 - The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
 - `obstacle`, `canPlace`, `refusal`, `put` and `place` take `turned` last; `placeMany`, `planMany` and `spots` have it in every tile. All of it has to fit on one land, on free ground without a sprinkler; what a nursery or farm grew makes way. It cannot be moved or trade places.
 - Reach, neighbours and roads count from its closest tile, and it counts once however many of its tiles are near.
-- With `stages: n` in its type the figure may carry `stage` (from 0) and `days`. They are saved and checked, but no rule looks at them yet.
-- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned `tools.turn()` turns it; there is no button for that yet.
+- With `stages: n` in its type it is built in that many stages, see [mega structures](#mega-structures).
+- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned the Turn button or the key R turns it.
+
+### Mega structures
+
+Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/mega.js`, what the player sees in `js/mega-ui.js`, the models in `js/models/mega.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
+
+| Structure | Tiles | Island | Price | Goods a day | Wants within 2 tiles | Ability at full strength |
+|---|---|---|---|---|---|---|
+| Gallery | 1×4 | Ruins | $150,000 | 10 stone, 5 glass | a museum, 3 patches of flowers | 5% love a day for every different keepsake and find |
+| Cathedral | 3×4 | Any of the open sea | $300,000 | 20 stone, 10 glass | a plaza, 3 houses | Noise takes 80% less love from homes on every island, and every level of every house brings 0.15% love a day |
+| Colosseum | 4×4 | Volcano | $400,000 | 20 stone, 5 iron | an inn, 4 pieces of road | Games once a season: 8 days, 25% more income, love for every inhabitant |
+
+- **Four stages:** foundations, walls, roof, decoration. Each costs a quarter of the price, paid when the player begins it and never by itself, and then takes goods on five days. Until it is finished it has no ability.
+- **Goods** come from what is left in the evening after deals and homes. A site takes all it needs for a day or nothing. When something is short, building waits and nothing is lost. Of several sites the one begun first comes first. Rivals offer what a site lacks.
+- **Strength:** without everything it wants nearby it works at half strength.
+- **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works.
+- It **cannot be moved**. Taking it down gives back half of the money paid and no goods.
+- **The games** cost two days of income. They need no rest after a festival, but never run beside one, and do not count for royal wishes about festivals.
+- **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival.
+- **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
 ## Royal wishes and keepsakes
 

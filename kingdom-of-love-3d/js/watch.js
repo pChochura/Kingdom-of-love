@@ -2,6 +2,7 @@
 // Nothing here opens by itself.
 import { tr, tx } from './lang.js';
 import { TYPES, landAt } from './game.js';
+import { STANDS } from './lands.js';
 import { kindOf } from './kingdom.js';
 import { svg, line, h, icon, button, dropdown, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from './dom.js';
 
@@ -10,6 +11,7 @@ const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="cu
 const POINTER = svg('<path d="M4 3l17 9-17 9z" fill="currentColor"/>');
 const KIND_ICONS = { dry: 'drop', dying: 'leaf', worn: 'tools', workers: 'people', idle: 'coin', love: 'broken', money: 'coin', cold: 'winter', goal: 'coin' };
 const OPEN_ICONS = { visitor: 'guest', wish: 'star', army: 'shield', sea: 'ship', people: 'people' };
+const NATURE = Object.values(STANDS); // was there before anybody came
 const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';
 const figuresOf = t => t.figures ?? (t.figure ? [t.figure] : []);
 const own = (name, cls, label, run) => { const b = iconButton(`tool ${cls}`, label, 'info', run); b.firstElementChild.innerHTML = name; return b; };
@@ -233,7 +235,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
     }
     return { update(g) {
       const here = new Set(g.figures);
-      entries = g.ledger().map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${tr(nameOf(e.figure))} ${tr(nounOf(kindOf(e.figure), true))} ${tr(e.land?.name ?? e.land)} ${tr(e.trouble?.short ?? '')}`)}` }));
+      entries = g.ledger().filter(e => !NATURE.includes(e.figure.type)).map((e, place) => ({ ...e, place, level: e.figure.level, words: ` ${plain(`${tr(nameOf(e.figure))} ${tr(nounOf(kindOf(e.figure), true))} ${tr(e.land?.name ?? e.land)} ${tr(e.trouble?.short ?? '')}`)}` }));
       for (const f of rows.keys()) if (!here.has(f)) rows.delete(f);
       draw();
       return el;
