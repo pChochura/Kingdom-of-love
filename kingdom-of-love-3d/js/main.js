@@ -90,13 +90,14 @@ function resetCamera() {
   camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(controls.target);
 }
 /** Asks the places of the panels, not elementFromPoint: some panels let the finger through to pan the map. */
-const covered = (x, y) => [...document.querySelectorAll('#ui :is(.board, .wish, .note, .watch-card, button)')].some(e => { const r = e.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; });
+const panels = () => [...document.querySelectorAll('#ui :is(.board, .wish, .note, .watch-card, button)')].map(e => e.getBoundingClientRect());
+const covered = (x, y, all = panels()) => all.some(r => x > r.left && x < r.right && y > r.top && y < r.bottom);
 /** The point nearest to the middle of the screen with nothing of the interface around it. */
 function clearPoint() {
-  const w = innerWidth, h = innerHeight, near = 34, points = [];
+  const w = innerWidth, h = innerHeight, near = 34, points = [], all = panels(); // measured once: it is dear
   for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) points.push([w / 2 + i * w / 12, h / 2 + j * h / 12]);
   return points.sort((a, b) => Math.hypot(a[0] - w / 2, a[1] - h / 2) - Math.hypot(b[0] - w / 2, b[1] - h / 2))
-    .find(([x, y]) => [[0, 0], [near, 0], [-near, 0], [0, near], [0, -near]].every(([dx, dy]) => !covered(x + dx, y + dy))) ?? [w / 2, h / 2];
+    .find(([x, y]) => [[0, 0], [near, 0], [-near, 0], [0, near], [0, -near]].every(([dx, dy]) => !covered(x + dx, y + dy, all))) ?? [w / 2, h / 2];
 }
 /** Glides the camera to a spot, keeping its distance and angle. The spot ends up where no panel hides it. */
 let flight = null;
@@ -524,7 +525,7 @@ const thumbnails = photograph();
 resize();
 resetCamera();
 document.documentElement.lang = language; document.title = tr('Kingdom of Love');
-addEventListener('resize', () => { resize(); redraw(); });
+addEventListener('resize', () => { resize(); figures3D.recull(); across.recull(); redraw(); });
 // Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
 const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
 ground.sample();
@@ -623,7 +624,8 @@ function setSaver(on) { saver = on; RATE = on ? SAVER_RATE : FULL_RATE; world.se
 setSaver(store.get(SAVER) === true);
 let awake = 0; // until when the player counts as busy with the map
 const stir = () => { awake = performance.now() + 400; };
-for (const e of ['pointerdown', 'pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });
+// Not for a mere tap: just then the graphics chip has a menu to draw.
+for (const e of ['pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
   if (resting) return RATE.looking;
@@ -663,6 +665,7 @@ function frame(now) {
   if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
+  figures3D.cull(camera); across.cull(camera);
   world.render(rate);
   if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
 }

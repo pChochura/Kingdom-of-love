@@ -91,6 +91,7 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
 }
 
 const PAGE = 80000; // vertices in one buffer
+const SPARE = 5; // tiles around the view in which figures are still drawn
 /** still: scenery that never moves. It is left out as a whole while nobody looks that way, and then costs nothing. */
 export function createFigures(scene, { still = false } = {}) {
   const kinds = new Map(), models = new Map(), figures = new Set(); // kinds: ways to draw -> { material, source, castShadow, pages }
@@ -99,8 +100,9 @@ export function createFigures(scene, { still = false } = {}) {
   const spotKey = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
   const ray = new THREE.Ray(), hits = [], raycaster = new THREE.Raycaster();
 
-  function kindOf(mesh) {
-    const { material: source, castShadow } = mesh, key = source.uuid + castShadow;
+  /** live: parts that move. They have pages of their own, for the places of a whole page are sent again when one of them changes. */
+  function kindOf(mesh, live) {
+    const { material: source, castShadow } = mesh, key = source.uuid + castShadow + live;
     if (!kinds.has(key)) {
       // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
       const material = dress(source.clone(), source === matte ? 'matte' : source === water ? 'water' : source === glow ? 'glow' : 'plain', { lit: true });
@@ -110,7 +112,7 @@ export function createFigures(scene, { still = false } = {}) {
   }
   function addPage(kind, room) {
     const b = new THREE.BatchedMesh(128, room, 0, kind.material);
-    Object.assign(b, { castShadow: kind.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false });
+    Object.assign(b, { castShadow: kind.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false, perObjectFrustumCulled: false }); // see cull()
     b.userData = { instances: 0, room, used: 0 }; // used: vertices of the models we know
     scene.add(b); kind.pages.push(b);
     return b;
@@ -124,8 +126,8 @@ export function createFigures(scene, { still = false } = {}) {
     for (const kind of kinds.values()) kind.pages = kind.pages.filter(b => b.userData.used || (scene.remove(b), b.dispose(), false));
   }
   /** Puts a mesh on a page with room for it. Pages never grow: sending one large buffer to the graphics chip again halts a phone. */
-  function store(mesh) {
-    const kind = kindOf(mesh), need = mesh.geometry.attributes.position.count, roomy = b => b.unusedVertexCount >= need;
+  function store(mesh, live) {
+    const kind = kindOf(mesh, live), need = mesh.geometry.attributes.position.count, roomy = b => b.unusedVertexCount >= need;
     let batch = kind.pages.find(roomy);
     if (!batch) {
       forget();
@@ -138,16 +140,16 @@ export function createFigures(scene, { still = false } = {}) {
   }
   function modelFor(key, build) {
     if (models.has(key)) return models.get(key);
-    const root = build(), model = { root, parts: [], users: 0, building: true, box: null };
+    const root = build(), model = { root, parts: [], users: 0, building: true, box: null, ball: new THREE.Sphere() };
     models.set(key, model);
     root.updateMatrixWorld(true);
     root.traverse(mesh => {
       if (!mesh.isMesh) return;
       let live = false; for (let o = mesh; o && o !== root; o = o.parent) live ||= Boolean(o.userData.live);
-      model.parts.push({ mesh, live, ...store(mesh) });
+      model.parts.push({ mesh, live, ...store(mesh, live) });
     });
     root.userData.tick?.(0, 0); root.updateMatrixWorld(true);
-    model.box = new THREE.Box3().setFromObject(root).expandByScalar(0.03);
+    model.box = new THREE.Box3().setFromObject(root).expandByScalar(0.03); model.box.getBoundingSphere(model.ball);
     model.building = false;
     return model;
   }
@@ -161,7 +163,7 @@ export function createFigures(scene, { still = false } = {}) {
 
   /** key names the look: figures with the same key share the model that build() returns. */
   function add(key, build, x, z) {
-    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null, warm: 0 };
+    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null, warm: 0, seen: true };
     model.users++;
     for (const p of model.parts) {
       const info = p.batch.userData;
@@ -169,7 +171,7 @@ export function createFigures(scene, { still = false } = {}) {
       info.instances++;
       f.ids.push(p.batch.addInstance(p.geometry));
     }
-    figures.add(f); place(f); if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
+    figures.add(f); place(f); stale = true; if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
     shine(f, shining.get(spotKey(x, z)) ?? DARK);
     return f;
   }
@@ -196,9 +198,26 @@ export function createFigures(scene, { still = false } = {}) {
   /** Moves or scales a figure: set(f, { x, y, z, scale }). */
   function set(f, change) { Object.assign(f, change); place(f); }
 
+  let stale = true; // figures came since cull() looked
+  const eye = new THREE.Vector3(Infinity), gaze = new THREE.Quaternion(), frustum = new THREE.Frustum(), ball = new THREE.Sphere();
+  /** Leaves out what is out of view. three.js could do it, but for every picture and every shadow anew, and the graphics chip of a phone is kept busy by the lists that takes.
+   *  So it is done with some room to spare, also for shadows that fall into view, and again only after the camera has used that up. */
+  function cull(camera) {
+    if (!stale && eye.distanceTo(camera.position) < 1 && gaze.angleTo(camera.quaternion) < 0.04) return;
+    stale = false; eye.copy(camera.position); gaze.copy(camera.quaternion);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const f of figures) {
+      ball.copy(f.model.ball); ball.center.x += f.x; ball.center.y += f.y; ball.center.z += f.z; ball.radius += SPARE;
+      const seen = frustum.intersectsSphere(ball);
+      if (seen === f.seen) continue;
+      f.seen = seen; f.model.parts.forEach((p, i) => p.batch.setVisibleAt(f.ids[i], seen));
+    }
+  }
+
   function update(t, dt) {
     if (!still) for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
-    if (!still) for (const f of figures) if (f.model.root.userData.tick) place(f, true);
+    if (!still) for (const f of figures) if (f.seen && f.model.root.userData.tick) place(f, true);
     for (const { material, source } of kinds.values()) material.emissiveIntensity = source.emissiveIntensity; // night lights
   }
   /** The nearest figure on a ray, or null. */
@@ -213,5 +232,7 @@ export function createFigures(scene, { still = false } = {}) {
     }
     return best;
   }
-  return { add, remove, set, update, pick, highlight, heat, vents, spot: spotKey };
+  /** The view has another shape. */
+  const recull = () => { stale = true; };
+  return { add, remove, set, update, cull, recull, pick, highlight, heat, vents, spot: spotKey };
 }
