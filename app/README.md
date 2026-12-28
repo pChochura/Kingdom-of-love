@@ -54,3 +54,5 @@ This opens the project in Xcode. Choose your team under *Signing & Capabilities*
 ## Kingdoms
 
 The app keeps its own kingdoms, apart from those in a browser. To bring one over, use *Move to another browser* in the game's menu, copy the link, and paste it at the same place in the app.
+
+*Show your kingdom* shares a picture and a link to look around. The web view of Android has no share sheet, so the app uses the plugins `@capacitor/share` and, for the picture, `@capacitor/filesystem`. The links lead to the website, so publish the game there before an app that makes new kinds of links.
