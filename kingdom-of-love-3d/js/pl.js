@@ -254,7 +254,7 @@ export const TEXTS = {
   'Night watch': 'Nocna straż', 'Everyone sleeps soundly: 2% love a day.': 'Wszyscy śpią spokojnie: 2% miłości dziennie.', 'Bastion': 'Bastion', 'Thick walls: 8 more defence.': 'Grube mury: 8 więcej obrony.',
   'Adds {0} to the defence of its island, and {1} for every building up to {2} tiles away.': 'Dodaje {0} do obrony swojej wyspy i {1} za każdy budynek do {2} pól stąd.',
   'Adds 1 to the defence of its island, 2 at the edge of the land where attackers come ashore.': 'Dodaje 1 do obrony swojej wyspy, a 2 na brzegu, gdzie lądują napastnicy.',
-  'The heart of the kingdom. Earns $8 a day.': 'Serce królestwa. Zarabia $8 dziennie.',
+  'The heart of the kingdom. Earns $24 a day.': 'Serce królestwa. Zarabia $24 dziennie.',
   'You choose: {0} or {1}.': 'Wybierasz: {0} albo {1}.',
 
   // ---- voyages, chores, goals

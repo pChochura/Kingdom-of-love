@@ -484,8 +484,8 @@ export const TYPES = {
   }])),
   Monument: {
     category: 'Structure', love: 25, road: false, cost: [500], cap: [1], noLevels: true, fixed: true,
-    work: (g, f, add) => add(f, 8, 0),
-    describe: () => 'The heart of the kingdom. Earns $8 a day.',
+    work: (g, f, add) => add(f, 24, 0), // carries the first days, when there is little else to earn from
+    describe: () => 'The heart of the kingdom. Earns $24 a day.',
   },
 };
 /** The people these had room for by their level before edition 3; in edition 3 as many as at level 1, unless `room` said otherwise. Now nobody lives there: only for reading old saves. */
