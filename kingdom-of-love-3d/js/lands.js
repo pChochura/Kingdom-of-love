@@ -2,7 +2,8 @@
 // A save holds only the id and the seed. So whatever landsFor() makes of them must stay the same for ever, or old kingdoms would find themselves in the sea:
 // never change the order of anything random here, a size, a place or a list of names. A new kind of map gets a new id.
 import { visited } from './visit.js';
-import { SIDES, rngOf, makeShape, readShape } from './shapes.js';
+import { SIDES, rngOf, makeShape, readShape, writeShape } from './shapes.js';
+import { STORMWATCH, LANDING, TILES as STORM_TILES } from './storm-map.js';
 
 const SAVE = 'kingdom-of-love';
 
@@ -21,6 +22,7 @@ const KINDS = {
   rock: { text: 'Bare rock. A quarry finds stone here.', names: ['Stonehook', 'Greyfell', 'Flintrock', 'Slatehorn', 'Boulder Isle', 'Ravenscar'] },
   coral: { text: 'Warm shallows. Divers find pearls here.', names: ['Coral Cay', 'Pearl Reef', 'Shell Bank', 'Starfish Key', 'Mermaid Rock', 'Turtle Cay'] },
   plain: { text: 'A green meadow with room for homes.', names: ['Gull Island', 'Windmere', 'Larkmoor', 'Sandy Nook', 'Maple Isle', 'Castaway Isle', 'Moonlit Isle', 'Swan Island', 'Lantern Isle', 'Hazel Point', 'Otter Isle', 'Bluebell Isle'] },
+  storm: { text: 'The island of the Storm Queen. Nobody settles here: it has to be won.', names: [] }, // see placeStormwatch
 };
 
 // Names for the islands of the open sea, on top of those above that a map has not used.
@@ -152,7 +154,7 @@ export const sameStart = (a, b) => JSON.stringify(plainStart(a)) === JSON.string
 // A kingdom can own more islands than its map has. They come during play, in any outline (see shapes.js), and stand in the save as `islands`, each one a record
 // { kind, name, x, y, shape, landing }: shape as in shapes.js, x, y the corner of the box around it, landing: [x, y] counted from there. So an island stays as it was
 // offered whatever becomes of the code that made it. They follow after all land of the map, in the order they came.
-const EDGE = 116, OUT = 14, APART = 4; // no island beyond so many tiles, nor so close to home; and the least water between two boxes that a save may have
+const EDGE = 116, OUT = 14, APART = 4, STORMY = 10; // no island beyond so many tiles, nor so close to home; the least water between two boxes that a save may have; and around Stormwatch
 const goodName = n => typeof n === 'string' && n.length <= 30 && /^\p{L}+(['’ -]\p{L}+)*$/u.test(n);
 /** The land that a record stands for; null when there is something wrong with it. others: all land so far. */
 function openLand(record, others) {
@@ -160,6 +162,7 @@ function openLand(record, others) {
   if (!s || typeof kind !== 'string' || !Object.hasOwn(KINDS, kind) || !goodName(name) || !whole(x) || !whole(y) || !whole(x + s.w) || !whole(y + s.h) || !Array.isArray(landing) || landing.length !== 2
     || !s.tiles.some(([i, j]) => i === landing[0] && j === landing[1])) return null;
   const l = { name, kind, x, y, w: s.w, h: s.h, shape, landing: { x: x + landing[0], y: y + landing[1] }, text: KINDS[kind].text, tiles: s.tiles.map(([i, j]) => [x + i, y + j]) };
+  if ((kind === 'storm' || name === STORMWATCH) && (kind !== 'storm' || name !== STORMWATCH || shape !== STORM_SHAPE || String(landing) !== String(LANDING))) return null; // always the same island
   if (name === 'Old Kingdom' || others.some(o => o.name === name || gap(l, o) < APART)) return null;
   return shoresOf(l).has(tileOf(l.landing.x, l.landing.y)) ? l : null;
 }
@@ -183,6 +186,16 @@ export function placeIsland({ kind, name, shape, x, y }) {
   const record = { kind, name, x, y, shape, landing: landingOn({ x, y, w: s.w, h: s.h, tiles: s.tiles.map(([i, j]) => [x + i, y + j]) }) };
   return openLand(record, LANDS) && record;
 }
+const STORM_SHAPE = writeShape(STORM_TILES), FAR_NORTH = -66; // how far north of home its first row lies
+/** The record of Stormwatch, at the northern edge of the open sea. It keeps away from the land that is there already, and later islands keep away from it. */
+export function placeStormwatch() {
+  const { w, h } = readShape(STORM_SHAPE);
+  for (let y = FAR_NORTH; y >= -EDGE; y--) for (let k = 0; k <= EDGE; k++) { // straight ahead, else a little to the side, else further out
+    const x = MIDDLE - (w >> 1) + (k % 2 ? -1 : 1) * Math.ceil(k / 2);
+    if (LANDS.every(l => gap({ x, y, w, h }, l) >= STORMY)) return { kind: 'storm', name: STORMWATCH, x, y, shape: STORM_SHAPE, landing: [...LANDING] };
+  }
+  return null;
+}
 /** The tile closest to home from where the open sea can be seen: no bay, so that every ship finds in. */
 function landingOn(l) {
   const land = new Set(l.tiles.map(([x, y]) => tileOf(x, y))), free = ([x, y, dx, dy]) => { for (let k = 1; k < 30; k++) if (land.has(tileOf(x + dx * k, y + dy * k))) return false; return true; };
@@ -194,7 +207,7 @@ function landingOn(l) {
 // ---------- the land in use ----------
 // These stay the same arrays for ever; useStart() fills them anew. An island that comes during play is added at the end, and what is there already stays the same object.
 /**
- * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain. x, y, w, h: the box around it.
+ * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral, plain or storm. x, y, w, h: the box around it.
  * Land of the map is square, with a `size`; an island of the open sea has a `shape` instead, and not every tile of its box belongs to it: ask TILES or landAt().
  */
 export const LANDS = [];

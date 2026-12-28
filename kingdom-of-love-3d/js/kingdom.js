@@ -7,8 +7,8 @@ export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
 export const SIZE = 15;
 const SIDES = [[-1, 0], [0, -1], [1, 0], [0, 1]]; // bits 1, 2, 4, 8 of the masks
 
-/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. */
-export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2;
+/** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. LASTING: how much of what a season adds to money is left where it never ends. */
+export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2, LASTING = 0.4;
 /** Love never fades by more than this in one night: there is always time to put things right. */
 export const MOST_FADE = 6;
 /** People who fix up homes give back at most this much in one night, or enough of them would make up for any shortage of love. */
@@ -132,7 +132,7 @@ const alive = f => f.life > 0;
 const woodOf = f => isTree(f) ? (alive(f) ? f.level * QUALITY[f.type] : 0) : f.type === 'Nursery' ? 2 * f.level : 0;
 /** When a flower blooms. The rest of the year it rests; it never dies. */
 const BLOOMS = { Clover: ['summer'], Wildflowers: ['spring', 'summer', 'autumn'], Heather: ['autumn'], Cherry: ['spring'] };
-const inBloom = (g, f) => Boolean(BLOOMS[f.type]?.includes(g.season.id));
+const inBloom = (g, f) => Boolean(BLOOMS[f.type]?.includes(g.seasonAt(f).id));
 /** How many plants bees take this one for. */
 const NECTAR = { Clover: 5, Wildflowers: 2, Heather: 6, Cherry: 2 };
 const nectarOf = (g, p) => !isPlant(p) || !alive(p) ? 0 : inBloom(g, p) ? NECTAR[p.type] : TYPES[p.type].perennial ? 0 : 1;
@@ -271,7 +271,7 @@ export const TYPES = {
   Conifer: {
     category: 'Plant', love: 3, dearer: PLANT, cost: [30, 65, 65, 85, 90, 95, 110, 120], reach: f => f.level > 7 ? 2 : 1, maxLife: () => 10,
     gate: treeGate, gateHint: treeHint, perks: { ...treePerks, 5: 'Evergreen: it gives a fifth more love in winter.' },
-    work: (g, f, add) => add(f, 0, at(coniferLove, f) * g.oakBonus(f) * (f.level > 4 && g.season.id === 'winter' ? COLD : 1)),
+    work: (g, f, add) => add(f, 0, at(coniferLove, f) * g.oakBonus(f) * (f.level > 4 && g.seasonAt(f).id === 'winter' ? COLD : 1)),
     describe: f => tx`Raises love by ${at(coniferLove, f)}% a day. Lives longer than a tree.${f.level < 4 ? ' Loses one life every 5 days unless watered.' : ''}`,
   },
   Library: {
@@ -696,6 +696,17 @@ export class Kingdom {
   get year() { return Math.floor((this.day - 1) / this.yearDays) + 1; }
   get yearDay() { return (this.day - 1) % this.yearDays + 1; }
   get season() { let day = this.yearDay; return SEASONS.find(s => (day -= s.days) <= 0); }
+  /** A season that lasts all year on one island: null or { land, season }. Only the player's kingdom can have one, see clock.js. */
+  get lasting() { return null; }
+  /** The season at a place. Whatever goes by the season asks this, not `season`. */
+  seasonAt({ x, y }) { const { lasting } = this; return lasting && landAt(x, y) === lasting.land ? lasting.season : this.season; }
+  /** Whether it is winter anywhere. */
+  get wintry() { return this.season.id === 'winter' || this.lasting?.season.id === 'winter'; }
+  /** What a season does for the money of a figure. A season that never ends brings little more than a year with all four: there is no hurry to buy what is always there. */
+  #inSeason(f) {
+    const { lasting } = this, more = (TYPES[f.type].season?.[this.seasonAt(f).id] ?? 1) - 1;
+    return more && lasting && landAt(f.x, f.y) === lasting.land ? 1 + more * LASTING : 1 + more;
+  }
   get seasonDay() { let day = this.yearDay; for (const s of SEASONS) { if (day <= s.days) return day; day -= s.days; } }
 
   // ---- looking things up. Others may change `figures` too, so the index checks that it still fits.
@@ -743,6 +754,8 @@ export class Kingdom {
   }
   /** Trodden ground: a tile with something on it or beside it. The player can build anywhere; rivals only build here, and plants only spread here. */
   isAvailable(x, y) { return Boolean(landAt(x, y)) && (Boolean(this.figureAt(x, y)) || this.around({ x, y }, 1).length > 0); }
+  /** Why nobody can use a tile of a land that is theirs; '' for nearly all, see storm.js. */
+  shut() { return ''; }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */
   obstacle(type, x, y, turned) {
     const l = landAt(x, y), t = TYPES[type], there = this.#under(type, x, y);
@@ -750,11 +763,13 @@ export class Kingdom {
     if (l.old) return 'This is the old kingdom. Nobody builds here.';
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
+    if (this.shut(x, y)) return this.shut(x, y);
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown) return 'Something already stands here.';
     if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
       const o = this.figureAt(i, j);
       if (landAt(i, j) !== l) return 'There is only water here.';
+      if (this.shut(i, j)) return this.shut(i, j);
       if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something already stands here.';
     }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
@@ -1087,7 +1102,7 @@ export class Kingdom {
     });
   }
   /** 1 while a sprinkler sprays: it has water, and it is not winter. Then the ground stays damp, and plants do as well as before. */
-  sprayMask(x, y) { const f = this.sprinklerAt(x, y); return f && this.season.id !== 'winter' && this.#waters().works.has(f) ? 1 : 0; }
+  sprayMask(x, y) { const f = this.sprinklerAt(x, y); return f && this.seasonAt(f).id !== 'winter' && this.#waters().works.has(f) ? 1 : 0; }
   /** Whether a sprinkler finds water. */
   sprays(f) { return this.#waters().works.has(f); }
   /** Plants that dry out where they stand. */
@@ -1133,7 +1148,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.staffing) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * (t.season?.[this.season.id] ?? 1) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands : 1) * this.#inSeason(f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1204,8 +1219,8 @@ export class Kingdom {
   /** Homes without a warm stove: in winter those without timber, unless a full granary cares for them. */
   get coldHomes() {
     const cold = new Set();
-    if (this.season.id !== 'winter' || this.goods.includes('Timber')) return cold;
-    for (const f of this.figures) if (this.capacity(f)) cold.add(f);
+    if (!this.wintry || this.goods.includes('Timber')) return cold;
+    for (const f of this.figures) if (this.capacity(f) && this.seasonAt(f).id === 'winter') cold.add(f);
     for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) cold.delete(o);
     return cold;
   }
@@ -1567,7 +1582,7 @@ export class Kingdom {
       if (!over) for (const o of gone) count(base.parts.get(o), -1, o);
       const changed = Object.keys(units).filter(g => units[g]);
       if (changed.length) { const made = { ...base.made }; for (const g of changed) made[g] = (made[g] ?? 0) + units[g]; this.#memo.set('made', made); }
-      const burden = room || this.season.id === 'winter' ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
+      const burden = room || this.wintry ? this.burden : base.burden, relief = room || changed.length ? this.relief : base.relief;
       return {
         money: (free + (base.hands + hands) * this.staffing - base.hands * base.staffing) * base.incomeFactor - this.upkeep + base.upkeep,
         love: love - burden * (1 - relief) + base.burden * (1 - base.relief), more: more?.() ?? 0,
@@ -1659,12 +1674,13 @@ export class Kingdom {
   /** A nursery or farm grows one plant within its reach, or tends to one when there is no room. */
   sow(f) {
     const { every, type, tends, tend } = TYPES[f.type].sows, r = TYPES[f.type].reach(f);
-    if ((this.day + f.x + f.y) % every(f) || this.season.id === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
+    const season = this.seasonAt(f).id;
+    if ((this.day + f.x + f.y) % every(f) || season === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
     const out = [], land = landAt(f.x, f.y), [w, h] = spanOf(f);
-    for (let n = this.season.id === 'spring' ? 2 : 1; n > 0; n--) {
+    for (let n = season === 'spring' ? 2 : 1; n > 0; n--) {
       const free = [];
       for (let y = f.y - r; y < f.y + h + r; y++) for (let x = f.x - r; x < f.x + w + r; x++)
-        if (landAt(x, y) === land && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
+        if (landAt(x, y) === land && !this.shut(x, y) && !this.figureAt(x, y) && this.isAvailable(x, y)) free.push([x, y]);
       if (free.length) {
         const [x, y] = free[Math.floor(this.random() * free.length)], p = { type: type(f), x, y, level: 1, grown: true };
         p.life = this.maxLife(p); this.figures.push(p); out.push(p);
@@ -1693,7 +1709,7 @@ export class Kingdom {
       // Levels change what waters and shades nothing, so one look at the water is enough for the night.
       for (const f of this.figures) {
         const t = TYPES[f.type], water = t.maxLife && at.get(tileKey(f.x, f.y));
-        if (t.selfGrows && this.season.id !== 'winter') {
+        if (t.selfGrows && this.seasonAt(f).id !== 'winter') {
           const { level } = this.fieldOf(f);
           if (level !== f.level) { f.level = level; grown.add(f); }
         }
