@@ -904,6 +904,7 @@ export const TEXTS = {
   'Began the next stage of {0}': 'Następny etap budowy: {0}', 'Part of it would stand in the water.': 'Część stałaby w wodzie.', 'Something stands on one of its tiles.': 'Na jednym z tych pól coś już stoi.',
   'This only stands on an island of the open sea.': 'To może stać tylko na wyspie otwartego morza.', '{0} already has a mega structure.': '{0} ma już wielką budowlę.',
   // Stormwatch and the Season Clock
+  'Next step': 'Następny krok',
   'Honey, wine and pearls': 'Miód, wino i perły', 'Cloth and furniture': 'Tkaniny i meble', 'The harbour fort': 'Fort w porcie', 'The shore around the landing.': 'Brzeg wokół przystani.', 'The wall': 'Mur',
   'The middle of the island, with old fields and ruins.': 'Środek wyspy, ze starymi polami i ruinami.', 'The castle': 'Zamek',
   'All the rest, and the friendship of the Storm Queen.': 'Cała reszta i przyjaźń Królowej Burz.', 'A feast': 'Uczta', 'She lets you settle around the landing.': 'Pozwoli ci osiedlić się wokół przystani.',
@@ -952,7 +953,7 @@ export const TEXTS = {
   'Store what is left over every day': 'Codziennie odkładaj to, co zostaje', '{0} left over today': 'dziś zostaje {0}', 'Siege towers: {0} of {1}': 'Wieże oblężnicze: {0} z {1}',
   'Each counts as {0} soldiers and takes {1}.': 'Każda liczy się jak {0} żołnierzy. Potrzebne są: {1}.', 'Build one': 'Zbuduj', '{0} and {1} of siege': '{0} i {1} dni oblężenia', 'Set out': 'Wyprawa',
   'Siege towers': 'Wieże oblężnicze', 'Siege towers to send': 'Ile wież oblężniczych wysłać', 'Your strength': 'Twoja siła', 'Her strength': 'Jej siła', 'Then {0} days of talks': 'Potem {0} dni rozmów',
-  'The talks need this every day, and love of at least 70%:': 'Rozmowy wymagają tego każdego dnia, a do tego co najmniej 70% miłości:', '{0}: set sail?': '{0}: wypływamy?', 'Set sail': 'Wypływaj',
+  'The talks need this every day, and love of at least 70%:': 'Rozmowy wymagają tego każdego dnia, a do tego co najmniej 70% miłości:', '{0}: set sail?': '{0}: wypływamy?',
   'Your strength is {0}, hers {1}. Chance to win: {2}.': 'Twoja siła to {0}, jej {1}. Szansa na wygraną: {2}.',
   'They arrive in {0}. The siege takes {1} days, and the army eats {2} units of food on each of them. Then the battle decides.': 'Dopłyną za {0:acc}. Oblężenie trwa {1} dni, a armia zjada dziennie żywność w ilości {2}. Potem rozstrzygnie bitwa.',
   'They arrive in {0}, and the battle decides at once.': 'Dopłyną za {0:acc} i od razu rozstrzygnie bitwa.',

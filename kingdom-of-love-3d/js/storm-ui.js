@@ -26,7 +26,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
   const link = (game, nav) => game.storm && h('ul', { class: 'page-links' }, pageLink(nav, 'storm', undefined, { mark: icon('tower'), name: 'Stormwatch', fact: stateOf(game), bad: Boolean(game.storm.threat), calls: Boolean(game.storm.threat || game.storm.asks || game.clockOffer?.ok) }));
 
   function steps(storm) {
-    return h('ol', { class: 'ranks storm-steps' }, storm.steps.map(s => h('li', { class: s.state === 'won' ? 'reached' : s.state }, icon(s.state === 'won' ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, s.name), s.state === 'next' && h('span', { class: 'badge' }, s.taken ? 'Taken back' : 'Next'),
+    return h('ol', { class: 'ranks storm-steps' }, storm.steps.map(s => h('li', { class: s.state === 'won' ? 'reached' : s.state }, icon(s.state === 'won' ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, s.name), s.state === 'next' && h('span', { class: 'badge' }, s.taken ? 'Taken back' : 'Next step'),
       h('p', {}, s.text), s.defence > 0 && s.state !== 'won' && h('p', {}, tx`Her strength there: ${s.defence}`)))));
   }
   const threatBox = (game, t) => t && h('div', { class: 'threat' }, icon('shield'), h('div', {}, h('b', {}, t.part === 1 ? tx`The Storm Queen wants the harbour fort back, ${inDays(t.until - game.day)}` : tx`The Storm Queen wants the wall back, ${inDays(t.until - game.day)}`),
