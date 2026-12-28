@@ -28,7 +28,7 @@ To install it on a phone, open that page and then:
 
 After the first visit it also starts without a connection.
 
-The game can also be built as a real app for Android and iOS: [`app/README.md`](app/README.md) explains how.
+There is also a real Android app: download the APK from the [latest release](https://github.com/pChochura/Kingdom-of-love/releases/latest) and open it on the phone. [`app/README.md`](app/README.md) explains how to build it, and the iOS app.
 
 To run your own copy, there is nothing to install or build. The browser only needs the files from a web server, and any will do:
 

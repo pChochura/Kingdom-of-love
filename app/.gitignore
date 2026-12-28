@@ -6,3 +6,6 @@ www/
 *.jks
 *.keystore
 keystore.properties
+.venv/
+__pycache__/
+*service-account*.json

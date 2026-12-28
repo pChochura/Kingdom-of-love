@@ -20,6 +20,8 @@ npm run android
 
 The app is then in `android/app/build/outputs/apk/release/`. Copy the APK to a phone (Android 8 or newer) and open it there. The phone asks once to allow installing from that place.
 
+To publish on Google Play, see [`scripts/play-store/README.md`](scripts/play-store/README.md).
+
 ### The signing key
 
 Android only installs an update when it is signed with the same key as the version before. Without a key the APK is unsigned and phones refuse it. Make one once:

@@ -1,0 +1,37 @@
+# Publishing on Google Play
+
+`../publish_internal.sh` builds the app and puts it on Google Play, on the internal testing track by default. Run it in the `app/` folder:
+
+```sh
+./scripts/publish_internal.sh --build --dry-run   # Google Play checks it, nothing is published
+./scripts/publish_internal.sh --build             # publishes
+./scripts/publish_internal.sh --help              # the other options
+```
+
+Google Play takes each version only once, so raise `version` in `package.json` before every upload. The release notes are in `listing/<language>/release_notes.txt`, at most 500 characters each.
+
+## Once, before the first upload
+
+### 1. The app in Play Console
+
+1. In [Play Console](https://play.google.com/console/), choose *Create app*.
+2. Build the bundle with `npm run sync && cd android && ./gradlew bundleRelease`. It is then in `android/app/build/outputs/bundle/release/`.
+3. Under *Test and release > Testing > Internal testing*, create a release and **choose the signing key before uploading** (see below).
+4. Upload the bundle by hand. Google only lets the script in after a first manual upload. From then on the package name `com.pointlessgames.kingdomoflove3d` cannot change.
+
+**The signing key.** By default Google makes a new key for the app. The copy from Google Play and the APK from GitHub are then signed differently, and a phone cannot update one with the other: players would have to remove the app, and their kingdoms with it. To avoid that, choose to use your own key and give Google `release.jks` the way Play Console describes. This is hard to change later.
+
+### 2. Access for the script
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), turn on the *Google Play Android Developer API*, create a service account and download a JSON key for it. A service account that already publishes another of your apps works too.
+2. In Play Console, under *Users and permissions*, invite the service account's email address and let it release this app to testing tracks (and to production, if you want that from the script).
+3. Save the key as `scripts/play-store/service-account.json`, or point `PLAY_SERVICE_ACCOUNT_KEY` or `-c` to it. It must not get into the repository; `.gitignore` leaves it out.
+
+### 3. What only Play Console can do
+
+- Testers for the internal track
+- Store listing: name, descriptions, icon (512 × 512), feature graphic (1024 × 500), phone screenshots
+- *App content*: privacy policy address, data safety, content rating, target audience, ads
+- Newer personal developer accounts need a closed test with 12 testers for 14 days before production
+
+Until the app has been published once, Google may accept only drafts from the script: add `--status draft` and finish the release in Play Console.
