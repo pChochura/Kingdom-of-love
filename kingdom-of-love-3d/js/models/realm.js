@@ -1,7 +1,7 @@
 // What a kingdom needs to be a kingdom: Barracks, Watchtower and Wall, the Canal, and the three great landmarks
-// Plaza, Great oak and Guildhall. Four levels each; Wall and Canal have none and join their neighbours instead.
+// Plaza, Great oak and Guildhall. Four levels each; Wall and Canal have none and join their neighbours instead. And the Sprinkler, which stands in a corner of what is there already.
 import * as THREE from 'three';
-import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball, prism, heartShape } from '../kit.js';
+import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball, prism, heartShape, bake } from '../kit.js';
 import { mix, dark, group, at, live, cabin, pane, door, chimney, bush, flower, sack, lantern, beam, flag, finish } from './buildings.js';
 import { taper, dome, ring, archWindow, puffyHeart, streetLamp } from './landmarks.js';
 import { limb, lump, bead, windy } from './nature.js';
@@ -238,6 +238,24 @@ function banks(mask, h, R) {
   });
 }
 /** mask: 1 = x-1, 2 = y-1, 4 = x+1, 8 = y+1. */
+/** A copper pipe in the corner of a tile, so that it leaves room for whatever stands there. sprays: arcs of drops turn around its head. */
+export function buildSprinkler(sprays, seed) {
+  const x = 0.37, z = 0.37, top = 0.7, copper = '#c8703c', dark = '#7d4327', root = group();
+  root.add(cyl(0.1, 0.12, 0.07, P.stone, [x, 0, z], { sides: 8 }), cyl(0.036, 0.042, top - 0.07, copper, [x, 0.07, z], { sides: 7 }), cyl(0.056, 0.056, 0.045, dark, [x, 0.3, z], { sides: 7 }),
+    cyl(0.055, 0.055, 0.022, P.roofRed, [x + 0.09, 0.31, z], { sides: 8, rot: [0, 0, Math.PI / 2] }));
+  const head = group(); head.userData.live = true; head.position.set(x, top, z);
+  head.add(cyl(0.07, 0.048, 0.07, dark, [0, 0, 0], { sides: 8 }));
+  for (const s of [-1, 1]) {
+    head.add(box(0.17, 0.034, 0.034, copper, [s * 0.1, 0.03, 0]), box(0.04, 0.05, 0.05, dark, [s * 0.2, 0.024, 0]));
+    if (sprays) for (let i = 0; i < 6; i++) { // drops on their way, smaller as they fly
+      const t = (i + 0.6) / 6;
+      head.add(part(new THREE.OctahedronGeometry(0.046 - t * 0.016, 0), '#8fd6ea', [s * (0.2 + t * 0.5), 0.05 + t * 0.62 - t * t * 1.05, s * t * t * 0.16], { scale: [1.5, 1, 1] }));
+    }
+  }
+  root.add(head); bake(root);
+  if (sprays) root.userData.tick = t => { head.rotation.y = t * 1.5 + seed * 0.8; };
+  return root;
+}
 export function buildCanal(mask, seed) {
   const r = rngFrom(seed * 7 + mask), root = group(), n = [1, 2, 4, 8].filter(b => mask & b).length, { half, lip, bed, rim } = CANAL;
   const R = n === 0 ? 0.33 : n === 1 ? 0.27 : half, inside = [], byTone = STONES.map(() => []);
@@ -456,4 +474,4 @@ function Guildhall(level, seed) {
   return finish(root, ticks);
 }
 
-export const models = { Barracks, Watchtower: buildWatchtower, Plaza, GreatOak, Guildhall, Wall: (level, seed) => buildWall(5, seed), Canal: (level, seed) => buildCanal(5, seed) };
+export const models = { Barracks, Watchtower: buildWatchtower, Plaza, GreatOak, Guildhall, Wall: (level, seed) => buildWall(5, seed), Canal: (level, seed) => buildCanal(5, seed), Sprinkler: (level, seed) => buildSprinkler(1, seed) };

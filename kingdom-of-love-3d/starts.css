@@ -1,0 +1,19 @@
+/* The page where a kingdom begins, see js/starts.js */
+.dialog-new { width: min(760px, calc(100% - 24px)); }
+.starts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; border: 0; }
+.start-scene { position: relative; grid-column: 1 / -1; overflow: hidden; border-radius: 14px; background: #17688f; box-shadow: 0 0 0 2px var(--wood-dark); margin: 2px; }
+.start-view { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; max-height: 46vh; object-fit: cover; }
+.start-words { padding: 9px 14px 11px; background: #fffaf0; line-height: 1.35; } .start-words p:first-child { font-weight: 700; } .start-facts { font-size: 15px; color: var(--ink-soft); }
+.start { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 11px; background: #fffaf0; box-shadow: 0 0 0 2px var(--paper-line); cursor: pointer; }
+.start:has(:checked) { background: #ffeef0; box-shadow: 0 0 0 3px var(--rose); }
+.start:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; } .start input { position: absolute; opacity: 0; }
+.start-map { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; background: #17688f; } .start span { display: grid; flex: 1; place-items: center; min-height: 34px; padding: 4px 6px 5px; font: 700 14px/1.15 var(--text); text-align: center; text-wrap: balance; }
+.start-other { margin: 8px 0 5px; } .start-other[hidden] { display: none; }
+.start-old { display: grid; gap: 7px; }
+.start-random { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .start-random[hidden] { display: none; } .start-random .hint { flex-basis: 100%; } .start-random .hint:empty { display: none; }
+.start-code-box { display: flex; align-items: center; gap: 9px; } .start-code { width: 104px; font-weight: 700; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+.dialog-new .dialog-actions { position: sticky; bottom: calc(-1 * var(--pb)); margin: 6px calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 12px var(--px) var(--pb); background: var(--paper); border-radius: 0 0 13px 13px; box-shadow: 0 -8px 12px -10px rgb(64 37 4 / .35); }
+@media (max-width: 620px) {
+  .starts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dialog-new { --pb: 14px; } .dialog-new .dialog-paper { --pb: 14px; }
+}

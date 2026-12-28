@@ -3,7 +3,7 @@
 import { tr, tx } from './lang.js';
 import { TYPES, landAt } from './game.js';
 import { kindOf } from './kingdom.js';
-import { svg, line, h, icon, button, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from './dom.js';
+import { svg, line, h, icon, button, dropdown, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from './dom.js';
 
 const BELL = svg('<path d="M12 2.500c-4 0-6.500 3-6.500 7 0 4-1.200 5.500-2.500 7h18c-1.300-1.500-2.500-3-2.500-7 0-4-2.500-7-6.500-7z" fill="currentColor"/><path d="M9.300 18.500a2.800 2.800 0 0 0 5.400 0z" fill="currentColor"/>');
 const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="currentColor"/>' + line('M11 6.500h10M11 12h10M11 17.500h10'));
@@ -193,9 +193,9 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
     const filters = FILTERS.map(([id, label]) => choice(`filter ${id}`, label, () => { prefs.filter = id; }));
     const sortBy = key => { prefs.down = prefs.sort === key ? !prefs.down : FALLING.includes(key); prefs.sort = key; draw(); };
     const heads = COLUMNS.map(([key, label]) => h('div', { class: `list-${key}`, role: 'columnheader' }, h('button', { type: 'button', class: 'list-sort', 'data-k': `sort ${key}`, onclick: () => sortBy(key) }, label)));
-    const picked = h('select', { 'aria-label': 'Sort by', 'data-k': 'sort', onchange: () => { prefs.sort = null; sortBy(picked.value); } }, COLUMNS.map(([key, label]) => h('option', { value: key }, tx`By ${label.toLowerCase()}`)));
+    const picked = dropdown('Sort by', COLUMNS.map(([key, label]) => ({ id: key, name: tx`By ${label.toLowerCase()}` })), prefs.sort, key => { prefs.sort = null; sortBy(key); }, { 'data-k': 'sort' });
     const flip = iconButton('list-flip', 'Turn the order around', 'up', () => sortBy(prefs.sort), { 'data-k': 'flip' });
-    const sorting = h('div', { class: 'list-sorting' }, picked, flip);
+    const sorting = h('div', { class: 'list-sorting' }, picked.el, flip);
     const body = h('div', { class: 'list-body', role: 'rowgroup' }), none = h('p', { class: 'list-none' }), found = h('p', { class: 'sr', role: 'status' });
     const el = h('div', { class: 'list' }, h('div', { class: 'list-tools' }, h('div', { class: 'build-search-box' }, icon('search'), search, wipe), h('div', { class: 'choices', role: 'group', 'aria-label': 'What to show' }, filters), sorting),
       h('div', { class: 'list-table', role: 'table', 'aria-label': 'All buildings' }, h('div', { class: 'list-row list-heads', role: 'row' }, heads), body), none, found);

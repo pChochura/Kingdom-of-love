@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, TYPES, SIZE, LANDS, landAt, signed } from './game.js';
+import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -13,7 +13,10 @@ import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
-import { language, setLanguage, tr } from './lang.js';
+import { language, setLanguage, tr, tx } from './lang.js';
+import * as shelf from './shelf.js';
+import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
+import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom } from './transfer.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
@@ -21,9 +24,10 @@ import { models as nature } from './models/nature.js';
 import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
-import { models as realm, buildWall, buildCanal, buildWatchtower } from './models/realm.js';
+import { models as keepsakes } from './models/keepsakes.js';
+import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -36,6 +40,7 @@ const JOINED = {
   Walnut: ['truffleMask', (f, mask, seed) => MODELS.Walnut(f.level, seed, mask)],
   Wall: ['wallMask', (f, mask, seed) => buildWall(mask, seed)],
   Canal: ['canalMask', (f, mask, seed) => buildCanal(mask, seed)],
+  Sprinkler: ['sprayMask', (f, mask, seed) => buildSprinkler(mask, seed)],
   Watchtower: ['wallMask', (f, mask, seed) => buildWatchtower(f.level, seed, mask)],
   Pond: ['canalMask', (f, mask, seed) => MODELS.Pond(f.level, seed, mask)],
 };
@@ -51,17 +56,17 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
-const SAVE = 'kingdom-of-love', SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
+const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', RESUME = 'kingdom-of-love-resume';
 function loadGame() {
-  const saved = store.get(SAVE);
+  const saved = shelf.read();
   if (!saved) return null;
-  try { return new Game(saved); } catch { store.set(SAVE + '-unread', saved); return null; } // a new kingdom would write over it
+  try { return new Game(saved); } catch { shelf.setAside(); return null; } // a new kingdom would write over it
 }
 
 // ---- Sound
 const sound = createSound(store.get(SOUND) ?? true), play = (name, wait) => sound.play(name, wait);
 // What news sounds like; one sound is enough for all of it.
-const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
+const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered', 'keepsake', 'journey']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
 const newsSound = events => ['rank', 'bad', 'good'].find(s => events.some(e => s === 'rank' ? e.kind === 'rank' : (s === 'bad' ? GROANS : CHEERS).has(e.kind)));
 
 // ---- Scene
@@ -70,7 +75,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
 const world = createWorld({ renderer, scene, camera, reducedMotion });
-const figures3D = createFigures(scene);
+const figures3D = createFigures(scene), across = createFigures(scene, { still: true }); // across: the old kingdom
 const influence = createInfluence(scene, figures3D);
 const people = createPeople(scene, { reducedMotion });
 const ground = createGround(scene, { reducedMotion });
@@ -80,7 +85,7 @@ Object.assign(controls, { enableDamping: !reducedMotion, dampingFactor: 0.08, mi
 controls.listenToKeyEvents(window);
 
 function resetCamera() {
-  const far = innerWidth < innerHeight ? 25 : 18;
+  const far = (innerWidth < innerHeight ? 25 : 18) * clampTo(LANDS[0].size / SIZE, [0.8, 1.3]); // a small home from closer by
   controls.target.set(0, 0, 0.5);
   camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(controls.target);
 }
@@ -117,7 +122,7 @@ function resize() {
 }
 
 // ---- Figures: one model per figure, rebuilt only when its look changes
-let game = loadGame() ?? new Game();
+let game = loadGame() ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
 const shown = new Map(); // figure -> { body, look, level, x, y }
 const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
@@ -131,7 +136,29 @@ const showPlans = figures => plans.show(figures.map(f => ({ x: f.x - HALF, z: f.
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
 
+// The old kingdom across the sea, see old.js: not one of kingdoms(), so that nobody lives there and nothing counts it.
+let town = null, townOfGame = null, townSeason = ''; // townOfGame: the snapshot it was made from
+const standing = new Map(); // figure -> { body, look }
+/** Its buildings are put up once. After that only flowers change, with the season. */
+function syncTown() {
+  const { old } = game;
+  if (old !== townOfGame) {
+    for (const { body } of standing.values()) across.remove(body);
+    standing.clear(); townOfGame = old; town = old && townOf(old, game.day);
+  } else if (!town || townSeason === game.season.id) return;
+  townSeason = game.season.id; town.day = game.day;
+  town.batch(() => { for (const f of town.figures) {
+    const look = lookOf(f, town), was = standing.get(f);
+    if (was?.look === look) continue;
+    if (was) across.remove(was.body);
+    const body = across.add(look, modelOf(f, town), f.x - HALF, f.y - HALF);
+    if (TYPES[f.type].cap) across.heat(body, 1); // warm windows in winter
+    standing.set(f, { body, look });
+  } });
+}
+
 function sync(animate = true) {
+  syncTown();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
@@ -150,10 +177,10 @@ function sync(animate = true) {
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) ? 1 : 0); }
-  world.setTiles(game, all);
+  world.setTiles(game, town ? [...all, town] : all);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate);
-  world.setTraffic(game.rivals.traffic);
+  world.setTraffic(game.traffic);
   people.sync(game, all);
 }
 function swapGame(next) {
@@ -175,7 +202,7 @@ function animateFigures(t, dt) {
     figures3D.set(body, { scale: body.scale * Math.max(0, 1 - dt * 9) });
     if (body.scale < 0.03) discard(body);
   }
-  figures3D.update(t, dt);
+  figures3D.update(t, dt); across.update(t, dt);
 }
 
 let busy = false;
@@ -195,7 +222,7 @@ function findUrgent() {
   arrowsAt = 'new'; // told again, also when there are none left
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
-const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > HALF + 2 && !toScreen(0, 0, 0).visible;
+const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
 /** Tells the interface in which direction the urgent ones out of view are, and the first island; angle: radians, 0 to the right, clockwise. */
 function pointAway() {
   const away = isAway();
@@ -220,7 +247,19 @@ function pointAway() {
 }
 
 // ---- After every change to the kingdom
-function save() { store.set(SAVE, game.over ? null : game); }
+let unsaved = false; // the browser had no room for the last save
+function save() {
+  const how = shelf.write(game);
+  if (how === 'overtaken') return again(playing);
+  if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
+  unsaved = how === 'failed';
+}
+/** Loads the page anew. on: go on playing at once instead of at the title. */
+function again(on) {
+  try { sessionStorage.setItem(RESUME, on ? '1' : ''); } catch { /* then it starts at the title */ }
+  playing = false; busy = true; // nothing more is noted for the kingdom that was played here
+  ui.afterBack(() => location.reload());
+}
 /** report: the morning news after a night; without one, the player just did something. */
 function changed({ report } = {}) {
   sync();
@@ -238,22 +277,21 @@ function changed({ report } = {}) {
 }
 function countNumbers() {
   numbers = game.batch(() => game.recount()).flatMap(({ f, money, love }) => [
-    Math.round(money * game.mood.income) && { figure: f, kind: 'money', text: signed(Math.round(money * game.mood.income)) },
-    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signed(love, 1) }].filter(Boolean));
+    Math.round(money * game.incomeFactor) && { figure: f, kind: 'money', text: signedCash(money * game.incomeFactor) },
+    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signedLove(love) }].filter(Boolean));
 }
 function end(won) {
   tools.stop();
   play(won ? 'won' : 'lost', 0.3);
-  ui.showEnd({ won, game, onNew: newGame, onContinue: () => {} });
+  ui.showEnd({ won, game, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }), onContinue: () => {} });
 }
 /** Whether this browser really holds the kingdom as it is now. */
-const isKept = () => JSON.stringify(store.get(SAVE)) === JSON.stringify(game);
+const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
   let brought;
-  try { brought = new Game(await readLink(text)); } catch { play('error'); return ui.showBadLink(); }
-  const own = store.get(SAVE) !== null && game.day + game.figures.length > 2;
-  ui.askBring(brought, own && game, () => { tools.stop(); swapGame(brought); save(); startPlay(); });
+  try { const saved = await readLink(text); brought = aside(() => { const g = new Game(saved); g.passTime(Date.now()); return g; }); } catch { play('error'); return ui.showBadLink(); }
+  ui.askBring(brought, worthKeeping() && game, () => settleIn({ save: brought }));
 }
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
 function openLink() {
@@ -263,17 +301,141 @@ function openLink() {
   if (!busy) bring(href);
 }
 addEventListener('hashchange', openLink);
-function newGame(difficulty) {
+const worthKeeping = () => !game.over && (game.day + game.figures.length > 2 || Boolean(game.old)); // whoever just retired goes on there
+/** How a kingdom looks today, for the save of the next one. id: of the one being played, or of one on the shelf. */
+function pastOf(id) {
+  const now = shelf.playing(), k = id === now.id ? null : shelf.take(id);
+  return k ? aside(() => portraitOf(new Game(k.save), k.name)) : id === now.id ? portraitOf(game, now.name) : null;
+}
+/** The only way a new kingdom begins. The one being played goes to the shelf. old: the id of the kingdom that lies across the sea, or null. retired: the one being played is left for good. */
+function startNew({ difficulty, start, old = null, retired = false } = {}) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
+  let save, journal = [];
+  try {
+    const past = old && pastOf(old);
+    if (old && !past) throw new Error('No such kingdom');
+    save = JSON.parse(JSON.stringify(aside(() => past ? new Game(null, undefined, difficulty, { id: 'classic', ...start, old: true }, past) : new Game(null, undefined, difficulty, start))));
+    if (past) journal = [{ day: 1, season: 'Spring', money: 0, love: 0, population: 0, lines: [{ kind: 'friends', tone: 'good', weight: 2, text: tx`${past.name || 'Old Kingdom'} gives you $${purseOf(past.people)} for the beginning and an heirloom: ${labelOf(past.gift)}. It waits in the build menu.` }] }];
+  } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
+  settleIn({ save, journal }, { retired });
+}
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
+function settleIn(next, { retired = false } = {}) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
   tools.stop();
-  swapGame(new Game(null, undefined, difficulty));
-  save();
-  startPlay();
+  if (unsaved) save(); // the shelf takes what is saved
+  if (shelf.keeps()) {
+    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) return again(true);
+    return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
+  }
+  // A private window: nothing would be left after loading anew.
+  if (!sameStart(next.save.start, startNow())) return ui.showNotKept();
+  const enter = () => { swapGame(new Game(JSON.parse(JSON.stringify(next.save)))); ui.clearJournal(); save(); startPlay(); };
+  worthKeeping() ? ui.askUnkept(() => ui.showMove(true), enter) : enter();
+}
+/** Opens a kingdom from the shelf. */
+function openKingdom(id, close) {
+  if (busy) return;
+  if (shelf.overtaken()) return again(false);
+  tools.stop();
+  if (unsaved) save();
+  if (unsaved || !shelf.open(id, postcard())) return ui.showUnreadable();
+  close(); again(true);
+}
+/** The town as a small picture. What is on the screen stays: both are drawn before anything is shown. */
+function postcard() {
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), small = document.createElement('canvas');
+  small.width = 480; small.height = 300;
+  try {
+    camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(19).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5); camera.updateProjectionMatrix();
+    world.render();
+    small.getContext('2d').drawImage(canvas, 0, 0, 480, 300);
+    return small.toDataURL('image/jpeg', 0.72);
+  } catch { return ''; } finally {
+    camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn); camera.updateProjectionMatrix();
+    world.render();
+  }
+}
+
+const views = new Map(); // start -> its picture
+/** The land of a start from the air, on a canvas. Each is drawn once; of the random ones only the last is kept. */
+function viewOf(start) {
+  const key = start.id + (start.seed ?? '');
+  if (!views.has(key)) {
+    for (const old of views.keys()) if (start.id === 'random' && old.startsWith('random')) views.delete(old);
+    views.set(key, world.portrait(landsFor(start).lands.filter(l => !l.rival && !l.old), start.id === 'winter' ? 'winter' : 'summer', 720, 480, MODELS.House(3, 7)));
+    world.render();
+  }
+  return views.get(key);
+}
+
+// ---- Rest: the town falls asleep, and after a while nothing is drawn at all, so that the phone cools down
+const TWILIGHT = 3, LINGER = 5; // seconds until it is dark, and that the lights may still flicker
+let light = null; // on its way: { from, to, age, time }
+let resting = null; // { age }, frozen: nothing is drawn any more
+function rest() {
+  if (busy || game.over) return;
+  tools.stop(); ui.closeBuild(); save(); sound.hush();
+  if (!playing) return; // another tab has gone on, and this page loads anew
+  playing = false; left = Date.now();
+  controls.enabled = false;
+  if (isAway()) flyTo(0, 0);
+  resting = { age: 0, frozen: false };
+  light = { from: 0, to: 0.5, age: 0, time: reducedMotion ? 0 : TWILIGHT };
+  ui.showRest(isKept());
+}
+function wake() {
+  const from = light?.time ? light.from + (light.to - light.from) * light.age / light.time : 0.5; // woken in the twilight, the sun goes back
+  light = { from, to: from < 0.32 ? 0 : 1, age: 0, time: reducedMotion ? 0 : 1.6 };
+  const { frozen } = resting;
+  resting = null; playing = true;
+  controls.enabled = true;
+  if (frozen) { last = performance.now(); renderer.setAnimationLoop(frame); }
+  if (shelf.overtaken()) return again(true);
+  passTime(); greet();
+}
+function moveLight(dt) {
+  light.age = Math.min(light.time, light.age + dt);
+  const { from, to, age, time } = light, k = time ? age / time : 1;
+  if (k === 1) light = null;
+  world.setTime(k === 1 && to === 1 ? 0 : from + (to - from) * k);
+}
+const freeze = () => { if (resting?.frozen) renderer.setAnimationLoop(null); };
+/** The sleeping picture once more, after something took it from the screen. */
+const redraw = () => { if (resting?.frozen) world.render(); };
+canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 0));
+
+// ---- Coming back
+const AWAY = 3 * 3600e3;
+let left = shelf.seen(); // when the player went away; asked before anything is saved again
+/** A word of welcome after some hours. When the kingdom was played last stands in the browser, not in the save. */
+function greet() {
+  const seen = left;
+  left = null; shelf.see();
+  if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (playing) shelf.see(); return; }
+  if (!busy && shelf.overtaken()) return again(playing);
+  redraw();
+  if (!playing || busy) return;
+  left = shelf.seen();
+  passTime(); greet();
+});
+/** Tells the rules the time outside: the ship of a long journey also comes home while nobody plays. */
+function passTime() {
+  if (busy || resting || game.over) return;
+  if (game.passTime(Date.now())) changed(); else if (game.voyages.some(v => v.kind === 'journey')) save(); // since when it was looked at
 }
 async function nextDay() {
   if (busy || game.over) return;
   busy = true;
   tools.stop(); ui.closeBuild();
   ui.setBusy(true);
+  light = null;
+  const picture = game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
   const night = world.playNight();
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
@@ -283,7 +445,9 @@ async function nextDay() {
   await night;
   busy = false;
   ui.setBusy(false);
+  report.picture = picture;
   changed({ report });
+  passTime();
 }
 
 // ---- Pointing at the map
@@ -308,20 +472,22 @@ function apart(labels) {
   return kept;
 }
 const cursor = new THREE.Vector2();
-/** Where a point of the screen meets the ground, or null: it may point at the sky. */
-function groundAt(clientX, clientY) {
+/** Where a point of the screen meets the ground, or a level that many tiles above it, or null: it may point at the sky. */
+function groundAt(clientX, clientY, height = 0) {
+  ground0.constant = -height;
   ray.setFromCamera(cursor.set(clientX / innerWidth * 2 - 1, 1 - clientY / innerHeight * 2), camera);
   return ray.ray.intersectPlane(ground0, v);
 }
-/** The tile under a point of the screen, on land or not; null far out at sea. */
-function tileAt(clientX, clientY) {
-  const p = groundAt(clientX, clientY);
+/** The tile under a point of the screen, on land or not; null far out at sea. height: for what stands on the tiles. */
+function tileAt(clientX, clientY, height) {
+  const p = groundAt(clientX, clientY, height);
   return p && Math.abs(p.x) < 80 && Math.abs(p.z) < 80 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
 }
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
   const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
-  return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island: p && world.islandAt(p.x, p.z) };
+  const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
+  return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
 canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
 canvas.addEventListener('pointerdown', () => { flight = null; });
@@ -356,7 +522,7 @@ const thumbnails = photograph();
 resize();
 resetCamera();
 document.documentElement.lang = language; document.title = tr('Kingdom of Love');
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); redraw(); });
 // Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
 const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
 ground.sample();
@@ -372,7 +538,7 @@ showPlans([]);
 function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
 const ui = createUI({
-  thumbnails,
+  thumbnails, viewOf,
   onNextDay: nextDay,
   onBuild: () => { if (!busy) tools.openBuild(); },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
@@ -390,25 +556,27 @@ const ui = createUI({
   onLanguage: id => {
     if (busy) return;
     setLanguage(id);
-    try { sessionStorage.setItem(RESUME, playing ? '1' : ''); } catch { /* then it starts at the title */ }
-    location.reload(); // every word is made anew; the kingdom is saved after each change
+    again(playing); // every word is made anew; the kingdom is saved after each change
   },
-  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); changed(); },
+  onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); save(); },
+  onRoyal: id => act(game.chooseRoyal(id)),
+  onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
   onRival: (action, id, ...args) => {
-    if (!['acceptDeal', 'propose', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action)) return false;
+    if (!['acceptDeal', 'gift', 'feast', 'ally', 'makePeace', 'declareWar', 'attack'].includes(action)) return false;
     const answer = game.rivals[action](id, ...args);
-    if (answer?.accepted === false) { play('select'); changed(); } else act(answer); // a no to a deal changes something too
+    act(answer);
     return answer;
   },
   onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
-  onMenu: () => { if (!busy) showTitle(true); },
+  onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
+  onRest: rest, onWake: wake, onOpen: openKingdom,
 });
 const tools = createTools({
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
@@ -425,22 +593,25 @@ function startPlay() {
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
+  greet();
 }
 function showTitle(hasSave) {
   playing = false;
   tools.stop(); ui.closeBuild();
   controls.enabled = false;
   controls.autoRotate = !reducedMotion;
-  ui.showTitle({ hasSave, onContinue: startPlay, onNew: newGame });
+  ui.showTitle({ hasSave, onContinue: startPlay, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }) });
 }
 
 ui.setSound(sound.on);
+const cameHome = game.passTime(Date.now()); // while nobody played
 sync(false);
 ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
-resume ? startPlay() : showTitle(Boolean(store.get(SAVE)) && game.day + game.figures.length > 2);
+if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
+resume ? startPlay() : showTitle(worthKeeping());
 openLink();
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
@@ -453,13 +624,14 @@ const stir = () => { awake = performance.now() + 400; };
 for (const e of ['pointerdown', 'pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if (e !== 'pointermove' || e2.buttons) stir(); }, { passive: true });
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
+  if (resting) return RATE.looking;
   if (busy || flight || growing.size || leaving.size || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 
 const drift = new THREE.Vector3();
 let last = performance.now(), due = 0;
-renderer.setAnimationLoop(now => {
+function frame(now) {
   if (ui.coversWorld()) return; // nothing to see: leave the whole machine to the menu
   const rate = rateNow(now), gap = 1000 / rate;
   due = Math.min(due, last + gap);
@@ -472,6 +644,7 @@ renderer.setAnimationLoop(now => {
   // Keep the board in reach: pan the camera back with its target.
   const { target } = controls;
   if (flight) moveFlight(dt);
+  if (light) moveLight(dt);
   drift.set(clampTo(target.x, REACH.x), 0, clampTo(target.z, REACH.z)).sub(target);
   target.add(drift); camera.position.add(drift);
   animateFigures(t, dt);
@@ -489,4 +662,6 @@ renderer.setAnimationLoop(now => {
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
   world.render(rate);
-});
+  if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
+}
+renderer.setAnimationLoop(frame);

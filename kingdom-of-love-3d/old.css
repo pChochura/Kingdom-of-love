@@ -1,0 +1,4 @@
+/* Retiring, and the old kingdom across the sea: see js/old-ui.js */
+.dialog-old { width: min(480px, calc(100% - 24px)); }
+.old-points { display: grid; gap: 14px; } .old-points li { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 13px; line-height: 1.35; } .old-points .btn { margin: 6px 0 4px; }
+.old-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--paper-deep); } .old-mark .icon { width: 28px; height: 28px; } .old-mark .thumb { width: 56px; height: 56px; }

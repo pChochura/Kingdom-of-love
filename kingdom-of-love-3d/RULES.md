@@ -10,25 +10,28 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 |---|---|---|---|
 | Hamlet | start with $90 | | House, Tree, Road, Well, Sawmill |
 | Village | 8 people | $60 | Wheat, Mill, Conifer, Fishery, Nursery. Visitors begin to come |
-| Town | 20 people | $200 | Pond, Canal, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
+| Town | 20 people | $200 | Pond, Canal, Sprinkler, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
 | City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
 | Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered, and the Great Wedding. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
+
+These are the numbers of the classic map. Other maps ask for more or fewer people and islands, see [Maps](#maps).
 
 ## Money and love
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
 - **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
 - **Homes.** People live in houses, at landings and at the monument, and work everywhere else: no building has both. Every level of a house or landing brings more people. The rivals go by the same rule. In kingdoms from before this rule nobody is lost: whoever lived in a church, granary, sawmill or mill and finds no room lodges in the houses (`lodgers` in the save).
-- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
+- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures and sprinklers 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
 - **Moving** costs a twentieth of what it takes to build a figure up to its level, at least $5. It keeps its level and life. The new place follows the same rules as building. The monument and the landings stay.
 - **Undo** takes back building, upgrading, destroying and moving of the same day, with every reward they brought. Anything else you do, and the next day, make them final.
 - **Where.** Any free tile of your island will do, and of every island you have settled or won. The grass turns into trodden ground around what you build, but that is only its look. The rivals still build beside what they have, and nurseries and farms only sow beside something.
-- **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, trees, conifers and wheat can be planned many at a time.
-- **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside.
+- **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, sprinklers, trees, conifers and wheat can be planned many at a time.
+- **Raising trees.** Trees of any kind can be chosen many at a time, with the same gestures, and go up one level each for the usual price of each. Trees at the highest level or without a good enough forester are marked and skipped. If the money runs short, the ones chosen first go up. One undo takes back all of them. Buildings go up one at a time.
+- **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside. Tapping an upgrade that is too dear starts it, a second tap ends it.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
 - **Jobs.** Workplaces need people, who come from anywhere in the kingdom. With 30 people for 40 jobs, all of them earn 75%. What brings only love, such as a church, brings all of it. Soldiers do not work. Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
@@ -59,11 +62,13 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 |---|---|
 | Tiles around it | Most figures; many reach further with their level: sawmill and mill 2 tiles from level 5, nursery, farm and apiary 2 and then 3, pond 1 to 3, lighthouse 4 to 7, watchtower 2 to 5 |
 | Along roads | Granary: everything connected. Market: houses up to 4, 6, 9, 12 steps away |
-| Along canals | A pond's water goes 3 tiles far per level of the pond, to everything beside the canal |
+| Along canals | A pond's water goes 3 tiles far per level of the pond, to everything beside the canal. Water from the sea has no limit |
 | The whole land | Church, library, inn and the landmarks |
 
 - **Green and noise.** A house beside a tree, conifer or pond gains 0.3% love a day per house level. Beside a sawmill, mill or quarry it loses the same. Both cancel out.
 - **Water.** Plants that water reaches do not age. A mill needs water; every level of it above the first adds a quarter.
+- **From the sea.** Canals that hang together with one on a tile at the shore are full of sea water, however long they are. It is worth as much as the water of a level 1 pond: plants do not age, wheat grows to level 2, mills run.
+- **Sprinklers** need no tile of their own. One can stand on every tile, on whatever is there or on bare ground, and stays when that is built over, moved, destroyed or withers. A sprinkler waters 2 tiles in every direction like a level 1 pond, as long as there is water up to 5 tiles away in every direction: the sea, a well, a pond, a canal with water, or another sprinkler that works. In winter it does not spray, but the ground stays damp and nothing changes. Rivals build none.
 - **Wood.** Better wood pays more: conifer 1.25, cherry 1.5 and walnut 2 times as much as a tree. All four are trees in every other way. For sawmills a nursery counts as a tree of twice its level. It never wears down.
 - **Sharing.** Sawmills share trees and nurseries, mills share wheat, carpenters share sawmills, weavers share the sheep of a farm and so do shepherd huts (a weaver and a hut do not take from each other), markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
 - **Trees** grow to level 3 anywhere. Higher takes a sawmill of that level around them, a nursery of half that level, or a great oak of level 3.
@@ -72,7 +77,7 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 
 A path carries nothing. Over a paved road or a cart road a building gets what stands too far away, just as if it stood in its reach.
 
-- **How far.** Goods start on a road tile beside the source and end on one beside the building. They travel 4 paved tiles or 8 tiles of cart road. On a mixed way a paved tile counts as two.
+- **How far.** Goods start on a road tile beside a source and end on one beside the building. It is enough that the road touches the edge: all sources that hang together with that one, corners too, count as well, even if some of them are in reach of the building already. They travel 4 paved tiles or 8 tiles of cart road. On a mixed way a paved tile counts as two.
 - **Who gets what.** Sawmill: trees and nurseries. Mill: wheat. Farm: wheat, pastures, clover in summer, walnuts for its pigs. Carpenter: sawmills. Weaver and shepherd hut: farms. Bees fly, they use no roads.
 - **How many.** A building gets up to 3 deliveries. A stable beside the same good roads adds 2, 3, 4, 5 by its level; the best one counts. What is in reach anyway uses up none.
 - **Which.** The best come by themselves: what is worth most to the building, divided by one more than the number of buildings of its kind that have it in their own reach, then the nearest. Farms share nothing, so for them only the worth counts.
@@ -87,7 +92,7 @@ A path carries nothing. Over a paved road or a cart road a building gets what st
 
 ## Seasons
 
-Ten days each; day 1 is spring.
+Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 
 | Season | |
 |---|---|
@@ -111,7 +116,7 @@ Ten days each; day 1 is spring.
 | Stable | 0.5, 1, 1.5, 2% love |
 | Fishery | $14, 28, 46, 68 |
 | Market | $2, 3.5, 5, 7 times the kinds of goods squared (from the 8th kind on each adds 8 instead), and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
-| Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island |
+| Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island, up to three |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
 | Tree | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
@@ -138,6 +143,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Wheat | $25, $40, $50, $65, $75, $85, $100, $110 |  |
 | Pond | $225, $150, $160, $260, $180, $190, $200, $350 | **4** Swans: roads beside it no longer cost love. **8** Plants its water reaches win back one life a day. |
 | Canal | $20 |  |
+| Sprinkler | $120 |  |
 | Road | $15 |  |
 | Paved road | $45, over a road $30 |  |
 | Cart road | $120, over a road $105, over a paved road $75 |  |
@@ -225,47 +231,86 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 
 ## Islands and ships
 
+The classic map:
+
 | Island | Size | What is special |
 |---|---|---|
-| Greenholm | 7×7 | Plants never age. Only place for vineyards |
-| Stonehook | 6×6 | Only place for quarries |
-| Coral Cay | 5×5 | Only place for pearleries |
+| Greenholm | 7×7 | Rich soil: plants never age. Only place for vineyards |
+| Stonehook | 6×6 | Rock: only place for quarries |
+| Coral Cay | 5×5 | Coral: only place for pearleries |
 
-Settling takes 2 days and costs $400, then $2,000, then $6,000. Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land. A harbour has one ship per level. Every settled island keeps one busy until its landing has level 4.
+Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have [their own prices](#maps)). Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land. A harbour has one ship per level. Every settled island keeps one busy until its landing has level 4.
 
 | Voyage | Days | Needs | Brings |
 |---|---|---|---|
 | Along the coast | 3 | 1 kind of goods | $45, plus $27 per kind |
 | Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. 30% risk of a storm (10% with a lighthouse): half the money and 4% love lost |
+| Visit old friends | 3 | an [old kingdom](#an-old-kingdom-across-the-sea), 1 kind of goods | 15% more than along the coast, and 1% love. One ship at a time |
 | Honeymoon cruise | 4 | $60, plus $6 per person | 10% love |
+| Long journey | 10, or 8 real hours, whichever comes first | | As much as both trading voyages together would bring when it leaves. One time in five a keepsake instead; the first is always the star globe. No storms |
 
 Kinds of goods above 7 count half on every trading voyage.
 
 Every trading ship already at sea lowers the price for the next one: with one out it gets 5/6, with two 5/7.
 
+Only one ship at a time is on the long journey, and it does not lower the price for others. Its real hours also pass while the game is closed. Only time between two looks at the clock counts: a clock that is set back costs that stretch and nothing more, one that is set ahead brings the ship home.
+
+### Maps
+
+A new kingdom begins on one of these. Every map has at least one island each of rich soil, rock and coral, and both rivals. Other islands are plain meadows.
+
+| Map | Home | Islands | Kingdom of Love | Isles of Love | Last crown | Settling |
+|---|---|---|---|---|---|---|
+| Classic | 15×15 | 7, 6, 5 wide | 80 people | 140, 3 islands | 280, 3 islands, 2 rivals | $400, $2,000, $6,000 |
+| Small isle | 11×11 | 5, 4, 4 | 50 | 80, 3 islands | Pearl Crown: 130, 3 islands, 1 rival | as classic |
+| Scattered islands | 9×9 | eight, 3 to 5 wide | 65 | 100, 4 islands | 205, 5 islands, 2 rivals | $150 to $2,500 |
+| Great land | 19×19 | 4, 4, 3 | 85 | 145, 3 islands | 295, 3 islands, 2 rivals | as classic |
+| Long winters | classic, with a winter of twenty days | | | | | |
+| Random | 9×9 to 17×17 | 3 to 8, 3 to 10 wide | 65 to 85 | 95 to 150 | 190 to 295 | $400 to $6,000 |
+
+- **Goals** go by the tiles of home and islands; what is more than on the classic map counts a third. With more than three islands, Isles of Love asks for 60% of them and the crown for 75%; "Island hopper" always asks for all.
+- **Scattered islands** unlocks harbours at Village already.
+- **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
+- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
+
+## Royal wishes and keepsakes
+
+From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.
+
+| Wish | Granted when |
+|---|---|
+| Our own bread | the flour, fish and cheese you make, less what you sell, are enough for a quarter more people than live here, at least 25 more than now and at least 50 |
+| Every single heart | the year ends with 100% love |
+| Music and lanterns | 3 festivals began |
+| Quiet shores | the rest of the year passes without a battle (not in a peaceful kingdom, nor when all rivals are friends) |
+| Good neighbours | 3 deals with rivals were kept to the end |
+| White sails | voyages came home: 5 for every ship that is not busy with an island, 6 to 25 |
+| A green year | 20 nights in a row no plant withers and there are at least 80% as many plants as when you chose, 20 or more |
+| A warm winter | on every winter night all homes are warm and love is 75% or more |
+| Nobody goes without | on 10 nights every home has all its food and comfort |
+| Made by hand | you make 2 more kinds of goods at a time than now, 5 to 8 |
+
+A granted wish gives a keepsake: statue, maypole, fountain, rose bed, sundial, love arch, bandstand or dovecote, those you have least of first. The star globe only comes from long journeys. Keepsakes wait in the build menu for as long as you like, cost nothing to place or move, have one level and bring 1% love a day, the star globe 2%. They cannot be destroyed, only taken back, and then they wait again. So do those on an island that a rival takes.
+
+In the save, `reign` is `{ year, offer: [{ id, gift }], wish, declined, won: [{ id, year }], keepsakes: { type: how many } }`, and the voyage `journey` has `left` (real milliseconds still to go) and `seen` (when the clock was last looked at). Older saves have neither.
+
 ## Trade with the rivals
 
-Every deal is so much a day, for 5, 10 or 20 days: you give goods, you get goods, or both, and money goes one way on top. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
+Rivals make offers, and you accept them or leave them: so much of a good a day for so much money a day, for 10 days. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
 
-**Ready offers** are simple deals for 10 days at a fair price. They are accepted at once. **Your own offer** has a chance, and the percentage you see is the one that is used. What counts, the strongest first:
-
-- The price. For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each unit up to what they need is worth a little less, down to half; after that every unit is worth 40% less than the one before. Units count over all your deals, so slicing a deal gains nothing.
+- They offer you what your people miss, as much as they miss, and 2 a day of any good you do not have yet. Of spices and iron it is 1 a day, or what the Great Wedding still needs. What your people miss most stands first.
+- They buy what they need, as much as they need and can pay for. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
+- For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each further unit up to what they need is worth a little less, down to half. Units count over all your deals, so slicing a deal gains nothing.
 - For what you buy, the first two units cost 30% of the base price each. More units, and spices and iron, cost more the more you earn (0.1% for every dollar a day) and the more of their stock you take. A kind your markets do not have yet also costs 55% of what it brings them.
-- Whether they need the good, or have enough of it. Whether they would have little left of theirs.
-- How much they like you. An ally says yes far more often, and ready offers are 20% better.
-- Deals you kept or broke before.
-- Queen Odile loves deals of 20 days. Lord Garrick does not, but he always wants stone, flour, fish and cheese.
-- How much of what they can pay the money is. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
+- The better they like you, the better the price: up to 20%, which allies always give.
 
 Base prices: timber 15, flour, fish 20, honey 25, cheese 30, cloth 35, wine, furniture 40, stone 45, truffles, iron 50, pearls, spices 60.
 
-The chance is never below 3% or above 97%; an absurd offer is not even considered. After a no, that rival does not talk about those goods for 3 days, not at the ready price either. Often they make a counter offer, which stands for 3 days. An offer with less than a 10% chance costs 2 relation when it is refused.
+A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
 
-A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation and some trust lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
+A deal brings 2 relation when it starts and 4 when it ends, if any goods came at the end.
 
-A deal brings 2 relation when it starts (1 for 5 days) and 2, 4 or 8 when it ends, if any goods came at the end.
-
-In the save a deal is `{ id, rival, out, in, money, since, until }`. Deals from before goods had amounts (`kind`, `good`) are read as 2 units bought or 1 unit sold and marked `old`: they run on unchanged until they end. Counter offers are in `counters`, goods at rest in `rests`, and `trust` stands with each rival.
+In the save a deal is `{ id, rival, out, in, money, since, until }`. Kingdoms from when you could propose deals yourself may still have swaps, and deals of 5 or 20 days: they run to their end, and `counters`, `rests` and `trust` in such saves are left out. Deals from before goods had amounts (`kind`, `good`) are read as 2 units bought or 1 unit sold and marked `old`: they run on unchanged until they end.
 
 ## Soldiers and difficulty
 
@@ -279,5 +324,23 @@ Barracks have room for 5, 10, 18, 30 soldiers. Training costs $40, keeping one $
 | Hard | ×0.9 | ×1.1 | yes | yes | yes, and that ends the game | yes |
 
 The rivals build none of the goods and roads above that came later: better roads, stables, cherries, walnuts, flowers, pastures, carpenters, weavers and shepherd huts. They may hold them on a land they took, and they buy these goods.
+
+## Years, rest and several kingdoms
+
+A year is the four seasons together. On the first morning of a new one a page takes the place of the morning's note: people, money and love a year ago and now, and the best that happened. For this the save holds `since`, how the kingdom stood when the year began: `{ day, people, money, love, rank, done, islands, won }`. A save without it starts counting on the day it is loaded.
+
+**Rest** (from that page or the menu) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
+
+**Your kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
+
+### An old kingdom across the sea
+
+After the first win a kingdom can be **retired**, on the page of the win or under "Your kingdom". It goes to the shelf whole, with the mark "Retired", and the next kingdom begins. Until Start is pressed there, nothing changes. Opening it again takes the mark off. When a new kingdom begins, one of the retired ones, or none, can be chosen as the old kingdom.
+
+- **What it is:** the town as it looked then, on a land of its own (15×15). From a larger home the fullest 15×15 tiles are shown. Nobody lives there and nothing ages; it counts for no goal, price or rank, and rivals leave it alone. What happens later in the kingdom on the shelf does not change it.
+- **At the start** it gives an heirloom, the keepsake it had most of or else a statue, and $60 plus $5 for every 25 people it had, up to $120.
+- **Every spring** from the second year on, on day 4 of the year, its ship brings 1.5 days of income, at least $60, and 3% love.
+- **Voyages** can go there, see [the table](#islands-and-ships).
+- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }`, a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
 Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.

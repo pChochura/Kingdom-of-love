@@ -48,7 +48,7 @@ const DRESS = {
     float up = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
     float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * uSnow * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
     float drift = smoothstep( 0.62, 0.69, noise( vSpot.xz * 3.8 + vSpot.y * 2.0 ) * 0.75 + patchy * 0.25 );
-    float treetop = 0.12 + 0.72 * smoothstep( 0.32, 0.98, vHigh + ( patchy - 0.5 ) * 0.3 );
+    float treetop = 0.12 + 0.72 * smoothstep( TREETOP, vHigh + ( patchy - 0.5 ) * 0.3 );
     cover *= mix( mix( 1.0, 0.14 + 0.8 * drift, BUILT * smoothstep( 0.08, 0.14, vHigh ) ), treetop, plant );
     diffuseColor.rgb = mix( c, ${rgb('#e6eef8')}, cover ); roughnessFactor = mix( roughnessFactor, 0.95, cover ); } }`,
   water: `diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), uSnow * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, uSnow );`,
@@ -59,7 +59,7 @@ const DRESS = {
 /** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
-  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', wild ? 'smoothstep( 0.2, 0.34, vHigh )' : 'smoothstep( 0.36, 0.5, vHigh )')
+  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('TREETOP', wild ? '0.32, 0.98' : '0.38, 0.86').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', 'smoothstep( 0.2, 0.34, vHigh )')
     // Some wild trees are painted golden: that is for autumn only.
     .replace('TURNED', wild ? `c = mix( c, ${rgb('#8fbd4c')} * ( 0.6 + 0.55 * c.g ), crown * smoothstep( 0.3, 0.42, c.r - c.b ) * step( 0.1, c.g - c.b ) );` : '');
   const warm = kind === 'glow' ? 'varying float vWarm;' : '';
@@ -90,7 +90,8 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
   return material;
 }
 
-export function createFigures(scene) {
+/** still: scenery that never moves. It is left out as a whole while nobody looks that way, and then costs nothing. */
+export function createFigures(scene, { still = false } = {}) {
   const batches = new Map(), models = new Map(), figures = new Set();
   const m4 = new THREE.Matrix4(), spot = new THREE.Vector3(), size = new THREE.Vector3(), upright = new THREE.Quaternion();
   const DARK = new THREE.Color(0, 0, 0), paint = new THREE.Vector4(); let shining = new Map(); // 'x,z' -> colour of light
@@ -102,7 +103,7 @@ export function createFigures(scene) {
     if (!batches.has(key)) {
       // Its own copy of the material: three rebuilds program keys when batched and plain meshes share one.
       const b = new THREE.BatchedMesh(256, 60000, 0, dress(mesh.material.clone(), mesh.material === matte ? 'matte' : mesh.material === water ? 'water' : mesh.material === glow ? 'glow' : 'plain', { lit: true }));
-      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: false, sortObjects: false });
+      Object.assign(b, { castShadow: mesh.castShadow, receiveShadow: true, frustumCulled: still, sortObjects: false });
       b.userData = { source: mesh.material, instances: 0, room: 60000 };
       scene.add(b); batches.set(key, b);
     }
@@ -155,7 +156,8 @@ export function createFigures(scene) {
       info.instances++;
       f.ids.push(p.batch.addInstance(p.geometry));
     }
-    figures.add(f); place(f); shine(f, shining.get(spotKey(x, z)) ?? DARK);
+    figures.add(f); place(f); if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
+    shine(f, shining.get(spotKey(x, z)) ?? DARK);
     return f;
   }
   function remove(f) {
@@ -182,8 +184,8 @@ export function createFigures(scene) {
   function set(f, change) { Object.assign(f, change); place(f); }
 
   function update(t, dt) {
-    for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
-    for (const f of figures) if (f.model.root.userData.tick) place(f, true);
+    if (!still) for (const m of models.values()) if (m.users && m.root.userData.tick) { m.root.userData.tick(t, dt); m.root.updateMatrixWorld(true); }
+    if (!still) for (const f of figures) if (f.model.root.userData.tick) place(f, true);
     for (const b of batches.values()) b.material.emissiveIntensity = b.userData.source.emissiveIntensity; // night lights
   }
   /** The nearest figure on a ray, or null. */

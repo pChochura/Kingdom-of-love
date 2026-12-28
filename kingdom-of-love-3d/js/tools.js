@@ -1,12 +1,15 @@
-// What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, or planning to move a figure.
+// What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, planning to move a figure, or choosing trees to raise.
 // Nothing is planned until the player taps a tile, and nothing is built until the plan is confirmed.
 import { TYPES, SIZE, landAt } from './game.js';
-import { laid, kindOf } from './kingdom.js';
+import { laid, kindOf, isTree, noMoney, WATER } from './kingdom.js';
+import { COLOURS } from './ground.js';
+import { raiseWords } from './raise.js';
 import { BETTER_ROADS } from './dom.js';
 
 const HALF = (SIZE - 1) / 2, HOLD = 350, SLOW = 600, SLACK = 8; // ms until a press is long, ms until it is no tap any more, pixels it may tremble
 const JOINS = ['Road', ...BETTER_ROADS, 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
-const ROWS = [...JOINS, 'Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Clover', 'Wildflowers', 'Heather', 'Pasture']; // these are planned many at a time
+const ROWS = [...JOINS, 'Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Sprinkler']; // these are planned many at a time
+const CROWN = 0.35; // how high above the ground a finger points that draws over trees, in tiles
 const keyOf = t => t.x + ',' + t.y;
 const same = (a, b) => Boolean(a && b) && a.x === b.x && a.y === b.y;
 
@@ -29,16 +32,18 @@ function walkTo(walk, to) {
 
 /**
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
- * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y): only the tile, on land or not. covered(x, y): a panel is there.
+ * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
 export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure? }: tiles: the plan, best: the good spots while they are shown
+  // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
   let mode = null;
   let stroke = null; // { id, to, walk, moved, dirty }: a row that is being drawn
-  const holding = () => mode?.kind === 'place' || mode?.kind === 'move';
-  const inRows = () => mode?.kind === 'place' && ROWS.includes(mode.type);
+  const raising = () => mode?.kind === 'raise', trees = () => game().figures.filter(isTree);
+  const holding = () => mode?.kind === 'place' || mode?.kind === 'move' || raising();
+  const inRows = () => raising() || mode?.kind === 'place' && ROWS.includes(mode.type);
   const own = f => Boolean(f) && game().figures.includes(f);
 
   /** Ends whatever goes on. */
@@ -51,7 +56,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** What would make way, a plant or an old road, is out of sight while a model stands on its tile. */
   let veiled = new Set();
   function veil(tiles = []) {
-    const old = new Set(tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== mode?.figure));
+    const old = new Set(TYPES[mode?.type]?.onTop ? [] : tiles.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== mode?.figure));
     for (const f of veiled) if (!old.has(f)) scaleOf(f, 1);
     for (const f of old) scaleOf(f, 0);
     veiled = old;
@@ -65,13 +70,16 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function undo() {
     if (stroke) return giveUp();
     if (!game().undo()) return play('error');
+    if (raising()) mode.done = null;
     play('cancel'); changed();
   }
 
   // ---- One figure
   /** The ways of goods to a figure and from it, or over it when it is a road: [[[x, y], ...]]. f stands in the kingdom, or is asked about as if it did; coverage: what the rules say about it. */
+  // From deep inside a forest the way begins where the road touches it.
+  const beside = (f, [x, y]) => Math.abs(f.x - x) + Math.abs(f.y - y) === 1;
   function waysOf(f, { targets }) {
-    const g = game(), sent = targets.filter(t => t.path), way = (from, path, to) => [[from.x, from.y], ...path, [to.x, to.y]];
+    const g = game(), sent = targets.filter(t => t.path), way = (from, path, to) => [...beside(from, path[0]) ? [[from.x, from.y]] : [], ...path, ...beside(to, path.at(-1)) ? [[to.x, to.y]] : []];
     if (!sent.length) return [];
     if (f.type === 'Road') return sent.flatMap(({ figure: o }) => g.deliveries(o).filter(d => d.path.some(([x, y]) => x === f.x && y === f.y)).map(d => way(d.figure, d.path, o)));
     const mine = new Set(g.deliveries(f).map(d => d.figure));
@@ -80,6 +88,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function showInfluence(f) {
     const more = f.level < TYPES[f.type].cost.length, coverage = game().coverage(f);
     ground.ways(waysOf(f, coverage));
+    ground.tiles(game().deliveryRoom(f).roads.map(([x, y]) => ({ x, y, look: 'way' }))); // where its carts can load
     influence.show(coverage, { x: f.x, y: f.y, next: more ? game().coverage({ ...f, level: f.level + 1 }) : null });
   }
   /** All figures of a kind in the order the arrows of the menu go through them: land by land, row by row. */
@@ -93,7 +102,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const all = kin(f), step = by => { const next = all[(all.indexOf(f) + by + all.length) % all.length]; if (own(next)) visit(next, by); };
     ui.showFigureMenu(game(), f, {
       at: all.indexOf(f) + 1, of: all.length, onStep: all.length > 1 ? step : undefined, from,
-      onUpgrade: () => upgrade(f),
+      onUpgrade: () => upgrade(f), onSprinkler: f.type === 'Sprinkler' ? undefined : () => { const s = game().sprinklerAt(f.x, f.y); if (s) select(s); },
+      onRaise: isTree(f) && trees().length > 1 ? () => { if (!busy()) startRaising(f); } : undefined,
       onChoose: () => ui.showChoice(game(), f, path => { if (!game().choose(f, path)) return play('error'); play('upgrade'); changed(); }),
       onInfo: () => ui.showInfo(game(), f, true),
       onShips: TYPES[f.type].ships && (() => ui.showSea(game())),
@@ -108,7 +118,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   /** Selects a figure and brings it into view. */
   function visit(f, from) { select(f, from); if (!inView(f)) flyTo(f.x - HALF, f.y - HALF); }
-  /** One level up, without a question. Only a building that has to choose its way asks (where the difficulty lets it choose), and one that cannot be raised says why. */
+  /** One level up, without a question. Only a building that has to choose its way asks (where the difficulty lets it choose), and for one that is too dear the player saves up, or stops doing so. What else stands in the way is written in its menu. */
   function upgrade(f) {
     const info = game().upgradeInfo(f), raise = path => {
       const gain = path ? game().choices(f).find(c => c.id === path) : info.gain;
@@ -116,7 +126,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       play('upgrade'); changed();
       ui.tellUpgrade(f, gain);
     };
-    if (!info.ok) ui.showUpgrade(game(), f); else if (f.level === 3 && TYPES[f.type].paths && game().choosing) ui.showChoice(game(), f, raise); else raise();
+    if (!info.ok) { if (noMoney(info.reason)) ui.toggleSaving(f); else play('error'); } else if (f.level === 3 && TYPES[f.type].paths && game().choosing) ui.showChoice(game(), f, raise); else raise();
   }
 
   // ---- A plan: something new, or a new place for a figure
@@ -130,11 +140,18 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     play('select'); draw();
   }
   const startPlacing = (type, tile) => take({ kind: 'place', type, level: 1 }, tile);
+  /** Many trees, one level each. The first one is chosen already. */
+  function startRaising(f) {
+    stop();
+    mode = { kind: 'raise', type: f.type, tiles: [{ x: f.x, y: f.y }], note: '', done: null };
+    ui.showPlacing(f.type, { mode: 'raise', rows: true, words: raiseWords, onConfirm: confirm, onClear: clear, onDone: stop, onBack: () => { if (!busy()) undo(); } });
+    play('select'); draw();
+  }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
   const planned = t => ({ ...laid(mode.type, mode.level), x: t.x, y: t.y, ...(mode.figure?.path && { path: mode.figure.path }) });
-  const noMoney = reason => /^You need \$/.test(reason);
   /** Why this tile cannot be part of the plan; '' when it can. Being short of money is no reason to forbid planning. */
   function why(t, tiles = mode.tiles) {
+    if (raising()) { const f = game().figureAt(t.x, t.y); return f && isTree(f) ? '' : 'There is no tree of yours here.'; }
     if (mode.kind === 'move') { const { reason } = game().moveOffer(mode.figure, t.x, t.y); return noMoney(reason) ? '' : reason; }
     return pretend(inRows() ? [...game().figures, ...tiles.map(planned)] : game().figures, () => game().obstacle(mode.type, t.x, t.y));
   }
@@ -146,16 +163,26 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   /** Shows the plan as it is now. */
   function draw() {
+    if (raising()) return drawRaise();
     const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), news = tiles.map(planned), at = new Set(tiles.map(keyOf));
-    const others = game().figures.filter(o => o !== figure && !at.has(keyOf(o)));
+    const over = Boolean(TYPES[mode.type].onTop), others = game().figures.filter(o => o !== figure && !(at.has(keyOf(o)) && Boolean(TYPES[o.type].onTop) === over));
     pretend([...others, ...news], () => showPlans(news)); // they look as they will when built: roads joined to each other
     veil(tiles); showLand(true, tiles);
-    ground.tiles([...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: 'gold' }] : [])]);
+    const dry = WATER.includes(mode.type) ? pretend([...others, ...news], () => game().thirsty) : [];
+    ground.tiles([...dry.map(({ x, y }) => ({ x, y, look: 'dry' })), ...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' })), ...(figure ? [{ x: figure.x, y: figure.y, look: 'gold' }] : [])]);
     if (news.length === 1 && !stroke) {
       const coverage = pretend(game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
       ground.ways(pretend([...others, ...news], () => waysOf(news[0], coverage))); influence.show(coverage, { ...tiles[0], ok: true });
     } else { ground.ways(); influence.hide(); }
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best) });
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: WATER.includes(mode.type) ? dry.length : null });
+  }
+  /** The chosen trees shine, in red those that cannot go up. */
+  function drawRaise() {
+    const { note, done } = mode, tiles = stroke ? drawn() : mode.tiles, plan = game().planRaise(tiles.map(t => game().figureAt(t.x, t.y)));
+    const marks = plan.trees.map(({ figure: { x, y }, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }));
+    ground.tiles(marks);
+    figures3D.highlight(new Map(marks.map(({ x, y, look }) => [figures3D.spot(x - HALF, y - HALF), COLOURS[look]])));
+    ui.setPlacing({ ...plan, planned: tiles.length, money: game().money, note, done, drawing: Boolean(stroke) });
   }
   /** Adds a tile to the plan, or moves the plan there. */
   function point(t) {
@@ -169,9 +196,15 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function confirm() {
     if (stroke || !mode.tiles.length) return;
     const { kind, type, figure, tiles } = mode;
+    if (raising()) {
+      const { raised, left } = game().raiseMany(tiles.map(t => game().figureAt(t.x, t.y)));
+      if (!raised.length) return play('error');
+      Object.assign(mode, { tiles: [], note: '', done: { count: raised.length, left } });
+      play('upgrade'); return changed();
+    }
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
     stop(); play('build'); changed();
-    if (kind === 'place' && !TYPES[type].unique) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
+    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].keepsake) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
   }
   /** Marks the three best places, or takes the marks away again. */
   function showSpots() {
@@ -229,14 +262,16 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   const fingers = new Set();
   let press = null; // { id, x, y, t, timer }: it may still become a tap or a long press
   const letGo = () => { clearTimeout(press?.timer); press = null; };
+  /** The tile that a tap or a long press means: of a tree the crown counts too. */
+  function aim(x, y) { const f = raising() && pick(x, y).figure; return f && isTree(f) && own(f) ? { x: f.x, y: f.y } : tileAt(x, y); }
   function longPress(e) {
-    const tile = tileAt(e.clientX, e.clientY);
+    const tile = aim(e.clientX, e.clientY);
     if (!inRows() || !tile || !landAt(tile.x, tile.y)) return;
     letGo();
     startStroke(e.pointerId, tile);
   }
   function tap(x, y) {
-    if (holding()) { const tile = tileAt(x, y); if (tile) point(tile); return; }
+    if (holding()) { const tile = aim(x, y); if (tile) point(tile); return; }
     const { figure, tile, island } = pick(x, y);
     const { rivals } = game(), rival = rivals.kingdoms.find(k => figure ? k.figures.includes(figure) : island && k.lands.includes(island.name));
     if (rival) { stop(); ui.closeBuild(); play('select'); return ui.showRivals(game(), rival.id); }
@@ -244,6 +279,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (mode) return stop();
     if (tile && game().canPlace(tile.x, tile.y)) return openBuild(tile);
     ui.closeBuild();
+    if (island?.old) { play('select'); return ui.showOld(game()); }
     if (island && !game().isSettled(island)) { play('select'); ui.showSea(game()); }
   }
   // On the window and before the map's own controls, which must find themselves switched on or off already.
@@ -258,7 +294,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (inRows()) { if (e.shiftKey) longPress(e); else press.timer = setTimeout(longPress, HOLD, e); }
   }, early);
   addEventListener('pointermove', e => {
-    if (stroke?.id === e.pointerId) return drawTo(tileAt(e.clientX, e.clientY));
+    if (stroke?.id === e.pointerId) return drawTo(tileAt(e.clientX, e.clientY, raising() ? CROWN : 0));
     if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLACK) letGo();
   }, early);
   addEventListener('pointerup', e => {
@@ -286,7 +322,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       // The arrows move the plan as the player sees the map, however it is turned; with Shift they add to a row.
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);
       mine();
-      const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return game().spots(mode.type).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
+      const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return (raising() ? trees() : game().spots(mode.type)).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
       // Over what stands in the way, to the next tile where it fits.
       let t = last ? { x: last.x + dx, y: last.y + dy } : middle();
       const rest = last && !(e.shiftKey && inRows()) ? mode.tiles.slice(0, -1) : mode.tiles;
@@ -301,7 +337,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function refresh() {
     if (mode?.kind === 'figure') own(mode.figure) ? showInfluence(mode.figure) : stop();
     if (!holding()) return;
-    if (!(mode.kind === 'move' ? own(mode.figure) : game().unlocked(mode.type))) return stop();
+    if (!(raising() ? trees().length : mode.kind === 'move' ? own(mode.figure) : game().unlocked(mode.type))) return stop();
     const { tiles } = mode; mode.tiles = [];
     for (const t of tiles) if (!why(t)) mode.tiles.push(t);
     if (mode.best) { findBest(); ground.spots(mode.best); }

@@ -64,55 +64,22 @@ function windy(root, live, seed, rng, amount, extra) {
 const liveGroup = (...parts) => { const g = group(...parts); g.userData.live = true; return g; };
 
 // ---------- figures ----------
+// Trees grow wide, not high: a forest of old trees is a low, calm roof of leaves that hides nothing behind it.
+/** The one thing that tells the highest level apart: a small heart on the tip. */
+const crowned = (y, x = 0, z = 0) => part(new THREE.ShapeGeometry(heartShape(0.11), 3), C.heart, [x, y + 0.05, z], { rot: [-0.35, 0.5, 0] });
 function Tree(level, seed) {
-  const rng = rngFrom(seed), g = (level - 1) / 7, big = level >= 4;
-  const height = lerp(0.56, 1.3, g), R = lerp(0.2, 0.44, g), fork = lerp(0.24, 0.52, g), r = lerp(0.028, 0.085, g);
-  const tree = liveGroup(), add = (...p) => tree.add(...p), blossoms = seed % 2 === 0;
-  const bend = (rng() - 0.5) * 0.05, mid = [bend, fork * 0.55, 0], top = [0, fork + 0.12, -0.03];
-  add(limb([0, -0.01, 0], mid, r * 1.35, r * 0.82, C.trunk, 7), limb([mid[0] * 0.8, mid[1] - r * 0.5, 0], top, r * 0.93, r * 0.6, C.trunk, 7));
-  if (big) for (let i = 0, n = level >= 6 ? 5 : 4; i < n; i++) {
-    const a = i / n * 6.283 + 0.4 + rng() * 0.4, l = r * (2 + rng() * 0.6);
-    add(limb([Math.sin(a) * r * 0.5, r * 1.1, Math.cos(a) * r * 0.5], [Math.sin(a) * l, -0.01, Math.cos(a) * l], r * 0.5, r * 0.18, C.trunk, 4));
-  }
-  // Canopy: a ring of clumps, open at the front so the trunk shows, and a crown on top.
-  const ring = level < 3 ? 3 : level < 6 ? 4 : 5, clumpR = R * (level < 3 ? 0.62 : 0.55), clumps = [];
-  const greens = [C.leafDark, C.leaf, mix(C.leaf, C.leafDark, 0.45)];
+  const rng = rngFrom(seed), g = (level - 1) / 7, tree = liveGroup(), add = (...p) => tree.add(...p);
+  const height = lerp(0.44, 0.74, g), R = lerp(0.2, 0.42, g), fork = lerp(0.18, 0.29, g), r = lerp(0.028, 0.07, g), flat = 0.78;
+  const ring = level < 3 ? 3 : level < 6 ? 5 : 6, size = R * (ring === 3 ? 0.62 : 0.52), greens = [C.leafDark, C.leaf, mix(C.leaf, C.leafDark, 0.45)], turn = rng() * 6;
+  add(limb([0, -0.01, 0], [0, height - size * flat, 0], r * 1.35, r * 0.7, C.trunk, 7));
   for (let i = 0; i < ring; i++) {
-    const a = Math.PI + (i - (ring - 1) / 2) * (6.283 / (ring + 0.35)) + (rng() - 0.5) * 0.2, d = R - clumpR;
-    const p = [Math.sin(a) * d, fork + clumpR * 0.75 + (Math.cos(a) > 0 ? R * 0.12 : 0) + rng() * 0.03, Math.cos(a) * d];
-    clumps.push([p, clumpR * (0.94 + rng() * 0.12), greens[i % 3]]);
-    if (level >= 3 && i % 2 === 0) add(limb([mid[0], fork * 0.75, 0], [p[0] * 0.9, p[1] - clumpR * 0.5, p[2] * 0.9], r * 0.5, r * 0.25, C.trunk, 4));
+    const a = turn + i / ring * 6.283 + (rng() - 0.5) * 0.2, d = R - size * 0.92;
+    add(lump(size * (0.94 + rng() * 0.12), greens[i % 3], [Math.sin(a) * d, fork + size * flat * 0.85 + rng() * 0.03, Math.cos(a) * d], rng, { scale: [1, flat, 1], rot: [0, rng() * 6, 0] }));
   }
-  const crownR = R * 0.62;
-  clumps.push([[0.01, height - crownR * 0.92, -0.01], crownR, C.leaf]);
-  if (level >= 3) clumps.push([[-R * 0.28, height - crownR * 0.75, R * 0.2], R * 0.42, mix(C.leaf, C.leafLight, 0.45)]);
-  for (const [p, rad, color] of clumps) add(lump(rad, color, p, rng, { scale: [1, 0.9, 1], rot: [0, rng() * 6, 0] }));
-  if (level >= 5) {
-    // Blossom or fruit sits on the outside of the clumps, on the sides the camera sees.
-    const n = [10, 13, 15, 17][level - 5];
-    for (let i = 0, tries = 0; i < n && tries < 200; tries++) {
-      const [p, rad] = clumps[tries % clumps.length], a = rng() * 6.283, up = blossoms ? rng() : rng() * 0.9 - 0.25, s = Math.sqrt(1 - up * up);
-      const q = [p[0] + Math.sin(a) * s * rad * 0.97, p[1] + up * rad * 0.88, p[2] + Math.cos(a) * s * rad * 0.97];
-      if (clumps.some(([o, or]) => o !== p && Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) < or)) continue;
-      add(bead(blossoms ? 0.046 : 0.038, blossoms ? (i % 3 ? BLOSSOM : BLOSSOM_DEEP) : FRUIT, q, { rot: [rng(), rng() * 3, rng()] })); i++;
-    }
-  }
-  if (level >= 6) {
-    // Birdhouse on a stake of its own branch, front left.
-    const x = -0.27, y = 0.33, z = 0.2;
-    add(limb([0, y + 0.07, 0.02], [x, y - 0.005, z], 0.022, 0.014, C.trunk, 4), box(0.1, 0.1, 0.09, C.cream, [x, y, z]), gable(0.15, 0.07, 0.13, C.roofRed, [x, y + 0.1, z]),
-      part(new THREE.CircleGeometry(0.022, 6), C.woodDark, [x, y + 0.055, z + 0.047]));
-  }
-  let swing;
-  if (level >= 7) {
-    const y = 0.56;
-    add(limb([0, y - 0.08, 0], [0.4, y + 0.015, 0.2], 0.035, 0.018, C.trunk, 5));
-    swing = liveGroup(...[-0.065, 0.065].map(x => box(0.012, 0.36, 0.012, C.sand, [x, -0.36, 0])), box(0.18, 0.022, 0.08, C.roofRed, [0, -0.375, 0]));
-    swing.position.set(0.27, y, 0.14); swing.rotation.y = -0.46; add(swing);
-  }
-  if (level >= 8) add(part(new THREE.ShapeGeometry(heartShape(0.12), 3), C.heart, [0.005, 0.27, 0.095], { rot: [-0.12, 0, 0] }));
-  const root = group(tree);
-  return windy(root, tree, seed, rng, 0.016, swing && (s => { swing.rotation.x = Math.sin(s * 1.5) * 0.22; }));
+  const top = R * (level < 3 ? 0.7 : 0.62);
+  add(lump(top, mix(C.leaf, C.leafLight, level < 3 ? 0 : 0.2), [0, height - top * flat, 0], rng, { scale: [1, flat, 1], rot: [0, rng() * 6, 0] }));
+  if (level >= 8) add(crowned(height - 0.01));
+  return windy(group(tree), tree, seed, rng, 0.012);
 }
 
 function pine(add, x, z, h, r, tiers, rng, shades) {
@@ -125,36 +92,16 @@ function pine(add, x, z, h, r, tiers, rng, shades) {
   }
   return rims;
 }
+/** One pine, then a group of up to four: the higher levels fill the tile instead of the sky. */
 function Conifer(level, seed) {
-  const rng = rngFrom(seed), trees = liveGroup(), add = (...p) => trees.add(...p);
-  const h = [0.7, 0.84, 0.98, 1.06, 1.16, 1.26, 1.36, 1.44][level - 1], shades = [C.pine, C.pineLight], flip = seed % 2 ? 1 : -1;
-  const at = level < 4 ? [0, 0] : level < 6 ? [0.12 * flip, -0.08] : [0.04 * flip, -0.14];
-  const r = level < 4 ? 0.23 + level * 0.035 : 0.32, stand = [[...at, h, r, level < 3 ? 3 : level < 6 ? 4 : 5]];
-  if (level >= 4) stand.push([-0.25 * flip, 0.17, h * 0.62, 0.215, 3]);
-  if (level >= 6) stand.push([0.27 * flip, 0.21, h * (level >= 7 ? 0.5 : 0.42), 0.195, 3]);
-  stand.forEach(([x, z, th, tr, n], i) => {
-    const rims = pine(add, x, z, th, tr, n, rng, i ? [mix(C.pine, C.pineLight, 0.35), mix(C.pineLight, C.leaf, 0.3)] : shades);
-    if (level >= 5) rims.slice(0, -1).forEach(([rr, y], j) => { // cones hang under the hems
-      for (let k = 0; k < (i ? 2 : 3); k++) {
-        const a = k * 2.1 + j * 1.3 + i - 0.8;
-        add(bead(0.034, C.wood, [x + Math.sin(a) * rr * 0.84, y + 0.015, z + Math.cos(a) * rr * 0.84], { scale: [0.8, 1.35, 0.8] }));
-      }
-    });
-    if (level >= 7 && (i === 0 || level === 8)) { // a warm light string winding up the tree
-      const count = i ? 9 : level === 8 ? 24 : 18, foot = rims[0][1], span = th * 0.94 - foot - 0.06;
-      for (let k = 0; k < count; k++) {
-        const y = foot + 0.05 + span * k / count, a = k * 0.85;
-        let rad = 0;
-        for (const [rr, ry, rh] of rims) if (y >= ry && y < ry + rh) rad = Math.max(rad, rr * (1 - (y - ry) / rh));
-        add(bead(0.021, glow, [x + Math.sin(a) * (rad + 0.004), y, z + Math.cos(a) * (rad + 0.004)]));
-      }
-    }
-  });
-  if (level === 8) { // gold star
-    const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, q = i % 2 ? 0.032 : 0.075; return new THREE.Vector2(Math.sin(a) * q, Math.cos(a) * q); }));
-    const s = new THREE.ExtrudeGeometry(star, { depth: 0.025, bevelEnabled: false }); s.translate(0, 0, -0.0125);
-    add(part(s, C.gold, [at[0], h + 0.035, at[1]]));
-  }
+  const rng = rngFrom(seed), g = (level - 1) / 7, trees = liveGroup(), add = (...p) => trees.add(...p);
+  const h = lerp(0.52, 0.8, g), r = lerp(0.23, 0.29, g), shades = [C.pine, C.pineLight], flip = seed % 2 ? 1 : -1, young = [mix(C.pine, C.pineLight, 0.35), mix(C.pineLight, C.leaf, 0.3)];
+  const stand = [[level < 4 ? 0 : 0.08 * flip, level < 4 ? 0 : -0.14, h, r, level < 3 ? 2 : 3]];
+  if (level >= 4) stand.push([-0.22 * flip, 0.12, h * 0.76, r * 0.82, 3]);
+  if (level >= 6) stand.push([0.22 * flip, 0.2, h * 0.68, r * 0.76, 3]);
+  if (level >= 7) stand.push([-0.27 * flip, -0.24, h * 0.62, r * 0.7, 2]);
+  stand.forEach(([x, z, th, tr, n], i) => pine(add, x, z, th, tr, n, rng, i ? young : shades));
+  if (level >= 8) add(crowned(h - 0.01, stand[0][0], stand[0][1]));
   return windy(group(trees), trees, seed, rng, 0.014);
 }
 
@@ -288,4 +235,4 @@ function bird(seed) {
 export const scenery = { rock, bush, grass, flowers, wildTree, wildPine, cloud, bird };
 
 // Shared with models/realm.js
-export { limb, lump, bead, windy };
+export { limb, lump, bead, windy, crowned };

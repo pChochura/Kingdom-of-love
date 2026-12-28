@@ -1,7 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<!-- The game speaks its own languages. A browser that translates it as well would turn $15 into 15 USD. -->
+<meta name="google" content="notranslate">
+<script>try { document.documentElement.lang = localStorage.getItem('kingdom-of-love-language') || (navigator.language.startsWith('pl') ? 'pl' : 'en'); } catch { /* private window */ }</script>
 <title>Kingdom of Love</title><link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -17,6 +20,10 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="watch.css">
 <link rel="stylesheet" href="commerce.css">
+<link rel="stylesheet" href="rest.css">
+<link rel="stylesheet" href="starts.css">
+<link rel="stylesheet" href="reign.css">
+<link rel="stylesheet" href="old.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <!-- iPhones and iPads show a picture while the installed game opens, and only one of exactly their size: the loading screen without its words. -->
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start/750x1334.jpg">

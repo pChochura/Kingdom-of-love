@@ -82,6 +82,8 @@ export function createSound(on) {
   return {
     get on() { return on; },
     set on(value) { on = value; },
+    /** Quiet at once, until the next sound. */
+    hush() { clearTimeout(rest); ctx?.suspend().catch(() => {}); },
     /** wait: seconds, for what should be heard after something else. */
     play(name, wait = 0) {
       const now = performance.now();

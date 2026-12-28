@@ -38,7 +38,7 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because browsers do not load JavaScript modules that way.
 
-You need a browser with WebGL 2, and an internet connection for the first visit: three.js and the fonts come from a CDN. The game saves itself in the browser. To go on in another browser or on another device, choose *Move to another browser* in the menu: it makes a link that holds your whole kingdom.
+You need a browser with WebGL 2, and an internet connection for the first visit: three.js and the fonts come from a CDN. The game saves itself in the browser. To go on in another browser or on another device, choose *Move to another browser* in the menu: it makes a link that holds your whole kingdom. You can have several kingdoms: a new one never deletes the others, they wait under *Your kingdoms*.
 
 ## What is in it
 
@@ -80,7 +80,7 @@ The layout also adapts to phones:
 | Turn the map | Drag with the right button | Turn two fingers |
 | Zoom | Wheel | Pinch |
 | Select or plan | Click | Tap |
-| Plan a row of roads, canals, walls or plants | Shift and drag | Hold, then drag |
+| Plan a row of roads, canals, walls, sprinklers or plants | Shift and drag | Hold, then drag |
 | Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |
 | Undo | Ctrl+Z or Cmd+Z | Undo button |
 | Cancel | Escape | Cancel button |
