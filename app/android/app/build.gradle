@@ -17,10 +17,10 @@ def key = new Properties()
 if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
 
 android {
-    namespace = "com.pointlessgames.kingdomoflove3d"
+    namespace = "com.pointlessgames.kingdomoflove"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.pointlessgames.kingdomoflove3d"
+        applicationId "com.pointlessgames.kingdomoflove"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode major * 10000 + minor * 100 + patch
         versionName appVersion

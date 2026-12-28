@@ -1,4 +1,4 @@
-package com.pointlessgames.kingdomoflove3d;
+package com.pointlessgames.kingdomoflove;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
