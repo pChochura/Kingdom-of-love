@@ -67,7 +67,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   /** game: the one being played, null when there is none. onClose: what comes after it. */
   function showShelf(game, onClose) {
     const box = h('div', { class: 'dialog-body' });
-    const dialog = openDialog({ title: 'Your kingdoms', cls: 'dialog-shelf', body: box, onDismiss: onClose });
+    const dialog = openDialog({ title: 'Saved kingdoms', cls: 'dialog-shelf', body: box, onDismiss: onClose });
     const small = (label, run, cls = 'btn-plain') => button(`btn-small ${cls}`, label, run);
     const row = (k, now) => {
       const facts = k.damaged ? [h('p', { class: 'why' }, 'This kingdom cannot be read. It is kept all the same.')]
@@ -98,7 +98,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   /** The shelf is full: nothing has changed. */
   const showFull = (game, then) => openDialog({ title: 'No room for another kingdom', body: h('div', { class: 'dialog-body' },
     h('p', { class: 'describe' }, 'This browser has no room left, so nothing has changed. Remove a kingdom you no longer need, or take one along as a link.')), onDismiss: then,
-    actions: [{ label: 'Close', cls: 'btn-plain', run: then }, { label: 'Your kingdoms', cls: 'btn-rose', icon: 'home', focus: true, run: () => showShelf(game, then) }] });
+    actions: [{ label: 'Close', cls: 'btn-plain', run: then }, { label: 'Saved kingdoms', cls: 'btn-rose', icon: 'home', focus: true, run: () => showShelf(game, then) }] });
   /** A private window keeps nothing, so here a kingdom really would be lost. */
   const askUnkept = (onTake, run) => openDialog({ title: 'This browser keeps no kingdoms', body: h('div', { class: 'dialog-body' },
     h('p', { class: 'reason' }, 'The kingdom you are playing would be gone for good.'), h('p', { class: 'describe' }, 'Take it along as a link first, then you can go on with it later.')),

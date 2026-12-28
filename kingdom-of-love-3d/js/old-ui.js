@@ -20,7 +20,7 @@ export function createOld({ openDialog, thumb, onPlace, onSea, onVisit }) {
       title: 'Retire', cls: 'dialog-old', onDismiss: back, body: h('div', { class: 'dialog-body' },
         h('p', { class: 'describe' }, 'Leave this kingdom in good hands and begin another one across the sea.'),
         h('ul', { class: 'old-points' },
-          point(icon('home'), h('b', {}, 'Nothing is lost.'), ' ', 'This kingdom rests under “Your kingdoms”. You can open it and play on at any time.'),
+          point(icon('home'), h('b', {}, 'Nothing is lost.'), ' ', 'This kingdom rests under “Saved kingdoms”. You can open it and play on at any time.'),
           point(icon('ship'), h('b', {}, 'It stays close.'), ' ', 'You see it across the sea of the next kingdom. Every spring its ship brings a gift, and your ships can trade there.'),
           point(thumb(gift), h('b', {}, 'It helps you begin.'), ' ', tx`An heirloom for your new town, ${nounOf(gift)}, and ${cash(purseOf(game.population))} on top.`)),
         h('p', { class: 'hint' }, 'There is no hurry. Nothing changes until you press Start on the next page.')),

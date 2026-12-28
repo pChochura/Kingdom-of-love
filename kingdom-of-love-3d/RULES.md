@@ -30,10 +30,10 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 - **Undo** takes back building, upgrading, destroying and moving of the same day, with every reward they brought. Anything else you do, and the next day, make them final.
 - **Where.** Any free tile of your island will do, and of every island you have settled or won. The grass turns into trodden ground around what you build, but that is only its look. The rivals still build beside what they have, and nurseries and farms only sow beside something.
 - **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, sprinklers, trees, conifers and wheat can be planned many at a time.
-- **Raising trees.** Trees of any kind can be chosen many at a time, with the same gestures, and go up one level each for the usual price of each. Trees at the highest level or without a good enough forester are marked and skipped. If the money runs short, the ones chosen first go up. One undo takes back all of them. Buildings go up one at a time.
+- **Raising trees.** Trees of any kind can be chosen many at a time, with the same gestures, and go up one level each, or straight to the highest level they can reach, for the usual price of every level. They stay chosen, so they can be raised again. Trees at the highest level or without a good enough forester are marked and skipped. If the money runs short, the ones chosen first go up; on the way to the top the lowest go first. One undo takes back all of them. Buildings go up one at a time.
 - **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside. Tapping an upgrade that is too dear starts it, a second tap ends it.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
-- **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
+- **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does. While there is money for it, the bell says nothing about plants that wither; a raised tree that will start small again is still marked in the list of all buildings. On a phone the bell shows only for what is urgent; everything else it knows is on the open board.
 - **Jobs.** Workplaces need people, who come from anywhere in the kingdom. With 30 people for 40 jobs, all of them earn 75%. What brings only love, such as a church, brings all of it. Soldiers do not work. Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
 
 ## Goods and comforts
@@ -337,7 +337,7 @@ A year is the four seasons together. On the first morning of a new one a page ta
 
 **Rest** (from that page or the menu) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
 
-**Your kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
+**Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
 
 ### An old kingdom across the sea
 

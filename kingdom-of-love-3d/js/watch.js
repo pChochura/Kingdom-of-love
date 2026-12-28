@@ -19,7 +19,8 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
 
   // ---------- the attention button and its card ----------
   let at = -1, id = null, seen = false, open = false; // the trouble looked at last, whether the player was taken there, and whether its card is up
-  const count = h('span', { class: 'tool-count', hidden: true });
+  // Below the strip of a phone the bell only comes out for what is urgent, and counts only that.
+  const all = h('span', { class: 'count-all' }), pressing = h('span', { class: 'count-urgent' }), count = h('span', { class: 'tool-count', hidden: true }, all, pressing);
   const attention = own(BELL, 'watch-btn', 'Nothing needs you', () => {
     if (!troubles.length) return void (open && !id ? close() : (id = null, at = -1, seen = false, open = true, draw()));
     go(seen ? at + 1 : Math.max(0, at), true);
@@ -77,9 +78,9 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
     if (!game) settleIn();
     const other = g !== game;
     game = g; troubles = g.troubles;
-    const urgent = troubles.some(t => t.urgent), n = troubles.length;
-    count.hidden = !n; setText(count, n > 99 ? '99+' : String(n));
-    attention.classList.toggle('urgent', urgent);
+    const urgent = troubles.filter(t => t.urgent).length, n = troubles.length, upTo99 = n => (n > 99 ? '99+' : String(n));
+    count.hidden = !n; setText(all, upTo99(n)); setText(pressing, upTo99(urgent));
+    attention.classList.toggle('urgent', urgent > 0);
     const label = n ? tx`${n} ${n === 1 ? 'thing needs' : 'things need'} you${urgent ? ', some of it soon' : ''}` : tr('Nothing needs you');
     attention.title = label; attention.setAttribute('aria-label', label);
     if (other) open = false;
@@ -99,7 +100,7 @@ export function createWatch({ root, thumb, openPanel, onFly, onHome, onOpen, onU
   let blocks = null; // what the arrows keep clear of; measured only when something may have changed
   const REACH = 32, EDGE = 38; // from the middle of an arrow to whatever is next to it, and to the edge of the screen
   function measure() {
-    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .side > *, .actions > *, .placing, .figure-menu')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
+    blocks = [...root.querySelectorAll('.hud, .wish, .tools, .watch-btn, .side > *, .actions > *, .placing, .figure-menu')].filter(e => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden')
       .map(e => { const r = e.getBoundingClientRect(); return { l: r.left - REACH, r: r.right + REACH, t: r.top - REACH, b: r.bottom + REACH }; });
   }
   /** The nearest free spot: out of whatever covers it by the shortest way that stays on the screen. */

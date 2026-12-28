@@ -268,6 +268,7 @@ export class Game extends Kingdom {
   placeMany(type, tiles) { return this.#step([], () => super.placeMany(type, tiles), r => r.placed.length && tx`Built ${countOf(r.placed)}`); }
   upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && tx`Upgraded ${countOf([f])}`); }
   raiseMany(figures) { return this.#step(figures, () => super.raiseMany(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
+  raiseTop(figures) { return this.#step(figures, () => super.raiseTop(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
   choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && tx`Decided about ${countOf([f])}`); }
   destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && (TYPES[f.type].keepsake ? tx`Took back ${countOf([f])}` : tx`Destroyed ${countOf([f])}`)); }
   move(f, x, y) {
@@ -606,18 +607,26 @@ export class Game extends Kingdom {
     if (near(one, f)) return { help: this.choosing ? tx`Raise the ${name} beside it to level 4 and choose ${way}.` : tx`Raise the ${name} beside it to level 4.` };
     return { help: this.choosing ? tx`Raise the ${name} further away to level 4 and choose ${way}.` : tx`Raise the ${name} further away to level 4.` };
   }
-  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also }. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
+  /** Whether gardeners can pay tonight for everything that withers, so that it stands there again in the morning. */
+  get #gardenersPay() {
+    return this.replant && this.once('gardeners pay', () => {
+      const night = this.#morning(), cost = this.figures.reduce((n, f) => n + (!f.grown && night.get(f)?.left <= 0 ? this.price(f.type) : 0), 0);
+      return cost <= this.money + Math.min(0, this.moneyProduction);
+    });
+  }
+  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also, calm }. calm: gardeners see to it, so it is no reason to call the player. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
   troubleOf(f) {
     return this.batch(() => {
       const t = TYPES[f.type], say = (kind, short, text, urgent = false) => ({ kind, text, short, urgent });
       if (t.maxLife) {
-        // What came by itself comes again, and so does a small plant when gardeners see to it.
-        if (f.grown || this.replant && f.level === 1) return null;
+        // What came by itself comes again. So does what gardeners plant: a small plant and wheat, which grows by itself, lose nothing. A raised tree starts small again.
+        const calm = this.#gardenersPay;
+        if (f.grown || calm && (f.level === 1 || t.selfGrows)) return null;
         const { left, loss } = this.#morning().get(f), wear = this.wearOf(f), days = Math.ceil(f.life / loss - 1e-6);
         const { help, chosen = false } = wear ? this.#rescue(f, wear) : { help: 'Bring water: a well, a sprinkler, or people without a job.' };
-        const also = wear?.by.filter(o => !near(o, f)), told = (...list) => ({ ...say(...list), help, also });
+        const also = wear?.by.filter(o => !near(o, f)), told = (...list) => ({ ...say(...list), help, also, calm });
         // Who chose big saws knows that they cut: that is no alarm.
-        if (left <= 0) return told(chosen ? 'worn' : 'dying', 'Withers tonight', tx`It withers tonight. ${help}`, !chosen);
+        if (left <= 0) return told(chosen ? 'worn' : 'dying', 'Withers tonight', tx`It withers tonight. ${help}`, !chosen && !calm);
         if (loss <= 0 || days > 4) return null;
         return told(wear ? 'worn' : 'dry', wear ? 'Worn down' : 'Dry', tx`${wear ? tx`The ${f.type === 'Wheat' ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
       }
@@ -663,7 +672,7 @@ export class Game extends Kingdom {
       const out = [], byKind = new Map(), add = (kind, id, text, urgent, more) => out.push({ id: id ? `${kind}-${id}` : kind, kind, text, urgent, ...more });
       for (const f of this.figures) {
         const t = this.troubleOf(f);
-        if (t && t.kind !== 'workers') { const key = t.kind + t.short + (t.help ?? ''); (byKind.get(key) ?? byKind.set(key, []).get(key)).push([f, t]); }
+        if (t && !t.calm && t.kind !== 'workers') { const key = t.kind + t.short + (t.help ?? ''); (byKind.get(key) ?? byKind.set(key, []).get(key)).push([f, t]); }
       }
       for (const list of byKind.values()) {
         const of = new Map(list);
@@ -695,7 +704,7 @@ export class Game extends Kingdom {
   get tonight() {
     if (this.over) return [];
     return this.batch(() => {
-      const out = [], dying = this.figures.filter(f => this.troubleOf(f)?.kind === 'dying'), tomorrow = this.day + 1;
+      const out = [], dying = this.figures.filter(f => { const t = this.troubleOf(f); return t?.kind === 'dying' && !t.calm; }), tomorrow = this.day + 1;
       if (dying.length) out.push({ text: tx`${upper(countOf(dying).replace('buildings', 'plants'))} will wither.`, ...(dying.length > 1 ? { figures: dying } : { figure: dying[0] }) });
       const love = this.love + this.loveTonight;
       if (love <= 0) out.push({ text: 'Love runs out, and the game is over.', open: 'people' });

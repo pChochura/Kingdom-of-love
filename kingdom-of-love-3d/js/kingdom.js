@@ -1378,6 +1378,29 @@ export class Kingdom {
     if (count) this.settle();
     return { raised: done.map(t => t.figure), cost, left: able - count };
   }
+  /** The same trees as far up as they can go, the lowest first, until the money is used up: { steps: [{ figure, price }], raised, cost, left }, left: how many the money stopped on their way. */
+  planTop(figures) {
+    const own = new Set(this.figures), trees = [...new Set(figures)].filter(f => own.has(f) && isTree(f)), levels = trees.map(f => f.level), steps = [];
+    let cost = 0, left = 0;
+    try {
+      this.batch(() => {
+        for (let level = 1; level < Math.max(...trees.map(f => TYPES[f.type].cost.length), 0); level++) for (const f of trees) if (f.level === level) {
+          const { cost: price, reason } = this.#nextLevel(f);
+          if (price === undefined || reason) continue;
+          if (lack(this.money - cost, price)) { left++; continue; }
+          steps.push({ figure: f, price }); cost += price; f.level++;
+        }
+      });
+    } finally { trees.forEach((f, i) => { f.level = levels[i]; }); } // only a look ahead
+    return { steps, raised: [...new Set(steps.map(s => s.figure))], cost, left };
+  }
+  /** Does it: { raised, cost, left }. */
+  raiseTop(figures) {
+    const { steps, raised, cost, left } = this.planTop(figures);
+    for (const s of steps) this.raise(s.figure, s.price);
+    if (steps.length) this.settle();
+    return { raised, cost, left };
+  }
   // ---- "what if" for a whole map or a whole list: works out only what one figure can have an effect on
   /** What one figure adds to the sums: money made without hands, money that waits for hands, love, units of its goods. */
   #part(f) {

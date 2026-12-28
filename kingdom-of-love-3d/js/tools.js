@@ -137,7 +137,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     stop();
     mode = { ...next, tiles: [], note: '', best: null };
     const { type } = mode, moving = mode.kind === 'move';
-    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: confirm, onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
+    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots });
     if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
     play('select'); draw();
   }
@@ -146,7 +146,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function startRaising(f) {
     stop();
     mode = { kind: 'raise', type: f.type, tiles: [{ x: f.x, y: f.y }], note: '', done: null };
-    ui.showPlacing(f.type, { mode: 'raise', rows: true, words: raiseWords, onConfirm: confirm, onClear: clear, onDone: stop, onBack: () => { if (!busy()) undo(); } });
+    ui.showPlacing(f.type, { mode: 'raise', rows: true, words: raiseWords, onConfirm: () => confirm(), onTop: () => confirm(true), onClear: clear, onDone: stop, onBack: () => { if (!busy()) undo(); } });
     play('select'); draw();
   }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
@@ -180,28 +180,30 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {
-    const { note, done } = mode, tiles = stroke ? drawn() : mode.tiles, plan = game().planRaise(tiles.map(t => game().figureAt(t.x, t.y)));
+    const { note, done } = mode, tiles = stroke ? drawn() : mode.tiles, chosen = tiles.map(t => game().figureAt(t.x, t.y)), plan = game().planRaise(chosen), top = stroke ? null : game().planTop(chosen);
     const marks = plan.trees.map(({ figure: { x, y }, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }));
     ground.tiles(marks);
     figures3D.highlight(new Map(marks.map(({ x, y, look }) => [figures3D.spot(x - HALF, y - HALF), COLOURS[look]])));
-    ui.setPlacing({ ...plan, planned: tiles.length, money: game().money, note, done, drawing: Boolean(stroke) });
+    ui.setPlacing({ ...plan, planned: tiles.length, money: game().money, note, done, drawing: Boolean(stroke), top: top?.cost > plan.cost ? top.cost : 0 });
   }
   /** Adds a tile to the plan, or moves the plan there. */
   function point(t) {
+    mode.done = null;
     const at = inRows() ? mode.tiles.findIndex(o => same(o, t)) : -1;
     mode.note = at < 0 ? why(t) : '';
     if (mode.note) { play('error'); ground.pulse([t]); return draw(); }
     if (at >= 0) mode.tiles.splice(at, 1); else if (inRows()) mode.tiles.push(t); else mode.tiles = [t];
     play('plan'); draw();
   }
-  function clear() { mode.tiles = []; mode.note = ''; play('cancel'); draw(); }
-  function confirm() {
+  function clear() { mode.tiles = []; mode.done = null; mode.note = ''; play('cancel'); draw(); }
+  /** top: chosen trees go up as far as they can, not only one level. */
+  function confirm(top = false) {
     if (stroke || !mode.tiles.length) return;
     const { kind, type, figure, tiles } = mode;
     if (raising()) {
-      const { raised, left } = game().raiseMany(tiles.map(t => game().figureAt(t.x, t.y)));
+      const chosen = tiles.map(t => game().figureAt(t.x, t.y)), { raised, left } = top ? game().raiseTop(chosen) : game().raiseMany(chosen);
       if (!raised.length) return play('error');
-      Object.assign(mode, { tiles: [], note: '', done: { count: raised.length, left } });
+      Object.assign(mode, { note: '', done: { count: raised.length, left, top } }); // they stay chosen: often the next level comes right after
       play('upgrade'); return changed();
     }
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
@@ -257,7 +259,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { moved, walk } = stroke, all = drawn();
     stroke = null;
     if (!moved) return point(walk[0]);
-    mode.tiles = all; play('plan'); draw();
+    mode.tiles = all; mode.done = null; play('plan'); draw();
   }
 
   // ---- Fingers, mouse and keys

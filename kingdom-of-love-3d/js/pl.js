@@ -436,8 +436,8 @@ export const TEXTS = {
   '{0} wants to take {1}, {2}': '{0} chce zająć {1:acc}, {2}', '{0} wants to raid {1}, {2}': '{0} chce najechać {1:acc}, {2}',
 
   // ---- goods in amounts, trade and the pages of the panels
-  'Your kingdom: goals, people and goods': 'Twoje królestwo: cele, ludzie i towary', 'Kingdoms: your neighbours across the sea': 'Królestwa: twoi sąsiedzi za morzem',
-  'Sea: ships and islands': 'Morze: statki i wyspy', 'Kingdoms': 'Królestwa', 'Trade': 'Handel', '{0} of {1} reached': 'Osiągnięte: {0} z {1}',
+  'Your kingdom: goals, people and goods': 'Twoje królestwo: cele, ludzie i towary', 'Neighbours: the kingdoms across the sea': 'Sąsiedzi: królestwa za morzem',
+  'Sea: ships and islands': 'Morze: statki i wyspy', 'Neighbours': 'Sąsiedzi', 'Trade': 'Handel', '{0} of {1} reached': 'Osiągnięte: {0} z {1}',
   '{0}, all jobs filled': '{0}, każda praca obsadzona', '{0} of {1} soldiers': 'Żołnierze: {0} z {1}', 'No barracks yet': 'Nie ma jeszcze koszar', '{0} attacks {1}': '{0} atakuje {1}',
   '{0} {1} running': 'Trwające umowy: {0}', 'No deals running': 'Brak trwających umów', 'Trade with {0}': 'Handel: {0}',
   'Not while you are at war': 'Nie w czasie wojny', 'You are at war': 'Trwa wojna', 'You are at peace': 'Panuje pokój',
@@ -486,7 +486,7 @@ export const TEXTS = {
   'It was a quiet year.': 'To był spokojny rok.', 'Begin the new year': 'Zacznij nowy rok', 'Rest here': 'Odpocznij tutaj', 'Rest': 'Odpocznij', 'The town is asleep': 'Miasteczko śpi',
   'Your kingdom is saved. You can close the game now.': 'Twoje królestwo jest zapisane. Możesz teraz zamknąć grę.', 'Wake the town': 'Obudź miasteczko', 'Welcome back': 'Witaj z powrotem',
   'Day {0}, {1} of year {2}': 'Dzień {0}, {1}, rok {2}', 'You were saving for': 'Oszczędzasz na', 'What needs care': 'Co wymaga troski', 'What waited for you': 'Co na ciebie czekało',
-  'Your kingdoms': 'Twoje królestwa', 'This kingdom cannot be read. It is kept all the same.': 'Tego królestwa nie da się odczytać. Mimo to zostaje na półce.',
+  'Saved kingdoms': 'Zapisane królestwa', 'This kingdom cannot be read. It is kept all the same.': 'Tego królestwa nie da się odczytać. Mimo to zostaje na półce.',
   'Year {0}, day {1}, {2}': 'Rok {0}, dzień {1}, {2}', 'played last on {0}': 'ostatnia gra: {0}', 'A kingdom': 'Królestwo', 'Playing now': 'Teraz grasz', 'Rename': 'Zmień nazwę', 'Remove': 'Usuń',
   'When you start a new kingdom, this one waits here for you.': 'Gdy zaczniesz nowe królestwo, to poczeka tu na ciebie.', 'Name of the kingdom': 'Nazwa królestwa', 'Save': 'Zapisz',
   'Remove this kingdom?': 'Usunąć to królestwo?', 'It will be gone for good.': 'Zniknie na zawsze.', 'No room for another kingdom': 'Brak miejsca na kolejne królestwo',
@@ -495,8 +495,8 @@ export const TEXTS = {
   'Take it along as a link first, then you can go on with it later.': 'Zabierz je najpierw jako link, a później zagrasz w nie dalej.', 'Go on without it': 'Dalej bez niego', 'Take it along': 'Zabierz je',
   'This kingdom cannot be opened': 'Nie można otworzyć tego królestwa',
   'It could not be read, or there was no room to put the other one away. Nothing has changed.': 'Nie dało się go odczytać albo zabrakło miejsca, by odłożyć to drugie. Nic się nie zmieniło.',
-  'Your own kingdom then waits under "Your kingdoms": {0}.': 'Twoje własne królestwo poczeka wtedy w „Twoich królestwach”: {0}.',
-  'Your present kingdom then waits for you under "Your kingdoms".': 'Obecne królestwo poczeka na ciebie w „Twoich królestwach”.',
+  'Your own kingdom then waits under "Saved kingdoms": {0}.': 'Twoje własne królestwo poczeka wtedy w „Zapisanych królestwach”: {0}.',
+  'Your present kingdom then waits for you under "Saved kingdoms".': 'Obecne królestwo poczeka na ciebie w „Zapisanych królestwach”.',
   'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.': 'W tej przeglądarce nie ma już miejsca, by zapisać królestwo. Zabierz je jako link: Menu, „Przenieś do innej przeglądarki”.',
 
   // ---- maps to start on
@@ -560,12 +560,12 @@ export const TEXTS = {
   // ---- retiring and the old kingdom
   'Retire': 'Zakończ panowanie', 'Retired': 'W spoczynku', 'Begin another kingdom, with this one as a neighbour': 'Zacznij następne królestwo, a to będzie jego sąsiadem',
   'Leave this kingdom in good hands and begin another one across the sea.': 'Zostaw to królestwo w dobrych rękach i zacznij następne za morzem.', 'Nothing is lost.': 'Nic nie przepada.',
-  'This kingdom rests under “Your kingdoms”. You can open it and play on at any time.': 'To królestwo odpoczywa w „Twoich królestwach”. Możesz je otworzyć i grać dalej, kiedy chcesz.',
+  'This kingdom rests under “Saved kingdoms”. You can open it and play on at any time.': 'To królestwo odpoczywa w „Zapisanych królestwach”. Możesz je otworzyć i grać dalej, kiedy chcesz.',
   'It stays close.': 'Zostaje blisko.',
   'You see it across the sea of the next kingdom. Every spring its ship brings a gift, and your ships can trade there.': 'Widać je za morzem z następnego królestwa. Każdej wiosny jego statek przywozi prezent, a twoje statki mogą tam handlować.',
   'It helps you begin.': 'Pomaga na początku.', 'An heirloom for your new town, {0}, and {1} on top.': 'Rodowa pamiątka dla nowego miasteczka ({0}), a do tego {1}.',
   'There is no hurry. Nothing changes until you press Start on the next page.': 'Nie ma pośpiechu. Nic się nie zmieni, dopóki na następnej stronie nie naciśniesz „Zaczynamy”.',
-  'Choose new land': 'Wybierz nową ziemię', 'The kingdom you leave then rests under “Your kingdoms”.': 'Królestwo, które zostawiasz, będzie odpoczywać w „Twoich królestwach”.',
+  'Choose new land': 'Wybierz nową ziemię', 'The kingdom you leave then rests under “Saved kingdoms”.': 'Królestwo, które zostawiasz, będzie odpoczywać w „Zapisanych królestwach”.',
   'Old friends across the sea': 'Starzy przyjaciele za morzem', 'Nobody': 'Nikt', 'The kingdom you leave': 'Królestwo, które zostawiasz', 'year {0}': 'rok {0}',
   'Where your people came from. This is how it looked on the day you left.': 'Stąd pochodzą twoi ludzie. Tak wyglądało w dniu pożegnania.', 'Years you reigned': 'Lata panowania',
   'Heirloom: {0}': 'Rodowa pamiątka: {0}', 'It waits in the build menu.': 'Czeka w menu budowania.', 'It stands in your town.': 'Stoi w twoim miasteczku.',
@@ -680,4 +680,8 @@ export const TEXTS = {
   'First more love, then more people, above all from 50 on.': 'Najpierw więcej miłości, potem więcej ludzi, zwłaszcza od 50 mieszkańców.',
   'Autumn brings the best harvest. In winter, wood keeps homes warm.': 'Jesień daje najlepsze zbiory. Zimą drewno ogrzewa domy.', 'Not sure?': 'Nie wiesz, co dalej?',
   'Ask “What next?”. It names what pays off soonest.': 'Zajrzyj do „Co dalej?”. Podpowie, co zwróci się najszybciej.', 'Seasons': 'Pory roku',
+
+  // ---- the clearer menu
+  '{0} of {1} people for {2}': '{0} z {1} osób, potem {2}', 'Settings': 'Ustawienia', 'Sound': 'Dźwięk', 'Battery saver': 'Oszczędzanie baterii', 'Building income': 'Dochody budynków',
+  'To the top for {0}': 'Do maksimum za {0}', 'Raised to the top: {0}.': 'Ulepszono do maksimum: {0}.',
 };
