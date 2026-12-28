@@ -664,9 +664,9 @@ export class Kingdom {
     this.#index = { list, length: list.length, last: list[list.length - 1], map };
     return map;
   }
-  /** Within batch() the answer to a question is worked out once. Nothing may change meanwhile. */
+  /** Within batch() the answer to a question is worked out once. Nothing may change meanwhile. Asked outside of one, a question is a batch of its own: what it asks in turn can be dear, such as the way of all goods. */
   once(key, work) {
-    if (!this.#memo) return work();
+    if (!this.#memo) return this.#fresh(work);
     if (!this.#memo.has(key)) this.#memo.set(key, work());
     return this.#memo.get(key);
   }
@@ -1234,7 +1234,7 @@ export class Kingdom {
     const before = snap(), none = { perk: '', gain: null, payback: null, worth: null };
     const { cost, reason: held } = this.#nextLevel(f);
     if (cost === undefined) return { ok: false, reason: held, before, ...none };
-    f.level++; const after = snap(); f.level--;
+    f.level++; const after = this.#fresh(snap); f.level--;
     const reason = held || lack(this.money, cost);
     const g = this; let gain;
     return {
