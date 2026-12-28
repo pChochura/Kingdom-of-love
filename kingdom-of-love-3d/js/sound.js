@@ -4,7 +4,7 @@ const D4 = 293.66, STEPS = [0, 2, 4, 7, 9]; // the five notes of the scale
 const note = n => D4 * 2 ** (Math.floor(n / 5) + STEPS[(n % 5 + 5) % 5] / 12);
 
 /** The instruments for one audio context. at: seconds from now, loud: 0..1. */
-export function createBand(ctx) {
+function createBand(ctx) {
   const out = ctx.createDynamicsCompressor(), room = ctx.createConvolver(), wet = ctx.createGain();
   out.threshold.value = -14; out.ratio.value = 4; out.connect(ctx.destination);
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), grain = noise.getChannelData(0);
@@ -35,8 +35,8 @@ export function createBand(ctx) {
     s.connect(f).connect(fade(at, loud, long, attack)); s.start(t, Math.random() * 0.5); s.stop(t + attack + long + 0.1);
   }
   return {
-    /** From here on "now" is now. */
-    begin() { start = ctx.currentTime + 0.01; return this; },
+    /** From here on "now" is this second of the context. */
+    from(at) { start = at; return this; },
     air,
     /** A wooden bar under a soft mallet. */
     bar(at, n, loud = 0.3, long = 0.5) { const f = note(n); sine(at, f, f, loud, long); sine(at, f * 3.98, f * 3.98, loud * 0.22, long * 0.22); air(at, 1400, 900, loud * 0.35, 0.02); },
@@ -51,9 +51,9 @@ export function createBand(ctx) {
   };
 }
 
-let turn = 0; // small sounds change a little, so that they do not tire
-export const SOUNDS = {
-  select: b => b.bar(0, [5, 7, 6][turn++ % 3], 0.34, 0.2),
+const SELECTS = [5, 7, 6]; // small sounds change a little, so that they do not tire
+const SOUNDS = {
+  ...Object.fromEntries(SELECTS.map((n, i) => ['select' + i, b => b.bar(0, n, 0.34, 0.2)])),
   plan: b => { b.knock(0, 330, 0.24); b.bar(0.02, 7, 0.3, 0.3); },
   cancel: b => { b.bar(0, 6, 0.28, 0.2); b.bar(0.08, 4, 0.25, 0.25); },
   error: b => { b.knock(0, 330, 0.4); b.knock(0.11, 262, 0.36); },
@@ -76,27 +76,53 @@ export const SOUNDS = {
   lost: b => { [7, 6, 4, 1, -1].forEach((n, i) => b.bar(i * 0.26, n, 0.2 - i * 0.015, 0.9)); b.hum(1, -4, 0.14, 1.8); },
 };
 
+const LONG = { sail: 2.4, good: 2.4, night: 4, rank: 3.2, won: 4.6, lost: 3.8 }, SHORT = 2; // seconds until the last echo is gone
+/** All sounds one after another on one strip: { strip: AudioBuffer, at: name -> [second, seconds] }. It is worked out once and away from the game, so that a note costs the game nothing later. */
+async function record() {
+  const at = {}, rate = 32000;
+  let end = 0;
+  for (const name in SOUNDS) { at[name] = [end, LONG[name] ?? SHORT]; end += at[name][1]; }
+  const ctx = new OfflineAudioContext(2, end * rate, rate), band = createBand(ctx);
+  for (const name in SOUNDS) SOUNDS[name](band.from(at[name][0]));
+  return { strip: await ctx.startRendering(), at };
+}
+
+const IDLE = 60, LATE = 700; // seconds without a sound until the audio rests, milliseconds after which a sound no longer belongs to what is seen
 export function createSound(on) {
-  let ctx = null, band = null, rest = 0;
+  let ctx = null, recorded = null, ready = null, rest = 0, turn = 0;
   const last = {};
+  const prepare = () => recorded ??= record().then(r => { ready = r; }, () => {}); // no sound here: the game goes on without
+  /** Opening the audio of a phone can halt the page, so it stays open while somebody plays; but it costs power, also in silence. */
+  function open() {
+    try { ctx ??= new AudioContext({ latencyHint: 'balanced' }); } catch { return; }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    clearTimeout(rest); rest = setTimeout(hush, IDLE * 1000);
+  }
+  function hush() { clearTimeout(rest); if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
+  function start(name) {
+    open();
+    if (!ctx || !ready) return;
+    const s = ctx.createBufferSource();
+    s.buffer = ready.strip; s.connect(ctx.destination); s.start(0, ...ready.at[name]);
+  }
+  /** Work that may halt the page waits until the answer to a tap is on the screen. A timer and not a frame: Safari still counts it as part of the tap. */
+  const afterwards = work => setTimeout(work, 50);
   return {
     get on() { return on; },
-    set on(value) { on = value; },
+    set on(value) { on = value; if (!on) hush(); },
     /** Quiet at once, until the next sound. */
-    hush() { clearTimeout(rest); ctx?.suspend().catch(() => {}); },
+    hush,
+    /** Gets everything ready before the first sound; to be called in a tap, or the browser may keep the audio shut. */
+    wake() { afterwards(() => { if (on) { open(); prepare(); } }); },
     /** wait: seconds, for what should be heard after something else. */
     play(name, wait = 0) {
-      const now = performance.now();
       if (wait) return void setTimeout(() => this.play(name), wait * 1000);
+      const now = performance.now();
       if (!on || now - (last[name] ?? -1e9) < 50) return;
       last[name] = now;
-      try {
-        ctx ??= new AudioContext({ latencyHint: 'interactive' });
-        if (ctx.state !== 'running') ctx.resume().catch(() => {});
-        SOUNDS[name]((band ??= createBand(ctx)).begin());
-      } catch { return; } // no sound here: the game goes on without
-      // The audio of a phone costs power as long as it runs, also in silence.
-      clearTimeout(rest); rest = setTimeout(() => ctx.suspend().catch(() => {}), 5000);
+      const piece = name === 'select' ? name + turn++ % SELECTS.length : name;
+      if (ready && ctx?.state === 'running') return start(piece);
+      afterwards(() => { if (on) { open(); prepare().then(() => { if (on && performance.now() - now < LATE) start(piece); }); } });
     },
   };
 }

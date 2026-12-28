@@ -390,7 +390,7 @@ function wake() {
   const from = light?.time ? light.from + (light.to - light.from) * light.age / light.time : 0.5; // woken in the twilight, the sun goes back
   light = { from, to: from < 0.32 ? 0 : 1, age: 0, time: reducedMotion ? 0 : 1.6 };
   const { frozen } = resting;
-  resting = null; playing = true;
+  resting = null; playing = true; sound.wake();
   controls.enabled = true;
   if (frozen) { last = performance.now(); renderer.setAnimationLoop(frame); }
   if (shelf.overtaken()) return again(true);
@@ -417,10 +417,12 @@ function greet() {
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (playing) shelf.see(); return; }
+  if (document.hidden) { sound.hush(); if (playing) shelf.see(); return; }
   if (!busy && shelf.overtaken()) return again(playing);
   redraw();
-  if (!playing || busy) return;
+  if (!playing) return;
+  sound.wake();
+  if (busy) return;
   left = shelf.seen();
   passTime(); greet();
 });
@@ -588,7 +590,7 @@ const tools = createTools({
 const { select, startPlacing } = tools; // the browser tests use these
 let playing = false; // not at the title
 function startPlay() {
-  playing = true;
+  playing = true; sound.wake();
   ui.hideTitle();
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
