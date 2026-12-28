@@ -16,6 +16,7 @@ import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
 import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
+import { middleOf } from './kingdom.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
 import { visited } from './visit.js';
@@ -47,8 +48,9 @@ const JOINED = {
   Pond: ['canalMask', (f, mask, seed) => MODELS.Pond(f.level, seed, mask)],
 };
 const HALF = (SIZE - 1) / 2;
-// How far the camera may wander: over every land.
-const REACH = { x: [Math.min(...LANDS.map(l => l.x)) - HALF, Math.max(...LANDS.map(l => l.x + l.size - 1)) - HALF], z: [Math.min(...LANDS.map(l => l.y)) - HALF, Math.max(...LANDS.map(l => l.y + l.size - 1)) - HALF] };
+/** How far the camera may wander: over every land. */
+const reachOf = () => ({ x: [Math.min(...LANDS.map(l => l.x)) - HALF, Math.max(...LANDS.map(l => l.x + l.w - 1)) - HALF], z: [Math.min(...LANDS.map(l => l.y)) - HALF, Math.max(...LANDS.map(l => l.y + l.h - 1)) - HALF] });
+let REACH = reachOf();
 const clampTo = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -134,10 +136,20 @@ const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
 const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
-const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}`;
-const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : MODELS[f.type](f.level, seedOf(f)); };
-const show = (f, kingdom = game) => figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), f.x - HALF, f.y - HALF);
-const showPlans = figures => plans.show(figures.map(f => ({ x: f.x - HALF, z: f.y - HALF, look: lookOf(f), build: modelOf(f) })));
+const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}`;
+const spotOf = f => { const { x, y } = middleOf(f); return { x: x - HALF, z: y - HALF }; }; // where a figure stands in the scene
+const UP = new THREE.Vector3(0, 1, 0);
+/** A model the other way round, with what its userData tells. */
+function quarter(model) {
+  const g = new THREE.Group(); model.rotation.y = Math.PI / 2; g.add(model);
+  g.userData = { ...model.userData, vents: model.userData.vents?.map(v => new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, Math.PI / 2)) };
+  return g;
+}
+/** The model of a large building stands with its middle at 0, 0 and its `size` along x and z; it is also told the stage it is in. */
+const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
+const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f)); };
+const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
+const showPlans = figures => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })));
 /** Everyone who builds: the player first, then the rivals once they are awake. */
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
@@ -157,13 +169,14 @@ function syncTown() {
     const look = lookOf(f, town), was = standing.get(f);
     if (was?.look === look) continue;
     if (was) across.remove(was.body);
-    const body = across.add(look, modelOf(f, town), f.x - HALF, f.y - HALF);
+    const { x, z } = spotOf(f), body = across.add(look, modelOf(f, town), x, z);
     if (TYPES[f.type].cap) across.heat(body, 1); // warm windows in winter
     standing.set(f, { body, look });
   } });
 }
 
 function sync(animate = true) {
+  if (world.syncLands()) REACH = reachOf(); // an island of the open sea
   syncTown();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
@@ -217,7 +230,7 @@ let numbers = null; // what each figure brings, while the player wants to see it
 // ---- Where help is needed
 /** Glides to some figures and draws rings around them; from a list, to those on the land of the first. */
 function showOnMap(figures) {
-  const near = figures.filter(f => landAt(f.x, f.y) === landAt(figures[0].x, figures[0].y)), mean = k => near.reduce((n, f) => n + f[k], 0) / near.length - HALF;
+  const near = figures.filter(f => landAt(f.x, f.y) === landAt(figures[0].x, figures[0].y)), mean = k => near.reduce((n, f) => n + middleOf(f)[k], 0) / near.length - HALF;
   if (!near.length) return;
   flyTo(mean('x'), mean('y'));
   ground.pulse(figures, { times: 3, after: flight ? flight.time * 0.7 : 0 });
@@ -245,9 +258,9 @@ function pointAway() {
   };
   if (away) add('home', visited ? 'Back to the first island' : 'Back to your island', 0, 0);
   for (const { id, text, figures } of urgent) {
-    if (figures.some(f => toScreen(f.x - HALF, 0.4, f.y - HALF).visible)) continue;
-    const { target } = controls, far = f => Math.hypot(f.x - HALF - target.x, f.y - HALF - target.z), f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
-    add(id, text, f.x - HALF, f.y - HALF);
+    if (figures.some(f => { const { x, z } = spotOf(f); return toScreen(x, 0.4, z).visible; })) continue;
+    const { target } = controls, far = f => { const { x, z } = spotOf(f); return Math.hypot(x - target.x, z - target.z); }, f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
+    const { x, z } = spotOf(f); add(id, text, x, z);
   }
   ui.setArrows(arrows);
 }
@@ -344,7 +357,7 @@ function startNew({ difficulty, start, old = null, retired = false } = {}) {
   } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
   settleIn({ save, journal }, { retired });
 }
-/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew; only islands of the open sea come and go during play, see world.syncLands(). */
 function settleIn(next, { retired = false } = {}) {
   if (busy) return;
   if (shelf.overtaken()) return again(false);
@@ -504,7 +517,7 @@ function onScreen(list, height, tell) {
   if (!list.length && told.get(list) === 0) return;
   told.set(list, list.length);
   const seen = [];
-  for (const item of list) { const at = item.figure ?? item, p = toScreen(at.x - HALF, height, at.y - HALF); if (p.visible) seen.push({ ...item, x: p.x, y: p.y }); }
+  for (const item of list) { const { x, z } = spotOf(item.figure ?? item), p = toScreen(x, height, z); if (p.visible) seen.push({ ...item, x: p.x, y: p.y }); }
   tell(seen);
 }
 /** Drops labels that would lie on top of an earlier one; the colour of the figure still tells what it gets. */
@@ -523,7 +536,7 @@ function groundAt(clientX, clientY, height = 0) {
 /** The tile under a point of the screen, on land or not; null far out at sea. height: for what stands on the tiles. */
 function tileAt(clientX, clientY, height) {
   const p = groundAt(clientX, clientY, height);
-  return p && Math.abs(p.x) < 80 && Math.abs(p.z) < 80 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
+  return p && Math.abs(p.x) < 120 && Math.abs(p.z) < 120 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
 }
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
@@ -704,10 +717,10 @@ function frame(now) {
   tools.frame(dt);
   const { selected, planned } = tools;
   if (selected) {
-    const p = toScreen(selected.x - HALF, 1.25, selected.y - HALF);
+    const { x, z } = spotOf(selected), p = toScreen(x, 1.25, z);
     ui.moveFigureMenu(p.x, p.y);
   }
-  if (planned) { const p = toScreen(planned.x - HALF, 0, planned.y - HALF), q = toScreen(planned.x - HALF, 0, planned.y - HALF + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
+  if (planned) { const { x, z } = spotOf(planned), p = toScreen(x, 0, z), q = toScreen(x, 0, z + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
   pointAway();
   influence.update(t, dt);
   onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));

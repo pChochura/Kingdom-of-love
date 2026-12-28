@@ -281,6 +281,27 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
 - **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
 
+### Islands of the open sea
+
+A kingdom can own islands beyond its map. Nothing in the game offers them yet: this is what later steps build on.
+
+- **Shapes** are in `js/shapes.js`: `makeShape(outline, tiles, seed)` makes one of six outlines (`OUTLINES`: round, long, crescent, ring, halves, jagged), turned and mirrored by the seed, with exactly so many tiles (20 to 80 are meant, 140 works), the same in every browser. It is a short text: one number to the base of 36 for each row, bit by bit the tiles in it, joined by dots. `readShape(text)` gives `{ w, h, tiles }`, or null for anything that is not 4 to 200 tiles hanging together along their sides within 30×30.
+- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
+- **Place**: the free one closest to home, at least 14 tiles away from it, with room for ships on every side. The coast that faces open water has the landing. Give `x` and `y` for a place of its own. There are names for about twenty; any other name of letters can be given.
+- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y] }]`, the landing counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
+- **In the code** such a land is in `LANDS` and `ISLANDS` after those of the map, with `shape`, `w` and `h` and without `size`. Not all of its box is land: ask `TILES.get(land)` or `landAt(x, y)`. Water a boat cannot reach, as in a ring, is no shore. Its landing keeps a ship busy until level 4, like any other.
+- **In the scene** `world.syncLands()` adds or removes them without loading anew.
+
+### Buildings on several tiles
+
+A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. There is none yet.
+
+- The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
+- `obstacle`, `canPlace`, `refusal`, `put` and `place` take `turned` last; `placeMany`, `planMany` and `spots` have it in every tile. All of it has to fit on one land, on free ground without a sprinkler; what a nursery or farm grew makes way. It cannot be moved or trade places.
+- Reach, neighbours and roads count from its closest tile, and it counts once however many of its tiles are near.
+- With `stages: n` in its type the figure may carry `stage` (from 0) and `days`. They are saved and checked, but no rule looks at them yet.
+- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned `tools.turn()` turns it; there is no button for that yet.
+
 ## Royal wishes and keepsakes
 
 From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.
@@ -356,6 +377,6 @@ After the first win a kingdom can be **retired**, on the page of the win or unde
 - **At the start** it gives an heirloom, the keepsake it had most of or else a statue, and $60 plus $5 for every 25 people it had, up to $120.
 - **Every spring** from the second year on, on day 4 of the year, its ship brings 1.5 days of income, at least $60, and 3% love.
 - **Voyages** can go there, see [the table](#islands-and-ships).
-- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }`, a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
+- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
 Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.

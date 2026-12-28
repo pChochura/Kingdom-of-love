@@ -1,5 +1,6 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
-import { variety, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
+import { TILES } from './lands.js';
+import { variety, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, MOST_FIGURES, Kingdom } from './kingdom.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -136,24 +137,24 @@ export class Rival extends Kingdom {
     const { landing } = land, [sx, sy] = shoreSides(landing.x, landing.y)[0], on = (x, y) => landAt(x, y) === land, out = [];
     // A tile on the edge is worth more to a fishery than to a street.
     const inner = (x, y) => on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1);
-    for (let i = 1; i < land.size - 1; i++) {
+    for (let i = 1; i < Math.max(land.w, land.h) - 1; i++) {
       const x = landing.x - sx * i, y = landing.y - sy * i;
       if (!inner(x, y)) break;
       out.push([x, y]);
-      if (this.mind.streets.includes(i)) for (let j = 1; j < land.size; j++) for (const s of [1, -1])
+      if (this.mind.streets.includes(i)) for (let j = 1; j < Math.max(land.w, land.h); j++) for (const s of [1, -1])
         if (inner(x + sy * j * s, y + sx * j * s)) out.push([x + sy * j * s, y + sx * j * s]);
     }
     return out;
   }
   /** What the planner knows about the town, worked out once per decision. */
   survey() {
-    const at = new Map(this.figures.filter(f => !TYPES[f.type].onTop).map(f => [key(f.x, f.y), f])), tiles = [], roads = [];
+    const at = new Map(this.figures.filter(f => !TYPES[f.type].onTop).flatMap(f => tilesOf(f).map(([x, y]) => [key(x, y), f]))), tiles = [], roads = [];
     for (const land of this.lands.map(landNamed)) {
       const kept = new Set();
       for (const [x, y] of this.streets(land)) { kept.add(key(x, y)); if (!at.has(key(x, y)) && this.canPlace(x, y, 'Road')) roads.push([x, y]); }
       const paved = (x, y) => at.get(key(x, y))?.type === 'Road';
-      for (let i = 0; i < land.size ** 2; i++) {
-        const x = land.x + i % land.size, y = land.y + Math.floor(i / land.size), there = at.get(key(x, y));
+      for (const [x, y] of TILES.get(land)) {
+        const there = at.get(key(x, y));
         if (there && !there.grown || kept.has(key(x, y)) || !this.canPlace(x, y)) continue;
         const near = [];
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const f = at.get(key(x + dx, y + dy)); if (f && (dx || dy)) near.push(f.type); }
@@ -192,7 +193,7 @@ export class Rival extends Kingdom {
     if (town.roads.length && town.tiles.filter(s => s.front).length < 5) { for (const at of town.roads.slice(0, most)) this.place('Road', ...at); return; }
     const ideas = [];
     const idea = (cost, value, liking, go) => ideas.push({ cost, score: value / Math.max(cost, 1) * liking, go });
-    const types = Object.keys(TYPES).filter(t => { const k = TYPES[t]; return !k.fixed && !k.military && t !== 'Road' && t !== 'Canal' && t !== 'Sprinkler' && !SECRETS.has(t) && this.unlocked(t) && this.price(t) <= purse; });
+    const types = Object.keys(TYPES).filter(t => { const k = TYPES[t]; return !k.fixed && !k.military && !k.size && t !== 'Road' && t !== 'Canal' && t !== 'Sprinkler' && !SECRETS.has(t) && this.unlocked(t) && this.price(t) <= purse; });
     // Look at some of the types each night, favourites more often.
     for (const type of types.map(t => [t, this.random() * (taste[t] ?? 1)]).sort((a, b) => b[1] - a[1]).slice(0, this.loveProduction < 0 ? 6 : 4).map(a => a[0])) {
       const s = this.site(type, town);
@@ -840,11 +841,11 @@ export class Rivals {
       !single(s.deals.filter(d => !old(d)), d => d.id) || RIVALS.some(r => s.deals.filter(d => d.rival === r.id).length > DEALS_EACH) ||
       !all(s.armies, a => known(a.rival) && flag(a.own) && Object.hasOwn(MARCH, a.kind) && named(a.land) && int(a.soldiers, 1, 1e4) && int(a.id, 1, 1e9) && day(a.leave) && day(a.until) && int(a.back, 0, 1e9)) ||
       !all(s.visits, v => known(v.rival) && int(v.id, 1, 1e9) && day(v.leave) && day(v.until))) bad();
-    const spot = f => key(f.x, f.y) + (TYPES[f.type].onTop ? ' top' : ''), taken = new Set(this.#game.figures.map(spot)), held = new Set();
+    const spots = f => tilesOf(f).map(([x, y]) => key(x, y) + (TYPES[f.type].onTop ? ' top' : '')), taken = new Set(this.#game.figures.flatMap(spots)), held = new Set();
     this.list = RIVALS.map((info, i) => {
       const v = s.list[i], r = new Rival(info, 1);
       const free = ['free', 'ally'].includes(v?.status);
-      if (!v || v.id !== info.id || !(free || ['joined', 'conquered'].includes(v.status)) || !Array.isArray(v.lands) || !Array.isArray(v.figures) || v.figures.length > 1000) bad();
+      if (!v || v.id !== info.id || !(free || ['joined', 'conquered'].includes(v.status)) || !Array.isArray(v.lands) || !Array.isArray(v.figures) || v.figures.length > MOST_FIGURES) bad();
       // A kingdom of its own holds at least its homeland; Home itself never changes hands, losing it ends the game.
       if (free !== v.lands.includes(info.land) || !free && v.lands.length || v.lands.some(n => !named(n) || n === 'Home' || held.has(n) || RIVALS.some(o => o !== info && o.land === n))) bad();
       for (const n of v.lands) { if (held.has(n)) bad(); held.add(n); }
@@ -852,13 +853,13 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || taken.has(spot(f)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.kind || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
-        taken.add(spot(f));
+        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) || t.land && t.land !== l.kind || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        for (const s of spots(f)) taken.add(s);
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
       const { money, love, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins } = v;
       Object.assign(r, { money, love, day: v.day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, lands: [...v.lands] });
-      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
+      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...Object.fromEntries(['turned', 'stage', 'days'].filter(k => f[k] !== undefined).map(k => [k, f[k]])), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
       r.request = v.request && { money: v.request.money, until: v.request.until };
       return r;
     });
