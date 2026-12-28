@@ -1,0 +1,22 @@
+/* The World Fair and the account: see js/fair.js, js/account.js and js/signin.js */
+.dialog-fair { width: min(860px, calc(100% - 24px)); }
+.fair-own, .fair-choices { display: flex; flex-wrap: wrap; gap: 12px; } .fair-choices .dropdown-box { flex: 1 1 210px; min-width: 0; max-width: 100%; }
+.fair-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } .fair-list li { min-width: 0; }
+.fair-card { position: relative; display: grid; align-content: start; gap: 3px; width: 100%; height: 100%; padding: 9px 9px 11px; border: 0; border-radius: 16px; background: #fffaf0; box-shadow: 0 0 0 1.5px var(--paper-line), 0 3px 0 1px #cfae76; color: inherit; text-align: left; cursor: pointer; }
+.fair-card:hover { background: #fff; } .fair-card:active { transform: translateY(2px); } .fair-card .postcard { box-shadow: 0 0 0 1.5px var(--paper-line); margin-bottom: 5px; }
+.fair-name { padding-inline: 4px; font: 600 19px/1.2 var(--display); overflow-wrap: anywhere; } .fair-card .hint { padding-inline: 4px; line-height: 1.3; }
+.fair-flowers { position: absolute; top: 16px; right: 16px; display: flex; align-items: center; gap: 5px; padding: 2px 9px 3px 7px; border-radius: 12px; background: #fffaf0; box-shadow: 0 0 0 1.5px var(--paper-line); font-size: 15px; } .fair-flowers .icon { width: 18px; height: 18px; }
+.flowers b { font: inherit; } .flowers .icon { width: 1.3em; height: 1.3em; } .flowers[aria-pressed=true] { background: #ffe3ea; }
+.dialog-one .link { justify-self: center; } .dialog-one h2 { overflow-wrap: anywhere; } .dialog-one .postcard { width: calc(100% - 14px); margin: 7px auto 4px; }
+.dialog-share { width: min(500px, calc(100% - 24px)); } .dialog-share .postcard { width: calc(100% - 14px); margin: 7px auto 4px; } .fair-field { display: grid; gap: 6px; font-weight: 700; } .dialog-share .choice[hidden] { display: none; }
+.btn[aria-busy=true] { opacity: .65; cursor: progress; } :is(.dialog-one, .dialog-share, .dialog-fair, .dialog-account) .hint:empty { display: none; }
+.actions > .hint { flex-basis: 100%; padding: 6px 14px; border-radius: 12px; background: var(--paper); } .actions > .hint:empty { display: none; }
+
+.line-state { margin-left: auto; padding-left: 8px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.2; text-align: right; }
+.sign-in { display: grid; justify-items: center; gap: 13px; } .sign-in:empty { display: none; } .google-place { min-height: 44px; color-scheme: light; }
+.sign-apple, .sign-google { width: 280px; min-height: 44px; padding: 6px 16px; border-radius: 22px; font: 600 16px/1.2 system-ui, sans-serif; } .sign-apple { background: #000; color: #fff; } .sign-google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; }
+.claim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 11px 13px; border-radius: 12px; background: var(--paper-deep); line-height: 1.35; } .claim > span { flex: 1 1 220px; }
+.online-list .kingdom { grid-template-columns: minmax(0, 1fr); } .account-news:empty { display: none; } .account-leave { display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 3px 8px; }
+@media (max-width: 520px) { .fair-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; } .fair-card { padding: 6px 6px 9px; border-radius: 13px; } .fair-name { font-size: 16.5px; } .fair-card .hint { font-size: 13px; } .fair-flowers { top: 10px; right: 10px; font-size: 13.5px; } .fair-choices { gap: 9px; } .fair-own .btn { flex: 1; } }
+/* The words below the picture matter more than the picture: they have to be seen without scrolling. */
+.dialog-to-fair .postcard { width: auto; max-width: 100%; max-height: 15vh; margin-inline: auto; }

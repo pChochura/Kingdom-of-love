@@ -19,7 +19,9 @@ import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
 import { visited } from './visit.js';
-import { drawCard, factsOf } from './share.js';
+import { fairAddress, fairIdIn } from './remote.js';
+import { startOnline, playedOn, settled } from './online.js';
+import { drawCard, factsOf, photoOf } from './share.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
@@ -260,6 +262,7 @@ function save() {
   if (how === 'overtaken') return again(playing);
   if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
   unsaved = how === 'failed';
+  playedOn(game);
 }
 /** Loads the page anew. on: go on playing at once instead of at the title. address: where to, when that changes. */
 function again(on, address) {
@@ -301,6 +304,7 @@ function end(won) {
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
+  if (fairIdIn(text)) return visitFair(fairIdIn(text));
   if (holdsVisit(text)) return visit(text);
   let brought;
   try { const saved = await readLink(text); brought = aside(() => { const g = new Game(saved); g.passTime(Date.now()); return g; }); } catch { play('error'); return ui.showBadLink(); }
@@ -313,13 +317,26 @@ async function visit(text) {
   const go = () => again(false, visitAddress(text));
   worthKeeping() && !isKept() ? ui.askUnkept(() => ui.showMove(true), go) : go();
 }
+/** Goes to look around in a kingdom of the World Fair. */
+function visitFair(id) {
+  if (busy) return;
+  const go = () => again(false, fairAddress(id));
+  !visited && worthKeeping() && !isKept() ? ui.askUnkept(() => ui.showMove(true), go) : go();
+}
+/** Goes on with a kingdom that was saved online. behind: an older state of it on this device. Returns whether it can be read. */
+function openOnline({ save, journal, name, ...entry }, behind) {
+  let brought;
+  try { brought = aside(() => { const g = new Game(save); g.passTime(Date.now()); return g; }); } catch { play('error'); return false; }
+  settleIn({ save: brought, journal, name }, { then: () => settled(entry, behind) });
+  return true;
+}
 /** Home again. The address decides where the page is, see visit.js. */
 const leaveVisit = () => again(false, '');
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
 function openLink() {
   const { href } = location;
   if (visited) return location.reload();
-  if (!holdsKingdom(href) && !holdsVisit(href)) return;
+  if (!holdsKingdom(href) && !holdsVisit(href) && !fairIdIn(href)) return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!busy) bring(href);
 }
@@ -344,14 +361,14 @@ function startNew({ difficulty, start, old = null, retired = false } = {}) {
   } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
   settleIn({ save, journal }, { retired });
 }
-/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
-function settleIn(next, { retired = false } = {}) {
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. then: what else to note when it worked. */
+function settleIn(next, { retired = false, then } = {}) {
   if (busy) return;
   if (shelf.overtaken()) return again(false);
   tools.stop();
   if (unsaved) save(); // the shelf takes what is saved
   if (shelf.keeps()) {
-    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) return again(true);
+    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) { then?.(); return again(true); }
     return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
   }
   // A private window: nothing would be left after loading anew.
@@ -385,17 +402,19 @@ function townView(width, far = 19) {
 }
 /** The town as a small picture, or '' when it cannot be drawn. */
 function postcard() { try { return townView(480).toDataURL('image/jpeg', 0.72); } catch { return ''; } }
-/** What others get to see: { image, link }. The picture is drawn larger than the screen of a phone. */
-function toShow() {
+/** The town as others get to see it: what use(view) makes of a canvas larger than the screen of a phone, or ''. */
+function largeView(use) {
   tools.stop();
-  const name = shelf.playing().name, link = visitLinkFor(game, name);
-  let image = '';
   try {
     renderer.setPixelRatio(1); renderer.setSize(1200, 750, false); world.resize(1200, 750);
     world.update(last / 1000, 0, 0, 0); // light and shadows over the town, wherever the player looks
-    image = drawCard(townView(1200, 19 * clampTo(LANDS[0].size / SIZE, [0.8, 1.3])), name || tr(RANKS[game.rank].name), factsOf(game));
-  } catch (e) { console.warn('No picture of the kingdom.', e); } finally { resize(); world.render(); }
-  return { image, link };
+    return use(townView(1200, 19 * clampTo(LANDS[0].size / SIZE, [0.8, 1.3])));
+  } catch (e) { console.warn('No picture of the kingdom.', e); return ''; } finally { resize(); world.render(); }
+}
+/** What others get to see: { image, link }. */
+function toShow() {
+  const { name } = shelf.playing(), link = visitLinkFor(game, name);
+  return { image: largeView(view => drawCard(view, name || tr(RANKS[game.rank].name), factsOf(game))), link };
 }
 
 const views = new Map(); // start -> its picture
@@ -594,7 +613,7 @@ const orders = {
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
-  onLink: () => linkFor(game), onShare: toShow, onBring: bring, isKept,
+  onLink: () => linkFor(game), onShare: toShow, onPhoto: () => largeView(photoOf), onVisitFair: visitFair, onOpenOnline: openOnline, onBring: bring, isKept,
   onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
@@ -626,7 +645,7 @@ const orders = {
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onFly', 'onVisit', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const tools = createTools({
   looking: Boolean(visited),
@@ -664,7 +683,8 @@ let resume = false; // back from a change of language: go on where the player wa
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
 if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
 resume || visited ? startPlay() : showTitle(worthKeeping());
-if (!visited) openLink(); else if (!loaded) ui.showBadLink(leaveVisit);
+if (!visited) openLink(); else if (!loaded) visited.card || visited.missing ? ui.showMissing(leaveVisit) : ui.showBadLink(leaveVisit);
+startOnline(game, worthKeeping);
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
 const SAVER_RATE = { moving: 30, looking: 20, behind: 10 }, FULL_RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second

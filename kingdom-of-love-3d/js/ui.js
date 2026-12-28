@@ -10,6 +10,9 @@ import { list as shelved, keeps, playing, nameFrom } from './shelf.js';
 import { visited } from './visit.js';
 import { showShare, linkBox, typed, factsOf } from './share.js';
 import { showStarts } from './starts.js';
+import { createFair } from './fair.js';
+import { createAccount } from './account.js';
+import { onOnline } from './online.js';
 import { STARTS, startNow, codeOf } from './lands.js';
 import { createReign } from './reign-ui.js';
 import { createOld } from './old-ui.js';
@@ -17,7 +20,7 @@ import { createGuide } from './guide-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
-export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -545,6 +548,9 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
 
   // ---------- your kingdom: goals, people, goods, army ----------
   const reign = createReign({ thumb, meter, pageLink, orderButton, onWish: id => onRoyal?.(id), onPlace: type => { panel?.dialog.shut(); onQuick?.(type); } });
+  const fair = createFair({ openDialog, game: () => lastGame, onPhoto, onVisitFair }), account = createAccount({ openDialog, onOpen: onOpenOnline, onShelf: onOpen });
+  onOnline(() => menuButton.classList.toggle('calls', account.calls()));
+  if (visited?.card) { const flowers = fair.flowers(visited.card); actions.lastChild.before(flowers.el); actions.append(flowers.said); }
   const old = createOld({ openDialog, thumb, onPlace: type => { panel?.dialog.shut(); onHome?.(); onQuick?.(type); }, onSea: () => showSea(), onVisit: () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(LANDS.find(l => l.old)); } });
   /** Every step can be taken back, down to where it began. back: what was open before. */
   const retire = (game, back) => old.showRetire(game, () => showNew(onRetire, 'The kingdom you leave then rests under “Saved kingdoms”.', () => retire(game, back), playing()), back);
@@ -829,7 +835,8 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     const tile = (label, name, tint, run, calls) => h('button', { type: 'button', class: `menu-tile ${calls ? 'calls' : ''}`, onclick: leave(run) }, h('span', { class: `tile-mark ${tint}` }, icon(name)), h('span', {}, label));
     const place = (label, name, tint, from) => tile(label, name, tint, () => from.click(), from.classList.contains('calls'));
     const toggle = (key, label, name, on, run) => h('button', { type: 'button', class: 'menu-switch', 'data-k': key, 'aria-pressed': String(on), onclick: run }, h('span', { class: 'switch-mark' }, icon(name)), h('span', {}, label));
-    const line = (label, name, run) => h('li', {}, h('button', { type: 'button', class: 'menu-line', onclick: leave(run) }, icon(name), h('span', {}, label)));
+    const line = (label, name, run, state) => h('li', {}, h('button', { type: 'button', class: 'menu-line', onclick: leave(run) }, icon(name), h('span', {}, label), state));
+    const toFair = fair.served && line('World Fair', 'flags', fair.showFair);
     openPanel({ title: 'Menu', cls: 'dialog-menu', render: game => {
       const next = RANKS[game.rank + 1], from = RANKS[game.rank].population, way = meter('meter-plum', 'People until the next rank');
       if (next) way.set((game.population - from) / (next.population - from));
@@ -837,13 +844,13 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
         toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
         toggle('numbers', 'Building income', 'tag', numbersOn, () => { numbersButton.click(); panel?.update(); }),
         Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => h('button', { type: 'button', class: 'menu-switch', lang: id, onclick: () => onLanguage?.(id) }, h('span', { class: 'switch-mark' }, icon('globe')), h('span', {}, name))));
-      if (visited) return [switches, h('ul', { class: 'menu-lines' }, line('About this kingdom', 'flag', () => kingdomButton.click()), line('All buildings', 'list', () => watch.listButton.click()), line(leaveWords, 'home', () => onLeave()))];
+      if (visited) return [switches, h('ul', { class: 'menu-lines' }, line('About this kingdom', 'flag', () => kingdomButton.click()), line('All buildings', 'list', () => watch.listButton.click()), toFair, visited.card && line('Report this kingdom', 'info', () => fair.report(visited.card)), line(leaveWords, 'home', () => onLeave()))];
       return [
         h('button', { type: 'button', class: `menu-kingdom ${kingdomButton.classList.contains('calls') ? 'calls' : ''}`, onclick: leave(() => kingdomButton.click()) }, h('span', { class: 'tile-mark' }, icon('flag')),
           h('span', { class: 'menu-words' }, h('b', {}, 'Your kingdom'), h('span', {}, tr(RANKS[game.rank].name), ' · ', wayUp(game)), next && way.el), icon('arrow', 'page-arrow')),
         h('div', { class: 'menu-tiles' }, place('Neighbours', 'crown', 'plum', kingdomsButton), place('The sea', 'ship', 'sea', seaButton), place('All buildings', 'list', 'brick', watch.listButton),
           place('Journal', 'book', 'wood', journalButton), place('What next?', 'bulb', 'sun', adviceButton), tile('How to play', 'guest', 'leaf', () => guide.showHelp())),
-        switches, h('ul', { class: 'menu-lines' }, line('Rest', 'moon', () => onRest()), line('Saved kingdoms', 'home', () => rest.showShelf(lastGame)), line('Show your kingdom', 'guest', () => showShare(openDialog, lastGame, onShare())), line('Move to another browser', 'move', () => showMove(true)), line('Back to the title', 'arrow', () => onMenu?.()))];
+        switches, h('ul', { class: 'menu-lines' }, line('Rest', 'moon', () => onRest()), line('Saved kingdoms', 'home', () => rest.showShelf(lastGame)), line('Show your kingdom', 'guest', () => showShare(openDialog, lastGame, onShare(), fair.served && (() => fair.showSharing()))), toFair, account.shown() && line('Online kingdoms', 'cloud', account.show, account.state()), line('Move to another browser', 'move', () => showMove(true)), line('Back to the title', 'arrow', () => onMenu?.()))];
     } });
   }
 
@@ -903,7 +910,7 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       h('div', { class: 'sign board' }, h('h1', { id: 'game-title' }, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', h('span', { class: 'sr' }, 'o'), icon('heart', 'title-heart'), 've'))),
       h('div', { class: 'title-foot' }, !others.length && h('p', { class: 'pitch' }, 'Grow a hamlet into a kingdom of islands where people love to live.'),
         h('div', { class: 'title-actions' }, primary, others.length > 0 && h('div', { class: 'title-others' }, others)),
-        h('div', { class: 'title-small' }, languageButtons('title-link'), button('title-link', 'Move to another browser', () => showMove(hasSave), 'move'))));
+        h('div', { class: 'title-small' }, languageButtons('title-link'), button('title-link', 'Move to another browser', () => showMove(hasSave), 'move'), fair.served && button('title-link', 'World Fair', fair.showFair, 'flags'), account.shown() && button('title-link', 'Online kingdoms', account.show, 'cloud'))));
     root.append(title); root.classList.add('on-title'); layout();
     title.focus({ preventScroll: true });
   }
@@ -1353,6 +1360,6 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, showStory: guide.showStory, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
+  return { ...rest, showStory: guide.showStory, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }
