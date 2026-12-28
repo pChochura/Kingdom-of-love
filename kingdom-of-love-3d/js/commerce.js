@@ -27,10 +27,11 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   function wedding(game) {
     const w = game.wedding;
     if (!w) return null;
-    const words = tx`${w.days} of ${w.goal} days`, done = w.days >= w.goal;
+    const words = tx`${w.days} of ${w.goal} days`, done = w.days >= w.goal, next = w.today && w.days + 1 < w.goal && game.partyOf(w.days + 2);
     return h('section', { class: 'wedding' }, icon('heart'), h('div', {}, h('h3', {}, 'The Great Wedding'), h('div', { class: 'wish-row' }, bar('meter-rose', 'The Great Wedding', w.days / w.goal, words), h('span', {}, words)),
-      done ? h('p', {}, 'Everything is ready for the feast.') : w.today ? h('p', { class: 'mark-line gain' }, icon('check'), h('b', {}, 'Today counts.'))
-        : [h('p', {}, h('b', {}, 'Still missing today:')), h('ul', { class: 'missing' }, w.missing.map(m => h('li', {}, m)))]));
+      done ? h('p', {}, 'The Great Wedding is complete. The whole kingdom danced!') : [h('p', {}, tx`Tonight: ${num(w.guests)} guests, a feast for ${cash(w.price)}.`),
+        w.today ? [h('p', { class: 'mark-line gain' }, icon('check'), h('b', {}, 'Today counts.')), next && h('p', {}, tx`Tomorrow: ${num(next.guests)} guests, a feast for ${cash(next.price)}.`)]
+          : [h('p', {}, h('b', {}, 'Still missing today:')), h('ul', { class: 'missing' }, w.missing.map(m => h('li', {}, m))), h('p', {}, 'Until then nobody comes, and nothing is lost.')]]));
   }
   function goodsPage(game) {
     const rows = game.stock.filter(s => s.made || s.got);
