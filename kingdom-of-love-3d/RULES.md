@@ -115,7 +115,7 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
 | Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
 
-The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
+The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter, and on [hot springs](#hot-springs) the winter at home is one more spring. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
 
 ## What everything earns
 
@@ -135,6 +135,11 @@ The calendar is that of home. A land can have a season of its own: on a [snowy i
 | Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island, up to three |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
 | Glassworks | $60, 120, 200, 300, shared by all at one sawmill |
+| Bathhouse | 0.6, 1.2, 1.8, 2.5% love for every home up to 2 tiles away, half more with the hot spring that close, shared by all at one home |
+| Tea garden | $40, 80, 130, 190, shared with others beside it, and 1, 1.5, 2, 3% love |
+| Treehouse | $10 per inhabitant, and 6, 10, 14, 18% love |
+| Instrument maker | $15, 30, 50, 75 for each of up to 3 ancient trees up to 2 tiles away, shared by all at one tree |
+| Hot spring, ancient tree | 1% love |
 | Forge | $50, 100, 165, 240, shared with others up to 2 tiles away, and 1, 2, 3, 4 iron |
 | Dig site | 0.5, 1, 1.5, 2% love, and a find with a chance of 6, 9, 12, 16% a night |
 | Museum | 0.4, 0.6, 0.8, 1% love for every different find, shared by all museums |
@@ -193,6 +198,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Quarry | $500, $550, $700, $850 | **3** Careful blasting: houses no longer mind it. |
 | Pearlery | $450, $520, $635, $745 | **3** Deeper dives: one pearlery nearby no longer takes its pearls. |
 | Glassworks, forge, dig site, museum | $5,000, $10,000, $20,000, $40,000 |  |
+| Bathhouse, tea garden, treehouse, instrument maker | $5,000, $10,000, $20,000, $40,000 |  |
 | Plaza | $2,000, $300, $350, $700 | **3** Fireworks: festivals last 2 days longer. **4** Everyone helps: festivals cost a third less. |
 | Great oak | $2,500, $1,380, $1,380, $2,530 | **3** Acorns: trees on its island can grow to level 8 without foresters. **4** Blossom on every sill: all houses on its island count as beside green. |
 | Guildhall | $2,000, $920, $1,035, $1,725 | **3** Apprentices: workplaces on its island need one hand less. **4** Masters: upgrades on its island cost 10% less. |
@@ -313,11 +319,14 @@ It begins on the morning after the Great Wedding, and at once for kingdoms whose
 - **The crater** covers 2×2 tiles in the middle of a volcano. Nothing can be built on it, and houses beside it lose love as they do beside a quarry.
 - **Old walls**, 5 to 8 on an island with ruins, raise love by 0.3% a day each. They can be dug out for nothing; nobody can build new ones. A dig site finds a quarter more for each of up to four walls beside it.
 - **Glass** is a kind of goods where it is made: it counts for markets and voyages. Merchants and rivals do not know it, so it is not for sale. Iron from forges makes upgrades cheaper like iron from Ironholt, and is not for sale either.
+- **Tea and instruments** are goods in the same way: they count where they are made and are not for sale.
 - **Finds**: twelve different ones, each at most once. When all are found, dig sites still raise love.
 - **Snowy islands** have 25 to 60 tiles, always with room for a building of 3×3. See [below](#the-snowy-island).
+- **Hot springs** have 23 to 35 tiles, always with room for a building of 3×3 and 12 more free tiles beside the spring. Smaller ones cannot hold that. See [below](#hot-springs).
+- **Old forests** have 35 to 80 tiles, with the same room and 5 to 8 ancient trees. See [below](#the-old-forest).
 - **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever.
 
-In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'` or `land: 'snowy'` in `TYPES` shows up in the offers by itself.
+In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
 
 ### The snowy island
 
@@ -330,6 +339,25 @@ It is winter there all year, whatever the season at home.
 - **Ice palace**: see [mega structures](#mega-structures).
 
 In the code: `freezes(type, land)` in `js/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/models/snowy.js`. In the scene `paintPlaces` in `js/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+
+### Hot springs
+
+It is warm there all year. Spring, summer and autumn come as at home; while home has winter, it is spring once more.
+
+- **Plants** go on growing in winter, and homes need no timber to stay warm. What earns more in winter elsewhere, such as a weaver, does not do so here.
+- **The hot spring** covers one tile. Nothing can be built on it. It raises love by 1% a day and counts as green for the houses beside it.
+- **Bathhouse**: love for the homes around it, more of it close to the spring. Bathhouses share the homes.
+- **Tea garden**: makes tea, 1 to 4 a day by level.
+- **Botanical garden**: see [mega structures](#mega-structures).
+
+### The old forest
+
+- **Ancient trees**, 5 to 8 on an island, stand there from the start. Nobody can fell, move or plant them, and they never age. Each raises love by 1% a day and counts as green for houses up to 2 tiles away.
+- **Treehouse**: a home for 3, 5, 7 or 9 people that stands on an ancient tree and nowhere else. No noise gets up there. The tree still counts as one for everything around it, and is there again when the treehouse is taken down.
+- **Instrument maker**: makes instruments, 1 to 4 a day by level. Every instrument a day makes a new festival 5% stronger, 5 of them at most.
+- **Great treehouse**: see [mega structures](#mega-structures).
+
+In the code: `STAND` in `js/offers.js` puts the spring and the trees on an offer, a type with `on: 'AncientTree'` can only be placed on such a figure, and `fixed: true` keeps a figure from being removed. The models are in `js/models/springs.js` and `js/models/forest.js`.
 
 ### Islands with an outline of their own
 
@@ -362,14 +390,17 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 | Cathedral | 3×4 | Any of the open sea | $300,000 | 20 stone, 10 glass | a plaza, 3 houses | Noise takes 80% less love from homes on every island, and every level of every house brings 0.15% love a day |
 | Colosseum | 4×4 | Volcano | $400,000 | 20 stone, 5 iron | an inn, 4 pieces of road | Games once a season: 8 days, 25% more income, love for every inhabitant |
 | Ice palace | 3×3 | Snowy | $250,000 | 10 glass, 10 timber | a sledge run, 3 houses | A ball once a winter: 8 days with 0.24% love a day for every inhabitant, and no home is cold until spring |
+| Great treehouse | 3×3 | Old forest | $200,000 | 40 timber, 5 cloth | 3 ancient trees, with a treehouse on them or without | Homes on its island are never crowded: people there cost as little love as in a small town |
+| Botanical garden | 3×3 | Hot springs | $250,000 | 10 glass, 10 stone | a pond, 3 patches of flowers | 8% love a day for every different kind of plant in the kingdom |
 
 - **Four stages:** foundations, walls, roof, decoration. Each costs a quarter of the price, paid when the player begins it and never by itself, and then takes goods on five days. Until it is finished it has no ability.
 - **Goods** come from what is left in the evening after deals and homes. A site takes all it needs for a day or nothing. When something is short, building waits and nothing is lost. Of several sites the one begun first comes first. Rivals offer what a site lacks.
 - **Strength:** without everything it wants nearby it works at half strength.
-- **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works.
+- **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works. Great treehouses are different: each works for its own island.
 - It **cannot be moved**. Taking it down gives back half of the money paid and no goods.
 - **The games** cost two days of income. They need no rest after a festival, but never run beside one, and do not count for royal wishes about festivals.
 - **The winter ball** can begin on any day of winter at home, once each winter, and costs one day of income. The player begins it. It brings no money. It lasts as a festival does and never runs beside one. No home is cold until spring, on snowy islands too, even without timber and even if the palace is taken down. At half strength it brings half the love and keeps away half of the cold.
+- **Kinds of plants** are trees, conifers, cherries, walnuts, wheat, clover, wildflowers, heather, vineyards, great oaks, tea gardens and ancient trees, twelve in all.
 - **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival. `ball: { day, power }` is the last winter ball, on a day of a winter, with a power of 1 or 0.5, and `festival.ball` tells it from a festival.
 - **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
