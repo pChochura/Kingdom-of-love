@@ -600,6 +600,8 @@ export class Rivals {
   /** What protects a land of a rival. */
   #wallOf(r, name) { return 2 + r.defenceOf(name) + r.peopleOn(landNamed(name)) / 15; }
 
+  /** How many soldiers can leave at once: those at home, as far as the free ships hold them. Without a ship, what one would hold. */
+  get mostToSend() { const g = this.#game; return Math.max(0, Math.min(g.soldiers - (g.away ?? 0), Math.max(1, g.freeShips) * CREW)); }
   attackOffer(id, kind, landName, soldiers) {
     const r = this.get(id), g = this.#game, n = Math.floor(soldiers), valid = Object.hasOwn(MARCH, kind), days = MARCH[kind] ?? 0, ships = Math.max(1, Math.ceil(n / CREW) || 1), idle = g.soldiers - (g.away ?? 0);
     const holds = r.lands.includes(landName), attack = strength(g, Math.max(0, n || 0)), defence = holds ? this.#wallOf(r, landName) : 0;

@@ -617,6 +617,15 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       h('p', {}, tx`${t.soldiers} ${t.soldiers === 1 ? 'soldier' : 'soldiers'} are coming.${tx` Your defence there is ${num(game.defenceOf(t.land))}.`}${tx` Their chance to win: ${percent(t.odds)}.`}`),
       i === 0 && h('p', { class: 'hint' }, 'What helps: train soldiers, build a watchtower or walls there, or make peace.'))));
   }
+  /** A button that goes on by itself while it is held down. */
+  function held(el, run) {
+    let timer = 0, ran = false;
+    const stop = () => clearInterval(timer), again = () => { if (el.disabled || !el.isConnected) return stop(); ran = true; run(); };
+    el.addEventListener('pointerdown', () => { stop(); ran = false; timer = setTimeout(() => { timer = setInterval(again, 90); }, 350); });
+    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(end, stop);
+    el.addEventListener('click', e => { stop(); if (!ran || !e.detail) run(); ran = false; }); // the click that ends a long press counts no more
+    return el;
+  }
   let trainN = 1, dismissN = 1;
   const stepper = (key, label, value, max, set) => h('div', { class: 'stepper', role: 'group', 'aria-label': label },
     iconButton('', 'Fewer', 'minus', order(() => set(value - 1)), { disabled: value <= 1, 'data-k': `${key}-less` }), h('output', { 'aria-live': 'polite' }, String(value)), iconButton('', 'More', 'plus', order(() => set(value + 1)), { disabled: value >= max, 'data-k': `${key}-more` }));
@@ -720,37 +729,51 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
         !r.atWar && r.status !== 'ally' && rivalRow(r, 'ally', 'Alliance', { ...all.allyOffer(id), relation: 0, text: 'Allies never attack each other.' }, 'Propose', 'ally'))];
   }
   function warPage(game, nav, r) {
-    const { id, info } = r, o = !r.atWar && game.rivals.warOffer(id);
-    return [threatBox(game, id), stateOf(r) || h('p', { class: 'rival-state' }, icon('hands'), tx`You are at peace with ${info.name}.`), h('ul', { class: 'sea-list' }, peaceRow(game, r),
-      o && entry('Declare war', [text(o.text ?? 'For when words have failed.'), offer({ love: -(o.loveCost ?? 0) }), why(o.reason)], orderButton('war', 'War', () => confirmWar(info, o, () => onRival?.('declareWar', id)), { cls: 'btn-plain', icon: 'swords', disabled: !!o.reason }), o.reason ? 'blocked' : '')),
-      r.status !== 'ally' && planner(game, r)];
+    const { id, info } = r, all = game.rivals;
+    if (r.atWar) return [threatBox(game, id), stateOf(r), planner(game, r), h('ul', { class: 'sea-list' }, peaceRow(game, r))];
+    const o = all.warOffer(id), most = all.mostToSend;
+    return [threatBox(game, id), stateOf(r) || h('p', { class: 'rival-state' }, icon('hands'), tx`You are at peace with ${info.name}.`), h('ul', { class: 'sea-list' },
+      entry('Declare war', [text(o.text ?? 'For when words have failed.'), r.status !== 'ally' && most > 0 && text(tx`Chance to win a raid with ${most} ${most === 1 ? 'soldier' : 'soldiers'}: ${percent(all.attackOffer(id, 'raid', (r.lands ?? [info.land])[0], most).odds)}.`), offer({ love: -(o.loveCost ?? 0) }), why(o.reason)],
+        orderButton('war', 'War', () => confirmWar(info, o, () => onRival?.('declareWar', id)), { cls: 'btn-plain', icon: 'swords', disabled: !!o.reason }), o.reason ? 'blocked' : ''))];
   }
   function confirmWar(info, o, run) {
     openDialog({ title: tx`Declare war on ${info.name}?`, cls: 'dialog-destroy', body: h('p', { class: 'describe' }, tx`All deals with ${info.name} end and ${info.ruler} will send soldiers.${o.loveCost ? tx` It costs you ${o.loveCost}% love at once.` : ''}`),
       actions: [{ label: 'Keep the peace', cls: 'btn-plain', focus: true }, { label: 'Declare war', cls: 'btn-rose', icon: 'swords', run: order(run) }] });
   }
-  /** Works out an attack before it is ordered. The slider changes only the words below it, never the whole panel. */
+  /** Plans an attack: what for, how many, the chance to win, and one button. Every choice changes the words in place, never the whole panel. */
   function planner(game, r) {
-    const rules = DIFFICULTIES[game.difficulty], lands = r.lands ?? [r.info.land], most = Math.max(1, game.soldiers);
+    const all = game.rivals, lands = r.lands ?? [r.info.land], most = Math.max(1, all.mostToSend);
+    if (all.armies.some(a => a.own && a.rival === r.id && !a.back)) return h('p', { class: 'rival-state' }, icon('ship'), 'An army is already on its way there.');
     if (!lands.includes(plan.land)) plan.land = lands[0];
-    if (!rules.invasions) plan.kind = 'raid';
-    plan.soldiers = clamp(plan.soldiers, 1, most);
-    const out = h('div', { class: 'plan-out', role: 'status' }), count = h('output', { class: 'plan-count' }), send = button('btn-rose btn-small', 'Attack', order(() => onRival?.('attack', r.id, plan.kind, plan.land, plan.soldiers)), 'swords', { 'data-k': 'attack' });
-    const show = () => {
-      const o = game.rivals.attackOffer(r.id, plan.kind, plan.land, plan.soldiers), no = blockedBy(o);
-      setText(count, tx`${plan.soldiers} of ${num(game.soldiers)}`);
-      send.disabled = !!no;
-      const bar = meter(o.odds >= 0.55 ? 'meter-leaf' : 'meter-rose', 'Chance to win'); bar.set(o.odds ?? 0, percent(o.odds ?? 0));
-      out.replaceChildren(h('p', {}, h('b', {}, `${tr(oddsWord(o.odds ?? 0))}: ${percent(o.odds ?? 0)}`), tx` Your strength ${num(o.attack ?? 0)}, their defence ${num(o.defence ?? 0)}.`), bar.el,
-        offer({ days: o.days, cost: o.cost, love: -Math.abs(o.loveCost ?? 0) }), ...flat([o.ships > 0 && !/ship/.test(no) && h('p', {}, tx`Needs ${o.ships} free ${o.ships === 1 ? 'ship' : 'ships'}.`), plan.kind === 'raid' ? o.loot > 0 && h('p', {}, tx`If you win: about ${cash(o.loot)}.`) : h('p', {}, tx`If you win: ${plan.land} is yours.`), why(no)]));
+    if (!DIFFICULTIES[game.difficulty].invasions) plan.kind = 'raid';
+    const goal = (kind, sign, name) => {
+      const gain = h('span', {});
+      return { kind, gain, el: h('label', { class: 'plan-goal' }, h('input', { type: 'radio', class: 'sr', name: 'kind', checked: plan.kind === kind, 'data-k': `kind-${kind}`, onchange: () => { plan.kind = kind; show(); } }), icon(sign), h('span', {}, h('b', {}, name), gain)) };
     };
-    const choice = (name, value, label) => h('label', { class: 'choice' }, h('input', { type: 'radio', name, checked: plan[name] === value, 'data-k': `${name}-${value}`, onchange: () => { plan[name] = value; show(); } }), h('span', {}, label));
-    const slider = h('input', { type: 'range', min: 1, max: most, value: plan.soldiers, 'aria-label': 'Soldiers to send', 'data-k': 'soldiers', disabled: game.soldiers < 2, oninput: e => { plan.soldiers = +e.currentTarget.value; show(); } });
+    const goals = [goal('raid', 'coin', 'Raid'), DIFFICULTIES[game.difficulty].invasions && goal('invade', 'flag', 'Invade')].filter(Boolean);
+    const where = name => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'land', checked: plan.land === name, 'data-k': `land-${name}`, onchange: () => { plan.land = name; show(); } }), h('span', {}, name));
+    // plan.soldiers stays Infinity for "all of them", also when more are trained later.
+    const step = by => { const n = clamp(plan.soldiers, 1, most) + by; plan.soldiers = n >= most ? Infinity : Math.max(1, n); show(); };
+    const less = held(iconButton('', 'Fewer', 'minus', null, { 'data-k': 'soldiers-less' }), () => step(-1)), more = held(iconButton('', 'More', 'plus', null, { 'data-k': 'soldiers-more' }), () => step(1));
+    const count = h('output', { 'aria-live': 'polite' }), odds = h('b', {}), bar = meter('', 'Chance to win'), takes = h('div', {}), no = h('p', { class: 'reason' });
+    const send = button('btn-rose', 'Attack', order(() => onRival?.('attack', r.id, plan.kind, plan.land, clamp(plan.soldiers, 1, most))), 'swords', { 'data-k': 'attack' });
+    const show = () => {
+      const n = clamp(plan.soldiers, 1, most), offerFor = kind => all.attackOffer(r.id, kind, plan.land, n), o = offerFor(plan.kind), chance = o.odds ?? 0, reason = blockedBy(o);
+      for (const g of goals) setText(g.gain, g.kind === 'raid' ? tx`Take about ${cash(offerFor('raid').loot)}` : tx`Take ${plan.land}`);
+      setText(count, String(n));
+      if (n <= 1 && document.activeElement === less) more.focus(); else if (n >= most && document.activeElement === more) less.focus();
+      less.disabled = n <= 1; more.disabled = n >= most;
+      setText(odds, `${tr(oddsWord(chance))}: ${percent(chance)}`);
+      bar.el.classList.toggle('meter-leaf', chance >= 0.55); bar.el.classList.toggle('meter-rose', chance < 0.55); bar.set(chance, percent(chance));
+      takes.replaceChildren(h('p', { class: 'offer' }, pair('moon', days(o.days)), pair('ship', `${o.ships} ${o.ships === 1 ? 'ship' : 'ships'}`), pair('broken', h('b', { class: 'loss' }, signedLove(-o.loveCost)))));
+      setText(no, reason); no.hidden = !reason; send.disabled = !!reason;
+    };
     show();
-    return [h('h3', {}, 'Plan an attack'), h('div', { class: 'plan' },
-      h('fieldset', { class: 'choices' }, h('legend', {}, 'What for'), choice('kind', 'raid', 'Raid: take money'), rules.invasions && choice('kind', 'invade', 'Invade: take the land')),
-      lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(name => choice('land', name, name))),
-      h('div', { class: 'plan-soldiers' }, h('span', {}, 'Soldiers'), count, slider), out, send)];
+    return h('section', { class: 'plan', 'aria-label': 'Plan an attack' },
+      h('div', { class: 'plan-goals', role: 'radiogroup', 'aria-label': 'Plan an attack' }, goals.map(g => g.el)),
+      lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(where)),
+      h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Soldiers to send' }, less, count, more)),
+      h('div', { class: 'plan-odds' }, odds, bar.el, takes), no, send);
   }
 
   // ---------- visitor, festival, seasons, journal, menu ----------
