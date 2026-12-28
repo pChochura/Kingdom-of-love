@@ -28,6 +28,8 @@ To install it on a phone, open that page and then:
 
 After the first visit it also starts without a connection.
 
+The game can also be built as a real app for Android and iOS: [`app/README.md`](app/README.md) explains how.
+
 To run your own copy, there is nothing to install or build. The browser only needs the files from a web server, and any will do:
 
 ```sh

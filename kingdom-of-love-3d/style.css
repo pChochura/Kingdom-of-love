@@ -8,7 +8,7 @@
   --text: "Andika", "Trebuchet MS", Verdana, system-ui, sans-serif;
   /* Carved lines and one knot, drawn here so no picture has to load. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='96' viewBox='0 0 320 96' fill='none' stroke='%238a5220' stroke-opacity='.26' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M0 12c60-6 110 7 170 1s100-4 150-1M0 30c40 5 90-3 130 1M176 31c50 6 100-4 144-1M0 49c70 6 120-5 180-1 30 2 40-9 62-9s32 11 78 10M0 66c60-3 100 6 160 2 40-2 60 9 82 9s36-9 78-11M20 84c60 5 120-4 190 1M250 87c25 2 45-2 70-3'/%3E%3Cellipse cx='242' cy='58' rx='13' ry='7'/%3E%3Cellipse cx='242' cy='58' rx='6' ry='3'/%3E%3C/svg%3E");
-  --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px);
+  --safe-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --safe-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px)); --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); --safe-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --gap: 16px;
 }
 *, *::before, *::after { box-sizing: border-box; }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the sky of the loading picture, into which the edges of the icon fade -->
+    <color name="sky">#bad3dc</color>
+    <color name="wood">#d99a4e</color>
+</resources>

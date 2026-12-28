@@ -8,7 +8,7 @@ import { STARTS, startNow } from './lands.js';
 const TOLD = 'kingdom-of-love-told'; // that Safari forgets has been said at the end of a year
 const UNKEPT = 'This browser does not keep your kingdom. Copy the link before you close or refresh the page.';
 /** Safari on a phone or tablet, not started from the home screen. Only there does the browser know this word. */
-const inSafari = () => navigator.standalone === false && navigator.maxTouchPoints > 0;
+const inSafari = () => navigator.standalone === false && navigator.maxTouchPoints > 0 && !window.Capacitor; // the app keeps them
 const safariHint = () => h('p', { class: 'hint' }, 'Safari may delete kingdoms after some weeks without a visit. The game on your home screen keeps them: Share, then Add to Home Screen. A link takes your kingdom there: Menu, Move to another browser.');
 /** The best of a year: [{ icon, text }]. past: how the kingdom stood when it began. */
 export function bestOf(game, past) {

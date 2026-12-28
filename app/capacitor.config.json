@@ -1,0 +1,9 @@
+{
+  "appId": "com.pointlessgames.kingdomoflove3d",
+  "appName": "Kingdom of Love",
+  "webDir": "www",
+  "backgroundColor": "#bad3dc",
+  "zoomEnabled": false,
+  "plugins": { "SystemBars": { "style": "LIGHT", "insetsHandling": "css", "initialViewportFitValueHint": "cover" } },
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}
