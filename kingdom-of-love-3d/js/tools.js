@@ -97,10 +97,9 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function select(f, from) {
     stop();
     mode = { kind: 'figure', figure: f };
-    showInfluence(f);
     play('select');
     const all = kin(f), step = by => { const next = all[(all.indexOf(f) + by + all.length) % all.length]; if (own(next)) visit(next, by); };
-    ui.showFigureMenu(game(), f, {
+    game().batch(() => { showInfluence(f); ui.showFigureMenu(game(), f, {
       at: all.indexOf(f) + 1, of: all.length, onStep: all.length > 1 ? step : undefined, from,
       onUpgrade: () => upgrade(f), onSprinkler: f.type === 'Sprinkler' ? undefined : () => { const s = game().sprinklerAt(f.x, f.y); if (s) select(s); },
       onRaise: isTree(f) && trees().length > 1 ? () => { if (!busy()) startRaising(f); } : undefined,
@@ -114,7 +113,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       onMove: TYPES[f.type].fixed ? undefined : () => take({ kind: 'move', type: f.type, level: f.level, figure: f }),
       onBetter: type => { if (!busy()) startPlacing(type, { x: f.x, y: f.y }); },
       onClose: stop,
-    });
+    }); }); // both ask much the same of the rules
   }
   /** Selects a figure and brings it into view. */
   function visit(f, from) { select(f, from); if (!inView(f)) flyTo(f.x - HALF, f.y - HALF); }

@@ -35,7 +35,8 @@ const within = (a, b, r) => Math.abs(a.x - b.x) <= r && Math.abs(a.y - b.y) <= r
 const tileKey = (x, y) => (y + 512) * 1024 + x + 512;
 export const signed = (n, d = 0) => (n < 0 ? '−' : '+') + Math.abs(n).toFixed(d);
 // Money and love a day look the same wherever they are shown: +$15, −$1,200, +0.5%.
-export const num = n => Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }); // made once: that is the slow part
+export const num = n => WHOLE.format(Math.abs(n));
 export const dec = n => { const a = Math.abs(n); return String(+a.toFixed(a < 0.1 ? 2 : 1)); };
 export const signedCash = n => (n < 0 ? '−' : '+') + '$' + num(n);
 export const signedLove = n => (n < 0 ? '−' : '+') + dec(n) + '%';

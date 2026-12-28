@@ -14,6 +14,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a9d3dc; color: var(--ink); font: 400 16px/1.45 var(--text); -webkit-text-size-adjust: 100%; }
+html { touch-action: pan-x pan-y; } /* the browser may scroll, but not zoom: the map has a zoom of its own */
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }

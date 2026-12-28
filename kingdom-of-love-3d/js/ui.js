@@ -1096,12 +1096,12 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       life.hidden = !t.maxLife;
       if (t.maxLife) life.replaceChildren(lifeMeter(g, figure), h('span', {}, tx`${dec(figure.life)} of ${g.maxLife(figure)}`), ...(g.watered(figure) ? [icon('drop')] : []));
     };
-    menu = { figure, update, dismiss, said, el: box, x: where?.x ?? innerWidth / 2, y: where?.y ?? innerHeight / 2, w: 0, h: 0 };
+    menu = { figure, update, dismiss, said, el: box, x: where?.x ?? (compact.matches ? 0 : innerWidth / 2), y: where?.y ?? (compact.matches ? 0 : innerHeight / 2), w: 0, h: 0 };
     if (compact.matches) foldNote(true); // no room for both
     update(game); root.append(box); layout();
     menu.sizes = new ResizeObserver(() => { if (menu?.el !== box) return; menu.w = box.offsetWidth; menu.h = box.offsetHeight; root.style.setProperty('--sheet', menu.h + 'px'); moveFigureMenu(menu.x, menu.y); });
     menu.sizes.observe(box);
-    menu.w = box.offsetWidth; menu.h = box.offsetHeight;
+    if (!compact.matches) { menu.w = box.offsetWidth; menu.h = box.offsetHeight; } // a sheet has its place already
     moveFigureMenu(menu.x, menu.y);
     if (from) (from < 0 ? back : on)?.focus({ preventScroll: true });
   }
@@ -1115,8 +1115,9 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   function moveFigureMenu(x, y) {
     if (!menu || !Number.isFinite(x) || !Number.isFinite(y)) return;
     menu.x = x; menu.y = y;
+    if (compact.matches) { if (menu.last !== 'none') menu.el.style.transform = menu.last = 'none'; return; } // on a small screen it is a sheet at the bottom; innerWidth alone would force a layout
     const left = clamp(x - menu.w / 2, 8, Math.max(8, innerWidth - menu.w - 8)), up = clamp(y - menu.h - 14, 10, Math.max(10, innerHeight - menu.h - actionsTop));
-    const transform = compact.matches ? 'none' : `translate3d(${Math.round(left)}px, ${Math.round(up)}px, 0)`; // on a small screen it is a sheet at the bottom
+    const transform = `translate3d(${Math.round(left)}px, ${Math.round(up)}px, 0)`;
     if (transform !== menu.last) menu.el.style.transform = menu.last = transform;
   }
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
