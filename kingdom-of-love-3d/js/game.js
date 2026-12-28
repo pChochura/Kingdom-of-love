@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
+import { near, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { TILES, useStart, startNow, islandsNow, placeIsland, apart } from './lands.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
@@ -558,18 +558,28 @@ export class Game extends Kingdom {
   }
 
   /**
-   * The Great Wedding, which the last rank asks for: null before the Isles of Love, else { days, goal, today, missing: [text] }.
-   * days: how many nights counted. today: whether the coming one will. The others only wait. Whoever has the last rank has had the wedding.
+   * The Great Wedding, which the last rank asks for: null before the Isles of Love, else { days, goal, today, missing: [text] } and, until it is over,
+   * { guests, price, love, comforts }: who comes in the coming night, what their feast costs, how much love they use up, and what everybody wants and has with them there.
+   * days: how many nights counted. today: whether the coming one will. On the others nobody comes and nothing is paid. Whoever has the last rank has had the wedding.
    */
   get wedding() {
     const { goal } = WEDDING, last = RANKS.findIndex(r => r.wedding);
     if (this.rank < last - 1) return null;
     if (this.rank >= last || this.weddingDays >= goal) return { days: goal, goal, today: false, missing: [] };
-    return this.batch(() => {
-      const missing = this.comforts.filter(c => c.share < 1).map(c => tx`${c.name}: ${c.have} of ${c.need} a day`);
+    return this.once('wedding', () => {
+      const { guests, price } = this.partyOf(this.weddingDays + 1), love = guests * this.drainEach, comforts = this.comfortsFor(this.mouths + guests);
+      const missing = comforts.filter(c => c.share < 1).map(c => tx`${c.name}: ${c.have} of ${c.need} a day`);
       for (const good in FOREIGN) { const n = this.flows.in[good] ?? 0; if (n < WEDDING[good]) missing.push(tx`${good}: ${n} of ${WEDDING[good]} a day`); }
-      return { days: this.weddingDays, goal, today: !missing.length, missing };
+      const short = price - this.money - Math.min(0, this.moneyProduction), fall = love - this.loveProduction - cheerOf(this.plannedChores());
+      if (short > 0) missing.push(tx`${cash(Math.ceil(short))} more for the feast`);
+      if (fall > 0) missing.push(tx`${Math.ceil(fall * 10) / 10}% more love a day`);
+      return { days: this.weddingDays, goal, today: !missing.length, missing, guests, price, love, comforts };
     });
+  }
+  /** Who would come to the wedding on its night number n, and what the feast would cost: a poor kingdom pays by its income, without festivals. A rival's town that joined celebrates too. */
+  partyOf(n) {
+    const day = Math.max(10, this.moneyProduction / this.extras.income);
+    return { guests: Math.round(WEDDING.guests * this.population * n), price: Math.round(Math.min(WEDDING.feast * this.population, WEDDING.income * day) * n) };
   }
 
   // ---- chores
@@ -578,8 +588,9 @@ export class Game extends Kingdom {
     this.chorePriority = [...list];
     return true;
   }
-  /** What the coming night does to love: never more than MOST_FADE is lost, and people who fix up homes give some back. Wishes and visitors come on top. */
-  get loveTonight() { return this.loveChange + cheerOf(this.plannedChores()); }
+  /** What the coming night does to love: never more than MOST_FADE is lost, and people who fix up homes give some back. The guests of a wedding night count. Wishes and visitors come on top. */
+  get loveTonight() { return this.batch(() => this.#loveWith(this.wedding) + cheerOf(this.plannedChores())); }
+  #loveWith(wedding) { return Math.max(-MOST_FADE, this.loveProduction - (wedding?.today ? wedding.love : 0)); }
   /** What people without a job will do in the coming night: [{ kind, figure }]. Every five of them do one thing, the first kinds on the list first. */
   plannedChores() {
     return this.batch(() => {
@@ -628,7 +639,7 @@ export class Game extends Kingdom {
   get #gardenersPay() {
     return this.replant && this.once('gardeners pay', () => {
       const night = this.#morning(), cost = this.figures.reduce((n, f) => n + (!f.grown && night.get(f)?.left <= 0 ? this.price(f.type) : 0), 0);
-      return cost <= this.money + Math.min(0, this.moneyProduction);
+      return cost <= this.money - (this.wedding?.today ? this.wedding.price : 0) + Math.min(0, this.moneyProduction);
     });
   }
   /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also, calm }. calm: gardeners see to it, so it is no reason to call the player. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
@@ -813,9 +824,10 @@ export class Game extends Kingdom {
 
   /** Returns { report, tips: [{figure, kind, amount, text}], died: [figure], grown: [figure], over }. */
   nextDay() {
-    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores(), feast = this.wedding?.today, eve = this.batch(() => beforeNight(this));
+    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores(), { wedding } = this, eve = this.batch(() => beforeNight(this));
     const say = (kind, text, tone = 'plain', weight = 1, more = {}) => lines.push({ kind, text, tone, weight, ...more });
     this.#steps = [];
+    if (wedding?.today) this.money -= wedding.price;
     this.day++;
     const newSeason = this.seasonDay === 1;
     if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', tx`${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
@@ -836,7 +848,7 @@ export class Game extends Kingdom {
     earned = Math.round(earned);
     if (chores.length) say('chores', tx`People without a job did ${some(chores.length, 'chore')}${earned ? tx` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
     this.money += this.moneyProduction + earned;
-    this.addLove(this.loveChange + cheer);
+    this.addLove(this.#loveWith(wedding) + cheer);
     const died = this.clearDead();
     const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? tx`A ${labelOf(died[0].type).toLowerCase()} withered` : tx`${died.length} plants withered`;
     if (back.n) say('died', tx`${withered}. Gardeners planted ${back.n === died.length ? back.n === 1 ? 'a new one' : 'new ones' : tx`${back.n} again`} for ${cash(back.cost)}.`, 'plain', 2, { money: -back.cost });
@@ -852,9 +864,9 @@ export class Game extends Kingdom {
     for (const line of this.rivals.nextDay(this) ?? []) lines.push(line);
     const walnut = !this.done.includes('truffles') && this.figures.flatMap(f => f.type === 'Farm' ? this.digs(f) : [])[0];
     if (walnut) say('truffles', 'Your pigs found the first truffles under a walnut tree.', 'good', 3, { figure: walnut });
-    if (feast) {
+    if (wedding?.today) {
       const done = ++this.weddingDays, { goal } = WEDDING;
-      say('wedding', done < goal ? tx`The Great Wedding: day ${done} of ${goal}.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 1 : 3);
+      say('wedding', done < goal ? tx`The Great Wedding, day ${done} of ${goal}: ${wedding.guests} guests danced.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 2 : 3, { money: -wedding.price });
     }
     this.dawning = true;
     this.learn('night');

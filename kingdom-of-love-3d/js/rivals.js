@@ -425,7 +425,7 @@ export class Rivals {
       }
       for (const { good, spare } of g.stock) {
         const open = this.#wish(r, good).n - this.#running(r, 'out', good);
-        if (!spare || open <= 0 || this.deals.some(d => d.in?.good === good)) continue;
+        if (!spare || open <= 0 || this.#need(good) || this.deals.some(d => d.in?.good === good)) continue;
         // As much as they need, as far as they can pay for it.
         const price = n => Math.round(this.#worthTo(r, goods(good, n)) * (2 - kind)), purse = Math.min(this.#purse(r), Math.floor(r.money));
         let n = Math.min(spare, open); while (n > 1 && price(n) > purse) n--;
@@ -434,11 +434,11 @@ export class Rivals {
       return [buys, sells].flatMap(list => list.sort((a, b) => b.rank - a.rank)).map(({ rank, ...o }) => o);
     });
   }
-  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, or spices and iron for the Great Wedding. */
+  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, with the next guests of the Great Wedding, or spices and iron for it. */
   #need(good) {
     const g = this.#game;
     if (FOREIGN[good]) return Math.max(0, (g.wedding ? WEDDING[good] : 1) - (g.stock.find(s => s.good === good)?.got ?? 0));
-    const c = g.comforts.find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
+    const c = (g.wedding?.comforts ?? g.comforts).find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
     return c ? Math.max(0, Math.ceil(c.need - c.have - 1e-9)) : 0;
   }
   acceptDeal(id, offerId) {

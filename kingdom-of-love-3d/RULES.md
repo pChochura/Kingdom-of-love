@@ -54,7 +54,19 @@ Goods are spare when the kingdom makes them itself and neither a deal nor its ho
 
 **From abroad.** Only Rosmere has spices and only Ironholt has iron. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
 
-**The Great Wedding** begins with the Isles of Love and takes 10 nights. A night counts when all three groups are fully supplied and there are 3 units of spices and 3 of iron a day. Other nights only wait. The last rank needs it; whoever had that rank before keeps it.
+**The Great Wedding** begins with the Isles of Love and takes 10 nights, and the party grows with each night that counts.
+
+| | Rule | Night 1 | Night 10 |
+|---|---|---|---|
+| Guests | 5% of the people × the number of the night | 5% | 50% |
+| Feast | $20 × people × the number of the night, but at most a quarter of a day's income × the number of the night | $20 a person, or a quarter of a day | $200 a person, or two and a half days |
+
+- **People** are everybody in the kingdom, also in the town of a rival that joined: they celebrate too. Such a town still asks for no goods itself, but its share of the guests does. A day's income is counted without what festivals and teachers add.
+- **Guests** need food, comfort and luxury and cost as much love as one of the kingdom's own people does on average.
+- **A night counts** when all three groups are enough for the people and the guests, there are 3 units of spices and 3 of iron a day, the money for the feast is there, and love, with the guests, is not falling. This is decided in the evening, when the day ends; then the feast is paid.
+- **Any other night waits.** Nobody comes: no feast is paid, no guest eats or costs love, and the nights that counted stay. The next evening has the same number of the night.
+- Rivals offer what the guests of the coming night would miss, and do not ask for goods that are short for them.
+- The last rank needs the wedding; whoever had that rank before keeps it. In the save there are only the nights that counted, `weddingDays`.
 
 ## Influence
 
@@ -327,7 +339,7 @@ In the save, `reign` is `{ year, offer: [{ id, gift }], wish, declined, won: [{ 
 
 Rivals make offers, and you accept them or leave them: so much of a good a day for so much money a day, for 10 days. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
 
-- They offer you what your people miss, as much as they miss, and 2 a day of any good you do not have yet. Of spices and iron it is 1 a day, or what the Great Wedding still needs. What your people miss most stands first.
+- They offer you what your people and the next guests of the Great Wedding miss, as much as they miss, and 2 a day of any good you do not have yet. Of spices and iron it is 1 a day, or what the Great Wedding still needs. What your people miss most stands first.
 - They buy what they need, as much as they need and can pay for. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
 - For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each further unit up to what they need is worth a little less, down to half. Units count over all your deals, so slicing a deal gains nothing.
 - For what you buy, the first two units cost 30% of the base price each. More units, and spices and iron, cost more the more you earn (0.1% for every dollar a day) and the more of their stock you take. A kind your markets do not have yet also costs 55% of what it brings them.
