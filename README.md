@@ -80,7 +80,7 @@ The layout also adapts to phones:
 | Turn the map | Drag with the right button | Turn two fingers |
 | Zoom | Wheel | Pinch |
 | Select or plan | Click | Tap |
-| Plan a row of roads, canals, walls or plants | Shift and drag | Hold, then drag |
+| Plan a row of roads, canals, walls, sprinklers or plants | Shift and drag | Hold, then drag |
 | Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |
 | Undo | Ctrl+Z or Cmd+Z | Undo button |
 | Cancel | Escape | Cancel button |

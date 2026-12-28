@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signed } from './game.js';
+import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -25,7 +25,7 @@ import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
-import { models as realm, buildWall, buildCanal, buildWatchtower } from './models/realm.js';
+import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
 const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes };
 // Figures that join their neighbours: which sides they join, and the model for it.
@@ -40,6 +40,7 @@ const JOINED = {
   Walnut: ['truffleMask', (f, mask, seed) => MODELS.Walnut(f.level, seed, mask)],
   Wall: ['wallMask', (f, mask, seed) => buildWall(mask, seed)],
   Canal: ['canalMask', (f, mask, seed) => buildCanal(mask, seed)],
+  Sprinkler: ['sprayMask', (f, mask, seed) => buildSprinkler(mask, seed)],
   Watchtower: ['wallMask', (f, mask, seed) => buildWatchtower(f.level, seed, mask)],
   Pond: ['canalMask', (f, mask, seed) => MODELS.Pond(f.level, seed, mask)],
 };
@@ -276,8 +277,8 @@ function changed({ report } = {}) {
 }
 function countNumbers() {
   numbers = game.batch(() => game.recount()).flatMap(({ f, money, love }) => [
-    Math.round(money * game.mood.income) && { figure: f, kind: 'money', text: signed(Math.round(money * game.mood.income)) },
-    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signed(love, 1) }].filter(Boolean));
+    Math.round(money * game.incomeFactor) && { figure: f, kind: 'money', text: signedCash(money * game.incomeFactor) },
+    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signedLove(love) }].filter(Boolean));
 }
 function end(won) {
   tools.stop();

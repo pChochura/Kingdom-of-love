@@ -1,6 +1,6 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
-import { kindOf, woodQuality, placesFor } from './kingdom.js';
+import { kindOf, woodQuality, placesFor, noMoney } from './kingdom.js';
 import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
@@ -320,7 +320,7 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     if (t.maxLife && f.life <= 1 && !game.watered(f) && !game.wearOf(f)) return 'Drying out: needs water or a gardener';
     if (game.slowed(f)) return tx`Too few workers: ${percent(game.staffing)} of the jobs are filled`;
     if (t.money && !game.production(f).money) return 'Earns nothing here yet';
-    return info.cost !== undefined && info.reason && !/^You need \$/.test(info.reason) ? info.reason : '';
+    return info.cost !== undefined && info.reason && !noMoney(info.reason) ? info.reason : '';
   }
 
   /** Who gets goods over good roads, and what from. */
@@ -335,10 +335,12 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   }
   /** What only some figures have to say about themselves: [{ icon, label, value, hint, cls }]. A hint says how to get more. What is still locked is not mentioned. */
   function notesOf(game, f) {
-    const { type } = f, out = [], add = (icon, label, value, hint, cls = '') => out.push({ icon, label, value, hint, cls }), { used, most } = game.deliveryRoom(f);
+    const { type } = f, out = [], add = (icon, label, value, hint, cls = '') => out.push({ icon, label, value, hint, cls }), { used, most, near } = game.deliveryRoom(f);
     if (SUPPLIES[type] && (most || game.unlocked('PavedRoad'))) {
-      const what = SUPPLIES[type], stable = game.unlocked('Stable') && most < 8;
-      add('crate', 'Deliveries', most ? tx`${used} of ${most}` : 'None', !most ? tx`A paved road beside it brings goods from ${what} further away.` : used < most ? tx`Lead a good road past more ${what} to get more.` : stable ? most > 3 ? 'A better stable on its road brings more.' : 'A stable on its road brings more.' : '', most ? '' : 'later');
+      const what = SUPPLIES[type], more = used === most && most < 8 && game.unlocked('Stable') ? tr(most > 3 ? 'A better stable on its road brings more.' : 'A stable on its road brings more.') : '';
+      const got = type === 'Sawmill' ? used === 1 ? tr('Brings wood from one tree further away.') : tx`Brings wood from ${used} trees further away.` : used === 1 ? tr('Brings goods from one place further away.') : tx`Brings goods from ${used} places further away.`;
+      add('crate', 'Deliveries', '', !most ? tx`A paved road beside it brings goods from ${what} further away.` : used ? [got, more].filter(Boolean).join(' ')
+        : near ? 'Everything its road leads to is around it already, and that needs no road.' : tx`Its road leads to no ${what} yet. It is enough to touch the edge of some.`, most ? '' : 'later');
     }
     if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
     if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
@@ -385,52 +387,9 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     });
   }
 
-  /** What a second one would cost and bring on a spot as good as this one; null when there can be no second one. */
-  function copyOf(game, f) {
-    const t = TYPES[f.type];
-    if (t.fixed || t.unique || !game.unlocked(f.type)) return null;
-    const level = f.level; f.level = 1; const p = game.production(f); f.level = level;
-    const cost = game.price(f.type), money = Math.round(p.money * game.incomeFactor);
-    return { cost, money, love: p.love - (t.cap?.[0] ?? 0) * game.drainEach, people: t.cap?.[0] ?? 0, payback: money > 0 ? Math.ceil(cost / money) : null };
-  }
-  /** Why a figure cannot go up now, what it would bring, and saving up for it. Upgrades that can be paid need no dialog. */
-  function showUpgrade(game, f) {
-    const t = TYPES[f.type], info = game.upgradeInfo(f), { before, after } = info, income = game.incomeFactor, name = nameOf(f).toLowerCase();
-    let body;
-    if (!after) body = [figureHead(kindOf(f), levelText(f)), h('p', { class: 'describe' }, info.reason)];
-    else {
-      const next = { ...f, level: f.level + 1 }, compare = [
-        ['coin', 'Money a day', Math.round(before.money * income), Math.round(after.money * income), cash],
-        ['heart', 'Love a day', before.love, after.love, n => (n < 0 ? '−' : '') + dec(n) + '%'],
-        ['people', 'Inhabitants', before.capacity, after.capacity, String],
-        ['tools', 'Jobs', before.jobs, after.jobs, String],
-        ['reach', 'Reach', reachOf(f), reachOf(next), tiles],
-        ['leaf', 'Longest life', game.maxLife(f), game.maxLife(next), String],
-      ].filter(([, , a, b], i) => (i < 2 ? a || b : a !== b)); // money and love always, the rest when it changes
-      const guests = after.capacity - before.capacity, money = Math.round(info.gain.money), love = info.gain.love; // what the whole kingdom gains, neighbours too
-      const payback = info.payback, copy = copyOf(game, f), { perk } = info;
-      const option = (title, cost, o, cls) => h('li', { class: cls }, h('b', {}, title), h('p', { class: 'option-cost' }, icon('coin'), cash(cost)),
-        h('p', { class: 'offer' }, o.money ? h('b', { class: tone(o.money) }, tx`${signedCash(o.money)} a day`) : null, Math.abs(o.love) >= 0.01 ? h('b', { class: tone(o.love) }, tx`${signedLove(o.love)} love a day`) : null, o.people > 0 && h('span', {}, `+${people(o.people)}`), !o.money && Math.abs(o.love) < 0.01 && !(o.people > 0) && h('span', {}, 'No daily income')),
-        h('p', {}, o.payback ? tx`Paid back in ${days(o.payback)}` : o.love > 0 ? 'Pays in love, not in money' : 'Does not pay for itself'));
-      body = [
-        figureHead(kindOf(f), h('span', { class: 'level-step' }, tx`Level ${f.level}`, icon('arrow'), h('span', { class: 'sr' }, ' to '), tx`Level ${f.level + 1}`), h('p', { class: 'price' }, icon('coin'), cash(info.cost))),
-        perk && h('p', { class: 'perk-new' }, icon('star'), h('span', {}, h('b', {}, 'New: '), perk)),
-        compare.length > 0 && h('table', { class: 'compare' },
-          h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'What')), h('th', { scope: 'col' }, 'Now'), h('th', { scope: 'col' }, 'Next'))),
-          h('tbody', {}, compare.map(([i, label, a, b, format]) => h('tr', {}, h('th', { scope: 'row' }, icon(i), label), h('td', {}, format(a)), h('td', { class: tone(b - a) }, format(b)))))),
-        h('ul', { class: 'options', 'aria-label': 'Upgrade or build another one' }, option('This upgrade', info.cost, { money, love, people: guests, payback }, copy && payback && copy.payback && payback <= copy.payback ? 'better' : ''),
-          copy && option(tx`Another ${name}`, copy.cost, copy, payback && copy.payback && copy.payback < payback ? 'better' : '')),
-        copy && h('p', { class: 'hint' }, tx`Another one needs a free tile, and one as good as this to earn as much. It brings ${signedLove(t.love)} love once.`),
-        guests > 0 && h('p', { class: 'hint' }, tx`New neighbours bring ${signedLove(guests)} love once.`),
-        info.reason && h('p', { class: 'reason', role: 'note' }, info.reason),
-      ];
-    }
-    openDialog({
-      title: tx`Upgrade ${name}`, cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, body),
-      actions: after && noMoney(info.reason) ? [{ label: 'Not now', cls: 'btn-plain' }, { label: 'Save up for it', cls: 'btn-wood', icon: 'coin', focus: true, run: () => onSave?.({ figure: f }) }] : [{ label: 'Close', cls: 'btn-wood', focus: true }],
-    });
-  }
-  const noMoney = reason => /^You need \$/.test(reason);
+  /** Money for the next level is saved up without a question, and a second time not any more. The menu of the building says so, and the line under the money. */
+  const savesFor = (game, f) => game.goal?.kind === 'upgrade' && game.goal.x === f.x && game.goal.y === f.y;
+  const toggleSaving = f => onSave?.(savesFor(lastGame, f) ? null : { figure: f });
   const gainText = (money, love) => [Math.round(money) && `${signedCash(money)}`, Math.abs(love) >= 0.05 && tx`${signedLove(love)} love`].filter(Boolean).join(tr(' and '));
   /** What a building becomes at level 4: two ways, one tap. */
   function showChoice(game, f, onChoose) {
@@ -940,14 +899,14 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   const ANIMALS = ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable', 'Apiary'];
   const groupOf = type => ANIMALS.includes(type) ? 'Animal' : TYPES[type].category;
   // These stand side by side, where the first of them has its place by its cost.
-  const FAMILIES = [['Road', ...BETTER_ROADS], ['Tree', 'Conifer', 'Cherry', 'Walnut'], ['Clover', 'Wildflowers', 'Heather'], ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable']];
+  const FAMILIES = [['Road', ...BETTER_ROADS], ['Tree', 'Conifer', 'Cherry', 'Walnut'], ['Clover', 'Wildflowers', 'Heather'], ['Well', 'Pond', 'Canal', 'Sprinkler'], ['Farm', 'Pasture', 'ShepherdHut', 'Weaver', 'Stable']];
   const inOrder = types => types.map(type => { const family = FAMILIES.find(f => f.includes(type)) ?? [type]; return { type, at: TYPES[family[0]].cost[0], by: family[0], i: family.indexOf(type) }; })
     .sort((a, b) => a.at - b.at || a.by.localeCompare(b.by) || a.i - b.i).map(o => o.type);
   /** More words that people look for. Where the words of a card say it already, nothing is needed here. */
   const ALSO = {
     Road: 'path street transport', PavedRoad: 'transport deliveries goods street', CartRoad: 'transport deliveries goods cart street', Stable: 'horse horses transport deliveries cart animals', Tree: 'wood timber forest', Conifer: 'wood timber forest spruce', Cherry: 'wood timber fruit blossom', Walnut: 'wood timber nuts truffles pigs',
     Nursery: 'wood timber forest', Sawmill: 'wood timber boards', Carpenter: 'wood timber furniture', Clover: 'flowers bees honey', Wildflowers: 'flowers bees honey meadow', Heather: 'flowers bees honey', Apiary: 'bees honey flowers', Farm: 'sheep pigs animals wool ham',
-    Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
+    Well: 'water', Pond: 'water', Canal: 'water irrigation', Sprinkler: 'water irrigation sprinkle', Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
   };
   function openBuild(game, { onPick, onClose } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain();
@@ -1050,13 +1009,14 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, go);
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
-      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
+      const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : lastGame.price(type);
       setText(name, own ? own.name : many ? `${count} ${nounOf(type, count !== 1)}` : moving ? tx`Move the ${your}` : nameOf(type));
       cost.hidden = !amount || slim && planned > 0; setText(price, cash(amount ?? 0));
-      const short = !!reason && planned > 0;
+      const short = !!reason && planned > 0, orange = dry ? tx`Orange is still dry: ${`${dry} ${dry === 1 ? 'plant' : 'plants'}`}.` : 'No plant is left dry.';
       setText(status, own ? own.status : note || (short ? many && count ? tx`The money lasts for ${count} of ${planned}. ${reason}` : reason
         : drawing ? 'Let go when the row is right. Nothing is built yet.'
-        : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.')].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
+        : !planned ? moving ? tx`${TAP} the tile it should move to.` : rows ? [tx`${TAP} the tiles you want, or hold and drag to draw a row.`, TYPES[type].lays && tr('Over an old road you pay the difference.'), dry && orange].filter(Boolean).join(' ') : tx`${TAP} a tile for your ${your}.`
+        : !slim && dry !== null ? orange
         : slim ? '' : rows ? tx`Only a plan. ${TAP} more tiles, or a blue one to take it away.` : tx`Only a plan. ${TAP} another tile to move it.`));
       placing.el.classList.toggle('bad', own ? own.bad : !!note || short);
       if (back) back.hidden = !own?.undo;
@@ -1096,25 +1056,27 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
   // ---------- figure menu ----------
   let menu = null;
   /** at, of: which one of its kind it is. onStep(by): goes to the one before or after; from: the step that led here. */
-  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onRaise, onChoose, onInfo, onShips, onDestroy, onMove, onBetter, onClose } = {}) {
+  function showFigureMenu(game, figure, { at = 1, of = 1, from, onStep, onUpgrade, onRaise, onChoose, onInfo, onShips, onSprinkler, onDestroy, onMove, onBetter, onClose } = {}) {
     const where = menu && { x: menu.x, y: menu.y }, t = TYPES[figure.type];
     hideFigureMenu(); hideAgain();
     const name = h('b', { class: 'menu-name' }), level = h('span', { class: 'menu-level' }), life = h('div', { class: 'menu-life' }), limit = h('p', { class: 'menu-limit' }), limitText = h('span');
-    limit.append(icon('alert'), limitText);
+    limit.append(icon('alert'), icon('coin'), limitText);
     const said = h('p', { class: 'menu-said', role: 'status', hidden: true }), brings = h('p'), next = h('p'), notes = h('div', { class: 'menu-notes' }), facts = h('div', { class: 'menu-facts' }, brings, next, notes);
     const cost = h('small', {}), action = (cls, label, i, run, extra) => h('button', { type: 'button', class: `menu-btn ${cls}`, onclick: () => run?.() }, icon(i), h('span', {}, label), extra);
     const up = action('menu-up', 'Upgrade', 'up', onUpgrade, cost), destroy = t.keepsake ? action('menu-back', 'Take back', 'undo', onDestroy) : action('menu-destroy', 'Destroy', 'destroy', onDestroy), choose = action('menu-choose', 'Decide what it becomes', 'star', onChoose);
-    const betterCost = h('small'), better = action('menu-better', '', 'up', () => onBetter?.(better.dataset.type), betterCost), betterText = better.querySelector('span:not(.icon)');
+    const sprinkler = action('', 'Sprinkler', 'drop', onSprinkler), betterCost = h('small'), better = action('menu-better', '', 'up', () => onBetter?.(better.dataset.type), betterCost), betterText = better.querySelector('span:not(.icon)');
     const dismiss = () => { hideFigureMenu(); onClose?.(); };
     const many = nounOf(kindOf(figure), true), step = (by, label, cls) => onStep && iconButton(`menu-step ${cls}`, label, 'arrow', () => onStep(by));
     const back = step(-1, tx`The one before, of your ${many}`, 'back'), on = step(1, tx`The next one, of your ${many}`, '');
     const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure) },
       h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts,
       h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
-        h('div', { class: 'menu-row menu-more' }, onMove && action('', 'Move', 'move', onMove), destroy)));
+        h('div', { class: 'menu-row menu-more' }, sprinkler, onMove && action('', 'Move', 'move', onMove), destroy)));
     const update = g => {
       const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = g.choosing && t.paths && figure.level > 3 && !figure.path, way = figure.path && tr(t.paths.find(p => p.id === figure.path).name);
-      setText(limitText, held); limit.hidden = !held;
+      const short = !held && !info.ok && savesFor(g, figure) && cash(Math.ceil(info.cost - g.money));
+      setText(limitText, short ? tx`${short} short. Saving up.` : held); limit.hidden = !held && !short; limit.classList.toggle('saves', Boolean(short));
+      sprinkler.hidden = !onSprinkler || !g.sprinklerAt(figure.x, figure.y);
       setText(name, nameOf(figure)); setText(level, [t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
       const now = gainText(made.money * g.incomeFactor, made.love), more = info.cost !== undefined && gainText(info.gain.money, info.gain.love), room = info.gain?.people;
       setText(brings, now ? tx`Brings ${now} a day` : ''); brings.hidden = !now;
@@ -1129,7 +1091,7 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
       notes.hidden = !told.length; facts.hidden = brings.hidden && next.hidden && notes.hidden;
       choose.hidden = !open;
       up.hidden = info.cost === undefined; // no next level at all
-      if (!up.hidden) { setText(cost, cash(info.cost)); up.classList.toggle('blocked', !info.ok); up.title = tr(info.reason || ''); }
+      if (!up.hidden) { setText(cost, cash(info.cost)); up.classList.toggle('blocked', !info.ok); short ? up.setAttribute('aria-pressed', 'true') : up.removeAttribute('aria-pressed'); up.title = tr(info.reason || ''); }
       destroy.hidden = !g.destroyInfo(figure);
       life.hidden = !t.maxLife;
       if (t.maxLife) life.replaceChildren(lifeMeter(g, figure), h('span', {}, tx`${dec(figure.life)} of ${g.maxLife(figure)}`), ...(g.watered(figure) ? [icon('drop')] : []));
@@ -1330,6 +1292,6 @@ export function createUI({ thumbnails = new Map(), viewOf, onNextDay, onHome, on
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, showUpgrade, showDestroy,
+  return { ...rest, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

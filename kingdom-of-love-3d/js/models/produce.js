@@ -1,9 +1,9 @@
 // Trees and flowers that feed sawmills, farms and bees: cherry, walnut and three kinds of flowers.
 import * as THREE from 'three';
 import { PALETTE as C, rngFrom, part, box, cyl, cone, ball, group, bake } from '../kit.js';
-import { limb, lump, bead, windy } from './nature.js';
+import { limb, lump, bead, windy, crowned } from './nature.js';
 
-const BARK = '#6b2c2a', CHERRY = '#e0182d', CHERRY_DARK = '#b80f2c', GREY = '#8f8980', GREY_DARK = '#767069', NUT = '#b9cf57';
+const BARK = '#6b2c2a', CHERRY = '#e0182d', CHERRY_DARK = '#b80f2c', GREY = '#8f8980', GREY_DARK = '#767069';
 // Olive on the edge of what the seasons take for leaves: walnuts turn only half as pink and golden as the other trees.
 const OLIVE = ['#4e5722', '#5c6529', '#6a7331'], PINK = '#f58f98', PINK_DARK = '#d67f82', TRUFFLE = '#2b211f', EARTH = '#7a4a2e';
 const mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
@@ -34,35 +34,23 @@ function outside(clumps, count, low, rng) {
 // ---------- trees ----------
 const cherries = ([x, y, z], r, turn) => at([x, y, z], turn, limb([0, r * 1.5, 0], [r * 0.5, 0, r * 0.35], 0.006, 0.006, C.leafDark, 3), ...[-1, 1].map(s =>
   bead(r * 1.12, s > 0 ? CHERRY : CHERRY_DARK, [s * r * 1.02, -r * (s > 0 ? 0.5 : 0.95), r * 0.35], { rot: [0.3, s * 0.5, 0.2] })));
-function basket([x, y, z], s = 1) {
-  const g = at([x, y, z], 0, cyl(0.075 * s, 0.055 * s, 0.075 * s, C.woodLight, [0, 0, 0], { sides: 8 }), cyl(0.081 * s, 0.081 * s, 0.014 * s, C.woodDark, [0, 0.064 * s, 0], { sides: 8 }));
-  for (let i = 0; i < 6; i++) g.add(bead(0.034 * s, i % 2 ? CHERRY : CHERRY_DARK, [Math.sin(i * 1.26) * (i ? 0.043 : 0) * s, (i ? 0.085 : 0.1) * s, Math.cos(i * 1.26) * (i ? 0.043 : 0) * s]));
-  return g;
-}
 
-/** Low and wide: a short dark red trunk that forks early, and a flat crown full of cherries. */
+/** Low and wide: a short dark red trunk that forks early, and a flat light crown with a few cherries, which tell it from a plain tree. */
 function Cherry(level, seed) {
   const rng = rngFrom(seed + 40), g = (level - 1) / 7, tree = live(), add = (...p) => tree.add(...p), root = group(tree);
-  const R = lerp(0.27, 0.53, g), height = lerp(0.46, 1.08, g), r = lerp(0.032, 0.09, g), fork = lerp(0.1, 0.24, g), flat = 0.66;
-  const ring = level < 3 ? 4 : level < 6 ? 5 : 6, size = R * (ring === 4 ? 0.56 : 0.5), y = height - size * flat * 1.35, clumps = [], turn = rng() * 6;
+  const R = lerp(0.24, 0.47, g), height = lerp(0.4, 0.6, g), r = lerp(0.032, 0.075, g), fork = lerp(0.1, 0.15, g), flat = 0.66;
+  const ring = level < 3 ? 4 : level < 6 ? 5 : 6, size = R * (ring === 4 ? 0.56 : 0.5), y = height - size * flat * 1.3, clumps = [], turn = rng() * 6;
   add(limb([0, -0.01, 0], [0, fork + r * 0.4, 0], r * 1.4, r * 0.9, BARK, 7));
   for (let i = 0; i < ring; i++) {
-    const a = turn + i / ring * 6.283 + (rng() - 0.5) * 0.25, d = R - size * 0.9, p = [Math.sin(a) * d, y + (rng() - 0.5) * 0.05 * (1 + g), Math.cos(a) * d];
+    const a = turn + i / ring * 6.283 + (rng() - 0.5) * 0.25, d = R - size * 0.9, p = [Math.sin(a) * d, y + (rng() - 0.5) * 0.04, Math.cos(a) * d];
     clumps.push([p, size * (0.93 + rng() * 0.14), flat]);
-    if (i % 2 === 0 || level > 4) add(limb([0, fork * 0.85, 0], [p[0] * 0.85, p[1], p[2] * 0.85], r * 0.62, r * 0.3, BARK, 5));
+    if (i % 2 === 0) add(limb([0, fork * 0.85, 0], [p[0] * 0.85, p[1], p[2] * 0.85], r * 0.62, r * 0.3, BARK, 5));
   }
   clumps.push([[0, height - R * 0.56 * flat, 0], R * 0.56, flat]);
-  clumps.forEach(([p, rad], i) => add(lump(rad, i === ring ? mix(C.leaf, C.leafLight, 0.35) : [C.leaf, mix(C.leaf, C.leafDark, 0.4), mix(C.leaf, C.leafLight, 0.2)][i % 3], p, rng, { scale: [1, flat, 1], rot: [0, rng() * 6, 0] })));
-  for (const q of outside(clumps, [6, 8, 10, 12, 14, 16, 18, 20][level - 1], -0.2, rng)) add(cherries(q, lerp(0.033, 0.041, g), Math.atan2(q[0], q[2])));
-  // Picking time: a basket, a ladder, and at the end a second basket.
-  if (level >= 5) root.add(basket([0.3, 0, 0.34], 1 + g * 0.3));
-  if (level >= 6) {
-    const foot = [-0.24, 0, 0.46], head = [-0.13, y + 0.05, 0.2], across = 0.05, step = t => foot.map((n, i) => lerp(n, head[i], t));
-    for (const s of [-1, 1]) root.add(limb([foot[0] + s * across, 0, foot[2]], [head[0] + s * across, head[1], head[2]], 0.012, 0.012, C.woodLight, 4));
-    for (let i = 1; i < 7; i++) { const [a, b, c] = step(i / 7); root.add(box(across * 2, 0.014, 0.014, C.woodLight, [a, b, c])); }
-  }
-  if (level >= 8) root.add(basket([0.1, 0, 0.43], 1.1));
-  return windy(root, tree, seed, rng, 0.012);
+  clumps.forEach(([p, rad], i) => add(lump(rad, i === ring ? mix(C.leaf, C.leafLight, 0.6) : mix(C.leaf, C.leafLight, 0.2 + i % 3 * 0.15), p, rng, { scale: [1, flat, 1], rot: [0, rng() * 6, 0] })));
+  for (const q of outside(clumps, 5, 0, rng)) add(cherries(q, 0.036, Math.atan2(q[0], q[2])));
+  if (level >= 8) add(crowned(height - 0.01));
+  return windy(root, tree, seed, rng, 0.01);
 }
 
 /** Looks towards +z, snout to the ground. The head is the moving part. */
@@ -75,15 +63,15 @@ function rootingPig(pos, ry) {
     part(new THREE.TorusGeometry(0.011 * s, 0.004 * s, 4, 7), PINK_DARK, [0, 0.105 * s, -0.08 * s], { rot: [0, 1.2, 0] }), head);
   return { pig, head };
 }
-/** Broad and heavy: a thick grey trunk under a big dark dome with green nuts. digging: a pig looks for truffles at its foot. */
+/** Broad and heavy: a thick grey trunk under a low, dark dome. digging: a pig looks for truffles at its foot. */
 function Walnut(level, seed, mask = 0) {
   const rng = rngFrom(seed + 80), digging = mask & 1, g = (level - 1) / 7, tree = live(), add = (...p) => tree.add(...p), root = group(tree);
-  const R = lerp(0.3, 0.5, g), height = lerp(0.72, 1.4, g), r = lerp(0.052, 0.12, g), fork = lerp(0.29, 0.54, g), back = -0.1, flat = 0.92;
+  const R = lerp(0.26, 0.48, g), height = lerp(0.5, 0.76, g), r = lerp(0.05, 0.1, g), fork = lerp(0.2, 0.26, g), back = -0.06, flat = 0.7;
   add(limb([0, -0.01, back], [0, fork * 0.6, back], r * 1.45, r, GREY, 8), limb([0, fork * 0.58, back], [0, fork + R * 0.4, back], r * 1.01, r * 0.75, GREY, 8));
   for (let i = 0, n = level < 4 ? 3 : 5; i < n; i++) { const a = i / n * 6.283 + 0.5, l = r * 2.3; add(limb([Math.sin(a) * r * 0.6, r, back + Math.cos(a) * r * 0.6], [Math.sin(a) * l, -0.01, back + Math.cos(a) * l], r * 0.5, r * 0.18, GREY_DARK, 4)); }
   const ring = level < 4 ? 4 : 5, size = R * 0.6, clumps = [], turn = Math.PI + rng() * 0.4;
   for (let i = 0; i < ring; i++) {
-    const a = turn + i / ring * 6.283, d = R - size * 0.92, p = [Math.sin(a) * d, fork + size * 0.85 + rng() * 0.05, back * 0.6 + Math.cos(a) * d];
+    const a = turn + i / ring * 6.283, d = R - size * 0.92, p = [Math.sin(a) * d, fork + size * flat * 0.85 + rng() * 0.03, back * 0.6 + Math.cos(a) * d];
     clumps.push([p, size * (0.94 + rng() * 0.12), flat]);
     if (level >= 3) add(limb([0, fork * 0.75, back], [p[0] * 0.8, p[1] - size * 0.4, p[2] * 0.8], r * 0.5, r * 0.3, GREY, 5));
   }
@@ -91,10 +79,7 @@ function Walnut(level, seed, mask = 0) {
   clumps.push([[0.02, height - top * flat, back * 0.6], top, flat]);
   if (level >= 4) clumps.push([[R * 0.38, height - top * 1.1, back * 0.6 + R * 0.3], R * 0.42, flat]);
   clumps.forEach(([p, rad], i) => add(lump(rad, OLIVE[i === ring ? 1 : i > ring ? 2 : i % 2], p, rng, { scale: [1, flat, 1], rot: [0, rng() * 6, 0], rough: 0.15 })));
-  for (const q of outside(clumps, [6, 7, 9, 11, 13, 15, 17, 20][level - 1], -0.35, rng)) add(ball(lerp(0.033, 0.042, g), NUT, q, { detail: 0, scale: [1, 1.15, 1] }));
-  if (level >= 6 && !digging) { // a sack of nuts leans on the trunk
-    root.add(at([0.26, 0, 0.24], 0.3, ball(0.085, C.sand, [0, 0.07, 0], { scale: [1, 1.05, 0.85] }), cyl(0.06, 0.05, 0.04, C.woodLight, [0, 0.135, 0], { sides: 7 }), ...[0, 1, 2, 3].map(i => ball(0.026, i % 2 ? NUT : C.woodLight, [Math.sin(i * 1.6) * 0.03, 0.18, Math.cos(i * 1.6) * 0.03], { detail: 0 }))));
-  }
+  if (level >= 8) add(crowned(height - 0.01, 0.02, back * 0.6));
   if (!digging) return windy(root, tree, seed, rng, 0.01);
   const side = seed % 2 ? 1 : -1, { pig, head } = rootingPig([-0.16 * side, 0, 0.3], side * 1.25);
   root.add(pig, cyl(0.19, 0.24, 0.018, EARTH, [0.15 * side, 0, 0.35], { sides: 9 }));

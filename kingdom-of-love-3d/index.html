@@ -1,7 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<!-- The game speaks its own languages. A browser that translates it as well would turn $15 into 15 USD. -->
+<meta name="google" content="notranslate">
+<script>try { document.documentElement.lang = localStorage.getItem('kingdom-of-love-language') || (navigator.language.startsWith('pl') ? 'pl' : 'en'); } catch { /* private window */ }</script>
 <title>Kingdom of Love</title><link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">

@@ -451,6 +451,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     figures.fill(null); near.fill(0); mask.fill(0);
     Object.assign(town, { homes: [], works: [], posts: [], sights: [], plaza: null, market: null, population: 0, open: 0 });
     for (const f of town.kingdom.figures) {
+      if (TYPES[f.type].onTop) continue; // it stands on something else
       const x = f.x - land.x, y = f.y - land.y;
       if (x < 0 || y < 0 || x >= n || y >= n) continue;
       figures[y * n + x] = f;

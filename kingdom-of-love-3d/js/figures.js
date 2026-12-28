@@ -48,7 +48,7 @@ const DRESS = {
     float up = dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
     float cover = smoothstep( 0.3, 0.62, up + ( patchy - 0.5 ) * 0.4 ) * uSnow * mix( FLAT, 0.95, smoothstep( 0.05, 0.16, vHigh ) );
     float drift = smoothstep( 0.62, 0.69, noise( vSpot.xz * 3.8 + vSpot.y * 2.0 ) * 0.75 + patchy * 0.25 );
-    float treetop = 0.12 + 0.72 * smoothstep( 0.32, 0.98, vHigh + ( patchy - 0.5 ) * 0.3 );
+    float treetop = 0.12 + 0.72 * smoothstep( TREETOP, vHigh + ( patchy - 0.5 ) * 0.3 );
     cover *= mix( mix( 1.0, 0.14 + 0.8 * drift, BUILT * smoothstep( 0.08, 0.14, vHigh ) ), treetop, plant );
     diffuseColor.rgb = mix( c, ${rgb('#e6eef8')}, cover ); roughnessFactor = mix( roughnessFactor, 0.95, cover ); } }`,
   water: `diffuseColor = mix( diffuseColor, vec4( ${rgb('#c4dfe9')} * ( 0.85 + 0.3 * noise( vSpot.xz * 5.0 ) ), 0.97 ), uSnow * 0.85 ); roughnessFactor = mix( roughnessFactor, 0.35, uSnow );`,
@@ -59,7 +59,7 @@ const DRESS = {
 /** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
-  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', wild ? 'smoothstep( 0.2, 0.34, vHigh )' : 'smoothstep( 0.36, 0.5, vHigh )')
+  const look = DRESS[kind].replace('WILD', wild ? `c = mix( c, ${rgb('#b9ad8a')}, uSnow * 0.55 * ( 1.0 - crown ) );` : '').replace('TREETOP', wild ? '0.32, 0.98' : '0.38, 0.86').replace('FLAT', wild ? '0.9' : '0.24').replace('BUILT', wild ? '0.0' : '1.0').replace('CROWN', 'smoothstep( 0.2, 0.34, vHigh )')
     // Some wild trees are painted golden: that is for autumn only.
     .replace('TURNED', wild ? `c = mix( c, ${rgb('#8fbd4c')} * ( 0.6 + 0.55 * c.g ), crown * smoothstep( 0.3, 0.42, c.r - c.b ) * step( 0.1, c.g - c.b ) );` : '');
   const warm = kind === 'glow' ? 'varying float vWarm;' : '';

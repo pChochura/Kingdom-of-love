@@ -10,7 +10,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 |---|---|---|---|
 | Hamlet | start with $90 | | House, Tree, Road, Well, Sawmill |
 | Village | 8 people | $60 | Wheat, Mill, Conifer, Fishery, Nursery. Visitors begin to come |
-| Town | 20 people | $200 | Pond, Canal, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
+| Town | 20 people | $200 | Pond, Canal, Sprinkler, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
 | City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
@@ -23,15 +23,15 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
 - **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
 - **Homes.** People live in houses, at landings and at the monument, and work everywhere else: no building has both. Every level of a house or landing brings more people. The rivals go by the same rule. In kingdoms from before this rule nobody is lost: whoever lived in a church, granary, sawmill or mill and finds no room lodges in the houses (`lodgers` in the save).
-- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
+- **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures and sprinklers 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
 - **Upgrades** are priced at eight to twelve days of what they add in a normal place for that level. What is not money counts as $20 a day for 1% love a day, and $4 a day for a person.
 - **Destroying** gives back half of what you paid for that very figure.
 - **Moving** costs a twentieth of what it takes to build a figure up to its level, at least $5. It keeps its level and life. The new place follows the same rules as building. The monument and the landings stay.
 - **Undo** takes back building, upgrading, destroying and moving of the same day, with every reward they brought. Anything else you do, and the next day, make them final.
 - **Where.** Any free tile of your island will do, and of every island you have settled or won. The grass turns into trodden ground around what you build, but that is only its look. The rivals still build beside what they have, and nurseries and farms only sow beside something.
-- **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, trees, conifers and wheat can be planned many at a time.
+- **Plans.** Choosing something to build shows nothing on the map. A tap on a tile puts a blue plan there, and only the button beside the plan spends money. Roads, canals, walls, sprinklers, trees, conifers and wheat can be planned many at a time.
 - **Raising trees.** Trees of any kind can be chosen many at a time, with the same gestures, and go up one level each for the usual price of each. Trees at the highest level or without a good enough forester are marked and skipped. If the money runs short, the ones chosen first go up. One undo takes back all of them. Buildings go up one at a time.
-- **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside.
+- **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside. Tapping an upgrade that is too dear starts it, a second tap ends it.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does.
 - **Jobs.** Workplaces need people, who come from anywhere in the kingdom. With 30 people for 40 jobs, all of them earn 75%. What brings only love, such as a church, brings all of it. Soldiers do not work. Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
@@ -62,11 +62,13 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 |---|---|
 | Tiles around it | Most figures; many reach further with their level: sawmill and mill 2 tiles from level 5, nursery, farm and apiary 2 and then 3, pond 1 to 3, lighthouse 4 to 7, watchtower 2 to 5 |
 | Along roads | Granary: everything connected. Market: houses up to 4, 6, 9, 12 steps away |
-| Along canals | A pond's water goes 3 tiles far per level of the pond, to everything beside the canal |
+| Along canals | A pond's water goes 3 tiles far per level of the pond, to everything beside the canal. Water from the sea has no limit |
 | The whole land | Church, library, inn and the landmarks |
 
 - **Green and noise.** A house beside a tree, conifer or pond gains 0.3% love a day per house level. Beside a sawmill, mill or quarry it loses the same. Both cancel out.
 - **Water.** Plants that water reaches do not age. A mill needs water; every level of it above the first adds a quarter.
+- **From the sea.** Canals that hang together with one on a tile at the shore are full of sea water, however long they are. It is worth as much as the water of a level 1 pond: plants do not age, wheat grows to level 2, mills run.
+- **Sprinklers** need no tile of their own. One can stand on every tile, on whatever is there or on bare ground, and stays when that is built over, moved, destroyed or withers. A sprinkler waters 2 tiles in every direction like a level 1 pond, as long as there is water up to 5 tiles away in every direction: the sea, a well, a pond, a canal with water, or another sprinkler that works. In winter it does not spray, but the ground stays damp and nothing changes. Rivals build none.
 - **Wood.** Better wood pays more: conifer 1.25, cherry 1.5 and walnut 2 times as much as a tree. All four are trees in every other way. For sawmills a nursery counts as a tree of twice its level. It never wears down.
 - **Sharing.** Sawmills share trees and nurseries, mills share wheat, carpenters share sawmills, weavers share the sheep of a farm and so do shepherd huts (a weaver and a hut do not take from each other), markets share customers. Fisheries, pearleries and apiaries near their own kind share the income, and so do vineyards and quarries side by side, and all markets or inns on one land.
 - **Trees** grow to level 3 anywhere. Higher takes a sawmill of that level around them, a nursery of half that level, or a great oak of level 3.
@@ -75,7 +77,7 @@ Select a figure, or plan one, to see what it reaches. The same code works out th
 
 A path carries nothing. Over a paved road or a cart road a building gets what stands too far away, just as if it stood in its reach.
 
-- **How far.** Goods start on a road tile beside the source and end on one beside the building. They travel 4 paved tiles or 8 tiles of cart road. On a mixed way a paved tile counts as two.
+- **How far.** Goods start on a road tile beside a source and end on one beside the building. It is enough that the road touches the edge: all sources that hang together with that one, corners too, count as well, even if some of them are in reach of the building already. They travel 4 paved tiles or 8 tiles of cart road. On a mixed way a paved tile counts as two.
 - **Who gets what.** Sawmill: trees and nurseries. Mill: wheat. Farm: wheat, pastures, clover in summer, walnuts for its pigs. Carpenter: sawmills. Weaver and shepherd hut: farms. Bees fly, they use no roads.
 - **How many.** A building gets up to 3 deliveries. A stable beside the same good roads adds 2, 3, 4, 5 by its level; the best one counts. What is in reach anyway uses up none.
 - **Which.** The best come by themselves: what is worth most to the building, divided by one more than the number of buildings of its kind that have it in their own reach, then the nearest. Farms share nothing, so for them only the worth counts.
@@ -141,6 +143,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Wheat | $25, $40, $50, $65, $75, $85, $100, $110 |  |
 | Pond | $225, $150, $160, $260, $180, $190, $200, $350 | **4** Swans: roads beside it no longer cost love. **8** Plants its water reaches win back one life a day. |
 | Canal | $20 |  |
+| Sprinkler | $120 |  |
 | Road | $15 |  |
 | Paved road | $45, over a road $30 |  |
 | Cart road | $120, over a road $105, over a paved road $75 |  |

@@ -17,7 +17,7 @@ export const purseOf = people => Math.min(120, 60 + Math.round(people / 25) * 5)
 
 /** The home island of a kingdom as it goes into the save of the next one. The map of the kingdom must be the one in use. */
 export function portraitOf(g, name = '') {
-  const [home] = LANDS, spare = SIZE - home.size, here = g.figures.filter(f => f.x >= home.x && f.y >= home.y && f.x < home.x + home.size && f.y < home.y + home.size);
+  const [home] = LANDS, spare = SIZE - home.size, here = g.figures.filter(f => !TYPES[f.type].onTop && f.x >= home.x && f.y >= home.y && f.x < home.x + home.size && f.y < home.y + home.size);
   const shore = here.filter(f => TYPES[f.type].shore), inland = here.filter(f => !TYPES[f.type].shore);
   // A smaller home lies in the middle. Of a larger one the part with most in it is kept, the middle before others.
   let ox = spare / 2, oy = spare / 2;

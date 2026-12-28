@@ -1,6 +1,7 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
-import { kindOf, placesFor } from './kingdom.js';
+import { kindOf, placesFor, num, dec, signedCash, signedLove } from './kingdom.js';
+export { num, dec, signedCash, signedLove } from './kingdom.js';
 import { tx, tr } from './lang.js';
 
 export const svg = (body, view = '0 0 24 24') => `<svg viewBox="${view}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -132,12 +133,8 @@ export const plain = words => words.toLowerCase().normalize('NFD').replace(/\p{M
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
-export const num = n => Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
 export const cash = n => (n < 0 ? '−' : '') + '$' + num(n);
 export const sign = n => (n < 0 ? '−' : '+');
-export const signedCash = n => sign(n) + '$' + num(n);
-export const dec = n => { const a = Math.abs(n); return String(+a.toFixed(a < 0.1 ? 2 : 1)); };
-export const signedLove = n => sign(n) + dec(n) + '%';
 export const tone = n => (n < 0 ? 'loss' : n > 0 ? 'gain' : '');
 export const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
 export const days = n => `${n} ${n === 1 ? 'day' : 'days'}`;
@@ -153,7 +150,7 @@ export const NOUNS = {
   Cherry: ['a cherry tree', 'cherry trees'], Walnut: ['a walnut tree', 'walnut trees'], Clover: ['a patch of clover', 'patches of clover'], Wildflowers: ['a patch of wildflowers', 'patches of wildflowers'], Heather: ['a patch of heather', 'patches of heather'],
   PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
-  Canal: ['a canal', 'canals'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
+  Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
 export const BETTER_ROADS = Object.keys(TYPES).filter(t => TYPES[t].lays).sort((a, b) => TYPES[a].lays - TYPES[b].lays);
