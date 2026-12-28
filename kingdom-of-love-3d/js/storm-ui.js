@@ -1,6 +1,6 @@
 // Stormwatch on the pages of the sea: how far the player is, what the next step needs, the Storm Queen's favours, and the Season Clock. The rules are in storm.js and clock.js.
 import { SEASONS } from './kingdom.js';
-import { WARES, MOST_TOWERS, TOWER_WORTH, LONG } from './storm.js';
+import { WARES, MOST_TOWERS, TOWER_WORTH, LONG, LOGS } from './storm.js';
 import { h, icon, iconButton, button, setText, cash, days, percent, num, clamp, signedLove } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -55,6 +55,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     if (!wares.length && !(war && storm.step)) return null;
     return h('section', {}, h('h3', {}, 'Set aside'),
       wares.length > 0 && [h('p', { class: 'hint' }, 'Homes, deals and building sites come first. Only what is left over is stored.'),
+        wanted.Timber > 0 && h('p', { class: 'hint' }, tx`Timber is scarce in large towns: up to ${LOGS} units a day are kept back before homes get theirs.`),
         h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: storm.saving, 'data-k': 'storm-save', onchange: e => { const { checked } = e.currentTarget; order(() => onStorm?.('save', checked))(); } }), 'Store what is left over every day'),
         h('dl', { class: 'facts' }, wares.map(([ware, n]) => { const kept = storm.store[ware] ?? 0; return row(kept >= n ? 'check' : 'crate', WARES[ware].name, tx`${kept} of ${n}`, tx`${storm.leftOver(ware)} left over today`, kept >= n ? 'gain' : ''); }))],
       war && storm.step > 0 && h('ul', { class: 'sea-list' }, entry(tx`Siege towers: ${towers} of ${MOST_TOWERS}`, [h('p', {}, tx`Each counts as ${TOWER_WORTH} soldiers and takes ${listOf(o.needs)}.`), why(o.reason)], orderButton('storm-tower', 'Build one', () => onStorm?.('tower'), { icon: 'hammer', disabled: !!o.reason }), o.reason ? 'blocked' : '')));

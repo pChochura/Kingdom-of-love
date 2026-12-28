@@ -248,12 +248,14 @@ export class Game extends Kingdom {
   }
   get tier() { return this.rank; }
   get sites() { return this.once('sites', () => sitesOf(this)); }
-  /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. */
+  /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. Timber for siege towers goes out too. */
   get flows() {
     return this.once('flows', () => {
       const deals = this.rivals?.flows, all = { in: { ...deals?.in }, out: { ...deals?.out } }, add = (good, n) => { all.in[good] = (all.in[good] ?? 0) + n; };
       for (const b of this.boosts) if (b.good) add(b.good, CARTLOAD);
       for (const good in FOREIGN) { const land = LANDS.find(l => l.rival === FOREIGN[good]); if (this.lands.includes(land.name)) add(good, tribute(this.peopleOn(land))); }
+      const logs = this.storm?.kept(all);
+      if (logs) all.out.Timber = (all.out.Timber ?? 0) + logs;
       return all;
     });
   }

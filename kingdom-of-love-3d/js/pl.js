@@ -904,7 +904,7 @@ export const TEXTS = {
   'Began the next stage of {0}': 'Następny etap budowy: {0}', 'Part of it would stand in the water.': 'Część stałaby w wodzie.', 'Something stands on one of its tiles.': 'Na jednym z tych pól coś już stoi.',
   'This only stands on an island of the open sea.': 'To może stać tylko na wyspie otwartego morza.', '{0} already has a mega structure.': '{0} ma już wielką budowlę.',
   // Stormwatch and the Season Clock
-  'Next step': 'Następny krok',
+  'Next step': 'Następny krok', 'Timber is scarce in large towns: up to {0} units a day are kept back before homes get theirs.': 'W dużych miastach drewna brakuje: do {0} jednostek dziennie odkłada się, zanim dostaną je domy.',
   'Honey, wine and pearls': 'Miód, wino i perły', 'Cloth and furniture': 'Tkaniny i meble', 'The harbour fort': 'Fort w porcie', 'The shore around the landing.': 'Brzeg wokół przystani.', 'The wall': 'Mur',
   'The middle of the island, with old fields and ruins.': 'Środek wyspy, ze starymi polami i ruinami.', 'The castle': 'Zamek',
   'All the rest, and the friendship of the Storm Queen.': 'Cała reszta i przyjaźń Królowej Burz.', 'A feast': 'Uczta', 'She lets you settle around the landing.': 'Pozwoli ci osiedlić się wokół przystani.',

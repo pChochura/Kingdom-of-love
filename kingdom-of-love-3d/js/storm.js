@@ -14,6 +14,7 @@ export const LONG = 10; // days of the siege, and of the talks
 const PATIENCE = 3; // days in a row without food until everybody goes home
 const EATERS = 10; // soldiers fed with one unit of food a day
 const CART = 8; // units of each kind of goods that can be set aside in one night
+export const LOGS = 3; // units of timber a day kept back for siege towers, before homes get theirs: large towns use up all they have
 export const ISLES_FIRST = 3; // islands of the open sea before ships find the way
 /** How the Storm Queen strikes back while she still has her castle. first, again: days until she comes, and how many more by chance. */
 const BACK = { first: 14, again: 24, spread: 9, warning: 5, soldiers: [0, 24, 40] };
@@ -106,11 +107,17 @@ export class Storm {
     const room = Math.min(3, MOST_TOWERS - this.towers), towers = this.step ? Object.fromEntries(Object.entries(TOWER).map(([w, n]) => [w, n * room])) : {};
     return this.step === PARTS - 1 ? { Food: 100, ...towers } : towers;
   }
-  setSaving(on) { this.saving = Boolean(on); }
+  setSaving(on) { this.saving = Boolean(on); this.#game.settle(); }
+  /** Timber kept back today, of what there is after the deals ({ in, out }). It counts as promised, see flows in game.js. */
+  kept(deals) {
+    const lack = this.saving && this.way === 'war' ? (this.wanted.Timber ?? 0) - (this.store.Timber ?? 0) : 0;
+    return lack > 0 ? Math.max(0, Math.min(LOGS, lack, (this.#game.made.Timber ?? 0) + (deals.in.Timber ?? 0) - (deals.out.Timber ?? 0))) : 0;
+  }
   #setAside() {
     if (!this.saving) return;
+    const g = this.#game, kept = (g.flows.out.Timber ?? 0) - (g.rivals.flows.out.Timber ?? 0);
     for (const [ware, most] of Object.entries(this.wanted)) {
-      const n = Math.min(CART, this.leftOver(ware), most - (this.store[ware] ?? 0));
+      const n = Math.min(CART, this.leftOver(ware) + (ware === 'Timber' ? kept : 0), most - (this.store[ware] ?? 0));
       if (n > 0) this.store[ware] = (this.store[ware] ?? 0) + n;
     }
   }
@@ -236,7 +243,7 @@ export class Storm {
     say('threat', text, 'bad', 3, { land: STORMWATCH }); g.emit({ kind: 'threat', text, land: STORMWATCH });
   }
   #defend(say) {
-    const g = this.#game, { odds, soldiers } = this.threat, lostIt = this.#random() < odds, lost = lossesOf(g.soldiers - g.away, !lostIt, lostIt ? 1 - odds : odds, this.#random()), losses = lost ? tx` You lost ${soldiersText(lost)}.` : ' You lost nobody.';
+    const g = this.#game, { odds, soldiers } = this.threat, lostIt = this.#random() < odds, lost = Math.min(soldiers, lossesOf(g.soldiers - g.away, !lostIt, lostIt ? 1 - odds : odds, this.#random())), losses = lost ? tx` You lost ${soldiersText(lost)}.` : ' You lost nobody.';
     this.attack = null; g.soldiers -= lost; this.nextAttack = this.#later(BACK);
     if (!lostIt) {
       const text = told(tx`Your people on Stormwatch held out against ${soldiersText(soldiers)} of the Storm Queen.`, losses);
