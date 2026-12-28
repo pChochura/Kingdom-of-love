@@ -103,8 +103,8 @@ function survey(l, wx, wz) {
   const corner = Math.abs(Math.sin(a * 2)) ** 3; // tighter at the corners, so the outline turns round
   return { off, south: Math.sin(a), turn: Math.sin(a * 2 + 1.3), full: 9, inland: (1.55 + 2.45 * clamp(lobes(a + l.phase), 0, 1) * (1 - corner * 0.75)) * l.margin - off };
 }
-function heightAt(l, x, z) {
-  const { off, south, turn, inland, full } = survey(l, x, z);
+function heightAt(l, x, z, found = survey(l, x, z)) {
+  const { off, south, turn, inland, full } = found;
   if (off === 0) return 0;
   const cliff = smooth(0.1, 0.6, turn * 0.45 - south * 0.6);
   const under = Math.min(0, inland + 0.4) * 0.6 - 0.07;
@@ -119,10 +119,10 @@ function shapeGeometry(l) {
   const vertex = (i, j) => {
     const k = j * (nx + 1) + i;
     if (at[k] >= 0 || wet[k]) return at[k];
-    const x = x0 + i / PER, z = z0 + j / PER, { off, inland } = survey(l, x, z);
+    const x = x0 + i / PER, z = z0 + j / PER, found = survey(l, x, z), { off, inland } = found;
     if (inland < -0.9) { wet[k] = 1; return -1; } // the sea hides the rest
     if (off < 1e-6) flat.push(pos.length / 3);
-    at[k] = pos.length / 3; pos.push(x, off < 1e-6 ? 0 : heightAt(l, x, z), z);
+    at[k] = pos.length / 3; pos.push(x, off < 1e-6 ? 0 : heightAt(l, x, z, found), z);
     return at[k];
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -477,11 +477,15 @@ function jettyModel(j, boat) {
   return g;
 }
 
+/** Hills in the haze. Its userData.places tells where: { x, z, r }, r how far land has to keep away. */
+const tooClose = (l, { x, z, r }) => Math.hypot(x - l.cx, z - l.cz) < Math.max(l.hx, l.hz) + r;
 function farIslands() {
-  const rng = rngFrom(12), sand = new THREE.Color('#e8d3a2'), leaf = new THREE.Color('#6da356'), dark = new THREE.Color('#4a8054'), c = new THREE.Color(), list = [];
+  const rng = rngFrom(12), sand = new THREE.Color('#e8d3a2'), leaf = new THREE.Color('#6da356'), dark = new THREE.Color('#4a8054'), c = new THREE.Color(), list = [], places = [];
   for (let i = 0; i < 11; i++) {
     const a = i / 11 * TAU + rng() * 0.45, w = 4 + rng() * 6, h = 1.8 + rng() * 4.2, twin = 0.4 + rng() * 0.5; let far = 44 + rng() * 38;
-    while (GEO.some(l => Math.hypot(Math.sin(a) * far - l.cx, Math.cos(a) * far - l.cz) < Math.max(l.hx, l.hz) + w * 1.3 + 14)) far += 4; // well away from every land and its ships
+    const at = () => ({ x: Math.sin(a) * far, z: Math.cos(a) * far, r: w * 1.3 + 14 });
+    while (GEO.some(l => tooClose(l, at()))) far += 4; // well away from every land and its ships
+    places.push(at());
     const g = new THREE.IcosahedronGeometry(1, 7), p = g.attributes.position, colors = new Float32Array(p.count * 3);
     for (let k = 0; k < p.count; k++) {
       const x = p.getX(k), y = p.getY(k), z = p.getZ(k), b = 1 + 0.2 * Math.sin(x * 5 + i) * Math.cos(z * 4 + i * 2) + 0.07 * Math.sin(x * 11 + z * 9);
@@ -496,7 +500,9 @@ function farIslands() {
     g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(colors, 3)); g.computeVertexNormals();
     g.rotateY(rng() * TAU).translate(Math.sin(a) * far, SEA, Math.cos(a) * far); list.push(g);
   }
-  return new THREE.Mesh(mergeGeometries(list), dress(matte.clone(), 'matte'));
+  const m = new THREE.Mesh(mergeGeometries(list), dress(matte.clone(), 'matte'));
+  m.userData.places = places;
+  return m;
 }
 
 function sailboat() {
@@ -704,7 +710,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (!lit) p.geometry.setAttribute('aSail', sails);
     m.castShadow = !lit; m.receiveShadow = false; /* their own shadow lags behind a moving ship and would jump about on its deck */ m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4)); scene.add(m); return m;
   });
-  let jetties = null, jettyKey = '', fleet = [], guests = new Map(), today = 1, quays = new Map();
+  const jetties = new Map(); // land -> { key, model }, so that only the land where something changed is done anew
+  let jettyKey = '', fleet = [], guests = new Map(), today = 1, quays = new Map();
   const lanes = new Map();
   /** A sea lane from one quay to another or out to the horizon: the shortest way that stays well clear of every shore, pulled smooth. */
   function lane(from, to) {
@@ -724,12 +731,13 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const all = kingdoms.flatMap(k => k.figures.filter(f => JETTY.has(f.type))), built = game.figures.filter(f => JETTY.has(f.type)), key = all.map(f => f.type + f.x + ',' + f.y).sort().join();
     if (key !== jettyKey) {
       jettyKey = key;
-      if (jetties) { scene.remove(jetties); jetties.traverse(o => o.geometry?.dispose()); }
-      jetties = null;
-      const runs = all.map(f => ({ f, j: jettyOf(f.x, f.y) }));
-      if (runs.length) {
-        scene.add(jetties = bake(group(...runs.map(({ f, j }) => jettyModel(j, f.type === 'Fishery' || f.type === 'Pearlery')))));
-        jetties.traverse(o => { if (o.material === matte) o.material = quayWood; });
+      const runs = all.map(f => ({ f, j: jettyOf(f.x, f.y) })), byLand = new Map(), keyOf = own => own?.map(({ f }) => f.type + f.x + ',' + f.y).sort().join();
+      for (const r of runs) byLand.set(r.j.l, [...byLand.get(r.j.l) ?? [], r]);
+      for (const [l, { key, model }] of jetties) if (keyOf(byLand.get(l)) !== key) { scene.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
+      for (const [l, own] of byLand) if (!jetties.has(l)) {
+        const model = bake(group(...own.map(({ f, j }) => jettyModel(j, f.type === 'Fishery' || f.type === 'Pearlery'))));
+        model.traverse(o => { if (o.material === matte) o.material = quayWood; });
+        scene.add(model); jetties.set(l, { key: keyOf(own), model });
       }
       // Where ships from abroad put in: beside the harbour of a land, or its landing.
       quays = new Map(all.filter(f => f.type === 'Landing' || f.type === 'Harbour' && !landAt(f.x, f.y).shape).map(f => [landAt(f.x, f.y).name, f]));
@@ -799,7 +807,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
     chart = drawChart(GEO, 4, gone.length ? null : chart, added); texture.dispose();
     Object.entries(chartOf(chart)).forEach(([k, { value }]) => { charted[k].value = value; });
-    scene.remove(haze); haze.geometry.dispose(); haze.material.dispose(); scene.add(haze = farIslands());
+    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { scene.remove(haze); haze.geometry.dispose(); haze.material.dispose(); scene.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);

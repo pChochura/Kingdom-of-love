@@ -702,7 +702,8 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   }
   /** Brings the number of people in every town in line with its inhabitants, the season and the view. */
   function recruit(atOnce) {
-    const list = [...towns.values()].sort((a, b) => a.away - b.away); let left = MOST;
+    const list = [...towns.values()].sort((a, b) => a.away - b.away), wants = []; let left = MOST;
+    // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
       const rival = Boolean(town.kingdom.info), guards = town.posts.length ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
       let quota = Math.min(Math.ceil(town.population * (OUTSIDE[season] ?? 0.7)), Math.ceil(town.open * 1.1), left);
@@ -715,21 +716,24 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
           p.leaving = ++have > want;
           if (p.leaving && (town !== nearest || p.state === HIDDEN)) p.used = false; // nobody is looking
         }
-        const homes = soldier ? town.posts : town.homes;
-        for (let k = have; k < want; k++) {
-          const p = people.find(o => !o.used);
-          if (!p) return;
-          // The house with the most room left.
-          let home = null, room = -Infinity;
-          for (const h of homes) {
-            let n = 0; for (const o of people) if (o.used && o.home === h) n++;
-            const cap = roomIn(h) || 1, r = soldier ? -n : (cap - n) / cap;
-            if (r > room) { room = r; home = h; }
-          }
-          settle(p, town, home, soldier, atOnce || town !== nearest);
-        }
+        wants.push({ town, soldier, want, have });
       }
-      employ(town);
+    }
+    for (const { town, soldier, want, have } of wants) {
+      const homes = soldier ? town.posts : town.homes;
+      for (let k = have; k < want; k++) {
+        const p = people.find(o => !o.used);
+        if (!p) return;
+        // The house with the most room left.
+        let home = null, room = -Infinity;
+        for (const h of homes) {
+          let n = 0; for (const o of people) if (o.used && o.home === h) n++;
+          const cap = roomIn(h) || 1, r = soldier ? -n : (cap - n) / cap;
+          if (r > room) { room = r; home = h; }
+        }
+        settle(p, town, home, soldier, atOnce || town !== nearest);
+      }
+      if (!soldier) employ(town);
     }
   }
   /** Jobs and chores go to people of the town; who has either keeps it. */

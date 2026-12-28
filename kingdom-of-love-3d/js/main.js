@@ -337,7 +337,7 @@ function startNew({ difficulty, start, old = null, retired = false } = {}) {
   } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
   settleIn({ save, journal }, { retired });
 }
-/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew; only islands of the open sea come and go during play, see world.syncLands(). */
 function settleIn(next, { retired = false } = {}) {
   if (busy) return;
   if (shelf.overtaken()) return again(false);
