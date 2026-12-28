@@ -115,6 +115,8 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
 | Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
 
+The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
+
 ## What everything earns
 
 | Figure | A day, by level |
@@ -305,16 +307,29 @@ It begins on the morning after the Great Wedding, and at once for kingdoms whose
 
 - **What is for sale**: an ordinary island, a special one, and one more of either. The first three have a volcano among them. A bought offer makes room for a new one. Offers never run out, so there is no hurry.
 - **Ordinary islands** are green meadows of 20 to 80 tiles in any of the six outlines. **Volcanoes** have 40 to 80 tiles, always with room for a building of 4×4 beside the crater. **Ruins** have 25 to 60, with room for one of 1×4 or 4×1. Beside that at least 12 more tiles are free on both. If there is a large building for a kind, the offer says whether it fits.
-- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Every special island bought makes all others 50% dearer, every ordinary one 25%. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
+- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Every special island bought makes all others 50% dearer, every ordinary one 35%. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
 - **Buying** is paid at once, and only on the button that names the price. The island comes with the next night, with a landing of level 1. It cannot be undone. Like every island it keeps a ship busy until its landing has level 4. A kingdom can buy 12.
 - **Prices of buildings** count for every such island on its own: ten houses at home do not make the first one there dearer, nor the other way round. Home and all islands of the map count together, as ever. Build menu and quick buttons show the price of the island in view. A building that is moved to where the next one costs more pays the difference.
 - **The crater** covers 2×2 tiles in the middle of a volcano. Nothing can be built on it, and houses beside it lose love as they do beside a quarry.
 - **Old walls**, 5 to 8 on an island with ruins, raise love by 0.3% a day each. They can be dug out for nothing; nobody can build new ones. A dig site finds a quarter more for each of up to four walls beside it.
 - **Glass** is a kind of goods where it is made: it counts for markets and voyages. Merchants and rivals do not know it, so it is not for sale. Iron from forges makes upgrades cheaper like iron from Ironholt, and is not for sale either.
 - **Finds**: twelve different ones, each at most once. When all are found, dig sites still raise love.
-- **War**: on Normal and Hard, rivals can take such an island like any other. It still counts among the 12, and for prices.
+- **Snowy islands** have 25 to 60 tiles, always with room for a building of 3×3. See [below](#the-snowy-island).
+- **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever.
 
-In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'` or `land: 'ruins'` in `TYPES` shows up in the offers by itself.
+In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'` or `land: 'snowy'` in `TYPES` shows up in the offers by itself.
+
+### The snowy island
+
+It is winter there all year, whatever the season at home.
+
+- **Nothing grows.** Trees, flowers, wheat, vineyards, pastures, nurseries, farms and the great oak cannot stand there. The offer says so before it is paid, and so does the game when somebody tries.
+- **Homes** need timber all year, made or bought anywhere in the kingdom, or a full granary of level 8 on their road, as at home in winter. In a cold home people cost a fifth more love. A warm one is cosy: 0.3% love a day per level of the house, on top of what gardens beside it give.
+- **Ice cellar** ($5,000, $10,000, $20,000, $40,000): room for 40, 90, 180 or 350 units of flour, fish and cheese. Every night it takes in what homes and deals leave. When homes are short of food it gives them what they miss, guests of the Great Wedding too. All cellars count together. Taking one down or moving out loses what the others have no room for.
+- **Sledge run** (the same prices): 0.5%, 1%, 1.5% or 2% love a day for every home on its island, the landing too. Several runs on one island share the homes.
+- **Ice palace**: see [mega structures](#mega-structures).
+
+In the code: `freezes(type, land)` in `js/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/models/snowy.js`. In the scene `paintPlaces` in `js/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
 
 ### Islands with an outline of their own
 
@@ -346,6 +361,7 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 | Gallery | 1×4 | Ruins | $150,000 | 10 stone, 5 glass | a museum, 3 patches of flowers | 5% love a day for every different keepsake and find |
 | Cathedral | 3×4 | Any of the open sea | $300,000 | 20 stone, 10 glass | a plaza, 3 houses | Noise takes 80% less love from homes on every island, and every level of every house brings 0.15% love a day |
 | Colosseum | 4×4 | Volcano | $400,000 | 20 stone, 5 iron | an inn, 4 pieces of road | Games once a season: 8 days, 25% more income, love for every inhabitant |
+| Ice palace | 3×3 | Snowy | $250,000 | 10 glass, 10 timber | a sledge run, 3 houses | A ball once a winter: 8 days with 0.24% love a day for every inhabitant, and no home is cold until spring |
 
 - **Four stages:** foundations, walls, roof, decoration. Each costs a quarter of the price, paid when the player begins it and never by itself, and then takes goods on five days. Until it is finished it has no ability.
 - **Goods** come from what is left in the evening after deals and homes. A site takes all it needs for a day or nothing. When something is short, building waits and nothing is lost. Of several sites the one begun first comes first. Rivals offer what a site lacks.
@@ -353,7 +369,8 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 - **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works.
 - It **cannot be moved**. Taking it down gives back half of the money paid and no goods.
 - **The games** cost two days of income. They need no rest after a festival, but never run beside one, and do not count for royal wishes about festivals.
-- **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival.
+- **The winter ball** can begin on any day of winter at home, once each winter, and costs one day of income. The player begins it. It brings no money. It lasts as a festival does and never runs beside one. No home is cold until spring, on snowy islands too, even without timber and even if the palace is taken down. At half strength it brings half the love and keeps away half of the cold.
+- **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival. `ball: { day, power }` is the last winter ball, on a day of a winter, with a power of 1 or 0.5, and `festival.ball` tells it from a festival.
 - **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
 ## Royal wishes and keepsakes

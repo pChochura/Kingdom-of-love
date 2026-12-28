@@ -1,6 +1,6 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
-import { kindOf, woodQuality, placesFor, noMoney } from './kingdom.js';
+import { kindOf, woodQuality, placesFor, noMoney, VIEW } from './kingdom.js';
 import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { createWatch } from './watch.js';
@@ -25,7 +25,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onNextDay, onHome, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -326,7 +326,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const rest = createRest({ root, openDialog, onRest, onWake, onOpen });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
-  const mega = createMega({ openDialog, row, figureHead, onStage, onGames });
+  const mega = createMega({ openDialog, row, figureHead, onStage, onGames, onBall });
   const levelText = f => TYPES[f.type].mega ? mega.stateOf(f) : TYPES[f.type].noLevels ? 'Has no levels' : tx`Level ${f.level} of ${maxLevel(f.type)}`;
   const lifeMeter = (game, f) => { const m = meter('meter-leaf', 'Life'), max = game.maxLife(f); m.set(f.life / max, tx`${dec(f.life)} of ${max}`); m.el.classList.toggle('low', f.life / max <= 0.34); return m.el; };
 
@@ -377,6 +377,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     }
     if (type === 'DigSite') add('search', 'Finds', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length < FINDS.length ? tx`The chance for tonight is ${percent(game.findChance(f) * game.staffing)}.` : 'Everything is found.');
     if (type === 'Museum') add('star', 'On show', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length ? game.finds.length < FINDS.length ? 'Every new find raises more love.' : 'Everything is found.' : 'A dig site has to find something first.');
+    if (type === 'IceCellar') { const { larder, larderRoom } = game; add('crate', 'In the ice', tx`${larder} of ${larderRoom}`, larder >= larderRoom ? 'It is full.' : 'Every night the food goes in that homes and deals leave.'); }
+    if (type === 'House' && game.ownSeason(landAt(f.x, f.y)) === 'winter') { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
     if (type === 'Wheat') { const why = fieldWords(game, f); if (why) add('up', 'What holds it back', '', why, 'field'); }
     if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
     if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', !turn ? 'In bloom all year' : now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }
@@ -833,7 +835,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   function showFestival(game) {
     const on = game.festival, o = game.festivalOffer(), no = blockedBy(o);
-    openDialog({ title: on ? 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
+    openDialog({ title: on ? on.ball ? 'The winter ball is on' : 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
       h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null,
         !on && o.played ? row('star', 'Music', `+${percent(o.played)}`, 'Your own instruments make it stronger. This is counted already.', 'gain') : null),
       !on && no && h('p', { class: 'reason' }, no)),
@@ -841,7 +843,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   function showSeasons(game) {
     openDialog({ title: tx`${game.season.name}, day ${game.seasonDay} of ${game.season.days}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, SEASONS.map(s =>
-      h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name), s.id === game.season.id && h('span', { class: 'badge' }, 'Now'), h('p', {}, s.text)))))) });
+      h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name), s.id === game.season.id && h('span', { class: 'badge' }, 'Now'), h('p', {}, s.text))))),
+      LANDS.filter(l => game.ownSeason(l) && game.isOpen(l)).map(l => h('p', { class: 'hint' }, tx`${l.name} has a season of its own: ${game.seasonAt(l).name.toLowerCase()}.`))) });
   }
   /** Each language is offered in its own words. */
   const languageButtons = cls => Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => button(cls, name, () => onLanguage?.(id), 'globe', { lang: id }));
@@ -989,6 +992,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     Well: 'water', Pond: 'water', Canal: 'water irrigation', Sprinkler: 'water irrigation sprinkle', Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
     Bathhouse: 'hot springs water bath', TeaGarden: 'hot springs tea', BotanicalGarden: 'hot springs flowers plants glass', Treehouse: 'old forest home house', InstrumentMaker: 'old forest music violin festival', GreatTreehouse: 'old forest home house',
     Glassworks: 'glass sand volcano timber', Forge: 'iron smith volcano', DigSite: 'finds ruins museum old', Museum: 'finds ruins old',
+    IceCellar: 'food snow winter store stock', SledgeRun: 'snow winter love', IcePalace: 'snow winter ball dance glass',
   };
   /** land: where the player wants to build, when a tile says so. */
   function openBuild(game, { onPick, onClose, land } = {}) {
@@ -1212,7 +1216,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { mega: 'hammer', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {

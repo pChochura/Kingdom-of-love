@@ -31,6 +31,7 @@ const NATURE = {
   forest: { margin: 0.7, hills: 1.3, phase: 1.6, meadow: ['#3f7d42', 0.55], wild: { flowers: 0.8, grass: 1.5, wildTree: 2.6, wildPine: 1.6 }, tries: 1300, of: 7 },
   volcano: { margin: 0.7, hills: 2, phase: 2.2, meadow: ['#6f6660', 0.7], wild: { rock: 5, grass: 0.7, flowers: 0.5, wildTree: 0.25, wildPine: 1 }, tries: 1100, of: 7 },
   ruins: { margin: 0.7, hills: 0.8, phase: 3.8, meadow: ['#a9a663', 0.5], wild: { rock: 1.6, grass: 1.3, flowers: 1.5, wildTree: 0.9, wildPine: 0.2 }, tries: 1000, of: 7 },
+  snowy: { margin: 0.7, hills: 1.7, phase: 1.2, meadow: ['#dfe8ee', 0.8], wild: { rock: 2.6, grass: 0.12, flowers: 0, bush: 0.25, wildTree: 5, wildPine: 1.4 }, pines: true, tries: 2000, of: 7 },
   rosmere: { margin: 0.7, hills: 0.9, phase: 0.7, meadow: ['#7fae4a', 0.3], wild: { flowers: 2 }, tries: 1300, of: 9 },
   ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300, of: 9 },
   old: { margin: 0.7, hills: 1.1, phase: 0.4, meadow: ['#93a05c', 0.4], wild: { grass: 0.35, flowers: 0.5, rock: 2, wildTree: 0.6 }, tries: 800, of: 15 },
@@ -281,7 +282,7 @@ const groundOf = (l, many, tiles, uniforms) => {
 };
 
 const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, uniforms, {
-  head: /* glsl */`uniform sampler2D uShore; uniform float uTime; uniform vec4 uSea, uChart; // where the chart begins, and how large it is
+  head: /* glsl */`${YEAR_AT} uniform sampler2D uShore; uniform float uTime; uniform vec4 uSea, uChart; // where the chart begins, and how large it is
     // Rolling swell plus small ripples, as a slope.
     vec2 slope( vec2 p, float t ) {
       vec2 g = vec2( 0.0 ), d; float a, k;
@@ -302,6 +303,12 @@ const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, unifor
     tint = mix( tint, ${rgb('#17688f')}, smoothstep( 6.0, 26.0, off + wob * 8.0 ) );
     tint *= 0.93 + 0.14 * fbm( p * 0.35 - uTime * 0.03 );
     tint = mix( tint, uSea.rgb * ( 0.7 + 0.45 * smoothstep( 6.0, 0.0, off ) ), uSea.a );
+    float ice = 0.0, frost = ownYear( p ).z; // where winter never ends the sea is cold, and floes lie off the shore
+    if ( frost > 0.0 ) {
+      tint = mix( tint, ${rgb('#9cc3d2')} * 1.1, 0.5 * frost * ( 1.0 - uSea.a ) );
+      ice = smoothstep( 0.60, 0.63, noise( p * 2.9 + 0.12 * sin( uTime * 0.2 ) ) ) * smoothstep( 0.03, 0.07, abs( noise( p * 1.9 + 9.0 ) - 0.5 ) ) * smoothstep( 0.25, 0.8, frost ) * smoothstep( 0.1, 0.3, off );
+      tint = mix( tint, ${rgb('#eaf3f9')}, 0.9 * ice );
+    }
     // Waves roll in, break into lace and fade; a constant thin line hugs the land.
     float lace = noise( p * 5.0 + uTime * 0.12 ), roll = fract( off * 0.62 + uTime * 0.11 + wob * 0.9 );
     float crest = smoothstep( 0.80, 0.97, roll ) * ( 1.0 - smoothstep( 0.97, 1.0, roll ) );
@@ -310,8 +317,8 @@ const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, unifor
     diffuseColor.rgb = mix( tint, vec3( 0.93, 0.97, 0.95 ), foam * 0.88 ) * cloudShade( p, uTime );`,
   normal: /* glsl */`
     vec2 tilt = slope( vWorld.xz, uTime ) * ( 1.0 - foam * 0.7 ) / ( 1.0 + away * away * 0.0009 );
-    normal = normalize( ( viewMatrix * vec4( -tilt.x, 1.0, -tilt.y, 0.0 ) ).xyz );
-    roughnessFactor = mix( 0.2, 0.75, foam ) + clamp( away * 0.003, 0.0, 0.25 );`,
+    tilt *= 1.0 - 0.9 * ice; normal = normalize( ( viewMatrix * vec4( -tilt.x, 1.0, -tilt.y, 0.0 ) ).xyz );
+    roughnessFactor = mix( 0.2, 0.75, max( foam, ice ) ) + clamp( away * 0.003, 0.0, 0.25 );`,
   // A low sun straight ahead would turn the whole sea white: keep its path a glitter.
   sheen: 'reflectedLight.directSpecular = 0.9 * ( 1.0 - exp( -reflectedLight.directSpecular * 0.3 ) );',
 });
@@ -432,7 +439,7 @@ function plant(scene, material, { geo = GEO, few = false, seed: own = 77, models
     if (rng() < 0.3 * often('flowers')) add('flowers', ...spot(), 0.8 + rng() * 0.4, tile);
     if (rng() < 0.1) add('bush', ...spot(0.3), 0.7 + rng() * 0.4, tile);
     if (rng() < 0.07 * often('rock')) add('rock', ...spot(0.3), 0.5 + rng() * 0.4, tile);
-    if (rng() < (wood > 0.68 ? 0.4 : 0.03) * often('wildTree')) add(rng() < 0.6 ? 'wildTree' : 'wildPine', ...spot(0.25), 0.6 + rng() * 0.2, tile);
+    if (rng() < (wood > 0.68 ? 0.4 : 0.03) * often('wildTree')) add(rng() < 0.6 && !land.pines ? 'wildTree' : 'wildPine', ...spot(0.25), 0.6 + rng() * 0.2, tile);
   }
   const wide = land.w + 9 * land.margin, deep = land.h + 9 * land.margin;
   for (let i = 0; i < land.tries; i++) {
@@ -446,7 +453,7 @@ function plant(scene, material, { geo = GEO, few = false, seed: own = 77, models
     else if (roll < 0.43) add('flowers', x, z, 0.8 + rng() * 0.5);
     else if (roll < 0.5) { if (off > 0.5 && room(0.25)) add('bush', x, z, 0.8 + rng() * 0.6); }
     else if (roll < 0.53) { if (off > 0.5 && room(0.25)) add('rock', x, z, 0.7 + rng() * 0.7); }
-    else if (!front && off > 0.6 && room(0.3)) add(bumps(x * 0.6, z * 0.6 + 4) > 0.5 && often('wildPine') ? 'wildPine' : 'wildTree', x, z, 0.8 + rng() * 0.45);
+    else if (!front && off > 0.6 && room(0.3)) add(land.pines || bumps(x * 0.6, z * 0.6 + 4) > 0.5 && often('wildPine') ? 'wildPine' : 'wildTree', x, z, 0.8 + rng() * 0.45);
   }
   }
   let seed = 3; const meshes = [];

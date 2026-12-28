@@ -678,8 +678,11 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     if (p.soldier) Object.assign(p, { dress: CLOTHES.armour, hat: HATS.helmet, top: ink('#7c8792'), bottom: BOTTOMS[1], accent: ink(p.town.kingdom.info?.color ?? P.roofRed), size: 1.2, hair: HAIRS.short });
     else changeHat(p);
   }
+  /** The season where a town is. */
+  const seasonIn = town => town.kingdom.ownSeason?.(town.land) ?? season;
   function changeHat(p) {
     if (p.soldier) return;
+    const season = seasonIn(p.town);
     p.hat = season === 'winter' ? HATS.wool : p.town.party && p.nr % 2 ? HATS.party : season === 'summer' && p.ownHat === HATS.none && p.nr % 3 ? HATS.straw : p.ownHat;
   }
   function settle(p, town, home, soldier, atOnce) {
@@ -708,7 +711,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
       const rival = Boolean(town.kingdom.info), guards = town.posts.length ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
-      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[season] ?? 0.7)), Math.ceil(town.open * 1.1), left);
+      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), Math.ceil(town.open * 1.1), left);
       if (rival) quota = Math.min(quota, RIVAL_CROWD);
       const soldiers = Math.min(guards, left); quota = town.homes.length ? Math.min(quota, left - soldiers) : 0;
       left -= quota + soldiers;

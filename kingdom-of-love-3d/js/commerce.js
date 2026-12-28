@@ -23,6 +23,7 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   function comfort(c) {
     const lack = Math.max(0, Math.ceil(c.need - c.have - 1e-9)), words = tx`${num(Math.floor(c.have))} of ${num(Math.ceil(c.need))}`;
     return h('li', { class: 'comfort' }, h('b', {}, c.name), h('span', { class: 'comfort-share' }, words), bar(c.share >= 1 ? 'meter-leaf' : 'meter-leaf low', c.name, c.share, words),
+      c.stored > 0 && h('p', {}, tx`${num(c.stored)} of it from the ice cellar`),
       lack > 0 && h('p', {}, tx`${num(lack)} more a day: ${COMFORTS.find(o => o.id === c.id).goods.map(g => tr(g.toLowerCase())).join(', ')}`));
   }
   function wedding(game) {
@@ -36,7 +37,8 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   }
   function goodsPage(game) {
     const rows = game.stock.filter(s => s.made || s.got);
-    return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort))],
+    return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort)),
+      game.larderRoom > 0 && h('p', { class: 'hint' }, tx`In the ice cellar: ${num(game.larder)} of ${num(game.larderRoom)} units of food.`)],
       wedding(game), waitingSites(game),
       rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`, s.building > 0 && ['. ', tx`Building takes ${num(s.building)}`]), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
         : h('p', { class: 'hint' }, 'You make no goods yet. Mills, sawmills, farms and fisheries do.')];

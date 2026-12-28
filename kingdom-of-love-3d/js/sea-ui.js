@@ -1,18 +1,24 @@
 // The islands of the open sea on the page of the ships: what is for sale, what is on its way. And what was dug out on them. No game logic.
-import { STANDS } from './lands.js';
+import { SEA_KINDS } from './lands.js';
 import { readShape } from './shapes.js';
 import { FINDS } from './finds.js';
 import { TYPES, BUILDABLE } from './game.js';
 import { h, icon, button, cash, tiles, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
-const KIND = {
-  plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',
+const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',
+  snowy: 'Snowy island',
   springs: 'Hot springs',
   forest: 'Old forest',
 };
+/** What is different about living there, to know before paying: first in a few words, then in full. */
+const LIFE = {
+  springs: ['Winter never comes there', 'When it is winter everywhere else, it is spring there: plants go on growing and no home gets cold.'],
+  forest: ['Ancient trees that nobody may fell', 'Its ancient trees stay where they stand. Treehouses can be built on them.'],
+  snowy: ['Always winter: nothing grows there', 'It is winter there all year. Trees, flowers, fields, pastures, farms and nurseries cannot be there.', 'Homes there need timber all year, bought or from any sawmill of yours. A warm home is cosy and gives love, as if it stood beside a tree. In a cold one people cost more love.'],
+};
 /** What can only be built on this kind of island, without its large buildings: those are told apart, as they do not fit everywhere. */
-const onlyOn = kind => BUILDABLE.filter(t => TYPES[t].land === kind && !TYPES[t].size && Object.hasOwn(STANDS, kind));
+const onlyOn = kind => BUILDABLE.filter(t => TYPES[t].land === kind && !TYPES[t].size && SEA_KINDS.has(kind));
 
 /** The outline of an island as a small map: its tiles, and what stands on some of them from the start. */
 function drawing({ kind, shape, stands = [] }) {
@@ -32,6 +38,7 @@ function drawing({ kind, shape, stands = [] }) {
 function facts(o) {
   const only = onlyOn(o.kind);
   return [h('p', {}, tr(KIND[o.kind]), ', ', tiles(readShape(o.shape).tiles.length)),
+    LIFE[o.kind] && h('p', { class: 'island-life' }, LIFE[o.kind][0]),
     only.length > 0 && h('p', { class: 'unlocks' }, tx`Only here: ${only.map(nameOf).join(', ')}`),
     o.large.map(({ type, fits }) => h('p', { class: `island-fits ${fits ? '' : 'not'}` }, icon(fits ? 'check' : 'close'), h('span', {}, fits ? tx`Room for: ${nameOf(type)}` : tx`No room for: ${nameOf(type)}`)))];
 }
@@ -42,8 +49,10 @@ export function createSea({ openDialog, order, entry, why, onBuy }) {
   function confirm(o, game) {
     openDialog({
       title: tx`Buy ${o.name}?`, cls: 'dialog-island', body: h('div', { class: 'dialog-body' }, h('div', { class: 'island-head' }, drawing(o), h('div', {}, facts(o))),
+        LIFE[o.kind]?.slice(1).map(words => h('p', { class: 'describe' }, words)),
         h('p', { class: 'describe' }, 'Settlers sail tonight. The island is yours in the morning.'),
         h('p', { class: 'hint' }, 'It keeps one ship busy until its landing has level 4. Prices for buildings begin low there: every island counts its own.'),
+        game.rules.raids && h('p', { class: 'hint' }, 'It lies too far out for your rivals: nobody can raid it or take it.'),
         h('p', { class: 'hint' }, tx`You keep ${cash(Math.floor(game.money - o.cost))}.`)),
       actions: [{ label: 'Not now', cls: 'btn-plain', focus: true }, { label: tx`Buy for ${cash(o.cost)}`, cls: 'btn-rose', icon: 'coin', run: order(() => onBuy?.(o.name)) }],
     });
