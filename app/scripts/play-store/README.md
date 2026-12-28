@@ -28,7 +28,7 @@ The texts and pictures are in `listing/<language>/`: name (30 characters), short
 1. In [Play Console](https://play.google.com/console/), choose *Create app*.
 2. Build the bundle with `npm run sync && cd android && ./gradlew bundleRelease`. It is then in `android/app/build/outputs/bundle/release/`.
 3. Under *Test and release > Testing > Internal testing*, create a release and **choose the signing key before uploading** (see below).
-4. Upload the bundle by hand. Google only lets the script in after a first manual upload. From then on the package name `com.pointlessgames.kingdomoflove3d` cannot change.
+4. Upload the bundle by hand. Google only lets the script in after a first manual upload. From then on the package name `com.pointlessgames.kingdomoflove` cannot change.
 
 **The signing key.** By default Google makes a new key for the app. The copy from Google Play and the APK from GitHub are then signed differently, and a phone cannot update one with the other: players would have to remove the app, and their kingdoms with it. To avoid that, choose to use your own key and give Google `release.jks` the way Play Console describes. This is hard to change later.
 
