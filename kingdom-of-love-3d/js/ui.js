@@ -679,7 +679,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
 
   // ---------- sea: ships and islands ----------
   function showSea() { openPanel({ title: 'The sea', render: game => [!visited && sea.part(game), shipsPart(game), islandsPart(game)] }); }
-  const sea = createSea({ openDialog, orderButton, order, entry, why: reason => why(reason), onBuy: onBuyIsland });
+  const sea = createSea({ openDialog, order, entry, why: reason => why(reason), onBuy: onBuyIsland });
   const visit = (land, name = land.name) => iconButton('look', tx`Look at ${name}`, 'search', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
   const shipsText = game => game.ships ? tx`${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every settled island keeps one busy.`
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;

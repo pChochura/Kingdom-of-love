@@ -763,7 +763,7 @@ export const TEXTS = {
   'No room for: {0}': 'Nie zmieści się: {0}',
   'You can buy one more island.': 'Możesz kupić jeszcze jedną wyspę.',
   'You can buy {0} more islands.': 'Możesz kupić jeszcze {0} {0#wyspę|wyspy|wysp}.',
-  'Buy {0}?': 'Kupić {0:acc}?',
+  'Buy {0}': 'Kup {0:acc}', 'Buy {0}?': 'Kupić {0:acc}?',
   'Buy for {0}': 'Kup za {0}',
   'You keep {0}.': 'Zostanie ci {0}.',
   'Settlers sail tonight. The island is yours in the morning.': 'Osadnicy wypłyną dziś w nocy. Rano wyspa będzie twoja.',

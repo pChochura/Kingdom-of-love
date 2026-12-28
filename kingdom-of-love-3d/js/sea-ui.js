@@ -3,7 +3,7 @@ import { STANDS } from './lands.js';
 import { readShape } from './shapes.js';
 import { FINDS } from './finds.js';
 import { TYPES, BUILDABLE } from './game.js';
-import { h, icon, cash, tiles, nameOf } from './dom.js';
+import { h, icon, button, cash, tiles, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
 const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins' };
@@ -29,8 +29,8 @@ function facts(o) {
     o.large.map(({ type, fits }) => h('p', { class: `island-fits ${fits ? '' : 'not'}` }, icon(fits ? 'check' : 'close'), h('span', {}, fits ? tx`Room for: ${nameOf(type)}` : tx`No room for: ${nameOf(type)}`)))];
 }
 
-/** order, orderButton, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. */
-export function createSea({ openDialog, orderButton, order, entry, why, onBuy }) {
+/** order, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. */
+export function createSea({ openDialog, order, entry, why, onBuy }) {
   const left = by => by === 1 ? 'You can buy one more island.' : tx`You can buy ${by} more islands.`;
   function confirm(o, game) {
     openDialog({
@@ -52,7 +52,7 @@ export function createSea({ openDialog, orderButton, order, entry, why, onBuy })
         free <= 0 ? h('p', { class: 'describe' }, tx`You have ${sea.most} islands in the open sea. Your captains cannot look after more.`)
           : [h('p', { class: 'hint' }, 'They wait for you as long as you like. Every island you buy makes the next one dearer.', ' ', free <= 3 && left(free)),
             h('ul', { class: 'sea-list islands' }, sea.offers.map(o => h('li', { class: o.reason ? 'blocked' : '' }, drawing(o), h('div', {}, h('b', {}, o.name), facts(o), h('p', { class: 'offer' }, h('span', { class: 'pair' }, icon('coin'), cash(o.cost))), why(o.reason)),
-              orderButton(`buy-${o.name}`, 'Buy', () => confirm(o, game), { disabled: Boolean(o.reason) }))))])];
+              button('btn-small btn-wood', 'Buy', () => confirm(o, game), undefined, { disabled: Boolean(o.reason), 'data-k': `buy-${o.name}`, 'aria-label': tx`Buy ${o.name}` }))))])];
   }
   /** What was dug out so far, for the page of a museum. */
   const finds = game => game.finds.length > 0 && [h('h3', {}, tx`Finds: ${game.finds.length} of ${FINDS.length}`), h('ul', { class: 'perks' }, FINDS.filter(f => game.finds.includes(f.id)).map(f => h('li', { class: 'done' }, icon('star'), h('span', {}, h('b', {}, f.name), '. ', f.text))))];
