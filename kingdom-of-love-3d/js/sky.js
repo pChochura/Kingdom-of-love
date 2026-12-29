@@ -35,6 +35,14 @@ function cloud(count, seed, material) {
 const WRAP = /* glsl */`
   vec3 box = vec3( ${BOX.map(n => n.toFixed(1)).join()} );
   vec2 wrap( vec2 p, out float rim ) { vec2 w = mod( p - uCentre, box.xz ) - box.xz * 0.5; rim = max( abs( w.x ) / box.x, abs( w.y ) / box.z ) * 2.0; return w + uCentre; }`;
+// A streak lies along the way it moves as the camera sees it: sideways, slanted, or only a dot when it comes straight at the player.
+const COURSE = /* glsl */`
+  vec2 courseOf( vec3 v, vec3 way ) { vec3 d = mat3( viewMatrix ) * normalize( way ); return d.xy - v.xy * d.z / v.z; }`;
+const ALONG = /* glsl */`
+  vec2 along( vec2 course ) { // x: along the streak, y: across it; both 1 at the edge of the point
+    vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; float far = length( course ); vec2 way = far > 0.001 ? course / far : vec2( 0.0, 1.0 );
+    return vec2( dot( q, way ) / clamp( far, 0.12, 1.0 ), q.x * way.y - q.y * way.x );
+  }`;
 
 /** scale: the shared uniform of the size of the screen; time: the clock of the world. */
 export function createSky({ scene, time, night, scale, reducedMotion = false }) {
@@ -46,30 +54,30 @@ export function createSky({ scene, time, night, scale, reducedMotion = false }) 
 
   // Rain: thin streaks that fall, lean with the wind and wrap around the view.
   const rain = cloud(2600, 11, new THREE.ShaderMaterial({ ...dots, uniforms: { ...shared, uRain: u.uRain, uSlant: u.uSlant },
-    vertexShader: /* glsl */`uniform float uTime, uScale, uRain, uSlant; uniform vec2 uCentre; varying float vA, vLean;
-      ${WRAP}
+    vertexShader: /* glsl */`uniform float uTime, uScale, uRain, uSlant; uniform vec2 uCentre; varying float vA; varying vec2 vCourse;
+      ${WRAP}${COURSE}
       void main() {
-        float own = fract( position.x * 7.31 + position.z * 3.17 ), speed = 13.0 + 6.0 * own, rim; vec3 p = position;
+        float own = fract( position.x * 7.31 + position.z * 3.17 ), speed = 13.0 + 6.0 * own, rim; vec3 p = position, way = vec3( 0.45 * uSlant, -1.0, 0.135 * uSlant );
         p.y = mod( p.y - uTime * speed, box.y ) - 0.4;
-        p.xz += uTime * speed * uSlant * vec2( 1.0, 0.3 ) + p.y * uSlant * vec2( 1.0, 0.3 ) * 0.9;
+        p.xz -= p.y * way.xz;
         p.xz = wrap( p.xz, rim );
         vA = clamp( uRain, 0.0, 1.4 ) * step( own, clamp( uRain, 0.0, 1.0 ) ) * ( 1.0 - smoothstep( 0.8, 1.0, rim ) ) * smoothstep( box.y - 0.4, box.y - 2.5, p.y + 0.4 );
-        vLean = uSlant;
-        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v;
+        vec4 v = viewMatrix * vec4( p, 1.0 ); vCourse = courseOf( v.xyz, way ); gl_Position = projectionMatrix * v;
         gl_PointSize = vA < 0.01 ? 0.0 : max( 1427.0 * uScale * 0.5 / -v.z, 3.0 );
       }`,
-    fragmentShader: /* glsl */`uniform float uNight; varying float vA, vLean;
+    fragmentShader: /* glsl */`uniform float uNight; varying float vA; varying vec2 vCourse;
+      ${ALONG}
       void main() {
-        vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; q.x += q.y * vLean * 0.45;
-        float a = ( 1.0 - smoothstep( 0.0, 0.12, abs( q.x ) ) ) * ( 1.0 - smoothstep( 0.55, 1.0, abs( q.y ) ) ) * vA;
+        vec2 q = along( vCourse );
+        float a = ( 1.0 - smoothstep( 0.0, 0.12, abs( q.y ) ) ) * ( 1.0 - smoothstep( 0.55, 1.0, abs( q.x ) ) ) * vA;
         if ( a < 0.02 ) discard;
         gl_FragColor = vec4( vec3( 0.78, 0.87, 1.0 ) * mix( 1.0, 0.4, uNight ), a * 0.5 );
       }` }));
 
   // Gusts: pale streaks that race across the view, and a few leaves on the way.
   const gusts = cloud(320, 29, new THREE.ShaderMaterial({ ...dots, uniforms: { ...shared, uGust: u.uGust },
-    vertexShader: /* glsl */`uniform float uTime, uScale, uGust; uniform vec2 uCentre; varying float vA, vLeaf, vSpin;
-      ${WRAP}
+    vertexShader: /* glsl */`uniform float uTime, uScale, uGust; uniform vec2 uCentre; varying float vA, vLeaf, vSpin; varying vec2 vCourse;
+      ${WRAP}${COURSE}
       void main() {
         float own = fract( position.x * 5.17 + position.z * 2.93 ), speed = 8.0 + 8.0 * own, rim; vec3 p = position;
         p.y = 0.4 + own * 6.0 + 0.5 * sin( uTime * 1.3 + own * 30.0 );
@@ -77,13 +85,14 @@ export function createSky({ scene, time, night, scale, reducedMotion = false }) 
         p.xz = wrap( p.xz, rim );
         vLeaf = step( 0.82, fract( own * 9.1 ) ); vSpin = uTime * ( 2.0 + own * 4.0 ) + own * 30.0;
         vA = clamp( uGust, 0.0, 1.0 ) * step( own, clamp( uGust * 0.9, 0.0, 1.0 ) ) * ( 1.0 - smoothstep( 0.8, 1.0, rim ) );
-        vec4 v = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * v;
+        vec4 v = viewMatrix * vec4( p, 1.0 ); vCourse = courseOf( v.xyz, vec3( 1.0, 0.0, 0.35 ) ); gl_Position = projectionMatrix * v;
         gl_PointSize = vA < 0.01 ? 0.0 : max( 1427.0 * uScale * mix( 0.9, 0.12, vLeaf ) / -v.z, 2.0 );
       }`,
-    fragmentShader: /* glsl */`uniform float uNight; varying float vA, vLeaf, vSpin;
+    fragmentShader: /* glsl */`uniform float uNight; varying float vA, vLeaf, vSpin; varying vec2 vCourse;
+      ${ALONG}
       void main() {
-        vec2 q = gl_PointCoord * 2.0 - 1.0;
-        float streak = ( 1.0 - smoothstep( 0.0, 0.07, abs( q.y ) ) ) * ( 1.0 - smoothstep( 0.2, 1.0, abs( q.x ) ) );
+        vec2 q = gl_PointCoord * 2.0 - 1.0, l = along( vCourse );
+        float streak = ( 1.0 - smoothstep( 0.0, 0.07, abs( l.y ) ) ) * ( 1.0 - smoothstep( 0.2, 1.0, abs( l.x ) ) );
         float c = cos( vSpin ), s = sin( vSpin ); vec2 r = vec2( q.x * c - q.y * s, ( q.x * s + q.y * c ) * 2.2 );
         float leaf = 1.0 - smoothstep( 0.55, 1.0, length( r ) );
         float a = mix( streak * 0.42, leaf, vLeaf ) * vA;
