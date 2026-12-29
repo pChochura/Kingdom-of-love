@@ -6,12 +6,16 @@ import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
 import { createPicture } from './picture.js';
-import { TILES } from './lands.js';
-import { LOOK, NOISE, NOWHERE, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
+import { models as buildings } from './models/buildings.js';
+import { models as opensea } from './models/opensea.js';
+import { models as springs } from './models/springs.js';
+import { models as forest } from './models/forest.js';
+import { STANDS, TILES } from './lands.js';
+import { wildOn, LOOK, NOISE, NOWHERE, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
 import { createSky } from './sky.js';
 
 const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
-const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, PORTRAIT_SPAN = 78;
+const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, SUN_FAR = 40, WIDE = 4; // WIDE: how much more land the shadow map takes in on the map
 const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
 
 /** Figures without windows or lanterns: they light no ground at night. */
@@ -38,6 +42,8 @@ const NATURE = {
   ironholt: { margin: 0.7, hills: 1.8, phase: 3.3, meadow: ['#8d8468', 0.55], wild: { rock: 3, flowers: 0.3 }, tries: 1300, of: 9 },
   old: { margin: 0.7, hills: 1.1, phase: 0.4, meadow: ['#93a05c', 0.4], wild: { grass: 0.35, flowers: 0.5, rock: 2, wildTree: 0.6 }, tries: 800, of: 15 },
 };
+/** What stands on an island before anybody comes, see STANDS. */
+const NATIVE = { Crater: opensea.Crater, OldWall: opensea.OldWall, HotSpring: springs.HotSpring, AncientTree: forest.AncientTree };
 const natureOf = l => l.kind ?? l.rival ?? (l.old ? 'old' : 'home');
 const geoOf = lands => lands.map((l, i) => {
   if (l.shape) return openGeo(l);
@@ -222,7 +228,7 @@ function painted(options, uniforms, { head = '', color, normal = '', shine = '',
 }
 
 const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
-  head: YEAR_AT + 'uniform sampler2D uTiles; uniform float uTime, uNight, uGrid; uniform vec2 uCentre, uHalf; uniform vec4 uMeadow;',
+  head: YEAR_AT + 'uniform sampler2D uTiles; uniform float uTime, uNight, uGrid, uTown; uniform vec2 uCentre, uHalf; uniform vec4 uMeadow;',
   color: /* glsl */`
     vec2 p = vWorld.xz, local = p - uCentre, tile = local + uHalf; vec3 year = yearAt( p );
     float broad = fbm( p * 0.55 ), fine = noise( p * 9.0 ), blades = noise( vec2( p.x * 26.0, p.y * 11.0 ) );
@@ -272,7 +278,7 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     ground *= 1.0 - 0.26 * uWet; ground = mix( ground, ground * vec3( 0.7, 0.8, 0.95 ), puddle );
     diffuseColor.rgb = ground;`,
   // Lamplight from the windows pools on the ground around every building at night.
-  shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uNight * uNight * 0.6;`,
+  shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uTown * uNight * uNight * 0.6;`,
 });
 
 /** What the ground shader knows about the tiles around a land: r trodden, g lit by windows, b whether there is a tile at all. */
@@ -282,6 +288,11 @@ function tileMap(l) {
   tiles.magFilter = tiles.minFilter = THREE.LinearFilter; tiles.needsUpdate = true;
   return { data, tiles };
 }
+/** The tiles of a land, as tileMap() counts them, where something stands before anybody comes. */
+const standsOn = l => new Set((l.stands ?? []).flatMap(([x, y]) => (l.kind === 'volcano' ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).map(([i, j]) => (y + j) * l.w + x + i)));
+/** Three houses, larger than life: they show from far away which land is home. */
+const homestead = home => [[0, 0, 3], [-0.2, 0.14, 2], [0.17, 0.17, 2.2]].map(([x, z, size]) => ({ pos: new THREE.Vector3(x * home.size, 0, z * home.size), turn: x * 3, size }));
+function homesteadModel() { const house = buildings.House(3, 7); house.traverse(o => { if (o.isMesh) o.material = matte; }); return house; }
 const groundOf = (l, many, tiles, uniforms) => {
   const m = new THREE.Mesh(groundGeometry(l, many), groundMaterial({ uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: new THREE.Vector4(...new THREE.Color(l.meadow[0]).toArray(), l.meadow[1]) }, ...uniforms }));
   m.receiveShadow = true;
@@ -592,7 +603,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   camera.near = Math.max(camera.near, 0.5); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
 
-  const time = { value: 0 }, nightAmount = LOOK.uNight, uSea = { value: new THREE.Vector4() };
+  const time = { value: 0 }, town = { value: 1 }, nightAmount = LOOK.uNight, uSea = { value: new THREE.Vector4() };
   let chart = drawChart(GEO);
   scene.fog = new THREE.Fog('#aee0f6', 48, 150);
   scene.environment = environmentMap(renderer);
@@ -600,23 +611,30 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   // Light: one lamp is the sun by day and the moon by night. It is dark at the moment they change places.
   const lamp = new THREE.DirectionalLight(); lamp.castShadow = true;
   lamp.shadow.mapSize.setScalar(small || HANDHELD ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize));
-  Object.assign(lamp.shadow.camera, { left: -SHADOW_SPAN / 2, right: SHADOW_SPAN / 2, top: SHADOW_SPAN / 2, bottom: -SHADOW_SPAN / 2, near: SHADOW_NEAR, far: SHADOW_FAR });
-  lamp.shadow.bias = -0.0002; lamp.shadow.normalBias = 0.018;
+  lamp.shadow.bias = -0.0002;
+  /** How much land has shadows, as a multiple of what is around the town: everything grows alike, so that the filter stays right. The light has to stand SUN_FAR * k away. */
+  function takeIn(light, k) {
+    const { camera: eye } = light.shadow, half = SHADOW_SPAN / 2 * k;
+    Object.assign(eye, { left: -half, right: half, top: half, bottom: -half, near: SHADOW_NEAR * k, far: SHADOW_FAR * k }); eye.updateProjectionMatrix();
+    light.shadow.normalBias = 0.018 * k;
+  }
+  takeIn(lamp, 1);
   const fill = new THREE.HemisphereLight();
   scene.add(lamp, lamp.target, fill);
 
   // Land and sea.
   function layBoard(l) {
-    const grid = { value: 0 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid });
+    const grid = { value: 0 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid, uTown: town });
     scene.add(ground);
-    return { l, ground, data, tiles, grid, shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
+    return { l, ground, data, tiles, grid, stands: standsOn(l), shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
   }
   const boards = GEO.map(layBoard), charted = chartOf(chart);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ ...charted, uSea, uTime: time }));
   sea.position.y = SEA; sea.receiveShadow = true;
   const nearby = new THREE.Group(); // what the map leaves out: it is too small there, in the way, or no island to go to
-  let haze = farIslands();
-  nearby.add(haze); scene.add(sea, nearby);
+  const aloft = new THREE.Group(), hills = new THREE.Group(); // of that: what is in the air, which goes first, and the hills in the haze, which sink
+  let haze = farIslands(), wild = 0; // wild: how far the land has turned into the map, 0 to 1
+  hills.add(haze); nearby.add(hills, aloft); scene.add(sea, nearby);
 
   // Plants sway in the wind, more at the top.
   const leafy = dress(matte.clone(), 'matte', { wild: true, uniforms: { uTime: time }, vertex: 'uniform float uTime, uGust;', sway: `
@@ -626,6 +644,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     #endif` });
   const flora = new Map(), { byLand, coast } = plant(scene, leafy, { models: flora });
   boards.forEach((b, i) => { b.byTile = byLand[i]; });
+
+  const houses = homestead(GEO[0]), marks = scatter(scene, flatten(homesteadModel()), houses, leafy, true); // only on the map
+  marks.forEach(m => { m.visible = false; });
 
   // Sky.
   const skyUniforms = { uNoise: LOOK.uNoise, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: direction(196, 30) }, uNight: nightAmount };
@@ -680,7 +701,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
         if ( a < 0.02 ) discard;
         gl_FragColor = vec4( vPaint.rgb * mix( 1.0, 0.32, uNight ), a * 0.92 );
       }` }));
-  air.frustumCulled = false; air.visible = false; nearby.add(air);
+  air.frustumCulled = false; air.visible = false; aloft.add(air);
 
   // Smoke over heated homes in winter, steam over warm water all year: a few soft puffs above each chimney, moved by the shader alone.
   const smokeShape = new THREE.BufferGeometry(), smoke = new THREE.Points(smokeShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
@@ -694,7 +715,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       }`,
     fragmentShader: /* glsl */`uniform float uNight; varying float vThick, vSteam;
       void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( mix( vec3( 0.66, 0.65, 0.70 ), vec3( 0.95, 0.97, 0.98 ), vSteam ) * mix( 1.0, 0.35, uNight ), vThick * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }` }));
-  smoke.frustumCulled = false; smoke.visible = false; nearby.add(smoke);
+  smoke.frustumCulled = false; smoke.visible = false; aloft.add(smoke);
   let steaming = false;
   /** spots: where smoke leaves the houses, [x, y, z] each, and steam: 1 for warm water, which steams all year. */
   function setSmoke(spots) {
@@ -708,7 +729,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   setSmoke([]);
 
   // Weather: rain, gusts, dust, ice and lightning, and what they do to the light. See sky.js.
-  const weather = createSky({ scene: nearby, time, night: nightAmount, scale: air.material.uniforms.uScale, reducedMotion });
+  const weather = createSky({ scene: aloft, time, night: nightAmount, scale: air.material.uniforms.uScale, reducedMotion });
   let drift = 0; // the clouds go faster in the wind
 
   // Clouds circle the island beyond its shores and shrink away when they would come between the player and the board.
@@ -738,6 +759,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (!lit) p.geometry.setAttribute('aSail', sails);
     m.castShadow = !lit; m.receiveShadow = false; /* their own shadow lags behind a moving ship and would jump about on its deck */ m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4)); scene.add(m); return m;
   });
+  const piers = new THREE.Group(); scene.add(piers);
   const jetties = new Map(); // land -> { key, model }, so that only the land where something changed is done anew
   let jettyKey = '', fleet = [], guests = new Map(), today = 1, quays = new Map();
   const lanes = new Map();
@@ -761,17 +783,17 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       jettyKey = key;
       const runs = all.map(f => ({ f, j: jettyOf(f.x, f.y) })), byLand = new Map(), keyOf = own => own?.map(({ f }) => f.type + f.x + ',' + f.y).sort().join();
       for (const r of runs) byLand.set(r.j.l, [...byLand.get(r.j.l) ?? [], r]);
-      for (const [l, { key, model }] of jetties) if (keyOf(byLand.get(l)) !== key) { scene.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
+      for (const [l, { key, model }] of jetties) if (keyOf(byLand.get(l)) !== key) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
       for (const [l, own] of byLand) if (!jetties.has(l)) {
         const model = bake(group(...own.map(({ f, j }) => jettyModel(j, f.type === 'Fishery' || f.type === 'Pearlery'))));
         model.traverse(o => { if (o.material === matte) o.material = quayWood; });
-        scene.add(model); jetties.set(l, { key: keyOf(own), model });
+        piers.add(model); jetties.set(l, { key: keyOf(own), model });
       }
       // Where ships from abroad put in: beside the harbour of a land, or its landing.
       quays = new Map(all.filter(f => f.type === 'Landing' || f.type === 'Harbour' && !landAt(f.x, f.y).shape).map(f => [landAt(f.x, f.y).name, f]));
       for (const p of coast) {
         const hidden = runs.some(({ j }) => { const ax = p.pos.x - j.x, az = p.pos.z - j.z, along = ax * j.dx + az * j.dz; return along > 0 && along < j.length && Math.abs(ax * j.dz - az * j.dx) < 0.5; });
-        if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; p.grow(hidden ? 0 : 1); }
+        if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; p.grow(hidden ? wild : 1); }
       }
     }
     const berths = built.filter(f => f.type === 'Harbour').flatMap(f => { const j = jettyOf(f.x, f.y); return Array.from({ length: game.ships ? f.level : 0 }, (_, i) => ({ j, id: f.x + ',' + f.y + '/' + i, side: i % 2 ? -1 : 1, out: Math.floor(i / 2) * 2 })); });
@@ -835,7 +857,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
     chart = drawChart(GEO, 4, gone.length ? null : chart, added); texture.dispose();
     Object.entries(chartOf(chart)).forEach(([k, { value }]) => { charted[k].value = value; });
-    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { nearby.remove(haze); haze.geometry.dispose(); haze.material.dispose(); nearby.add(haze = farIslands()); }
+    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);
@@ -915,18 +937,19 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const sunAt = new THREE.Vector3(), restSun = direction(SUN[0][1], SUN[0][2]);
   const look = new THREE.Vector3(), focus = new THREE.Vector3(), toSun = new THREE.Vector3(), right = new THREE.Vector3(), above = new THREE.Vector3();
   /** Home has the shadow map to itself; near the islands it moves along, in whole texels so that edges do not crawl. */
+  let taken = 1; // see takeIn()
   function follow(x, z) {
     look.set(x, 0, z);
-    const texel = SHADOW_SPAN / lamp.shadow.mapSize.x, whole = (v, n) => n.multiplyScalar(Math.round(v / texel) * texel);
+    const texel = SHADOW_SPAN * taken / lamp.shadow.mapSize.x, whole = (v, n) => n.multiplyScalar(Math.round(v / texel) * texel);
     toSun.copy(lamp.position).sub(lamp.target.position).normalize();
     right.set(toSun.z, 0, -toSun.x).normalize(); above.crossVectors(toSun, right);
-    focus.copy(look).multiplyScalar(smooth(7, 16, look.length()));
+    focus.copy(look); if (taken === 1) focus.multiplyScalar(smooth(7, 16, look.length()));
     const u = focus.dot(right), v = focus.dot(above);
     lamp.target.position.copy(toSun).multiplyScalar(focus.dot(toSun)).add(whole(u, right)).add(whole(v, above));
-    lamp.position.copy(toSun).multiplyScalar(40).add(lamp.target.position);
+    lamp.position.copy(toSun).multiplyScalar(SUN_FAR * taken).add(lamp.target.position);
   }
   function aimLight(dir) {
-    lamp.position.copy(dir).multiplyScalar(40).add(lamp.target.position);
+    lamp.position.copy(dir).multiplyScalar(SUN_FAR * taken).add(lamp.target.position);
     const h = clamp(dir.y, 0.1, 0.99), slope = Math.sqrt(1 - h * h) / h;
     lamp.shadow.radius = Math.max(slope, 1) * 1.25; // how fast depth changes across the blur: the filter's bias
   }
@@ -988,6 +1011,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (!animate || reducedMotion) setTime(moment, mildness);
   }
   /** p: 0..1 through one night. mild: how much of it to show (reduced motion dims without moving the sun). */
+  let posing = false; // for a portrait, in fair weather
   function setTime(p, mild = 1) {
     moment = p; mildness = mild;
     const [a, b, k] = track(KEYS, p, key => key.at);
@@ -997,7 +1021,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const strong = 1 - now.night * 0.7;
     for (const [c, i] of TINTED) { const v = now[c]; v.setRGB(v.r * (1 + (year[i] - 1) * strong), v.g * (1 + (year[i + 1] - 1) * strong), v.b * (1 + (year[i + 2] - 1) * strong)); }
     const glare = 1 - 0.3 * year[2] * now.night; now.power *= glare; now.fill *= glare; // snow under the moon is bright enough
-    weather.grade(now);
+    if (!posing) weather.grade(now);
     const [s, e, j] = track(SUN, p, key => key[0]);
     direction(THREE.MathUtils.lerp(s[1], e[1], j), THREE.MathUtils.lerp(s[2], e[2], j), sunAt);
     if (mild < 1) sunAt.copy(restSun);
@@ -1026,8 +1050,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   // ---------- tiles ----------
   let changing = false, first = true;
   function showTile(b, i) {
-    b.data[i * 4] = Math.round(b.shown[i] * 255); b.tiles.needsUpdate = true;
-    const k = cleared.has(i + b.l.name) ? 0 : 1 - smooth(0, 0.6, b.shown[i]);
+    const back = wild && wildOn(wild, b.l.x + i % b.l.w, b.l.y + Math.floor(i / b.l.w)), trodden = b.shown[i] * (1 - back);
+    b.data[i * 4] = Math.round(trodden * 255); b.tiles.needsUpdate = true;
+    const k = cleared.has(i + b.l.name) ? 0 : 1 - smooth(0, 0.6, b.stands.has(i) ? b.shown[i] : trodden);
     b.byTile[i].forEach(p => p.grow(k));
   }
   /** While the player builds: lines between the tiles of these LANDS, and no wild plants on the tiles of the plan. */
@@ -1097,7 +1122,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     clouds.forEach((c, i) => {
       const a = c.a + drift * c.pace; at.set(c.x + Math.sin(a) * c.r, c.y, c.z + Math.cos(a) * c.r);
       // Where the line from the eye through the cloud meets the ground.
-      let hides = false; flat.copy(at).sub(camera.position);
+      let hides = wild > 0; flat.copy(at).sub(camera.position);
       if (flat.y < -0.01) { const k = -camera.position.y / flat.y; hides = k > 1 && Math.hypot(camera.position.x + flat.x * k - look.x, camera.position.z + flat.z * k - look.z) < 15; }
       if (at.distanceTo(camera.position) < 7) hides = true;
       c.show = clamp(c.show + (hides ? -dt : dt) * 2.2, 0.0001, 1);
@@ -1109,7 +1134,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const a = b.a + t * b.pace, dir = Math.sign(b.pace);
       model.userData.tick?.(t * 0.55 + i * 0.37, dt); model.updateMatrixWorld(true);
       at.set(Math.sin(a) * b.r, b.y + Math.sin(t * 0.5 + i) * 0.3, Math.cos(a) * b.r);
-      m4.compose(at, quat.setFromEuler(turn.set(0, a + dir * Math.PI / 2, -dir * 0.3, 'YXZ')), one.setScalar(1.7)); turn.order = 'XYZ';
+      m4.compose(at, quat.setFromEuler(turn.set(0, a + dir * Math.PI / 2, -dir * 0.3, 'YXZ')), one.setScalar(1.7 * (1 - wild) + 1e-4)); turn.order = 'XYZ';
       birdMeshes.forEach((m, j) => { m.setMatrixAt(i, m5.multiplyMatrices(m4, birdParts[j].matrixWorld)); m.instanceMatrix.needsUpdate = true; });
     });
     const s = 0.7 - t * 0.03; boat.position.set(4 + Math.sin(s) * 9, SEA - 0.1 + Math.sin(t * 1.1) * 0.03, 17.5 + Math.cos(s) * 3);
@@ -1140,8 +1165,19 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (quality * 0.85 > LOWEST) { trial = { pace, fps, quality }; setQuality(quality * 0.85); }
     } else if (quality < 1 && pace >= slowPace && now - slowAt > patience) { patience *= 2; slowAt = now; setQuality(Math.min(1, quality / 0.85)); } // each new try waits longer
   }
-  /** The map shows the islands alone. */
-  const setMapped = on => { nearby.visible = !on; };
+  /** The map shows the islands alone, as they were before anybody came. k: how far on the way there, 0 to 1; the caller lets the figures recede() alike. */
+  function setMapped(k) {
+    if (k === wild) return;
+    wild = k; town.value = 1 - smooth(0, 0.5, k);
+    for (const b of boards) for (let i = 0; i < b.shown.length; i++) if (b.shown[i] > 0) showTile(b, i);
+    for (const p of coast) if (p.hidden) p.grow(k);
+    const rise = smooth(0.5, 1, k); houses.forEach(p => p.grow(rise)); marks.forEach(m => { m.visible = rise > 0; });
+    piers.position.y = -1.6 * smooth(0, 0.6, k); piers.visible = k < 0.6; hills.position.y = -7 * smooth(0, 1, k); aloft.visible = k < 0.2; nearby.visible = k < 1;
+    // Half way, while everything changes, the shadows go over to all the land around, or back to the town.
+    const next = k < 0.5 ? 1 : WIDE;
+    if (next !== taken) { taken = next; takeIn(lamp, taken); follow(look.x, look.z); }
+    renderer.shadowMap.needsUpdate = true;
+  }
   /** Battery saver: fewer pixels and slower shadows. The caller also draws fewer pictures. */
   function setSaving(on) { saving = on; trial = null; setQuality(1); }
   /** rate: how many pictures a second the caller means to draw. */
@@ -1152,7 +1188,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     // Higher up, over the map, the haze and the edge of the sea move away as well.
     const high = Math.max(1, camera.position.y / 26), near = clamp((camera.position.y - 3.5) * 0.6, 0.5, 4 * high);
     if (near !== camera.near) { camera.near = near; camera.far = 260 * high; camera.updateProjectionMatrix(); }
-    const [thin, thick] = nearby.visible ? weather.fogOf() : [1, 1]; // no weather on the map: every island can be read
+    const [thin, thick] = weather.fogOf().map(f => f + (1 - f) * wild); // no weather on the map: every island can be read
     scene.fog.near = 48 * thin * high; scene.fog.far = 150 * thick * high; sea.scale.set(high, 1, high);
     // Figures move slowly, so their shadows need fewer pictures than they do; at night the light itself moves.
     const now = performance.now();
@@ -1167,31 +1203,36 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   // ---------- pictures of other land ----------
   /**
-   * Land as nobody has settled it yet, seen from the air, as a small picture on a canvas of its own. lands: as in lands.js, home first; islands of the open sea too. season: as for setSeason. house: a model that shows which land is home.
+   * Land as nobody has settled it yet, seen from the air, as a small picture on a canvas of its own. lands: as in lands.js, home first; islands of the open sea too, or one of them alone, see landOf(). season: as for setSeason.
    * It is drawn over the view, so the caller has to draw the kingdom again at once. Everything made for it is let go.
    */
-  function portrait(lands, season, width, height, house) {
+  function portrait(lands, season, width, height) {
     const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
     out.width = width; out.height = height;
-    const kept = { yearFrom, yearTo, moment, mildness };
+    const kept = { yearFrom, yearTo, moment, mildness }, air = ['uDry', 'uWet', 'uGust'].map(k => [LOOK[k], LOOK[k].value]), alone = geo.length === 1;
+    posing = true; for (const [u] of air) u.value = 0;
     yearFrom = null; yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; dressWorld(1); setTime(0);
     const sun = lamp.clone(), blanks = [];
     const mid = (k, half) => (Math.min(...geo.map(l => l[k] - l[half])) + Math.max(...geo.map(l => l[k] + l[half]))) / 2, middle = new THREE.Vector3(mid('cx', 'hx'), 0, mid('cz', 'hz'));
-    Object.assign(sun.shadow.camera, { left: -PORTRAIT_SPAN / 2, right: PORTRAIT_SPAN / 2, top: PORTRAIT_SPAN / 2, bottom: -PORTRAIT_SPAN / 2 }); sun.shadow.camera.updateProjectionMatrix();
-    sun.target.position.copy(middle); sun.position.copy(restSun).multiplyScalar(40).add(middle);
+    const around = alone ? 1 : 3; takeIn(sun, around);
+    sun.target.position.copy(middle); sun.position.copy(restSun).multiplyScalar(SUN_FAR * around).add(middle);
     view.fog = new THREE.Fog(scene.fog.color, 300, 900); view.environment = scene.environment; view.environmentIntensity = scene.environmentIntensity;
     for (const l of geo) {
       const { tiles } = tileMap(l); blanks.push(tiles);
-      view.add(groundOf(l, true, tiles, { uTime: time, uNight: nightAmount, uGrid: { value: 0 } }));
+      view.add(groundOf(l, true, tiles, { uTime: time, uNight: nightAmount, uGrid: { value: 0 }, uTown: { value: 1 } }));
     }
     const water = new THREE.Mesh(sea.geometry, seaMaterial({ ...chartOf(map), uSea, uTime: time })); water.position.set(middle.x, SEA, middle.z); water.receiveShadow = true;
     view.add(sun, sun.target, fill.clone(), water);
-    plant(view, leafy, { geo, few: true });
-    house.traverse(o => { if (o.isMesh) o.material = matte; });
-    scatter(view, flatten(house), [[0, 0, 3], [-0.2, 0.14, 2], [0.17, 0.17, 2.2]].map(([x, z, size]) => ({ pos: new THREE.Vector3(x * geo[0].size, 0, z * geo[0].size), turn: x * 3, size })), leafy, true);
+    const { byLand } = plant(view, leafy, { geo, few: !alone, models: flora });
+    if (!geo[0].shape) scatter(view, flatten(homesteadModel()), homestead(geo[0]), leafy, true);
+    geo.forEach((l, i) => {
+      for (const tile of standsOn(l)) byLand[i][tile].forEach(p => p.grow(0));
+      const wide = l.kind === 'volcano' ? 0.5 : 0;
+      (l.stands ?? []).forEach(([x, y], n) => scatter(view, flatten(NATIVE[STANDS[l.kind]](1, n % 4 + 1)), [{ pos: new THREE.Vector3(l.x + x + wide - HOME, 0, l.y + y + wide - HOME), turn: 0, size: 1 }], leafy, true));
+    });
     // As close as every shore allows.
     const corners = geo.flatMap(l => [-1, 1].flatMap(a => [-1, 1].map(b => new THREE.Vector3(l.cx + a * (l.hx + 3 * l.margin), 0, l.cz + b * (l.hz + 3 * l.margin)))));
-    for (let far = 40; far < 260; far += 2) {
+    for (let far = alone ? 16 : 40; far < 260; far += alone ? 1 : 2) {
       const spots = () => { eye.position.set(0, 0.68, 0.73).multiplyScalar(far).add(middle); eye.lookAt(middle); eye.updateMatrixWorld(); return corners.map(c => c.clone().project(eye)); };
       const ys = spots().map(c => c.y); middle.z -= (Math.max(...ys) + Math.min(...ys)) / 2 * far * 0.25; // the near half takes more room than the far one
       if (spots().every(c => Math.abs(c.x) < 0.94 && Math.abs(c.y) < 0.92)) break;
@@ -1200,13 +1241,16 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     Object.assign(print.glow, picture.glow); print.resize(width, height);
     renderer.shadowMap.needsUpdate = true; print.render();
     out.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
+    posing = false; for (const [u, value] of air) u.value = value;
     LOOK.uPlaces.value = places?.texture ?? NOWHERE; ({ yearFrom, yearTo } = kept); dressWorld(smooth(0, 1, yearAge)); setTime(kept.moment, kept.mildness);
-    view.traverse(o => { if (o.isMesh && o !== water) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.material.dispose(); });
+    const shared = new Set([sea.geometry, ...[...flora.values()].flat().map(o => o.geometry)]);
+    view.traverse(o => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.material.dispose(); });
     sun.dispose(); blanks.forEach(t => t.dispose()); map.texture.dispose(); print.dispose();
     return out;
   }
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
-  const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
+  /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
+  const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
   return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
 }
