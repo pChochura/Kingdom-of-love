@@ -35,10 +35,11 @@ function walkTo(walk, to) {
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
+ * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
  * looking: figures can only be selected, nothing can be planned or changed.
  * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
-export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onLooked, looking = false }) {
+export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onMap, toLand, onLooked, looking = false }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure?, turned? }: tiles: the plan, best: the good spots while they are shown;
   // for a large building a tile is { x, y, turned? }, its first one, and turned which way round the next one goes
   // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
@@ -296,11 +297,12 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function aim(x, y) { const f = raising() && pick(x, y).figure; return f && isTree(f) && own(f) ? { x: f.x, y: f.y } : tileAt(x, y); }
   function longPress(e) {
     const tile = aim(e.clientX, e.clientY);
-    if (!inRows() || !tile || !landAt(tile.x, tile.y)) return;
+    if (onMap() || !inRows() || !tile || !landAt(tile.x, tile.y)) return;
     letGo();
     startStroke(e.pointerId, tile);
   }
   function tap(x, y) {
+    if (onMap()) return toLand(x, y);
     if (holding()) { const tile = aim(x, y); if (tile) point(tile); return; }
     const { figure, tile, island } = pick(x, y);
     const { rivals } = game(), rival = rivals.kingdoms.find(k => figure ? k.figures.includes(figure) : island && k.lands.includes(island.name));

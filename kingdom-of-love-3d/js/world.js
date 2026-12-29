@@ -614,8 +614,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const boards = GEO.map(layBoard), charted = chartOf(chart);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ ...charted, uSea, uTime: time }));
   sea.position.y = SEA; sea.receiveShadow = true;
+  const nearby = new THREE.Group(); // what the map leaves out: it is too small there, in the way, or no island to go to
   let haze = farIslands();
-  scene.add(sea, haze);
+  nearby.add(haze); scene.add(sea, nearby);
 
   // Plants sway in the wind, more at the top.
   const leafy = dress(matte.clone(), 'matte', { wild: true, uniforms: { uTime: time }, vertex: 'uniform float uTime, uGust;', sway: `
@@ -679,7 +680,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
         if ( a < 0.02 ) discard;
         gl_FragColor = vec4( vPaint.rgb * mix( 1.0, 0.32, uNight ), a * 0.92 );
       }` }));
-  air.frustumCulled = false; air.visible = false; scene.add(air);
+  air.frustumCulled = false; air.visible = false; nearby.add(air);
 
   // Smoke over heated homes in winter, steam over warm water all year: a few soft puffs above each chimney, moved by the shader alone.
   const smokeShape = new THREE.BufferGeometry(), smoke = new THREE.Points(smokeShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
@@ -693,7 +694,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       }`,
     fragmentShader: /* glsl */`uniform float uNight; varying float vThick, vSteam;
       void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; gl_FragColor = vec4( mix( vec3( 0.66, 0.65, 0.70 ), vec3( 0.95, 0.97, 0.98 ), vSteam ) * mix( 1.0, 0.35, uNight ), vThick * ( 1.0 - smoothstep( 0.45, 1.0, r ) ) ); }` }));
-  smoke.frustumCulled = false; smoke.visible = false; scene.add(smoke);
+  smoke.frustumCulled = false; smoke.visible = false; nearby.add(smoke);
   let steaming = false;
   /** spots: where smoke leaves the houses, [x, y, z] each, and steam: 1 for warm water, which steams all year. */
   function setSmoke(spots) {
@@ -707,18 +708,18 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   setSmoke([]);
 
   // Weather: rain, gusts, dust, ice and lightning, and what they do to the light. See sky.js.
-  const weather = createSky({ scene, time, night: nightAmount, scale: air.material.uniforms.uScale, reducedMotion });
+  const weather = createSky({ scene: nearby, time, night: nightAmount, scale: air.material.uniforms.uScale, reducedMotion });
   let drift = 0; // the clouds go faster in the wind
 
   // Clouds circle the island beyond its shores and shrink away when they would come between the player and the board.
   const cloudy = matte.clone(); cloudy.emissive = new THREE.Color('#9fb6d8');
   const cloudRng = rngFrom(21), clouds = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + cloudRng() * 0.4, r: 18.5 + cloudRng() * 13, y: 3.8 + cloudRng() * 3.6, size: 0.9 + cloudRng() * 0.9, pace: 0.006 + cloudRng() * 0.006, show: 1, x: 0, z: 0 }));
   for (const l of GEO.filter(l => l.rival)) for (const a of [0.8, 3.1, 5]) clouds.push({ ...clouds[clouds.length - 6], a, r: 10 + cloudRng() * 4, x: l.cx, z: l.cz });
-  const cloudMeshes = [4, 9, 15].map(seed => { const part = flatten(scenery.cloud(seed))[0], m = new THREE.InstancedMesh(part.geometry, cloudy, clouds.length / 3); m.userData.local = part.matrixWorld.clone(); m.frustumCulled = false; scene.add(m); return m; });
+  const cloudMeshes = [4, 9, 15].map(seed => { const part = flatten(scenery.cloud(seed))[0], m = new THREE.InstancedMesh(part.geometry, cloudy, clouds.length / 3); m.userData.local = part.matrixWorld.clone(); m.frustumCulled = false; nearby.add(m); return m; });
 
   // Birds: one model, posed once per bird and frame, so the flock costs as many draws as one bird.
   const feathers = matte.clone(), model = scenery.bird(3), birdParts = flatten(model), birds = Array.from({ length: 6 }, (_, i) => ({ a: i < 3 ? i * 0.16 : 3 + i * 0.7, r: i < 3 ? 10.5 + (i % 2) * 0.7 : 12 + i, y: 3.4 + i * 0.35, pace: i < 3 ? 0.17 : -0.1 - i * 0.01 }));
-  const birdMeshes = birdParts.map(p => { const m = new THREE.InstancedMesh(p.geometry, feathers, birds.length); m.frustumCulled = false; scene.add(m); return m; });
+  const birdMeshes = birdParts.map(p => { const m = new THREE.InstancedMesh(p.geometry, feathers, birds.length); m.frustumCulled = false; nearby.add(m); return m; });
 
   const boat = sailboat(); boat.scale.setScalar(1.35); scene.add(boat);
 
@@ -834,7 +835,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
     chart = drawChart(GEO, 4, gone.length ? null : chart, added); texture.dispose();
     Object.entries(chartOf(chart)).forEach(([k, { value }]) => { charted[k].value = value; });
-    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { scene.remove(haze); haze.geometry.dispose(); haze.material.dispose(); scene.add(haze = farIslands()); }
+    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { nearby.remove(haze); haze.geometry.dispose(); haze.material.dispose(); nearby.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);
@@ -1004,7 +1005,6 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     lamp.color.copy(now.light); lamp.intensity = now.power;
     fill.color.copy(now.sky); fill.groundColor.copy(now.earth); fill.intensity = now.fill;
     scene.environmentIntensity = now.env; scene.fog.color.copy(now.horizon); renderer.toneMappingExposure = now.exposure;
-    { const [near, far] = weather.fogOf(); scene.fog.near = 48 * near; scene.fog.far = 150 * far; }
     skyUniforms.uZenith.value.copy(now.zenith); skyUniforms.uHorizon.value.copy(now.horizon); skyUniforms.uGlow.value.copy(now.glow);
     skyUniforms.uSun.value.copy(sunAt); skyUniforms.uNight.value = now.night; flies.visible = stars.visible = now.night > 0.02;
     cloudy.emissiveIntensity = 0.5 * (1 - now.night * 0.88);
@@ -1140,6 +1140,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (quality * 0.85 > LOWEST) { trial = { pace, fps, quality }; setQuality(quality * 0.85); }
     } else if (quality < 1 && pace >= slowPace && now - slowAt > patience) { patience *= 2; slowAt = now; setQuality(Math.min(1, quality / 0.85)); } // each new try waits longer
   }
+  /** The map shows the islands alone. */
+  const setMapped = on => { nearby.visible = !on; };
   /** Battery saver: fewer pixels and slower shadows. The caller also draws fewer pictures. */
   function setSaving(on) { saving = on; trial = null; setQuality(1); }
   /** rate: how many pictures a second the caller means to draw. */
@@ -1147,8 +1149,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     watchSpeed(rate);
     sky.position.copy(camera.position);
     // Seen from high up nothing is close by: a farther near plane tells apart surfaces that almost touch. Buildings stay below 3.5, and clouds fade out within 7.
-    const near = clamp((camera.position.y - 3.5) * 0.6, 0.5, 4);
-    if (near !== camera.near) { camera.near = near; camera.updateProjectionMatrix(); }
+    // Higher up, over the map, the haze and the edge of the sea move away as well.
+    const high = Math.max(1, camera.position.y / 26), near = clamp((camera.position.y - 3.5) * 0.6, 0.5, 4 * high);
+    if (near !== camera.near) { camera.near = near; camera.far = 260 * high; camera.updateProjectionMatrix(); }
+    const [thin, thick] = nearby.visible ? weather.fogOf() : [1, 1]; // no weather on the map: every island can be read
+    scene.fog.near = 48 * thin * high; scene.fog.far = 150 * thick * high; sea.scale.set(high, 1, high);
     // Figures move slowly, so their shadows need fewer pictures than they do; at night the light itself moves.
     const now = performance.now();
     if (now - shadowAt > 1000 / ((HANDHELD || saving) && !night ? 15 : 60) - 2) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }
@@ -1203,5 +1208,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** The unsettled or settled island around a spot of ground, or null: { name, ... } from LANDS. */
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   const centreOf = land => { const l = GEO[LANDS.indexOf(land)]; return { x: l.cx, z: l.cz }; };
-  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, playNight, update, render, resize, setSaving, setTime, warmUp, portrait };
+  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
 }

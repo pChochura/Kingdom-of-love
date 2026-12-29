@@ -82,6 +82,7 @@ The layout also adapts to phones:
 | Move the map | Drag | Drag with one finger |
 | Turn the map | Drag with the right button | Turn two fingers |
 | Zoom | Wheel | Pinch |
+| See all islands, then go to one | Zoom all the way out or press the map button, then click an island | Pinch all the way out, then tap an island |
 | Select or plan | Click | Tap |
 | Plan a row of roads, canals, walls, sprinklers or plants | Shift and drag | Hold, then drag |
 | Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |

@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 
 /* ---------- HUD ---------- */
 .top { position: absolute; top: calc(var(--gap) + var(--safe-t)); left: calc(var(--gap) + var(--safe-l)); width: 276px; }
-.on-title > .top, .on-title > .actions, .on-title > :is(.toasts, .side, .tips) { visibility: hidden; }
+.on-title > .top, .on-title > .actions, .on-title > :is(.toasts, .side, .tips, .map-names) { visibility: hidden; }
 .hud-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 2px; }
 .season { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; margin-bottom: 5px; padding: 0 10px 2px 9px; border: 0; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; text-shadow: 0 1px 0 #ffe3b0; cursor: pointer; }
 .season:hover { background: rgb(255 236 196 / .45); } .season:disabled { cursor: default; background: none; }
@@ -254,6 +254,11 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .toast-unlocks { margin-top: 7px; padding-top: 7px; border-top: 2px dotted var(--paper-line); width: 100%; font-size: 15px; } .toast-unlocks ul { display: flex; justify-content: center; gap: 16px; } .toast-unlocks li { display: grid; justify-items: center; font-weight: 700; } .toast-unlocks .thumb { width: 62px; height: 62px; }
 .confetti { position: absolute; inset: 0; overflow: hidden; border-radius: 13px; pointer-events: none; } .confetti ~ :not(.dialog-actions) { position: relative; } .confetti .icon { position: absolute; top: -10px; width: 20px; height: 20px; opacity: 0; animation: fall 3s ease-in 2 both; }
 .tips { position: absolute; inset: 0; overflow: hidden; contain: strict; }
+/* The names on the map. Fingers and the wheel reach the sea below them. */
+.map-names { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none; }
+.map-name { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 3px; border: 0; border-radius: 13px; background: rgb(255 246 223 / .78); color: var(--ink-soft); font: 700 14px/1.4 var(--text); white-space: nowrap; will-change: transform; } #ui .map-name { pointer-events: none; } .map-name[hidden] { display: none; }
+.map-name:is(.mine, .home) { background: var(--paper); box-shadow: 0 0 0 2px var(--leaf), 0 3px 6px rgb(64 37 4 / .25); color: var(--ink); font-size: 15.5px; } .map-name.home { box-shadow: 0 0 0 2px var(--rose), 0 3px 6px rgb(64 37 4 / .25); } .map-name .icon { width: 17px; height: 17px; }
+@media (max-width: 899px) { .map-name { padding: 1px 7px 2px; font-size: 12px; } .map-name:is(.mine, .home) { font-size: 13px; } }
 .tip { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: var(--ink); paint-order: stroke; -webkit-text-stroke: 4px #fff6df; will-change: transform, opacity; } .tip .icon { width: 19px; height: 19px; } .tip.bad { color: var(--loss); }
 .reach-label { position: absolute; top: 0; left: 0; padding: 0 8px 1px; border-radius: 9px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--leaf); color: #2c5a1b; font-size: 15px; font-weight: 700; line-height: 1.4; white-space: nowrap; will-change: transform; } .reach-label.bad { color: var(--loss); box-shadow: 0 0 0 1.5px var(--loss); }
 .toast:not(.toast-rank) > .paper > .icon { width: 30px; height: 30px; color: var(--leaf); }
