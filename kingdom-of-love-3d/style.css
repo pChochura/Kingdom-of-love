@@ -187,7 +187,9 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .dialog { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 24px)); height: fit-content; max-height: calc(100dvh - 32px - var(--safe-t) - var(--safe-b)); overflow: visible; }
 .dialog[open] { display: flex; animation: pop .25s cubic-bezier(.2, 1.3, .4, 1); }
 .dialog::backdrop { background: rgb(64 37 4 / .42); }
-.dialog-paper { position: relative; flex: 1; min-width: 0; --px: 20px; --pb: 22px; padding: 18px var(--px) var(--pb); overflow-y: auto; overscroll-behavior: contain; }
+.dialog-paper { position: relative; flex: 1; min-width: 0; --px: 20px; --pb: 22px; --pt: 18px; padding: var(--pt) var(--px) var(--pb); overflow-y: auto; overscroll-behavior: contain; }
+/* The heading stays, so that what is scrolled never runs under the cross. */
+.dialog:not(.dialog-build, .dialog-end, .dialog-rest) .dialog-paper > h2 { position: sticky; z-index: 1; top: calc(-1 * var(--pt)); margin: calc(-1 * var(--pt)) calc(-1 * var(--px)) 0; padding: var(--pt) calc(var(--px) + 44px) 8px var(--px); background: var(--paper); border-radius: 13px 13px 0 0; } .dialog-paper > h2 + .dialog-body { margin-top: 4px; }
 .dialog h2 { padding-right: 44px; font: 800 27px/1.15 var(--display); text-wrap: balance; } .dialog h2:focus-visible { outline: none; box-shadow: none; }
 .dialog h3 { margin-top: 6px; font: 600 19px/1.2 var(--display); }
 .dialog-close { position: absolute; z-index: 2; top: 18px; right: 20px; background: var(--paper); } .dialog-close:hover { background: var(--paper-deep); }
@@ -308,9 +310,16 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 /* ---------- panels ---------- */
 .dialog-panel { width: min(560px, calc(100% - 24px)); }
 /* Every page has the same size, so that the arrow and the cross stay under the finger. */
-.paged { height: 640px; }
-.panel-head { display: flex; align-items: center; gap: 6px; } .panel-head h2 { flex: 1; min-width: 0; }
-.paged .panel-head { position: sticky; z-index: 1; top: -18px; min-height: 66px; margin: -18px calc(-1 * var(--px)) 0; padding: 12px var(--px) 8px; background: var(--paper); border-radius: 13px 13px 0 0; } .paged .dialog-body { margin-top: 6px; padding-bottom: 44px; }
+.paged { height: 720px; }
+.panel-head { display: flex; align-items: center; gap: 6px; } .panel-head h2 { flex: 1; min-width: 0; } .dialog-panel:not(.dialog-list) .panel-head h2 { display: flex; align-items: center; min-height: 46px; }
+.dialog-panel .panel-head { flex-wrap: wrap; position: sticky; z-index: 1; top: calc(-1 * var(--pt)); min-height: 66px; margin: calc(-1 * var(--pt)) calc(-1 * var(--px)) 0; padding: 12px var(--px) 8px; background: var(--paper); border-radius: 13px 13px 0 0; } .dialog-panel .dialog-body { margin-top: 6px; } .paged .dialog-body { padding-bottom: 24px; }
+/* Tabs of a page share the width of the paper, side by side in one tray. */
+.panel-head .tabs { flex: 1 0 100%; gap: 3px; margin-top: 2px; padding: 3px; border-radius: 14px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--paper-line); } .panel-head .tab { position: relative; flex: 1 0 auto; min-height: 42px; padding: 0 10px 1px; font-size: 17px; }
+.panel-head .tab.calls::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 6px; vertical-align: 2px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 1.5px #fff8ec; }
+/* Your kingdom: every page in sight at once. */
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .tiles .page-link { height: 100%; min-height: 92px; gap: 11px; padding: 9px 12px 11px; } .tiles .page-arrow { display: none; } .tiles .page-mark .icon { width: 46px; height: 46px; padding: 10px; } .tiles .page-words { font-size: 15px; } .tiles .page-words b { font-size: 19px; }
+.deed-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; } .deed-head .offer { font-size: 14px; }
+.climates { display: grid; } .climates li { padding: 8px 0; border-top: 2px dotted var(--paper-line); } .climates li:first-child { border: 0; } .climates b { font: 600 18px/1.2 var(--display); } .climates p { font-size: 15px; color: var(--ink-soft); }
 .panel-back { flex: none; margin-left: -2px; background: var(--paper-deep); } .panel-back[hidden] { display: none; } .panel-back .icon { rotate: 180deg; }
 /* Over the lower edge, so that nothing moves when it comes and goes. */
 .panel-said { position: absolute; z-index: 2; left: 18px; right: 18px; bottom: 18px; padding: 9px 14px 10px; border-radius: 12px; background: #e4efc9; color: #2c5a1b; font-weight: 700; box-shadow: 0 0 0 2px var(--leaf), 0 6px 14px rgb(64 37 4 / .3); pointer-events: none; animation: rise .2s ease-out; }
@@ -319,7 +328,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .page-mark { position: relative; flex: none; } .page-mark .icon { display: grid; place-items: center; width: 52px; height: 52px; padding: 11px; border-radius: 50%; background: var(--paper-deep); } .page-link.calls .page-mark::after { content: ""; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; }
 .page-words { flex: 1; min-width: 0; } .page-words b { display: block; font: 600 21px/1.2 var(--display); } .page-words span { color: var(--ink-soft); } .page-words .loss { color: var(--loss); font-weight: 700; } .page-arrow { width: 22px; height: 22px; color: var(--ink-soft); }
 .kingdoms-btn path { fill: currentColor; } /* gold on wood is hard to see */
-.kingdoms .page-link { min-height: 150px; } .kingdoms .page-mark .icon { width: 74px; height: 74px; padding: 15px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / .45); } .kingdoms .page-words b { font-size: 26px; font-weight: 800; } .kingdoms .page-words > span > span { display: block; } .kingdoms .page-words > span > span::first-letter { text-transform: uppercase; }
+.kingdoms .page-link { min-height: 116px; } .kingdoms .page-mark .icon { width: 74px; height: 74px; padding: 15px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / .45); } .kingdoms .page-words b { font-size: 26px; font-weight: 800; } .kingdoms .page-words > span > span { display: block; } .kingdoms .page-words > span > span::first-letter { text-transform: uppercase; }
 .tab { flex: none; white-space: nowrap; }
 .btn-small { min-height: 44px; padding: 4px 15px 5px; } .btn-small .icon { width: 1.1em; height: 1.1em; } .sea-list .btn-small { min-width: 98px; }
 .fact { grid-template-columns: 24px auto 1fr; } .fact dt { white-space: nowrap; } .fact .icon { color: var(--ink-soft); }
@@ -365,8 +374,14 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .tool[aria-pressed=true]:hover { background: #5c3a10; }
 .end-facts + .lines { padding-top: 10px; border-top: 2px dotted var(--paper-line); }
 
-/* Between the board on the left and the buttons on the right there is no room for a card. */
-@media (min-width: 900px) and (max-width: 1379px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
+/* Between the board on the left and the notices on the right, and below the buttons. */
+@media (min-width: 900px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
+/* A smaller window: the bar for placing stands beside the board, the search box leaves room for the money, and the card of a new rank stays above the big buttons. */
+@media (min-width: 900px) and (max-width: 1439px) {
+  .placing { left: calc(50% + 140px); width: min(700px, calc(100% - 304px)); }
+  .dialog-build .dialog-paper { grid-template-columns: minmax(0, 1fr) 320px 58px; }
+}
+@media (min-width: 900px) and (max-height: 800px) { .toast-unlocks .thumb { display: none; } .toast-unlocks ul { gap: 2px 14px; } }
 
 /* ---------- compact ---------- */
 @media (max-width: 899px) {
@@ -391,15 +406,15 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
   .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 13px; } .card-pick { padding-inline: 8px; } .card-pick .thumb { width: 80px; height: 80px; } .card-row { gap: 8px; } .tab { padding: 0 12px; font-size: 17px; }
 }
 @media (max-width: 520px) {
-  .dialog-paper { --px: 16px; --pb: 20px; padding-top: 15px; } .dialog-actions .btn { flex: 1 1 auto; } .plinth { width: 92px; height: 92px; } .plinth .thumb { width: 78px; height: 78px; }
+  .dialog-paper { --px: 16px; --pb: 20px; --pt: 15px; } .dialog-actions .btn { flex: 1 1 auto; } .plinth { width: 92px; height: 92px; } .plinth .thumb { width: 78px; height: 78px; }
   .title .title-small { gap: 0; } .title-link { padding-inline: 7px; font-size: clamp(12.5px, 3.75vw, 14.5px); } .title-foot, .title-actions { width: 100%; } .title-actions > .btn-big { min-width: 0; } .sign { padding-inline: 30px; }
 }
 @media (max-height: 480px) {
   .placing { bottom: calc(10px + var(--safe-b)); } 
-  .dialog-build .dialog-paper { grid-template: auto auto minmax(0, 1fr) / 210px minmax(0, 1fr); padding-top: 6px; } .build-search-box { grid-column: 2; margin: 0 64px 0 0; } .build-search { height: 44px; } .build-list { grid-row: 3; } .dialog-build .dialog-close { top: calc(14px + var(--safe-t)); }
+  .dialog-build .dialog-paper { grid-template: auto auto minmax(0, 1fr) / 240px minmax(0, 1fr); padding-top: 6px; } .build-search-box { grid-column: 2; margin: 0 64px 0 0; } .build-search { height: 44px; } .build-list { grid-row: 3; } .dialog-build .dialog-close { top: calc(14px + var(--safe-t)); }
   .card-pick .thumb { width: 64px; height: 64px; }
   .sign { margin-top: 18px; padding: 10px 34px 16px; } .title h1 { font-size: 40px; } .title { padding-bottom: calc(6px + var(--safe-b)); } .title-foot { gap: 10px; } .title-actions { display: flex; align-items: center; width: auto; } .title-actions > .btn-big { min-width: 220px; min-height: 50px; } .title-others .btn { flex: none; }
-  .end-icon { width: 54px; height: 54px; } .toasts { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); justify-items: end; }
+  .end-icon { width: 54px; height: 54px; } .toasts { top: calc(64px + var(--safe-t)); right: calc(8px + var(--safe-r)); justify-items: end; } .toasts:has(> .toast-rank) { left: calc(8px + var(--safe-l, 0px)); justify-items: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
@@ -501,7 +516,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 /* A phone on its side: the two halves of the facts stand beside each other, so that the sheet leaves the city in view. */
 @media (max-height: 480px) and (max-width: 899px) { .menu-facts:has(> .menu-notes:not([hidden])):has(> p:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; } .menu-facts > p { grid-column: 1; } .menu-facts > p + .menu-notes:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; } }
 /* "Miasteczko od 20" is long: on the narrowest phones it starts below the icon, or it would run into the love beside it. */
-@media (max-width: 380px) { #ui:not(.board-open) .stat-people .sub { padding-left: 0; } }
+@media (max-width: 380px) { #ui:not(.board-open) .stat-people .sub { padding-left: 0; } #ui:not(.board-open) .stat-love .sub { padding-left: 10px; } }
 /* moving a kingdom to another browser */
 .link-field { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px #a67c45; color: var(--ink); font: 400 17px/1 var(--text); user-select: text; -webkit-user-select: text; }
 .link-field:focus-visible { outline: 3px solid var(--ink); }
@@ -513,3 +528,24 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .weather-today { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; } .weather-today p { margin: 0 0 4px; }
 .weather-today .weather-big { flex: none; width: 56px; height: 56px; }
 .dialog-weather .badge { margin-left: 6px; }
+
+/* ---------- less to scroll on a phone ---------- */
+@media (max-width: 520px) {
+  .panel-head .tab { padding-inline: 7px; font-size: 15.5px; } .dialog-panel .panel-head { padding-bottom: 6px; }
+  .tiles { gap: 11px 10px; } .tiles .page-link { flex-wrap: wrap; align-content: start; gap: 5px 8px; min-height: 0; padding: 8px 10px 10px; border-radius: 14px; } .tiles .page-mark .icon { width: 32px; height: 32px; padding: 6px; } .tiles .page-link.calls .page-mark::after { top: -3px; right: -3px; }
+  .tiles .page-words { flex: 1 1 calc(100% - 40px); display: contents; font-size: 14px; line-height: 1.25; } .tiles .page-words b { flex: 1; min-width: 0; align-self: center; font-size: 17px; line-height: 1.1; } .tiles .page-words > span { flex: 1 0 100%; width: 0; }
+  .kingdoms .page-link { min-height: 104px; } .kingdoms .page-mark .icon { width: 62px; height: 62px; } .kingdoms .page-words b { font-size: 23px; }
+  .own-islands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; } .own-islands li { gap: 2px; padding-block: 6px; } .own-islands b { font-size: 17px; }
+}
+@media (max-width: 380px) {
+  .tiles .page-link { padding-inline: 9px; gap: 5px 6px; } .tiles .page-mark .icon { width: 24px; height: 24px; padding: 0; background: none; } .tiles .page-words b { font-size: 15.5px; }
+  .panel-head .tab { padding-inline: 5px; font-size: 14.5px; } .stat-people .sub { white-space: normal; }
+}
+/* The bell and the word that something was destroyed share the same corner. */
+@media (max-width: 899px) {
+  #ui:not(.board-open):has(.toasts > .toast) .watch-btn { visibility: hidden; }
+  /* What a building does is told by its (i): so a phone shows three times as many at once. */
+  .dialog-build .cards { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 9px; } .dialog-build :is(.card-about, .card-truffles) { display: none; }
+  .dialog-build .card-owned { left: 2px; padding-inline: 5px; font-size: 11.5px; }
+  .dialog-build .card-pick { padding: 8px 5px 9px; } .dialog-build .card-pick .thumb { width: 60px; height: 60px; margin-top: 18px; } .dialog-build .card-name { font-size: 16px; } .dialog-build .card-row { flex-wrap: wrap; gap: 1px 7px; padding-top: 4px; font-size: 14px; } .dialog-build .card-note { font-size: 13px; line-height: 1.25; }
+}

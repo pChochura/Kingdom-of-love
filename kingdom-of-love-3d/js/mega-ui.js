@@ -16,7 +16,10 @@ export function placeWords(game, f) {
   return less ? tx`Works at half strength until it has nearby: ${less}.` : tr('It would work at full strength here.');
 }
 /** What every building site waits for, on the page of goods; nothing while all goes well. */
-export const waitingSites = game => game.sites.filter(s => !s.works).map(s => h('p', { class: 'reason' }, tx`${nameOf(s.figure)}: building waits for ${Object.keys(s.short).map(lower).join(', ')}.`));
+export const waitingSites = game => {
+  const waits = game.sites.filter(s => !s.works);
+  return waits.length > 0 && h('ul', { class: 'reason waiting-sites' }, waits.map(s => h('li', {}, tx`${nameOf(s.figure)}: building waits for ${Object.keys(s.short).map(lower).join(', ')}.`)));
+};
 
 /** The line about the Storm Queen when she comes to a feast, null when she does not: an offer or what goes on now, see festivalOffer() in game.js. */
 export function guestRow(row, feast, games) {

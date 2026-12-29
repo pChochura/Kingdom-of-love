@@ -1196,6 +1196,8 @@ export const TEXTS = {
   'A weather station tells how bad it is.': 'Stacja pogodowa powie, jak bardzo jest źle.',
   '{0} spell.': 'Pogoda: {0:nom}.', 'Your weather station sees {0} days ahead.': 'Twoja stacja pogodowa widzi {0} dni naprzód.',
   'Without a weather station you see two days ahead. A station sees further and tells how bad it will be.': 'Bez stacji pogodowej widzisz dwa dni naprzód. Stacja widzi dalej i mówi, jak źle będzie.',
+  'of {0}': 'z {0}', 'Chores': 'Zajęcia', 'Still open': 'Do zrobienia', 'Islands nearby': 'Pobliskie wyspy', 'Friendship': 'Przyjaźń', 'Ranks': 'Rangi', 'Moods': 'Nastroje', 'This year': 'Ten rok', 'The bill': 'Rachunek', 'Rates': 'Stawki',
+  'What they do': 'Co dają', 'What people need': 'Potrzeby', 'What you make': 'Towary', 'The queen': 'Królowa', 'The way': 'Droga', 'Under way': 'W drodze',
   'Nothing special is coming.': 'Nic szczególnego się nie zbliża.', 'Day {0}': 'Dzień {0}', 'Days {0} to {1}': 'Dni {0} do {1}',
   'This year: {0}': 'W tym roku: {0}', 'Next year: {0}': 'W przyszłym roku: {0}', 'Then {0}': 'Potem {0}', '{0} days': '{0#dzień|dni|dni}',
   '{0} hits harder': '{0:nom} uderza mocniej', '{0} is milder': '{0:nom} przebiega łagodniej',

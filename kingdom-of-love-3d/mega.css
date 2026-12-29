@@ -2,9 +2,14 @@
 .card-mega { align-items: flex-start; } .card-mega .icon { flex: none; width: 20px; height: 20px; margin-top: 1px; } .card-mega span span { display: block; } .card-mega b { font-size: 14px; }
 .dialog-stage dd { font-variant-numeric: tabular-nums; }
 .menu-note.told { font-weight: 400; }
-/* On a phone name, Turn, the price and the cross share one line. */
-@media (max-width: 480px) {
-  .turn-btn { padding: 0 7px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--ink-soft); }
-  .placing-actions:has(.turn-btn) { gap: 3px; margin-bottom: 6px; } .placing-actions:has(.turn-btn) .plan-go { gap: 4px; padding: 3px 9px 5px; font-size: 15px; } .placing-paper:has(.turn-btn) { padding-left: 9px; } .placing-paper:has(.turn-btn) .placing-text b { font-size: 16px; }
+@media (min-width: 1440px) { .placing:has(.turn-btn) { width: min(860px, calc(100% - 24px)); } }
+/* Beside the board there is no room for a name, a reason and three buttons in one row. */
+@media (min-width: 900px) and (max-width: 1439px) { .placing-paper:has(.turn-btn) { flex-wrap: wrap; gap: 8px 12px; padding-inline: 16px; } .placing-paper:has(.turn-btn) .thumb { display: none; } .placing-paper:has(.turn-btn) .placing-text { flex: 1 0 100%; } .placing-actions:has(.turn-btn) { width: 100%; } .placing-actions:has(.turn-btn) .btn:last-child { margin-left: auto; } }
+/* On a phone the name has a line of its own, above Turn, the price and the cross. */
+@media (max-width: 520px) {
+  .placing-paper:has(.turn-btn) .placing-text b { flex-basis: 100%; padding-top: 4px; } .placing-paper:has(.turn-btn) .placing-status { order: 1; padding-top: 2px; }
+  .placing-actions:has(.turn-btn) { order: 2; width: 100%; padding: 3px 4px 4px 0; } .placing-actions:has(.turn-btn) .plan-buttons { flex: 1; min-width: 0; } .placing-actions:has(.turn-btn) .plan-go { flex: 1; min-width: 0; padding-inline: 8px; } .placing-actions .plan-cancel { margin-left: auto; }
+  .turn-btn { background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--ink-soft); } .turn-btn > span:last-child { position: static; width: auto; height: auto; clip-path: none; }
 }
-@media (max-width: 380px) { .placing-actions:has(.turn-btn) .plan-go .icon { display: none; } }
+@media (max-width: 380px) { .turn-btn > span:last-child { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } .placing-actions:has(.turn-btn) .plan-go .icon { display: none; } }
+.waiting-sites { display: grid; gap: 5px; font-size: 15px; line-height: 1.3; }
