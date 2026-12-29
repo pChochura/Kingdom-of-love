@@ -1300,7 +1300,7 @@ export class Kingdom {
    */
   coverage({ type: asked, x, y, level: wanted = 1, path, moved, turned }) {
     const met = this.#allUnder({ type: asked, x, y, turned }), [there] = met, { type, level: least } = laid(asked, wanted), built = there?.type === type && there.x === x && there.y === y && !(TYPES[asked].lays && there.level < least), { figures } = this;
-    const over = !built && (TYPES[asked].lays && there?.type === 'Road' || TYPES[asked].on === there?.type), level = built && TYPES[asked].lays ? there.level : least;
+    const over = !built && (TYPES[asked].lays && there?.type === 'Road' || there && TYPES[asked].on === there.type), level = built && TYPES[asked].lays ? there.level : least;
     const f = built ? there : { type, x, y, level, path, ...(turned && { turned }), ...(TYPES[type].maxLife && { life: TYPES[type].maxLife({ level }) }) }, was = f.level;
     const others = figures.filter(o => !met.includes(o) && o !== moved), staffing = [];
     const state = list => list.map(o => ({ ...this.production(o), dry: isPlant(o) && !this.watered(o) }));

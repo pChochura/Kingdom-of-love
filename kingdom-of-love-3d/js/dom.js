@@ -71,7 +71,7 @@ export const ICONS = {
   flags: svg('<path d="M2 5c6 4 14 4 20 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M4 6.500l4.500 1.300L5.500 13zM10 8h4.500L12 13.500zM15.700 7.800L20 6.500 18.700 13z" fill="currentColor"/>'),
 };
 
-const SPOKEN = new Set(['aria-label', 'title', 'placeholder']);
+const SPOKEN = new Set(['aria-label', 'title', 'placeholder', 'alt', 'aria-valuetext']);
 /** h('p', { class: 'x', onclick }, 'text', node): strings are translated and always become text nodes, never HTML. */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);

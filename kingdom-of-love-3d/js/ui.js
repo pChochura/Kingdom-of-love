@@ -39,7 +39,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   };
   const meter = (cls, label) => {
     const fill = h('i'), el = h('div', { class: `meter ${cls}`, role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100 }, fill);
-    return { el, set(share, text) { const p = clamp(share * 100, 0, 100); fill.style.width = p + '%'; fill.hidden = p === 0; el.setAttribute('aria-valuenow', Math.round(p)); if (text) el.setAttribute('aria-valuetext', text); } };
+    return { el, set(share, text) { const p = clamp(share * 100, 0, 100); fill.style.width = p + '%'; fill.hidden = p === 0; el.setAttribute('aria-valuenow', Math.round(p)); if (text) el.setAttribute('aria-valuetext', tr(text)); } };
   };
   const bump = el => el.animate?.(calm() ? [{ opacity: 0.4 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
 
@@ -192,7 +192,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
   /** What would be lost tonight: a small mark on the button. It tells, it never asks. */
   function updateTonight(game) {
-    const lost = game.tonight ?? [], text = lost.map(l => l.text.replace(/[^.!?]$/, '$&.')).join(' ');
+    const lost = game.tonight ?? [], text = lost.map(l => tr(l.text).replace(/[^.!?]$/, '$&.')).join(' ');
     nextMark.hidden = !lost.length;
     nextButton.title = lost.length ? tx`Before you go on: ${text}` : '';
     nextButton.setAttribute('aria-label', lost.length ? tx`Next day. Before you go on: ${text}` : tr('Next day'));
@@ -1290,7 +1290,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (events.some(e => e.kind === 'won')) { wonLines = lines.slice(0, 3); return; }
     if (events.some(e => e.kind === 'lost')) return; // the end screen tells it
     // Small everyday things are for the journal, and a visitor who just came already has a chip of their own.
-    const news = lines.filter(l => ((l.weight ?? 1) > 1 || l.kind === 'wish') && l.kind !== 'rank' && !(l.kind === 'visitor' && lastGame?.visitor && l.text.startsWith(lastGame.visitor.name)));
+    const news = lines.filter(l => ((l.weight ?? 1) > 1 || l.kind === 'wish') && l.kind !== 'rank' && !(l.kind === 'visitor' && lastGame?.visitor && l.text.includes(tr(lastGame.visitor.name))));
     if (report.past) return rest.showYear(lastGame, report.past, report.picture, () => rank && showRankCard(rank, news.slice(0, 3), report)); // the rest is in the journal
     if (rank) return showRankCard(rank, news.slice(0, 3), report);
     const left = news.length - 3, hint = guide.hint(lastGame, ['love', 'workers', 'autumn', 'bonus']);
@@ -1343,7 +1343,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     if (rank) return showRankCard(rank, lines);
     if (!lines.length) return;
     const news = lines.filter(l => l.kind !== 'deal'); // the trade page says that itself
-    if (panel) return news.length && panel.say(news.map(l => l.text + (/[.!?]$/.test(l.text) ? '' : '.')).join(' '));
+    if (panel) return news.length && panel.say(news.map(l => tr(l.text).replace(/[^.!?]$/, '$&.')).join(' '));
     const [first, ...rest] = lines;
     showCard(`toast-${first.kind}`, [lineIcon(first), h('div', {}, h('p', { class: 'toast-title' }, first.text), h('p', { class: 'toast-line' }, first.detail && h('span', {}, first.detail), amounts(first), goThere(first)), rest.length > 0 && h('ul', { class: 'lines' }, rest.slice(0, 3).map(l => lineItem(l))))], 4200 + rest.length * 1200);
   }

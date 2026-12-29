@@ -54,7 +54,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   /** For whoever was away for hours: where things stand. One tap takes it away. */
   function showWelcome(game) {
     const { saving, visitor, wish } = game, care = game.troubles.filter(t => !['goal', 'visitor', 'wish'].includes(t.kind))
-      .map(({ urgent, text }) => ({ urgent, text: text.replace(/\. .*/s, '.') })).filter((t, i, all) => all.findIndex(o => o.text === t.text) === i).slice(0, 3); // what is wrong; what to do about it stands behind the bell
+      .map(({ urgent, text }) => ({ urgent, text: tr(text).replace(/\. .*/s, '.') })).filter((t, i, all) => all.findIndex(o => o.text === t.text) === i).slice(0, 3); // what is wrong; what to do about it stands behind the bell
     const waited = [visitor && { icon: 'guest', text: tx`${visitor.name} is waiting for you` }, wish && game.wishProgress(wish) < wish.target && { icon: 'heart', text: tx`The people wish: ${wishText(wish).toLowerCase()}` }].filter(Boolean);
     const part = (heading, list) => list.length > 0 && [h('h3', {}, heading), lines(list)];
     openDialog({ title: 'Welcome back', cls: 'dialog-welcome', body: h('div', { class: 'dialog-body' },
