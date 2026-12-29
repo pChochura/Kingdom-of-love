@@ -804,7 +804,7 @@ export const TEXTS = {
   'Copied. Whoever gets the link can look around.': 'Skopiowano. Każdy, kto dostanie link, może zwiedzać.',
   'Paste a link that you copied in another browser, or one to look around.': 'Wklej link skopiowany w innej przeglądarce albo link do zwiedzania.',
   'You are visiting': 'Zwiedzasz', 'Back to my kingdom': 'Wróć do siebie', 'Play yourself': 'Zagraj', 'About this kingdom': 'O tym królestwie', 'Back to the first island': 'Wróć na pierwszą wyspę', 'First island': 'Pierwsza wyspa',
-  'The people here came from this kingdom.': 'Stąd pochodzą tutejsi mieszkańcy.', 'Rank': 'Ranga', 'Season': 'Pora roku', 'Year {0}': 'Rok {0}', 'Map': 'Mapa', 'Ruler': 'Na tronie',
+  'The people here came from this kingdom.': 'Stąd pochodzą tutejsi mieszkańcy.', 'Rank': 'Ranga', 'Season': 'Pora roku', 'Year {0}': 'Rok {0}', 'Map': 'Mapa', 'Map of all islands': 'Mapa wszystkich wysp', 'Ruler': 'Na tronie',
 
   // ---- the World Fair
   'World Fair': 'Wystawa światowa', 'Show your kingdom to everyone who plays.': 'Pokaż swoje królestwo wszystkim graczom.', 'Show it at the World Fair': 'Pokaż na wystawie światowej',

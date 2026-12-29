@@ -99,14 +99,16 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
 const world = createWorld({ renderer, scene, camera, reducedMotion });
-const figures3D = createFigures(scene), across = createFigures(scene, { still: true }); // across: the old kingdom
+const town3D = new THREE.Group(); scene.add(town3D); // all that people built, and the people: on the map it sinks into the ground
+const figures3D = createFigures(town3D), across = createFigures(town3D, { still: true }); // across: the old kingdom
 const influence = createInfluence(scene, figures3D);
-const people = createPeople(scene, { reducedMotion });
+const people = createPeople(town3D, { reducedMotion });
 const ground = createGround(scene, { reducedMotion });
-const plans = createPlans(scene);
+const plans = createPlans(town3D);
 const controls = new MapControls(camera, canvas);
 Object.assign(controls, { enableDamping: !reducedMotion, dampingFactor: 0.08, minDistance: 7, maxDistance: 36, maxPolarAngle: THREE.MathUtils.degToRad(70), autoRotateSpeed: 0.35 });
 controls.listenToKeyEvents(window);
+const CLOSE = controls.maxDistance, STEEP = [controls.maxPolarAngle, THREE.MathUtils.degToRad(48)]; // how far away the town can be seen, and how flat the view may be there and on the map
 
 function resetCamera() {
   const far = (innerWidth < innerHeight ? 25 : 18) * clampTo(LANDS[0].size / SIZE, [0.8, 1.3]); // a small home from closer by
@@ -114,7 +116,7 @@ function resetCamera() {
   camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(controls.target);
 }
 /** Asks the places of the panels, not elementFromPoint: some panels let the finger through to pan the map. */
-const panels = () => [...document.querySelectorAll('#ui :is(.board, .wish, .note, .watch-card, button)')].map(e => e.getBoundingClientRect());
+const panels = () => [...document.querySelectorAll('#ui :is(.board, .wish, .note, .watch-card, button:not(.map-name))')].map(e => e.getBoundingClientRect());
 const covered = (x, y, all = panels()) => all.some(r => x > r.left && x < r.right && y > r.top && y < r.bottom);
 /** The point nearest to the middle of the screen with nothing of the interface around it. */
 function clearPoint() {
@@ -126,7 +128,12 @@ function clearPoint() {
 /** Glides the camera to a spot, keeping its distance and angle. The spot ends up where no panel hides it. */
 let flight = null;
 function flyTo(x, z) {
-  const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), clear = groundAt(...clearPoint())?.clone();
+  const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z), clear = groundAt(...clearPoint())?.clone(), now = distance();
+  if (now > CLOSE) { // from the map down to the town
+    const far = innerWidth < innerHeight ? 28 : 22;
+    if (clear) to.addScaledVector(from.sub(clear), far / now).setY(0);
+    return glide(to.x, to.z, () => far);
+  }
   if (clear) to.add(from).sub(clear).setY(from.y);
   if (reducedMotion) { camera.position.add(to).sub(from); controls.target.copy(to); return; }
   flight = { from, to, age: 0, time: Math.min(1.8, 0.5 + from.distanceTo(to) * 0.05) };
@@ -136,7 +143,77 @@ function moveFlight(dt) {
   const k = flight.age / flight.time;
   drift.lerpVectors(flight.from, flight.to, k * k * (3 - 2 * k)).sub(controls.target);
   controls.target.add(drift); camera.position.add(drift);
+  if (flight.far) setDistance(THREE.MathUtils.lerp(flight.near, flight.far(), k * k * (3 - 2 * k)));
   if (k === 1) flight = null;
+}
+
+// ---- The map: from far enough away only the islands are drawn, with their names
+let mapped = false, sunk = 0; // sunk: how far the town is gone, 0 to 1
+let before = null; // where the player looked before the button of the map was pressed: { x, z, far }
+const distance = () => camera.position.distanceTo(controls.target);
+const setDistance = far => camera.position.sub(controls.target).setLength(far).add(controls.target);
+const middleOfAll = () => ({ x: (REACH.x[0] + REACH.x[1]) / 2, z: (REACH.z[0] + REACH.z[1]) / 2 });
+/** From how far away every island fits on the screen, seen the way the player looks now. */
+const eyeX = new THREE.Vector3(), eyeY = new THREE.Vector3(), eyeZ = new THREE.Vector3(), corner = new THREE.Vector3();
+function wholeView() {
+  const { x, z } = middleOfAll(), up = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.8, side = up * camera.aspect * 1.1; // the bars at the top and the bottom take more room than the sides
+  camera.matrixWorld.extractBasis(eyeX, eyeY, eyeZ);
+  let far = CLOSE;
+  for (const l of LANDS) for (const cx of [l.x - 3, l.x + l.w + 2]) for (const cz of [l.y - 3, l.y + l.h + 2]) {
+    corner.set(cx - HALF - x, 0, cz - HALF - z);
+    far = Math.max(far, corner.dot(eyeZ) + Math.max(Math.abs(corner.dot(eyeX)) / side, Math.abs(corner.dot(eyeY)) / up));
+  }
+  return far;
+}
+/** Before every picture. Zooming out draws the view to the middle of all land, so that in the end everything is in it. */
+function moveMap(dt) {
+  const far = distance(), most = controls.maxDistance = Math.max(wholeView(), flight ? far : 0), out = clampTo((far - CLOSE) / Math.max(1, most - CLOSE), [0, 1]), mid = middleOfAll();
+  const reach = k => REACH[k].map(v => v + (mid[k] - v) * out), { target } = controls;
+  drift.set(clampTo(target.x, reach('x')), 0, clampTo(target.z, reach('z'))).sub(target);
+  target.add(drift); camera.position.add(drift);
+  controls.maxPolarAngle = THREE.MathUtils.lerp(...STEEP, THREE.MathUtils.smoothstep(far, CLOSE, CLOSE * 1.6));
+  controls.zoomSpeed = far > CLOSE ? 2.5 : 1; controls.zoomToCursor = mapped; // towards the island under the pointer
+  if (mapped ? far < CLOSE * 1.25 : far > CLOSE * 1.4) {
+    mapped = !mapped;
+    if (mapped) { if (tools.selected) tools.stop(); ui.setLabels([]); ui.showNumbers([]); } else { before = null; ui.setNames([]); }
+    world.setMapped(mapped); ui.setMap(mapped);
+  }
+  if (sunk !== Number(mapped)) {
+    sunk = reducedMotion ? Number(mapped) : clampTo(sunk + (mapped ? dt : -dt) * 4, [0, 1]);
+    town3D.visible = sunk < 1; town3D.scale.y = Math.max(0.01, 1 - sunk);
+  }
+  if (mapped) ui.setNames(names());
+}
+const isMine = l => l === LANDS[0] || game.isSettled(l) || Boolean(l.rival) && game.lands.includes(l.name);
+/** The names on the map: home, then the player's islands, the newest first, then all others. Where two would overlap the earlier one stays. */
+function names() {
+  const [home, ...rest] = LANDS, own = rest.filter(isMine).reverse();
+  return [home, ...own, ...rest.filter(l => !own.includes(l))].map(l => {
+    const { x, z } = world.centreOf(l), p = toScreen(x, 0, z);
+    return { land: l, text: l === home && visited ? 'First island' : l.name, kind: l === home ? 'home' : isMine(l) ? 'mine' : 'other', x: p.x, y: p.y, visible: p.visible };
+  }).filter(n => n.visible);
+}
+/** The island that a tap on the map means: the one with that name, or the nearest one. */
+function landFor(x, y) {
+  const named = ui.nameAt(x, y);
+  if (named) return named;
+  const p = groundAt(x, y), off = l => Math.hypot(Math.max(l.x - HALF - p.x, 0, p.x - (l.x + l.w - 1 - HALF)), Math.max(l.y - HALF - p.z, 0, p.z - (l.y + l.h - 1 - HALF)));
+  const best = p && LANDS.reduce((a, b) => off(b) < off(a) ? b : a);
+  return best && off(best) < distance() * 0.04 ? best : null;
+}
+/** Opens the map, or goes back to where the player was. */
+function toggleMap() {
+  if (busy) return;
+  play('select');
+  if (mapped) { if (!before) return flyTo(0, 0); const { x, z, far } = before; return glide(x, z, () => far); }
+  const { x, z } = middleOfAll();
+  before = { x: controls.target.x, z: controls.target.z, far: Math.min(distance(), CLOSE) };
+  glide(x, z, wholeView);
+}
+/** Glides to a spot and to a distance. */
+function glide(x, z, far) {
+  const from = controls.target.clone(), to = new THREE.Vector3(x, 0, z);
+  flight = { from, to, age: 0, time: reducedMotion ? 0.001 : 1.1, near: distance(), far };
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -445,16 +522,18 @@ function openKingdom(id, close) {
 }
 /** The town on a canvas of its own, 1.6 times as wide as high. What is on the screen stays: both are drawn before anything is shown. */
 function townView(width, far = 19) {
-  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas');
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas'), { visible } = town3D, high = town3D.scale.y;
   const draw = () => { camera.updateProjectionMatrix(); figures3D.cull(camera); across.cull(camera); world.render(); };
   view.width = width; view.height = width / 1.6;
   try {
+    town3D.visible = true; town3D.scale.y = 1; world.setMapped(false);
     camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5);
     draw();
     view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height);
     return view;
   } finally {
     camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn);
+    town3D.visible = visible; town3D.scale.y = high; world.setMapped(mapped);
     draw();
   }
 }
@@ -497,7 +576,7 @@ function rest() {
   if (!playing) return; // another tab has gone on, and this page loads anew
   playing = false; left = Date.now();
   controls.enabled = false;
-  if (isAway()) flyTo(0, 0);
+  if (isAway() || mapped) flyTo(0, 0);
   resting = { age: 0, frozen: false };
   light = { from: 0, to: 0.5, age: 0, time: reducedMotion ? 0 : TWILIGHT };
   ui.showRest(isKept());
@@ -663,7 +742,7 @@ const orders = {
   onBuild: () => { if (!busy) tools.openBuild(); },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
   onUndo: () => { if (!busy) tools.undo(); },
-  onHome: () => flyTo(0, 0),
+  onHome: () => flyTo(0, 0), onMap: toggleMap,
   onFly: figures => showOnMap([figures].flat()),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
@@ -709,7 +788,7 @@ const orders = {
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const tools = createTools({
   looking: Boolean(visited),
@@ -718,7 +797,8 @@ const tools = createTools({
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
   onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
-  inView: ({ x, y }) => { const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
+  onMap: () => mapped, toLand: (x, y) => { const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
+  inView: ({ x, y }) => { if (mapped) return false; const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
 const { select, startPlacing } = tools; // the browser tests use these
 let playing = false; // not at the title
@@ -762,7 +842,7 @@ for (const e of ['pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if 
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
   if (resting) return RATE.looking;
-  if (busy || flight || growing.size || leaving.size || now < awake) return RATE.moving;
+  if (busy || flight || sunk % 1 || growing.size || leaving.size || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 
@@ -778,12 +858,10 @@ function frame(now) {
   last = now;
   controls.dampingFactor = 1 - 0.92 ** (dt * 120); // glides equally far and long at any rate
   controls.update(dt);
-  // Keep the board in reach: pan the camera back with its target.
   const { target } = controls;
   if (flight) moveFlight(dt);
   if (light) moveLight(dt);
-  drift.set(clampTo(target.x, REACH.x), 0, clampTo(target.z, REACH.z)).sub(target);
-  target.add(drift); camera.position.add(drift);
+  moveMap(dt); // also keeps the board in reach
   animateFigures(t, dt);
   tools.frame(dt);
   const { selected, planned } = tools;
@@ -794,8 +872,8 @@ function frame(now) {
   if (planned) { const { x, z } = spotOf(planned), p = toScreen(x, 0, z), q = toScreen(x, 0, z + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
   pointAway(); notePrices();
   influence.update(t, dt);
-  onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
-  if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));
+  if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
+  if (numbers && !mapped) onScreen(numbers, 0.9, l => ui.showNumbers(l));
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
   figures3D.cull(camera); across.cull(camera);
