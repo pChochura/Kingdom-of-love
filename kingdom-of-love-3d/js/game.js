@@ -909,7 +909,7 @@ export class Game extends Kingdom {
       const t = TYPES[f.type], l = landAt(f.x, f.y);
       ok(l && once(`${f.x},${f.y}${t.onTop ? ' top' : ''}`) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.kind === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
       ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
-      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || f.level > 3 && t.paths?.some(p => p.id === f.path)));
+      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);
     }
     const w = s.wish;
@@ -936,7 +936,8 @@ export class Game extends Kingdom {
       && [y.islands, y.won].every(a => list(a, 50) && a.every(n => typeof n === 'string' && n.length < 50)));
 
     Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
-    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', 'path', 'room', 'lodgers']));
+    // Up to 1.0.2 a raid could take a building below level 4 and leave its path: such a path is dropped, so that the save opens.
+    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', ...f.level > 3 ? ['path'] : [], 'room', 'lodgers']));
     this.reign = reign; this.guide = guide;
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
     this.since = y && take(y, ['day', 'people', 'money', 'love', 'rank', 'done', 'islands', 'won']);
