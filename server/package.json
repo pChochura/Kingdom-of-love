@@ -1,0 +1,20 @@
+{
+  "name": "kingdom-of-love-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --format=esm --platform=neutral --external:npm:* --outfile=supabase/functions/kingdom/index.js --log-level=warning",
+    "test": "npm run build && node --test --test-concurrency=2 test/*.test.js",
+    "try": "npm run build && node test/try.js"
+  },
+  "devDependencies": {
+    "deno": "2.9.10",
+    "embedded-postgres": "17.12.0-beta.19",
+    "esbuild": "0.28.2",
+    "postgres": "3.4.12"
+  }
+}

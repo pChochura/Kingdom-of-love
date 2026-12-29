@@ -1,6 +1,7 @@
 // The Goods page, the Trade page of another kingdom, and how far the Great Wedding is.
 import { COMFORTS } from './kingdom.js';
 import { tx, tr } from './lang.js';
+import { waitingSites } from './mega-ui.js';
 import { h, icon, clamp, num, cash, days } from './dom.js';
 
 const amountOf = g => `${num(g.n)}\u00a0×\u00a0${tr(g.good.toLowerCase())}`;
@@ -22,21 +23,24 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   function comfort(c) {
     const lack = Math.max(0, Math.ceil(c.need - c.have - 1e-9)), words = tx`${num(Math.floor(c.have))} of ${num(Math.ceil(c.need))}`;
     return h('li', { class: 'comfort' }, h('b', {}, c.name), h('span', { class: 'comfort-share' }, words), bar(c.share >= 1 ? 'meter-leaf' : 'meter-leaf low', c.name, c.share, words),
+      c.stored > 0 && h('p', {}, tx`${num(c.stored)} of it from the ice cellar`),
       lack > 0 && h('p', {}, tx`${num(lack)} more a day: ${COMFORTS.find(o => o.id === c.id).goods.map(g => tr(g.toLowerCase())).join(', ')}`));
   }
   function wedding(game) {
     const w = game.wedding;
     if (!w) return null;
-    const words = tx`${w.days} of ${w.goal} days`, done = w.days >= w.goal;
+    const words = tx`${w.days} of ${w.goal} days`, done = w.days >= w.goal, next = w.today && w.days + 1 < w.goal && game.partyOf(w.days + 2);
     return h('section', { class: 'wedding' }, icon('heart'), h('div', {}, h('h3', {}, 'The Great Wedding'), h('div', { class: 'wish-row' }, bar('meter-rose', 'The Great Wedding', w.days / w.goal, words), h('span', {}, words)),
-      done ? h('p', {}, 'Everything is ready for the feast.') : w.today ? h('p', { class: 'mark-line gain' }, icon('check'), h('b', {}, 'Today counts.'))
-        : [h('p', {}, h('b', {}, 'Still missing today:')), h('ul', { class: 'missing' }, w.missing.map(m => h('li', {}, m)))]));
+      done ? h('p', {}, 'The Great Wedding is complete. The whole kingdom danced!') : [h('p', {}, tx`Tonight: ${num(w.guests)} guests, a feast for ${cash(w.price)}.`),
+        w.today ? [h('p', { class: 'mark-line gain' }, icon('check'), h('b', {}, 'Today counts.')), next && h('p', {}, tx`Tomorrow: ${num(next.guests)} guests, a feast for ${cash(next.price)}.`)]
+          : [h('p', {}, h('b', {}, 'Still missing today:')), h('ul', { class: 'missing' }, w.missing.map(m => h('li', {}, m))), h('p', {}, 'Until then nobody comes, and nothing is lost.')]]));
   }
   function goodsPage(game) {
     const rows = game.stock.filter(s => s.made || s.got);
-    return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort))],
-      wedding(game),
-      rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
+    return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort)),
+      game.larderRoom > 0 && h('p', { class: 'hint' }, tx`In the ice cellar: ${num(game.larder)} of ${num(game.larderRoom)} units of food.`)],
+      wedding(game), waitingSites(game),
+      rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`, s.building > 0 && ['. ', tx`Building takes ${num(s.building)}`]), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
         : h('p', { class: 'hint' }, 'You make no goods yet. Mills, sawmills, farms and fisheries do.')];
   }
 

@@ -74,8 +74,9 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .value { display: inline-block; font-size: 21px; line-height: 1.15; transform-origin: left center; }
 .sub { justify-self: end; display: flex; gap: 8px; font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
 .stat-money .sub, .love-day { gap: 0; }
+.hud-stats { grid-template-columns: minmax(0, 1fr); } .stat-love .sub { min-width: 0; } .stat-money .sub, .love-day { display: flex; flex-wrap: wrap; justify-content: flex-end; height: 1lh; overflow: hidden; } /* large amounts: "a day" gives way, the amounts stay */
 .sub .per-day { white-space: pre; }
-.delta { display: inline-block; font-weight: 700; } .stat-people .delta { font-weight: 400; } .delta.gain { color: var(--leaf); } .delta.loss { color: var(--loss); }
+.delta { display: inline-block; font-weight: 700; } .stat-people .delta { font-weight: 400; } .delta.gain { color: var(--leaf); } .delta.loss { color: var(--loss); } .value.loss { color: var(--loss); } .stat-money .value { white-space: nowrap; }
 .mood { display: inline-block; }
 .meter { position: relative; grid-column: 1 / -1; height: 11px; margin-top: 3px; border-radius: 6px; background: #e3c997; box-shadow: inset 0 2px 1px rgb(107 61 20 / .35); }
 .meter i { display: block; height: 100%; border-radius: 6px; min-width: 6px; transition: width .5s cubic-bezier(.3, 1.2, .5, 1); box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), inset 0 -2px 0 rgb(64 37 4 / .2); }
@@ -471,6 +472,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
   .placing-paper { flex-wrap: wrap; gap: 0 8px; padding: 4px 4px 5px 12px; border-radius: 13px; } .placing .thumb { display: none; }
   .placing-text { display: contents; } .placing-text b { flex: 1; min-width: 0; align-content: center; font-size: 17px; line-height: 1.15; } .placing-status { order: 3; width: 100%; padding: 0 8px 3px 0; font-size: 14px; } .placing-status:empty { display: none; }
   .placing-actions { gap: 4px; align-items: center; } .placing .plan-buttons { position: static; } .plan-go { min-height: 44px; padding: 3px 14px 5px; font-size: 16px; }
+  .placing-status { padding-top: 6px; } /* clear of the edge of the button above it */
   .spots-btn { min-height: 44px; padding: 0 11px; background: none; box-shadow: none; } .spots-btn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   /* A selected building: a low sheet, so that the building itself stays in view. */

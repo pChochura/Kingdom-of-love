@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
+import { Game, RANKS, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -16,8 +16,13 @@ import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
 import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
+import { middleOf } from './kingdom.js';
 import { portraitOf, townOf, purseOf } from './old.js';
-import { linkFor, readLink, holdsKingdom } from './transfer.js';
+import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
+import { visited } from './visit.js';
+import { fairAddress, fairIdIn } from './remote.js';
+import { startOnline, playedOn, settled } from './online.js';
+import { drawCard, factsOf, photoOf } from './share.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
@@ -25,9 +30,23 @@ import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
+import { models as projects } from './models/projects.js';
+import { models as megas } from './models/mega.js';
+import { models as opensea } from './models/opensea.js';
+import { models as snowy } from './models/snowy.js';
+import { sightsOf } from './models/storm.js';
+import { models as palace, queenModel, wayOf } from './models/palace.js';
+import { queenAt } from './mega.js';
+import { models as springs } from './models/springs.js';
+import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...projects, ...opensea, ...megas,
+  ...snowy,
+  ...palace,
+  ...springs,
+  ...forest,
+};
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -45,8 +64,9 @@ const JOINED = {
   Pond: ['canalMask', (f, mask, seed) => MODELS.Pond(f.level, seed, mask)],
 };
 const HALF = (SIZE - 1) / 2;
-// How far the camera may wander: over every land.
-const REACH = { x: [Math.min(...LANDS.map(l => l.x)) - HALF, Math.max(...LANDS.map(l => l.x + l.size - 1)) - HALF], z: [Math.min(...LANDS.map(l => l.y)) - HALF, Math.max(...LANDS.map(l => l.y + l.size - 1)) - HALF] };
+/** How far the camera may wander: over every land. */
+const reachOf = () => ({ x: [Math.min(...LANDS.map(l => l.x)) - HALF, Math.max(...LANDS.map(l => l.x + l.w - 1)) - HALF], z: [Math.min(...LANDS.map(l => l.y)) - HALF, Math.max(...LANDS.map(l => l.y + l.h - 1)) - HALF] });
+let REACH = reachOf();
 const clampTo = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -59,6 +79,7 @@ const store = {
 const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
    RESUME = 'kingdom-of-love-resume';
 function loadGame() {
+  if (visited) try { const g = visited.save && new Game(visited.save); if (g) g.guide = null; return g; } catch { return null; } // the matchmaker has nothing to teach here
   const saved = shelf.read();
   if (!saved) return null;
   try { return new Game(saved); } catch { shelf.setAside(); return null; } // a new kingdom would write over it
@@ -124,16 +145,27 @@ function resize() {
 }
 
 // ---- Figures: one model per figure, rebuilt only when its look changes
-let game = loadGame() ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
+const loaded = loadGame();
+let game = loaded ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
 const shown = new Map(); // figure -> { body, look, level, x, y }
 const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
 const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
-const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}`;
-const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : MODELS[f.type](f.level, seedOf(f)); };
-const show = (f, kingdom = game) => figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), f.x - HALF, f.y - HALF);
-const showPlans = figures => plans.show(figures.map(f => ({ x: f.x - HALF, z: f.y - HALF, look: lookOf(f), build: modelOf(f) })));
+const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}${f.look ? `/look ${f.look}` : ''}`;
+const spotOf = f => { const { x, y } = middleOf(f); return { x: x - HALF, z: y - HALF }; }; // where a figure stands in the scene
+const UP = new THREE.Vector3(0, 1, 0);
+/** A model the other way round, with what its userData tells. */
+function quarter(model) {
+  const g = new THREE.Group(); model.rotation.y = Math.PI / 2; g.add(model);
+  g.userData = { ...model.userData, vents: model.userData.vents?.map(v => new THREE.Vector3(v.x, v.y, v.z).applyAxisAngle(UP, Math.PI / 2)) };
+  return g;
+}
+/** The model of a large building stands with its middle at 0, 0 and its `size` along x and z; it is also told the stage it is in. */
+const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
+const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
+const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
+const showPlans = figures => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })));
 /** Everyone who builds: the player first, then the rivals once they are awake. */
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
@@ -153,14 +185,35 @@ function syncTown() {
     const look = lookOf(f, town), was = standing.get(f);
     if (was?.look === look) continue;
     if (was) across.remove(was.body);
-    const body = across.add(look, modelOf(f, town), f.x - HALF, f.y - HALF);
+    const { x, z } = spotOf(f), body = across.add(look, modelOf(f, town), x, z);
     if (TYPES[f.type].cap) across.heat(body, 1); // warm windows in winter
     standing.set(f, { body, look });
   } });
 }
 
+/** What stands on Stormwatch and is nobody's building: her fort, her wall and her castle. */
+const sights = new Map(); // key and place -> body
+function syncSights() {
+  const all = sightsOf(game), keyOf = o => `${o.key} ${o.x},${o.y}`, here = new Set(all.map(keyOf));
+  for (const [key, body] of sights) if (!here.has(key)) { across.remove(body); sights.delete(key); }
+  for (const o of all) if (!sights.has(keyOf(o))) { const body = across.add(o.key, o.build, o.x + (o.w - 1) / 2 - HALF, o.y + (o.h - 1) / 2 - HALF); if (o.lit) across.heat(body, 1); sights.set(keyOf(o), body); }
+  return all;
+}
+
+/** The Storm Queen, who is nobody's building either: { key, body } at the feast she came to, or at her palace. */
+let queen = null;
+function syncQueen() {
+  const f = queenAt(game), key = f ? `queen ${wayOf(f)} ${f.x},${f.y}` : '';
+  for (const p of game.allOf('StormPalace')) if (p.stage === undefined) figures3D.heat(shown.get(p).body, 1); // somebody lives there: bright windows in winter
+  if ((queen?.key ?? '') === key) return;
+  if (queen) figures3D.remove(queen.body);
+  const at = f && spotOf(f); queen = f && { key, body: figures3D.add(`queen ${wayOf(f)}`, () => queenModel(f), at.x, at.z) };
+}
+
 function sync(animate = true) {
+  if (world.syncLands()) REACH = reachOf(); // an island of the open sea
   syncTown();
+  const seen = syncSights();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
@@ -178,10 +231,11 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
-  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) ? 1 : 0); }
-  world.setTiles(game, town ? [...all, town] : all);
+  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' || f.type === 'IcePalace' ? 1 : 0); }
+  syncQueen();
+  world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
-  world.setSeason(game.season.id, animate);
+  world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
@@ -213,18 +267,25 @@ let numbers = null; // what each figure brings, while the player wants to see it
 // ---- Where help is needed
 /** Glides to some figures and draws rings around them; from a list, to those on the land of the first. */
 function showOnMap(figures) {
-  const near = figures.filter(f => landAt(f.x, f.y) === landAt(figures[0].x, figures[0].y)), mean = k => near.reduce((n, f) => n + f[k], 0) / near.length - HALF;
+  const near = figures.filter(f => landAt(f.x, f.y) === landAt(figures[0].x, figures[0].y)), mean = k => near.reduce((n, f) => n + middleOf(f)[k], 0) / near.length - HALF;
   if (!near.length) return;
   flyTo(mean('x'), mean('y'));
   ground.pulse(figures, { times: 3, after: flight ? flight.time * 0.7 : 0 });
 }
 let urgent = [], arrowsAt = ''; // troubles that cannot wait, and the view they were last pointed at from
 function findUrgent() {
-  urgent = game.troubles.filter(t => t.urgent && (t.figure || t.figures)).map(t => ({ id: t.id, text: t.text, figures: t.figures ?? [t.figure] }));
+  urgent = visited ? [] : game.troubles.filter(t => t.urgent && (t.figure || t.figures)).map(t => ({ id: t.id, text: t.text, figures: t.figures ?? [t.figure] }));
   arrowsAt = 'new'; // told again, also when there are none left
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
 const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
+/** The island of the open sea the player looks at, or null: prices there count for themselves. */
+function landHere() {
+  const x = controls.target.x + HALF, y = controls.target.z + HALF;
+  return LANDS.find(l => l.shape && x > l.x - 2 && x < l.x + l.w + 1 && y > l.y - 2 && y < l.y + l.h + 1 && game.isOpen(l)) ?? null;
+}
+let priced = null; // the island whose prices are shown
+function notePrices() { const here = landHere(); if (here !== priced) { priced = here; ui.updatePrices(); } }
 /** Tells the interface in which direction the urgent ones out of view are, and the first island; angle: radians, 0 to the right, clockwise. */
 function pointAway() {
   const away = isAway();
@@ -239,11 +300,11 @@ function pointAway() {
     const angle = Math.atan2(-v.y, v.x), w = innerWidth / 2 - 36, h = innerHeight / 2 - 36, k = Math.min(w / Math.abs(Math.cos(angle)), h / Math.abs(Math.sin(angle)));
     arrows.push({ id, x: innerWidth / 2 + Math.cos(angle) * k, y: innerHeight / 2 + Math.sin(angle) * k, angle, urgent: id !== 'home', text });
   };
-  if (away) add('home', 'Back to your island', 0, 0);
+  if (away) add('home', visited ? 'Back to the first island' : 'Back to your island', 0, 0);
   for (const { id, text, figures } of urgent) {
-    if (figures.some(f => toScreen(f.x - HALF, 0.4, f.y - HALF).visible)) continue;
-    const { target } = controls, far = f => Math.hypot(f.x - HALF - target.x, f.y - HALF - target.z), f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
-    add(id, text, f.x - HALF, f.y - HALF);
+    if (figures.some(f => { const { x, z } = spotOf(f); return toScreen(x, 0.4, z).visible; })) continue;
+    const { target } = controls, far = f => { const { x, z } = spotOf(f); return Math.hypot(x - target.x, z - target.z); }, f = figures.reduce((a, b) => far(b) < far(a) ? b : a);
+    const { x, z } = spotOf(f); add(id, text, x, z);
   }
   ui.setArrows(arrows);
 }
@@ -251,16 +312,22 @@ function pointAway() {
 // ---- After every change to the kingdom
 let unsaved = false; // the browser had no room for the last save
 function save() {
+  if (visited) return;
   const how = shelf.write(game);
   if (how === 'overtaken') return again(playing);
   if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
   unsaved = how === 'failed';
+  playedOn(game);
 }
-/** Loads the page anew. on: go on playing at once instead of at the title. */
-function again(on) {
+/** Loads the page anew. on: go on playing at once instead of at the title. address: where to, when that changes. */
+function again(on, address) {
   try { sessionStorage.setItem(RESUME, on ? '1' : ''); } catch { /* then it starts at the title */ }
   playing = false; busy = true; // nothing more is noted for the kingdom that was played here
-  ui.afterBack(() => location.reload());
+  ui.afterBack(() => {
+    // The Back button leads out of a visit, but not into it again.
+    if (address !== undefined) history[visited ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + address);
+    location.reload();
+  });
 }
 /** report: the morning news after a night; without one, the player just did something. */
 function changed({ report } = {}) {
@@ -292,14 +359,39 @@ function end(won) {
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
 async function bring(text) {
+  if (fairIdIn(text)) return visitFair(fairIdIn(text));
+  if (holdsVisit(text)) return visit(text);
   let brought;
   try { const saved = await readLink(text); brought = aside(() => { const g = new Game(saved); g.passTime(Date.now()); return g; }); } catch { play('error'); return ui.showBadLink(); }
   ui.askBring(brought, worthKeeping() && game, () => settleIn({ save: brought }));
 }
+/** Goes to look around in the kingdom of a link. That one is built when the page loads, so it loads anew; the kingdom here is saved already. */
+async function visit(text) {
+  try { Game.check((await readVisit(text)).save ?? {}); } catch { play('error'); return ui.showBadLink(); }
+  if (busy) return;
+  const go = () => again(false, visitAddress(text));
+  worthKeeping() && !isKept() ? ui.askUnkept(() => ui.showMove(true), go) : go();
+}
+/** Goes to look around in a kingdom of the World Fair. */
+function visitFair(id) {
+  if (busy) return;
+  const go = () => again(false, fairAddress(id));
+  !visited && worthKeeping() && !isKept() ? ui.askUnkept(() => ui.showMove(true), go) : go();
+}
+/** Goes on with a kingdom that was saved online. behind: an older state of it on this device. Returns whether it can be read. */
+function openOnline({ save, journal, name, ...entry }, behind) {
+  let brought;
+  try { brought = aside(() => { const g = new Game(save); g.passTime(Date.now()); return g; }); } catch { play('error'); return false; }
+  settleIn({ save: brought, journal, name }, { then: () => settled(entry, behind) });
+  return true;
+}
+/** Home again. The address decides where the page is, see visit.js. */
+const leaveVisit = () => again(false, '');
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
 function openLink() {
   const { href } = location;
-  if (!holdsKingdom(href)) return;
+  if (visited) return location.reload();
+  if (!holdsKingdom(href) && !holdsVisit(href) && !fairIdIn(href)) return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!busy) bring(href);
 }
@@ -324,14 +416,14 @@ function startNew({ difficulty, start, old = null, retired = false } = {}) {
   } catch { play('error'); return ui.showUnreadable(() => game.over && end(false)); }
   settleIn({ save, journal }, { retired });
 }
-/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew. */
-function settleIn(next, { retired = false } = {}) {
+/** Another kingdom takes the place of the one being played. Every map is built when the page loads, so it loads anew; only islands of the open sea come and go during play, see world.syncLands(). then: what else to note when it worked. */
+function settleIn(next, { retired = false, then } = {}) {
   if (busy) return;
   if (shelf.overtaken()) return again(false);
   tools.stop();
   if (unsaved) save(); // the shelf takes what is saved
   if (shelf.keeps()) {
-    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) return again(true);
+    if (!unsaved && shelf.swap(next, { picture: postcard(), retired })) { then?.(); return again(true); }
     return ui.showFull(worthKeeping() ? game : null, () => game.over && end(false));
   }
   // A private window: nothing would be left after loading anew.
@@ -348,19 +440,36 @@ function openKingdom(id, close) {
   if (unsaved || !shelf.open(id, postcard())) return ui.showUnreadable();
   close(); again(true);
 }
-/** The town as a small picture. What is on the screen stays: both are drawn before anything is shown. */
-function postcard() {
-  const at = camera.position.clone(), turn = camera.quaternion.clone(), small = document.createElement('canvas');
-  small.width = 480; small.height = 300;
+/** The town on a canvas of its own, 1.6 times as wide as high. What is on the screen stays: both are drawn before anything is shown. */
+function townView(width, far = 19) {
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas');
+  const draw = () => { camera.updateProjectionMatrix(); figures3D.cull(camera); across.cull(camera); world.render(); };
+  view.width = width; view.height = width / 1.6;
   try {
-    camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(19).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5); camera.updateProjectionMatrix();
-    world.render();
-    small.getContext('2d').drawImage(canvas, 0, 0, 480, 300);
-    return small.toDataURL('image/jpeg', 0.72);
-  } catch { return ''; } finally {
-    camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn); camera.updateProjectionMatrix();
-    world.render();
+    camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5);
+    draw();
+    view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height);
+    return view;
+  } finally {
+    camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn);
+    draw();
   }
+}
+/** The town as a small picture, or '' when it cannot be drawn. */
+function postcard() { try { return townView(480).toDataURL('image/jpeg', 0.72); } catch { return ''; } }
+/** The town as others get to see it: what use(view) makes of a canvas larger than the screen of a phone, or ''. */
+function largeView(use) {
+  tools.stop();
+  try {
+    renderer.setPixelRatio(1); renderer.setSize(1200, 750, false); world.resize(1200, 750);
+    world.update(last / 1000, 0, 0, 0); // light and shadows over the town, wherever the player looks
+    return use(townView(1200, 19 * clampTo(LANDS[0].size / SIZE, [0.8, 1.3])));
+  } catch (e) { console.warn('No picture of the kingdom.', e); return ''; } finally { resize(); world.render(); }
+}
+/** What others get to see: { image, link }. */
+function toShow() {
+  const { name } = shelf.playing(), link = visitLinkFor(game, name);
+  return { image: largeView(view => drawCard(view, name || tr(RANKS[game.rank].name), factsOf(game))), link };
 }
 
 const views = new Map(); // start -> its picture
@@ -416,6 +525,7 @@ const AWAY = 3 * 3600e3;
 let left = shelf.seen(); // when the player went away; asked before anything is saved again
 /** A word of welcome after some hours. When the kingdom was played last stands in the browser, not in the save. */
 function greet() {
+  if (visited) return;
   const seen = left;
   left = null; shelf.see();
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
@@ -432,7 +542,7 @@ document.addEventListener('visibilitychange', () => {
 });
 /** Tells the rules the time outside: the ship of a long journey also comes home while nobody plays. */
 function passTime() {
-  if (busy || resting || game.over) return;
+  if (busy || resting || game.over || visited) return;
   if (game.passTime(Date.now())) changed(); else if (game.voyages.some(v => v.kind === 'journey')) save(); // since when it was looked at
 }
 async function nextDay() {
@@ -468,7 +578,7 @@ function onScreen(list, height, tell) {
   if (!list.length && told.get(list) === 0) return;
   told.set(list, list.length);
   const seen = [];
-  for (const item of list) { const at = item.figure ?? item, p = toScreen(at.x - HALF, height, at.y - HALF); if (p.visible) seen.push({ ...item, x: p.x, y: p.y }); }
+  for (const item of list) { const { x, z } = spotOf(item.figure ?? item), p = toScreen(x, height, z); if (p.visible) seen.push({ ...item, x: p.x, y: p.y }); }
   tell(seen);
 }
 /** Drops labels that would lie on top of an earlier one; the colour of the figure still tells what it gets. */
@@ -487,12 +597,12 @@ function groundAt(clientX, clientY, height = 0) {
 /** The tile under a point of the screen, on land or not; null far out at sea. height: for what stands on the tiles. */
 function tileAt(clientX, clientY, height) {
   const p = groundAt(clientX, clientY, height);
-  return p && Math.abs(p.x) < 80 && Math.abs(p.z) < 80 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
+  return p && Math.abs(p.x) < 120 && Math.abs(p.z) < 120 ? { x: Math.round(p.x + HALF), y: Math.round(p.z + HALF) } : null;
 }
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
   const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
-  const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
+  const far = !body && across.pick(ray.ray), island = far ? LANDS.find(l => [...sights.values()].includes(far) ? l.kind === 'storm' : l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
 addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same
@@ -544,7 +654,7 @@ showPlans([]);
 /** After an order from a dialog: shows what came of it. */
 function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
-const ui = createUI({
+const orders = {
   thumbnails, viewOf,
   onNextDay: nextDay,
   onBuild: () => { if (!busy) tools.openBuild(); },
@@ -554,11 +664,11 @@ const ui = createUI({
   onFly: figures => showOnMap([figures].flat()),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
-  onGoal: () => { const { saving } = game; if (busy || !saving) return; saving.figure ? tools.visit(saving.figure) : tools.startPlacing(saving.type); },
+  onGoal: () => { const { saving, goal } = game; if (busy || !saving) return; if (saving.figure) return tools.visit(saving.figure); const land = LANDS.find(l => l.name === goal.land); if (land) orders.onVisit(land); tools.startPlacing(saving.type); },
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
-  onLink: () => linkFor(game), onBring: bring, isKept,
+  onLink: () => linkFor(game), onShare: toShow, onPhoto: () => largeView(photoOf), onVisitFair: visitFair, onOpenOnline: openOnline, onBring: bring, isKept,
   onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
@@ -566,12 +676,18 @@ const ui = createUI({
     again(playing); // every word is made anew; the kingdom is saved after each change
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
+  landHere, onBuyIsland: name => act(game.buyIsland(name)),
+  onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return changed(); } act(how && storm[how](...args)); },
+  onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
+  onProject: () => act(game.payRoyalProject()),
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
+  onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),
+  onBall: () => act(game.holdBall()),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),
@@ -588,8 +704,12 @@ const ui = createUI({
     if (what === 'told') game.tell(id); else { game.showAround(what === 'on'); if (!game.taught) store.set(GUIDED, true); play('select'); ui.refresh(game); }
     save();
   },
-});
+};
+/** All that a visitor can ask for. */
+const LOOKING = ['thumbnails', 'onHome', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const tools = createTools({
+  looking: Boolean(visited),
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
   game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
@@ -616,15 +736,16 @@ function showTitle(hasSave) {
 }
 
 ui.setSound(sound.on);
-const cameHome = game.passTime(Date.now()); // while nobody played
+const cameHome = !visited && game.passTime(Date.now()); // while nobody played
 sync(false);
 ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
 if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
-resume ? startPlay() : showTitle(worthKeeping());
-openLink();
+resume || visited ? startPlay() : showTitle(worthKeeping());
+if (!visited) openLink(); else if (!loaded) visited.card || visited.missing ? ui.showMissing(leaveVisit) : ui.showBadLink(leaveVisit);
+startOnline(game, worthKeeping);
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
 const SAVER_RATE = { moving: 30, looking: 20, behind: 10 }, FULL_RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second
@@ -664,11 +785,11 @@ function frame(now) {
   tools.frame(dt);
   const { selected, planned } = tools;
   if (selected) {
-    const p = toScreen(selected.x - HALF, 1.25, selected.y - HALF);
+    const { x, z } = spotOf(selected), p = toScreen(x, 1.25, z);
     ui.moveFigureMenu(p.x, p.y);
   }
-  if (planned) { const p = toScreen(planned.x - HALF, 0, planned.y - HALF), q = toScreen(planned.x - HALF, 0, planned.y - HALF + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
-  pointAway();
+  if (planned) { const { x, z } = spotOf(planned), p = toScreen(x, 0, z), q = toScreen(x, 0, z + 0.5); ui.movePlacing(p.x, Math.max(p.y, q.y)); }
+  pointAway(); notePrices();
   influence.update(t, dt);
   onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   if (numbers) onScreen(numbers, 0.9, l => ui.showNumbers(l));

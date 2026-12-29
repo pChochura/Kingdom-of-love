@@ -1,0 +1,6 @@
+node_modules/
+supabase/functions/
+supabase/.temp/
+supabase/.branches/
+.env*
+*.p8

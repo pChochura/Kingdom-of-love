@@ -4,6 +4,10 @@
   "webDir": "www",
   "backgroundColor": "#bad3dc",
   "zoomEnabled": false,
-  "plugins": { "SystemBars": { "style": "LIGHT", "insetsHandling": "css", "initialViewportFitValueHint": "cover" } },
+  "plugins": {
+    "SystemBars": { "style": "LIGHT", "insetsHandling": "css", "initialViewportFitValueHint": "cover" },
+    "App": { "disableBackButtonHandler": true },
+    "SocialLogin": { "providers": { "google": true, "apple": true, "facebook": false, "twitter": false }, "logLevel": 1 }
+  },
   "ios": { "contentInset": "never", "scrollEnabled": false }
 }

@@ -52,9 +52,21 @@ Homes take goods, whatever deals leave of them, from what there is most of. When
 
 Goods are spare when the kingdom makes them itself and neither a deal nor its homes need them. What was bought is not sold on.
 
-**From abroad.** Only Rosmere has spices and only Ironholt has iron. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
+**From abroad.** Only Rosmere has spices and only Ironholt has iron; far out in the [open sea](#the-open-sea) forges make it too. Markets, ships and goals do not count them as kinds of goods. Every unit of spices a day makes a new festival 10% stronger, every unit of iron makes upgrades 2% cheaper; more than 5 units add nothing. When the town of a rival is yours, it gives one unit for every 20 people there, at least 3.
 
-**The Great Wedding** begins with the Isles of Love and takes 10 nights. A night counts when all three groups are fully supplied and there are 3 units of spices and 3 of iron a day. Other nights only wait. The last rank needs it; whoever had that rank before keeps it.
+**The Great Wedding** begins with the Isles of Love and takes 10 nights, and the party grows with each night that counts.
+
+| | Rule | Night 1 | Night 10 |
+|---|---|---|---|
+| Guests | 5% of the people × the number of the night | 5% | 50% |
+| Feast | $20 × people × the number of the night, but at most a quarter of a day's income × the number of the night | $20 a person, or a quarter of a day | $200 a person, or two and a half days |
+
+- **People** are everybody in the kingdom, also in the town of a rival that joined: they celebrate too. Such a town still asks for no goods itself, but its share of the guests does. A day's income is counted without what festivals and teachers add.
+- **Guests** need food, comfort and luxury and cost as much love as one of the kingdom's own people does on average.
+- **A night counts** when all three groups are enough for the people and the guests, there are 3 units of spices and 3 of iron a day, the money for the feast is there, and love, with the guests, is not falling. This is decided in the evening, when the day ends; then the feast is paid.
+- **Any other night waits.** Nobody comes: no feast is paid, no guest eats or costs love, and the nights that counted stay. The next evening has the same number of the night.
+- Rivals offer what the guests of the coming night would miss, and do not ask for goods that are short for them.
+- The last rank needs the wedding; whoever had that rank before keeps it. In the save there are only the nights that counted, `weddingDays`.
 
 ## Influence
 
@@ -103,6 +115,8 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
 | Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
 
+The calendar is that of home. A land can have a season of its own: on a [snowy island](#the-snowy-island) it is always winter, on [hot springs](#hot-springs) the winter at home is one more spring, and the [Season Clock](#the-season-clock) holds one season on one island for a year. `game.season` is the calendar, `game.seasonAt(land)` the season of a land, `game.seasonOf(figure)` that of the place where something stands. All of them, and the picture, ask one function for lands that differ: `game.ownSeason(land)` gives the id of a season, or null where the calendar holds. What starts or stops a season of a place needs to change nothing else, as long as a `sync()` follows.
+
 ## What everything earns
 
 | Figure | A day, by level |
@@ -120,6 +134,16 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Market | $2, 3.5, 5, 7 times the kinds of goods squared (from the 8th kind on each adds 8 instead), and $0.5, 0.8, 1.2, 1.6 per person in the houses it reaches |
 | Inn | $0.3, 0.5, 0.75, 1 per 1% love, half as much again per settled island, up to three |
 | Vineyard, quarry, pearlery | $30, 60, 95, 140 / $50, 100, 165, 240 / $45, 90, 145, 210 |
+| Glassworks | $60, 120, 200, 300, shared by all at one sawmill |
+| Bathhouse | 0.6, 1.2, 1.8, 2.5% love for every home up to 2 tiles away, half more with the hot spring that close, shared by all at one home |
+| Tea garden | $40, 80, 130, 190, shared with others beside it, and 1, 1.5, 2, 3% love |
+| Treehouse | $10 per inhabitant, and 6, 10, 14, 18% love |
+| Instrument maker | $15, 30, 50, 75 for each of up to 3 ancient trees up to 2 tiles away, shared by all at one tree |
+| Hot spring, ancient tree | 1% love |
+| Forge | $50, 100, 165, 240, shared with others up to 2 tiles away, and 1, 2, 3, 4 iron |
+| Dig site | 0.5, 1, 1.5, 2% love, and a find with a chance of 6, 9, 12, 16% a night |
+| Museum | 0.4, 0.6, 0.8, 1% love for every different find, shared by all museums |
+| Old wall | 0.3% love |
 | Tree | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
 | Conifer | 0.2, 0.5, 0.8, 1.2, 1.6, 2, 2.5, 3% love |
 | Cherry | 0.1, 0.3, 0.6, 0.9, 1.3, 1.7, 2.1, 2.6% love |
@@ -173,6 +197,8 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Vineyard | $350, $345, $400, $520 | **3** Shares the sun with one vineyard less. |
 | Quarry | $500, $550, $700, $850 | **3** Careful blasting: houses no longer mind it. |
 | Pearlery | $450, $520, $635, $745 | **3** Deeper dives: one pearlery nearby no longer takes its pearls. |
+| Glassworks, forge, dig site, museum | $5,000, $10,000, $20,000, $40,000 |  |
+| Bathhouse, tea garden, treehouse, instrument maker | $5,000, $10,000, $20,000, $40,000 |  |
 | Plaza | $2,000, $300, $350, $700 | **3** Fireworks: festivals last 2 days longer. **4** Everyone helps: festivals cost a third less. |
 | Great oak | $2,500, $1,380, $1,380, $2,530 | **3** Acorns: trees on its island can grow to level 8 without foresters. **4** Blossom on every sill: all houses on its island count as beside green. |
 | Guildhall | $2,000, $920, $1,035, $1,725 | **3** Apprentices: workplaces on its island need one hand less. **4** Masters: upgrades on its island cost 10% less. |
@@ -281,6 +307,131 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
 - **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
 
+### The open sea
+
+It begins on the morning after the Great Wedding, and at once for kingdoms whose wedding is over. Nobody hears of it before. One line in the news tells it; after that the page of the ships has three islands for sale.
+
+- **What is for sale**: an ordinary island, a special one, and one more of either. The first three have a volcano among them. A bought offer makes room for a new one. Offers never run out, so there is no hurry.
+- **Ordinary islands** are green meadows of 20 to 80 tiles in any of the six outlines. **Volcanoes** have 40 to 80 tiles, always with room for a building of 4×4 beside the crater. **Ruins** have 25 to 60, with room for one of 1×4 or 4×1. Beside that at least 12 more tiles are free on both. If there is a large building for a kind, the offer says whether it fits.
+- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Every special island bought makes all others 50% dearer, every ordinary one 35%. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
+- **Buying** is paid at once, and only on the button that names the price. The island comes with the next night, with a landing of level 1. It cannot be undone. Like every island it keeps a ship busy until its landing has level 4. A kingdom can buy 12.
+- **Prices of buildings** count for every such island on its own: ten houses at home do not make the first one there dearer, nor the other way round. Home and all islands of the map count together, as ever. Build menu and quick buttons show the price of the island in view. A building that is moved to where the next one costs more pays the difference.
+- **The crater** covers 2×2 tiles in the middle of a volcano. Nothing can be built on it, and houses beside it lose love as they do beside a quarry.
+- **Old walls**, 5 to 8 on an island with ruins, raise love by 0.3% a day each. They can be dug out for nothing; nobody can build new ones. A dig site finds a quarter more for each of up to four walls beside it.
+- **Glass** is a kind of goods where it is made: it counts for markets and voyages. Merchants and rivals do not know it, so it is not for sale. Iron from forges makes upgrades cheaper like iron from Ironholt, and is not for sale either.
+- **Tea and instruments** are goods in the same way: they count where they are made and are not for sale.
+- **Finds**: twelve different ones, each at most once. When all are found, dig sites still raise love.
+- **Snowy islands** have 25 to 60 tiles, always with room for a building of 3×3. See [below](#the-snowy-island).
+- **Hot springs** have 23 to 35 tiles, always with room for a building of 3×3 and 12 more free tiles beside the spring. Smaller ones cannot hold that. See [below](#hot-springs).
+- **Old forests** have 35 to 80 tiles, with the same room and 5 to 8 ancient trees. See [below](#the-old-forest).
+- **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever. Only the Storm Queen may strike back, and only on [Stormwatch](#stormwatch).
+
+In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
+
+### The snowy island
+
+It is winter there all year, whatever the season at home.
+
+- **Nothing grows.** Trees, flowers, wheat, vineyards, pastures, nurseries, farms and the great oak cannot stand there. The offer says so before it is paid, and so does the game when somebody tries.
+- **Homes** need timber all year, made or bought anywhere in the kingdom, or a full granary of level 8 on their road, as at home in winter. In a cold home people cost a fifth more love. A warm one is cosy: 0.3% love a day per level of the house, on top of what gardens beside it give.
+- **Ice cellar** ($5,000, $10,000, $20,000, $40,000): room for 40, 90, 180 or 350 units of flour, fish and cheese. Every night it takes in what homes and deals leave. When homes are short of food it gives them what they miss, guests of the Great Wedding too. All cellars count together. Taking one down or moving out loses what the others have no room for.
+- **Sledge run** (the same prices): 0.5%, 1%, 1.5% or 2% love a day for every home on its island, the landing too. Several runs on one island share the homes.
+- **Ice palace**: see [mega structures](#mega-structures).
+
+In the code: `freezes(type, land)` in `js/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/models/snowy.js`. In the scene `paintPlaces` in `js/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+
+### Hot springs
+
+It is warm there all year. Spring, summer and autumn come as at home; while home has winter, it is spring once more.
+
+- **Plants** go on growing in winter, and homes need no timber to stay warm. What earns more in winter elsewhere, such as a weaver, does not do so here.
+- **The hot spring** covers one tile. Nothing can be built on it. It raises love by 1% a day and counts as green for the houses beside it.
+- **Bathhouse**: love for the homes around it, more of it close to the spring. Bathhouses share the homes.
+- **Tea garden**: makes tea, 1 to 4 a day by level.
+- **Botanical garden**: see [mega structures](#mega-structures).
+
+### The old forest
+
+- **Ancient trees**, 5 to 8 on an island, stand there from the start. Nobody can fell, move or plant them, and they never age. Each raises love by 1% a day and counts as green for houses up to 2 tiles away.
+- **Treehouse**: a home for 3, 5, 7 or 9 people that stands on an ancient tree and nowhere else. No noise gets up there. The tree still counts as one for everything around it, and is there again when the treehouse is taken down.
+- **Instrument maker**: makes instruments, 1 to 4 a day by level. Every instrument a day makes a new festival 5% stronger, 5 of them at most.
+- **Great treehouse**: see [mega structures](#mega-structures).
+
+In the code: `STAND` in `js/offers.js` puts the spring and the trees on an offer, a type with `on: 'AncientTree'` can only be placed on such a figure, and `fixed: true` keeps a figure from being removed. The models are in `js/models/springs.js` and `js/models/forest.js`.
+
+### Stormwatch
+
+The island of the Storm Queen, 147 tiles, always with the same coast. It lies at the northern edge from the first day of the open sea, cannot be bought or settled, and takes none of the 12 places. Nor does it make other islands dearer. Ships find the way once three islands of the open sea are settled. It is won in three steps, each of which brings a part of the land to build on: the shore, the middle with old fields and ruins, and the rest. The castle stays, and nothing can be built in its place.
+
+| Step | Her strength | What it takes |
+|---|---|---|
+| The harbour fort | 50 | One battle |
+| The wall | 90 | At least one siege tower, one battle |
+| The castle | 140 | A siege of ten days with a unit of food a day for every ten soldiers, then one battle |
+
+- **Setting out**: ships take three days there and three back, one for every 25 soldiers and at least two. A siege tower takes 20 stone, 10 iron and 20 timber, counts as ten soldiers and fills as much room. There can be five. The page shows both strengths and the chance to win before anybody leaves, and the player can call them home until all is decided. Setting out costs 3% love.
+- **Losing** costs soldiers, the towers and love, never land at home. Three days in a row without food end the siege.
+- **Setting aside**: with the switch on, up to 8 units a day of each kind that is needed go into a store, out of what homes, deals and building sites leave. Only timber for towers comes before the homes, at most 3 units a day, as large towns burn all they have.
+- **She strikes back** on normal and hard, first after 14 to 22 days, then after 24 to 32, until the castle falls. It is told five days before. About 24 soldiers come for the fort and 40 for the wall; soldiers at home, watchtowers and walls there help, and no more soldiers fall in the defence than came. If she wins, what stood on that part rests, and comes back when it is won again. Keepsakes can be placed anew at once. A part she took back is held with 30% less strength. Once the castle is won the island can never be lost.
+- **In peace**: on Peaceful gifts win her instead, and nobody strikes back. A feast (80 food, 40 honey, wine or pearls, one day of income), a great gift (60 stone, 60 cloth or furniture, 30 spices, one and a half days of income), and a treaty (as much as the feast, then ten days of talks with 10 food and 4 honey, wine or pearls each; love has to be 70% or more).
+- **An ally**: every 30 to 45 days she asks for a favour: a day of income, or 8 units of food or treats that are left over. She waits eight days. Helping brings 6% love and 20 days without storms at sea; a no does no harm.
+
+In the code: the rules are in `js/storm.js`, the outline in `js/storm-map.js`, the page in `js/storm-ui.js`, the models in `js/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
+
+### The Season Clock
+
+Her treasure. Once a year, in spring, the player chooses an island and a season, and it stays so there until the year is over, in the rules and in the picture. It does not work at home, nor where one season never ends, and it brings no winter to hot springs. Everything goes by the season of the place: what blooms, grows, withers and sprays, and whether homes need timber. Only the money that a season adds counts less, 40% of it: half more becomes a fifth more. So the best choice earns about as much as a year with all four seasons.
+
+In the code: `js/clock.js` and `game.setClock(land, season)`; `game.ownSeason(land)` tells the season. In a save it is `clock: { year, land, season }`.
+
+### Islands with an outline of their own
+
+A kingdom can own islands beyond its map.
+
+- **Shapes** are in `js/shapes.js`: `makeShape(outline, tiles, seed)` makes one of six outlines (`OUTLINES`: round, long, crescent, ring, halves, jagged), turned and mirrored by the seed, with exactly so many tiles (20 to 80 are meant, 140 works), the same in every browser. It is a short text: one number to the base of 36 for each row, bit by bit the tiles in it, joined by dots. `readShape(text)` gives `{ w, h, tiles }`, or null for anything that is not 4 to 200 tiles hanging together along their sides within 30×30.
+- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. A volcano needs `stands` too, for its crater, and so do ruins, for their walls: `fillOffers` in `js/offers.js` makes such islands. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
+- **Place**: the free one closest to home, at least 14 tiles away from it, with room for ships on every side. The coast that faces open water has the landing. Give `x` and `y` for a place of its own. There are names for more than forty; any other name of letters can be given.
+- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y], stands? }]`, the landing and what stood there from the start counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
+- **In the code** such a land is in `LANDS` and `ISLANDS` after those of the map, with `shape`, `w` and `h` and without `size`. Not all of its box is land: ask `TILES.get(land)` or `landAt(x, y)`. Water a boat cannot reach, as in a ring, is no shore. Its landing keeps a ship busy until level 4, like any other.
+- **In the scene** `world.syncLands()` adds or removes them without loading anew.
+
+### Buildings on several tiles
+
+A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The [mega structures](#mega-structures) do.
+
+- The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
+- `obstacle`, `canPlace`, `refusal`, `put` and `place` take `turned` last; `placeMany`, `planMany` and `spots` have it in every tile. All of it has to fit on one land, on free ground without a sprinkler; what a nursery or farm grew makes way. It cannot be moved or trade places.
+- Reach, neighbours and roads count from its closest tile, and it counts once however many of its tiles are near.
+- With `stages: n` in its type it is built in that many stages, see [mega structures](#mega-structures).
+- Its model stands with its middle at 0, 0 and gets `(level, seed, stage)`. While one is planned the Turn button or the key R turns it.
+
+### Mega structures
+
+Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/mega.js`, what the player sees in `js/mega-ui.js`, the models in `js/models/mega.js`, of the Storm Palace in `js/models/palace.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
+
+| Structure | Tiles | Island | Price | Goods a day | Wants within 2 tiles | Ability at full strength |
+|---|---|---|---|---|---|---|
+| Gallery | 1×4 | Ruins | $150,000 | 10 stone, 5 glass | a museum, 3 patches of flowers | 5% love a day for every different keepsake and find |
+| Cathedral | 3×4 | Any of the open sea | $300,000 | 20 stone, 10 glass | a plaza, 3 houses | Noise takes 80% less love from homes on every island, and every level of every house brings 0.15% love a day |
+| Colosseum | 4×4 | Volcano | $400,000 | 20 stone, 5 iron | an inn, 4 pieces of road | Games once a season: 8 days, 25% more income, love for every inhabitant |
+| Ice palace | 3×3 | Snowy | $250,000 | 10 glass, 10 timber | a sledge run, 3 houses | A ball once a winter: 8 days with 0.24% love a day for every inhabitant, and no home is cold until spring |
+| Great treehouse | 3×3 | Old forest | $200,000 | 40 timber, 5 cloth | 3 ancient trees, with a treehouse on them or without | Homes on its island are never crowded: people there cost as little love as in a small town |
+| Botanical garden | 3×3 | Hot springs | $250,000 | 10 glass, 10 stone | a pond, 3 patches of flowers | 8% love a day for every different kind of plant in the kingdom |
+| Storm Palace | 5×5 | Stormwatch | $1,000,000 | 20 stone, 10 glass, 5 pearls | a plaza, 4 patches of flowers, rose beds or cherry trees | The Storm Queen lives there and comes to every feast: festivals last 2 days longer, games and winter balls bring 25% more love |
+
+- **Four stages:** foundations, walls, roof, decoration. Each costs a quarter of the price, paid when the player begins it and never by itself, and then takes goods on five days. Until it is finished it has no ability.
+- **Goods** come from what is left in the evening after deals and homes. A site takes all it needs for a day or nothing. When something is short, building waits and nothing is lost. Of several sites the one begun first comes first. Rivals offer what a site lacks.
+- **Strength:** without everything it wants nearby it works at half strength.
+- **One on an island,** of whatever kind. A second of the same kind may stand elsewhere, but only the strongest works. Great treehouses are different: each works for its own island.
+- It **cannot be moved**. Taking it down gives back half of the money paid and no goods.
+- **The games** cost two days of income. They need no rest after a festival, but never run beside one, and do not count for royal wishes about festivals.
+- **The winter ball** can begin on any day of winter at home, once each winter, and costs one day of income. The player begins it. It brings no money. It lasts as a festival does and never runs beside one. No home is cold until spring, on snowy islands too, even without timber and even if the palace is taken down. At half strength it brings half the love and keeps away half of the cold.
+- **The Storm Palace** can be built once all of Stormwatch is won for good, and nobody hears of it before. Only the land beside the castle of the Storm Queen has room for it, and a Cathedral on Stormwatch would take its place as the one structure of the island.
+- **The Storm Queen as a guest:** the last 2 days of a festival (1 at half strength) are hers. They bring the love of the festival and no extra money. The price stays the same, and so does the day of the next festival, as if she had not come: she makes festivals longer, but neither richer nor more frequent. Games and the winter ball keep their 8 days, which fill most of a season, and bring 25% more love (12.5% at half strength). What counts is how strong the palace is when the feast begins. She can be seen at the feast, else at her palace.
+- **Kinds of plants** are trees, conifers, cherries, walnuts, wheat, clover, wildflowers, heather, vineyards, great oaks, tea gardens and ancient trees, twelve in all.
+- **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival. `ball: { day, power }` is the last winter ball, on a day of a winter, with a power of 1 or 0.5, and `festival.ball` tells it from a festival. `festival.queen` (1 or 0.5) says that the Storm Queen came and how strong her palace was; only a kingdom that has won Stormwatch can have it, and a festival has no `income` in the days that are hers.
+- **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
+
 ## Royal wishes and keepsakes
 
 From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.
@@ -302,11 +453,32 @@ A granted wish gives a keepsake: statue, maypole, fountain, rose bed, sundial, l
 
 In the save, `reign` is `{ year, offer: [{ id, gift }], wish, declined, won: [{ id, year }], keepsakes: { type: how many } }`, and the voyage `journey` has `left` (real milliseconds still to go) and `seen` (when the clock was last looked at). Older saves have neither.
 
+## Taxes and the royal project
+
+The night after the Great Wedding is complete a kingdom begins to count what it earns: production less upkeep, chores, voyages, deals (what they cost taken off), guests, loot, wishes, goals, gifts and what visitors pay. Money that is only given back, for what is destroyed or a settling that failed, does not count, and what is bought makes no difference. A kingdom that was married before there were taxes begins to count on its next night.
+
+On the first morning of every year the bill comes for the days counted, the first time only for those since the wedding. The average day is taxed in parts, and the sum is multiplied by the number of days:
+
+| Of the income of an average day | Tax |
+|---|---|
+| up to $5,000 | 0% |
+| $5,000 to $20,000 | 10% |
+| $20,000 to $50,000 | 30% |
+| above $50,000 | 50% |
+
+For a whole year of 40 days that is 2 days of income at $10,000 a day, 7½ at $40,000 and 14 at $100,000.
+
+The bill is paid in full, whatever is there, and only it takes money below zero. Until the money is back nothing can be bought: no buildings, upgrades, festivals, gifts, ships that cost something or plants by the gardeners. Income, homes, love, deals and stages that are paid for go on, and what is free can still be placed. There is no interest. The people make no new wish, and one that runs out costs no love. No soldier leaves because of a bill; only when a night makes the debt larger some go home, as they do at zero, and the debt stays as it was.
+
+Once a year from the first bill on, a royal project can be paid for on the page of the royal wishes: 16 average days of the year before, rounded to $1,000. It brings one of ten keepsakes that come in no other way, each with 2% love a day: carousel, hot-air balloon, swan pool, music box, lantern tree, peacock, telescope, crystal heart, wind harp and ferris wheel, in this order, those you have least of first. Every further copy of one has other colours.
+
+In the save, `tax` is `{ since, earned, last: null | { days, average, bill }, project }`: the day the counting began, money earned since then, the last bill, and the year of the last project (0 for none). Only a save with `tax` may have money below zero. A figure from a project has `look` when it is not the first copy: 1, 2 and so on.
+
 ## Trade with the rivals
 
 Rivals make offers, and you accept them or leave them: so much of a good a day for so much money a day, for 10 days. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.
 
-- They offer you what your people miss, as much as they miss, and 2 a day of any good you do not have yet. Of spices and iron it is 1 a day, or what the Great Wedding still needs. What your people miss most stands first.
+- They offer you what your people and the next guests of the Great Wedding miss, as much as they miss, and 2 a day of any good you do not have yet. Of spices and iron it is 1 a day, or what the Great Wedding still needs. What your people miss most stands first.
 - They buy what they need, as much as they need and can pay for. They pay at most $120, a quarter of their daily income and 1% of their purse a day, for all deals together.
 - For the first unit of a good a rival gives its base price, 0.2% more for every dollar they earn a day. Each further unit up to what they need is worth a little less, down to half. Units count over all your deals, so slicing a deal gains nothing.
 - For what you buy, the first two units cost 30% of the base price each. More units, and spices and iron, cost more the more you earn (0.1% for every dollar a day) and the more of their stock you take. A kind your markets do not have yet also costs 55% of what it brings them.
@@ -341,6 +513,13 @@ A year is the four seasons together. On the first morning of a new one a page ta
 
 **Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
 
+### Showing a kingdom
+
+**Show your kingdom** in the menu offers a picture of the town (name, day, people, islands) and a link to look around. Both are made on the device, and nothing is sent before the player presses a button. A link cannot be taken back, and it holds the whole save, so whoever really wants to can play on from it.
+
+- **Two kinds of links.** `#kingdom=` holds a save, and whoever opens it goes on playing it. `#visit=` holds `{ name, save }` and only shows it. Both are read by `js/transfer.js`, and the save goes through the same checks as every other.
+- **A visit** is the address: `js/visit.js` looks at it once, while the page loads, and `visited` is set or null from then on. The visitor can move about, select buildings and read the numbers. No day ends, no order reaches the rules, and nothing about kingdoms is written to the browser. A reload stays there; "Back to my kingdom" or the Back button leads home.
+
 ### An old kingdom across the sea
 
 After the first win a kingdom can be **retired**, on the page of the win or under "Your kingdom". It goes to the shelf whole, with the mark "Retired", and the next kingdom begins. Until Start is pressed there, nothing changes. Opening it again takes the mark off. When a new kingdom begins, one of the retired ones, or none, can be chosen as the old kingdom.
@@ -349,6 +528,6 @@ After the first win a kingdom can be **retired**, on the page of the win or unde
 - **At the start** it gives an heirloom, the keepsake it had most of or else a statue, and $60 plus $5 for every 25 people it had, up to $120.
 - **Every spring** from the second year on, on day 4 of the year, its ship brings 1.5 days of income, at least $60, and 3% love.
 - **Voyages** can go there, see [the table](#islands-and-ships).
-- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }`, a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
+- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
 Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.

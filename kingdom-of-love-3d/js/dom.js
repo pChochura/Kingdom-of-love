@@ -1,6 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
-import { kindOf, placesFor, num, dec, signedCash, signedLove } from './kingdom.js';
+import { kindOf, placesFor, isSea, num, dec, signedCash, signedLove } from './kingdom.js';
 export { num, dec, signedCash, signedLove } from './kingdom.js';
 import { tx, tr } from './lang.js';
 
@@ -32,6 +32,7 @@ export const ICONS = {
   globe: svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M3 12h18M12 3c-6 5.500-6 12.500 0 18M12 3c6 5.500 6 12.500 0 18" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mute: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M16 9.500l5 5M21 9.500l-5 5')),
   ship: svg('<path d="M3 14.500h18l-3 5.500H6.500z" fill="currentColor"/><path d="M11 3v10H4.500C5 9 7.500 5 11 3zM13 5c3.500 1.500 5.500 4.500 6 8h-6z" fill="currentColor"/>'),
+  tower: svg('<path d="M6.500 21V10L4 8V3h3.200v2h3.200V3h3.200v2h3.200V3H20v5l-2.500 2v11h-3.700v-3.300a1.800 1.800 0 0 0-3.600 0V21z" fill="currentColor"/>'),
   flag: svg('<path d="M6 21V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0z" fill="currentColor"/>'),
   tools: svg('<path d="M4 8.500L9.500 3l6.500 4-1.500 1.500 1 1-3 3-1-1-1.500 1.500z" fill="#6b4326"/><path d="M12 11.500l8 8" stroke="#a06a3c" stroke-width="3.600" stroke-linecap="round"/>'),
   menu: svg(line('M5 7h14M5 12h14M5 17h14')),
@@ -55,6 +56,7 @@ export const ICONS = {
   grip: svg('<g fill="currentColor"><circle cx="9" cy="6" r="1.700"/><circle cx="15" cy="6" r="1.700"/><circle cx="9" cy="12" r="1.700"/><circle cx="15" cy="12" r="1.700"/><circle cx="9" cy="18" r="1.700"/><circle cx="15" cy="18" r="1.700"/></g>'),
   home: svg('<path d="M5.5 11v8.500h13V11" fill="#fff8ec" stroke="#6b3f16" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 19.500v-5h4v5" fill="#2f7f86"/><path d="M2.5 12L12 3.500l9.500 8.500z" fill="#d0405a" stroke="#8c1f38" stroke-width="1.4" stroke-linejoin="round"/>'),
   undo: svg(line('M8.500 4.500L4 9l4.500 4.500M4.500 9H14a5.500 5.500 0 0 1 0 11H9')),
+  turn: svg(line('M19.500 12a7.500 7.500 0 1 1-2.600-5.700M17.500 2.500v4.300h-4.300')),
   move: svg(line('M12 3v18M3 12h18M9.300 5.700L12 3l2.700 2.700M9.300 18.300L12 21l2.700-2.700M5.700 9.300L3 12l2.700 2.700M18.300 9.300L21 12l-2.700 2.700')),
   select: svg('<rect x="3.500" y="3.500" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="4 3"/>' + line('M8 12.200l2.800 2.800L16 9.500')),
   list: svg(line('M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01')),
@@ -62,10 +64,14 @@ export const ICONS = {
   minus: svg(line('M5.500 12h13')),
   // A knobbly brown ball, cut open: the light veins tell it from a stone.
   truffle: svg('<path d="M12 3c2.300-.7 4.600.2 5.700 1.900 2.200.4 3.700 2.300 3.600 4.500 1 1.900.7 4.300-.8 5.700-.2 2.300-2 4-4.300 4.100-1.500 1.500-4 1.900-5.900.9-2.200.5-4.500-.6-5.400-2.600-2-.9-3.100-3.100-2.600-5.200C1.600 10.300 2 7.900 3.700 6.600 4.200 4.500 6.200 3 8.300 3.200 9.500 2.500 10.900 2.400 12 3z" fill="#5a3a24" stroke="#33200f" stroke-width="1.300" stroke-linejoin="round"/><ellipse cx="13" cy="12.600" rx="6" ry="5.300" fill="#c89a68"/><path d="M9 11c1.700.4 2.300-1.300 4-.9 1.500.3 2.200 1.600 3.900 1M8.700 14c1.500-.8 2.700.5 4.300 0 1.500-.5 2.500.6 3.900-.2M12.500 10.200c-.5 1.300.5 2.500 0 3.800" fill="none" stroke="#fff0d6" stroke-width="1.300" stroke-linecap="round"/>'),
+  cloud: svg('<path d="M7 19.500a5 5 0 0 1-.7-9.950 6.300 6.300 0 0 1 12-.6A5.300 5.300 0 0 1 17.700 19.500z" fill="currentColor"/>'),
+  // The signs of Apple and Google, only for the buttons to sign in, where they have to look like this.
+  apple: svg('<path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" fill="currentColor"/>'),
+  google: svg('<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>'),
   flags: svg('<path d="M2 5c6 4 14 4 20 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M4 6.500l4.500 1.300L5.500 13zM10 8h4.500L12 13.500zM15.700 7.800L20 6.500 18.700 13z" fill="currentColor"/>'),
 };
 
-const SPOKEN = new Set(['aria-label', 'title', 'placeholder']);
+const SPOKEN = new Set(['aria-label', 'title', 'placeholder', 'alt', 'aria-valuetext']);
 /** h('p', { class: 'x', onclick }, 'text', node): strings are translated and always become text nodes, never HTML. */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -150,7 +156,13 @@ export const NOUNS = {
   Cherry: ['a cherry tree', 'cherry trees'], Walnut: ['a walnut tree', 'walnut trees'], Clover: ['a patch of clover', 'patches of clover'], Wildflowers: ['a patch of wildflowers', 'patches of wildflowers'], Heather: ['a patch of heather', 'patches of heather'],
   PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
+  Gallery: ['a gallery', 'galleries'], Cathedral: ['a cathedral', 'cathedrals'], Colosseum: ['a colosseum', 'colosseums'],
   Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
+  Bathhouse: ['a bathhouse', 'bathhouses'], TeaGarden: ['a tea garden', 'tea gardens'], HotSpring: ['a hot spring', 'hot springs'], BotanicalGarden: ['a botanical garden', 'botanical gardens'],
+  Treehouse: ['a treehouse', 'treehouses'], InstrumentMaker: ['an instrument maker', 'instrument makers'], AncientTree: ['an ancient tree', 'ancient trees'], GreatTreehouse: ['a great treehouse', 'great treehouses'],
+  Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
+  StormPalace: ['a storm palace', 'storm palaces'],
+  IceCellar: ['an ice cellar', 'ice cellars'], SledgeRun: ['a sledge run', 'sledge runs'], IcePalace: ['an ice palace', 'ice palaces'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
 export const BETTER_ROADS = Object.keys(TYPES).filter(t => TYPES[t].lays).sort((a, b) => TYPES[a].lays - TYPES[b].lays);
@@ -159,7 +171,8 @@ export const nameOf = what => labelOf(typeof what === 'string' ? what : kindOf(w
 export const nounOf = (type, many) => NOUNS[type]?.[many ? 1 : 0] ?? (many ? `${nameOf(type)}s` : `a ${nameOf(type)}`).toLowerCase();
 export const ownedOf = (game, type) => game.figures.filter(f => kindOf(f) === type).length;
 export const mayFight = game => DIFFICULTIES[game.difficulty].raids;
-export const allowed = (game, type) => !TYPES[type].military || mayFight(game);
+/** Whether the player may know about a type. What only the open sea has stays a secret until there is an island for it. */
+export const allowed = (game, type) => isSea(type) || TYPES[type].mega ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
 export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;
 export const FAR = { road: 'Along its roads', land: 'All over its island', canal: 'Along canals too' };
 export const tiles = n => `${n} ${n === 1 ? 'tile' : 'tiles'}`;

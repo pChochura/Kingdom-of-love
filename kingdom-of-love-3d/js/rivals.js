@@ -1,5 +1,7 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
-import { variety, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, Kingdom } from './kingdom.js';
+import { TILES } from './lands.js';
+import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, suits, MOST_FIGURES, Kingdom } from './kingdom.js';
+import { lackOf } from './mega.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -57,7 +59,7 @@ const GRACE = 15; // days after waking without any attack
 const MARCH = { raid: 2, invade: 3 };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const key = (x, y) => (y + 512) * 1024 + x + 512;
-const needs = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
+const needs = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const CITY = RANKS.find(r => r.name === 'City').population;
@@ -78,7 +80,9 @@ const landNamed = name => LANDS.find(l => l.name === name);
 /** The chance that an attack succeeds. One formula for every battle, shown to the player exactly as it is used. */
 export const oddsOf = (attack, defence) => attack <= 0 ? 0 : attack ** 2 / (attack ** 2 + defence ** 2);
 /** What soldiers are worth in an attack: happy people fight better, from 80% to 120%. */
-const strength = (kingdom, soldiers) => soldiers * (0.8 + kingdom.love / 250);
+export const strength = (kingdom, soldiers) => soldiers * (0.8 + kingdom.love / 250);
+/** Soldiers lost by the winner and the loser of a battle, of those who fought. The closer it was, the more. luck: 0 to 1. */
+export const lossesOf = (n, won, odds, luck) => Math.min(n, Math.round(n * clamp((won ? 0.1 + 0.4 * (1 - odds) : 0.3 + 0.3 * (1 - odds)) * (0.8 + 0.4 * luck), 0, 1)));
 
 const ATTITUDES = [{ from: 60, name: 'Devoted' }, { from: 20, name: 'Friendly' }, { from: -10, name: 'Neutral' }, { from: -40, name: 'Cold' }, { from: -100, name: 'Hostile' }];
 
@@ -99,7 +103,7 @@ export class Rival extends Kingdom {
   /** Still a kingdom of its own. */
   get independent() { return this.status === 'free' || this.status === 'ally'; }
   /** The same ranks as the player's, and a City from the start. */
-  unlocked(type) { return Boolean(TYPES[type].land) || RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
+  unlocked(type) { return TYPES[type].land ? !isSea(type) : RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
   /** Their towns grow outwards: they only build beside what they have. */
   obstacle(type, x, y) { return super.obstacle(type, x, y) || (this.isAvailable(x, y) ? '' : 'Too far from the town.'); }
   /** What their merchants bring. */
@@ -136,24 +140,24 @@ export class Rival extends Kingdom {
     const { landing } = land, [sx, sy] = shoreSides(landing.x, landing.y)[0], on = (x, y) => landAt(x, y) === land, out = [];
     // A tile on the edge is worth more to a fishery than to a street.
     const inner = (x, y) => on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1);
-    for (let i = 1; i < land.size - 1; i++) {
+    for (let i = 1; i < Math.max(land.w, land.h) - 1; i++) {
       const x = landing.x - sx * i, y = landing.y - sy * i;
       if (!inner(x, y)) break;
       out.push([x, y]);
-      if (this.mind.streets.includes(i)) for (let j = 1; j < land.size; j++) for (const s of [1, -1])
+      if (this.mind.streets.includes(i)) for (let j = 1; j < Math.max(land.w, land.h); j++) for (const s of [1, -1])
         if (inner(x + sy * j * s, y + sx * j * s)) out.push([x + sy * j * s, y + sx * j * s]);
     }
     return out;
   }
   /** What the planner knows about the town, worked out once per decision. */
   survey() {
-    const at = new Map(this.figures.filter(f => !TYPES[f.type].onTop).map(f => [key(f.x, f.y), f])), tiles = [], roads = [];
+    const at = new Map(this.figures.filter(f => !TYPES[f.type].onTop).flatMap(f => tilesOf(f).map(([x, y]) => [key(x, y), f]))), tiles = [], roads = [];
     for (const land of this.lands.map(landNamed)) {
       const kept = new Set();
       for (const [x, y] of this.streets(land)) { kept.add(key(x, y)); if (!at.has(key(x, y)) && this.canPlace(x, y, 'Road')) roads.push([x, y]); }
       const paved = (x, y) => at.get(key(x, y))?.type === 'Road';
-      for (let i = 0; i < land.size ** 2; i++) {
-        const x = land.x + i % land.size, y = land.y + Math.floor(i / land.size), there = at.get(key(x, y));
+      for (const [x, y] of TILES.get(land)) {
+        const there = at.get(key(x, y));
         if (there && !there.grown || kept.has(key(x, y)) || !this.canPlace(x, y)) continue;
         const near = [];
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const f = at.get(key(x + dx, y + dy)); if (f && (dx || dy)) near.push(f.type); }
@@ -192,7 +196,7 @@ export class Rival extends Kingdom {
     if (town.roads.length && town.tiles.filter(s => s.front).length < 5) { for (const at of town.roads.slice(0, most)) this.place('Road', ...at); return; }
     const ideas = [];
     const idea = (cost, value, liking, go) => ideas.push({ cost, score: value / Math.max(cost, 1) * liking, go });
-    const types = Object.keys(TYPES).filter(t => { const k = TYPES[t]; return !k.fixed && !k.military && t !== 'Road' && t !== 'Canal' && t !== 'Sprinkler' && !SECRETS.has(t) && this.unlocked(t) && this.price(t) <= purse; });
+    const types = Object.keys(TYPES).filter(t => { const k = TYPES[t]; return !k.fixed && !k.military && !k.size && t !== 'Road' && t !== 'Canal' && t !== 'Sprinkler' && !SECRETS.has(t) && this.unlocked(t) && this.price(t) <= purse; });
     // Look at some of the types each night, favourites more often.
     for (const type of types.map(t => [t, this.random() * (taste[t] ?? 1)]).sort((a, b) => b[1] - a[1]).slice(0, this.loveProduction < 0 ? 6 : 4).map(a => a[0])) {
       const s = this.site(type, town);
@@ -203,7 +207,7 @@ export class Rival extends Kingdom {
       const gain = this.worth() - now + (this.count(type) ? 0 : HOPE[type] ?? 0) + (this.love < 50 ? t.love / 4 : 0);
       this.figures.pop();
       if (old) this.figures.splice(there, 0, old);
-      idea(this.price(type), gain, taste[type] ?? 1, () => this.place(type, s.x, s.y));
+      idea(this.price(type, s.x, s.y), gain, taste[type] ?? 1, () => this.place(type, s.x, s.y));
     }
     const able = this.figures.filter(f => { const t = TYPES[f.type]; return !t.noLevels && !t.military && !t.selfGrows && f.level < t.cost.length && t.cost[f.level] <= purse; });
     for (let i = 0; i < 4 && able.length; i++) {
@@ -285,7 +289,7 @@ export class Rivals {
     this.nextId = 1;
     this.list = RIVALS.map((info, i) => new Rival(info, (game.seed + 7919 * (i + 1)) % 2147483646 + 1));
     if (saved !== undefined && saved !== null) this.#load(saved);
-    this.#hold();
+    this.hold();
   }
   get(id) { return this.list.find(r => r.id === id); }
   get figures() { return this.kingdoms.flatMap(r => r.figures); }
@@ -311,13 +315,13 @@ export class Rivals {
   get shipsAway() { return this.armies.filter(a => a.own).reduce((n, a) => n + Math.ceil(a.soldiers / CREW), 0); }
   get rules() { return DIFFICULTIES[this.#game.difficulty]; }
 
-  /** Whose land is whose, and who is at sea. The player holds everything no rival does. */
-  #hold() {
+  /** Whose land is whose, and who is at sea. The player holds everything no rival does. Called after every change to either. */
+  hold() {
     const g = this.#game, taken = new Set(this.list.flatMap(r => r.lands));
     if (this.homeLost) taken.add('Home');
-    g.lands = LANDS.filter(l => !l.old && !taken.has(l.name)).map(l => l.name);
+    g.lands = LANDS.filter(l => !l.old && !taken.has(l.name) && (l.kind !== 'storm' || g.storm?.step)).map(l => l.name); // Stormwatch has to be won first, see storm.js
     const sum = list => list.reduce((n, a) => n + a.soldiers, 0);
-    g.away = sum(this.armies.filter(a => a.own));
+    g.away = sum(this.armies.filter(a => a.own)) + (g.storm?.soldiersAway ?? 0);
     for (const r of this.list) {
       r.away = sum(this.armies.filter(a => !a.own && a.rival === r.id));
       r.deals = this.deals.filter(d => d.rival === r.id);
@@ -329,7 +333,7 @@ export class Rivals {
   #like(r, n) { r.relation = clamp(r.relation + n, -100, 100); if (n > 0) r.lastKind = this.#game.day; }
   #admire(r, n) { r.admiration = clamp(r.admiration + n, 0, Math.max(r.admiration, this.#game.rank >= ISLES ? 100 : CHARMED)); }
   /** War makes people sad, but never so sad that a single battle ends the game. */
-  #grieve(n) { const g = this.#game, less = Math.round(Math.min(n, Math.max(0, g.love - 15)) * 10) / 10; g.addLove(-less); return less; }
+  grieve(n) { const g = this.#game, less = Math.round(Math.min(n, Math.max(0, g.love - 15)) * 10) / 10; g.addLove(-less); return less; }
   /** Why nothing can be arranged with this rival at all. */
   #closed(r) { return !this.awake ? 'You have not met them yet.' : r.status === 'joined' ? tx`${r.info.name} is part of your kingdom.` : r.status === 'conquered' ? tx`You conquered ${r.info.name}.` : ''; }
 
@@ -342,7 +346,7 @@ export class Rivals {
       r.lastKind = g.day; r.nextRequest = g.day + 8 + Math.floor(r.random() * 8); r.nextAttack = g.day + GRACE;
       if (!this.rules.raids) r.relation = Math.max(r.relation, 5);
     }
-    this.#hold();
+    this.hold();
     this.#say('rivalsAwake', this.list[0], tx`The fog has lifted. Two kingdoms lie across the sea: ${list(this.list.map(r => tx`${r.info.name} of ${r.info.ruler}`))}.`);
   }
 
@@ -424,7 +428,7 @@ export class Rivals {
       }
       for (const { good, spare } of g.stock) {
         const open = this.#wish(r, good).n - this.#running(r, 'out', good);
-        if (!spare || open <= 0 || this.deals.some(d => d.in?.good === good)) continue;
+        if (!spare || open <= 0 || this.#need(good) || this.deals.some(d => d.in?.good === good)) continue;
         // As much as they need, as far as they can pay for it.
         const price = n => Math.round(this.#worthTo(r, goods(good, n)) * (2 - kind)), purse = Math.min(this.#purse(r), Math.floor(r.money));
         let n = Math.min(spare, open); while (n > 1 && price(n) > purse) n--;
@@ -433,12 +437,12 @@ export class Rivals {
       return [buys, sells].flatMap(list => list.sort((a, b) => b.rank - a.rank)).map(({ rank, ...o }) => o);
     });
   }
-  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, or spices and iron for the Great Wedding. */
+  /** Units a day the player's people would still like of a good: what their food, comfort or luxury lacks, with the next guests of the Great Wedding, spices and iron for it, or what a building site waits for. */
   #need(good) {
-    const g = this.#game;
-    if (FOREIGN[good]) return Math.max(0, (g.wedding ? WEDDING[good] : 1) - (g.stock.find(s => s.good === good)?.got ?? 0));
-    const c = g.comforts.find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
-    return c ? Math.max(0, Math.ceil(c.need - c.have - 1e-9)) : 0;
+    const g = this.#game, site = lackOf(g, good);
+    if (FOREIGN[good]) return Math.max(site, (g.wedding ? WEDDING[good] : 1) - (s => s ? s.got + s.made : 0)(g.stock.find(s => s.good === good)));
+    const c = (g.wedding?.comforts ?? g.comforts).find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
+    return c ? Math.max(site, Math.ceil(c.need - c.have - 1e-9)) : site;
   }
   acceptDeal(id, offerId) {
     const o = this.dealOffers(id).find(o => o.id === offerId), r = this.get(id);
@@ -450,13 +454,13 @@ export class Rivals {
   #seal(r, { out, in: into, money, days }) {
     const g = this.#game, text = this.#tell(r, { out, in: into, money, days });
     this.deals.push({ id: this.nextId++, rival: r.id, out, in: into, money, since: g.day, until: g.day + days });
-    this.#like(r, days > 5 ? 2 : 1); this.#hold();
+    this.#like(r, days > 5 ? 2 : 1); this.hold();
     this.#say('deal', r, text); g.settle();
     return text;
   }
   #endDeals(r) {
     this.deals = this.deals.filter(d => d.rival !== r.id);
-    this.#hold();
+    this.hold();
   }
   /**
    * What really changes hands a day: [{ d, out, in, money }]. When one side has less than it promised, the whole deal shrinks to that share, money and all:
@@ -485,8 +489,8 @@ export class Rivals {
     let sum = 0;
     for (const { d, out, in: into, money } of this.#carried().sort((a, b) => b.money - a.money)) { // what comes in can pay for the rest
       const r = this.get(d.rival), less = out < (d.out?.n ?? 0) || into < (d.in?.n ?? 0), pay = money > 0 ? Math.min(money, Math.floor(r.money)) : money;
-      if (g.money < -pay) { broke.push(d); continue; }
-      g.money += pay; r.money -= pay; sum += pay;
+      if (g.money + pay < g.lowest) { broke.push(d); continue; }
+      g.earn(pay); r.money -= pay; sum += pay;
       if ((less || pay < money) && !d.told) {
         const good = (d.out && out < d.out.n ? d.out : d.in ?? d.out).good.toLowerCase();
         d.told = true;
@@ -503,7 +507,7 @@ export class Rivals {
       this.#say('dealEnded', r, d.out && d.in ? tx`The swap of ${nameOf(d)} for ${d.in.good.toLowerCase()} with ${r.info.name} is done.` : kept ? tx`The ${nameOf(d)} deal with ${r.info.name} is done. ${r.info.ruler} is pleased.` : tx`The ${nameOf(d)} deal with ${r.info.name} is over.`, { good: (d.out ?? d.in).good, kept: Boolean(kept) });
     }
     for (const d of broke) { const r = this.get(d.rival); this.#like(r, -8); this.#say('dealEnded', r, tx`You could not pay for the ${(d.in ?? d.out).good.toLowerCase()} from ${r.info.name}. ${r.info.ruler} is annoyed.`, { good: (d.in ?? d.out).good, broken: true }); }
-    if (over.length || broke.length) this.#hold();
+    if (over.length || broke.length) this.hold();
   }
 
   // ---- kindness
@@ -559,7 +563,7 @@ export class Rivals {
   declareWar(id) {
     const o = this.warOffer(id), r = this.get(id);
     if (!o.ok) return false;
-    this.#grieve(o.loveCost);
+    this.grieve(o.loveCost);
     for (const other of this.kingdoms) if (other !== r) this.#like(other, r.status === 'ally' ? -20 : -8);
     const deals = r.deals.length;
     this.#war(r, tx`You declared war on ${r.info.name}.${deals ? ' All deals with them are off.' : ''}`, -60 - 5 * deals);
@@ -591,9 +595,9 @@ export class Rivals {
     this.#recall(r); this.#say('peace', r, text);
   }
   /** Every army between the player and this rival turns around. */
-  #recall(r) { for (const a of this.armies) if (a.rival === r.id && !a.back) a.back = this.#game.day + MARCH[a.kind]; this.#hold(); }
+  #recall(r) { for (const a of this.armies) if (a.rival === r.id && !a.back) a.back = this.#game.day + MARCH[a.kind]; this.hold(); }
   /** What protects a land of the player: its own defence, the people on it, and help from allies. */
-  #guard(name) {
+  guardOf(name) {
     const g = this.#game, land = landNamed(name), help = this.kingdoms.reduce((n, r) => r.status === 'ally' ? n + Math.floor((r.soldiers - r.away) / 3) : n, 0);
     return 2 + g.defenceOf(name) + g.peopleOn(land) / 15 + help;
   }
@@ -615,15 +619,15 @@ export class Rivals {
   attack(id, kind, landName, soldiers) {
     const o = this.attackOffer(id, kind, landName, soldiers), g = this.#game;
     if (!o.ok) return false;
-    this.#grieve(o.loveCost);
+    this.grieve(o.loveCost);
     this.armies.push({ id: this.nextId++, rival: id, own: true, kind, land: landName, soldiers: Math.floor(soldiers), leave: g.day, until: g.day + o.days, back: 0 });
-    this.#hold(); g.settle();
+    this.hold(); g.settle();
     return true;
   }
 
   /** Attacks on the way to the player. odds: the chance that they succeed, as things stand now. */
   get threats() {
-    return this.armies.filter(a => !a.own && !a.back).map(a => ({ rival: a.rival, kind: a.kind, land: a.land, soldiers: a.soldiers, until: a.until, odds: oddsOf(strength(this.get(a.rival), a.soldiers), this.#guard(a.land)) }));
+    return this.armies.filter(a => !a.own && !a.back).map(a => ({ rival: a.rival, kind: a.kind, land: a.land, soldiers: a.soldiers, until: a.until, odds: oddsOf(strength(this.get(a.rival), a.soldiers), this.guardOf(a.land)) }));
   }
   /** A hostile ruler looks for a land worth attacking. Armies grow with the player's wealth and with every attack before. */
   #plot(r, lines) {
@@ -641,8 +645,8 @@ export class Rivals {
     const plans = [];
     for (const name of g.lands) {
       const land = landNamed(name), home = name === 'Home';
-      if (!g.figures.some(f => landAt(f.x, f.y) === land)) continue;
-      const odds = oddsOf(strength(r, n), this.#guard(name));
+      if (land.shape || !g.figures.some(f => landAt(f.x, f.y) === land)) continue; // the open sea is too far out for them
+      const odds = oddsOf(strength(r, n), this.guardOf(name));
       if (odds < 0.2) continue;
       plans.push({ name, kind: 'raid', weight: odds * (home ? 1.5 : 1) });
       if (invasions && (!home || homeAtRisk && g.day > r.warSince + 20)) plans.push({ name, kind: 'invade', weight: odds * (home ? 0.4 : 0.8) });
@@ -652,13 +656,12 @@ export class Rivals {
     if (!p) return;
     const days = p.kind === 'raid' ? 3 : p.name === 'Home' ? 6 : 4;
     this.armies.push({ id: this.nextId++, rival: r.id, own: false, kind: p.kind, land: p.name, soldiers: n, leave: g.day, until: g.day + days, back: 0 });
-    r.nextAttack = g.day + days + 8 + Math.floor(r.random() * 6); this.#hold();
+    r.nextAttack = g.day + days + 8 + Math.floor(r.random() * 6); this.hold();
     const t = this.threats.at(-1), text = tx`${r.info.name} sends ${people(n)} to ${p.kind === 'raid' ? 'raid' : 'take'} ${p.name}. They arrive in ${days} days, with a ${Math.round(t.odds * 100)}% chance to win.`;
     this.#say('threat', r, text, { threat: t });
     lines.push({ kind: 'threat', text, tone: 'bad', weight: 3, land: p.name });
   }
-  /** Soldiers lost by the winner and the loser of a battle, of those who fought. The closer it was, the more. */
-  #losses(r, n, won, odds) { return Math.min(n, Math.round(n * clamp((won ? 0.1 + 0.4 * (1 - odds) : 0.3 + 0.3 * (1 - odds)) * (0.8 + 0.4 * r.random()), 0, 1))); }
+  #losses(r, n, won, odds) { return lossesOf(n, won, odds, r.random()); }
   /** Some buildings on a land lose a level. */
   #damage(r, k, name, most) {
     const hit = [], land = landNamed(name);
@@ -680,7 +683,7 @@ export class Rivals {
     if (to === this.#game) r.lands = r.lands.filter(n => n !== name); else r.lands.push(name);
     // Without a bed a soldier goes home, except for those at sea.
     from.soldiers = Math.min(from.soldiers, Math.max(from.soldierRoom, from.away ?? 0));
-    this.#hold();
+    this.hold();
   }
   /** Everything of a rival becomes the player's. */
   #merge(r, status) {
@@ -697,7 +700,7 @@ export class Rivals {
   }
   #battle(a, lines) {
     const g = this.#game, r = this.get(a.rival), raid = a.kind === 'raid';
-    const attack = strength(a.own ? g : r, a.soldiers), defence = a.own ? this.#wallOf(r, a.land) : this.#guard(a.land), odds = oddsOf(attack, defence), won = r.random() < odds;
+    const attack = strength(a.own ? g : r, a.soldiers), defence = a.own ? this.#wallOf(r, a.land) : this.guardOf(a.land), odds = oddsOf(attack, defence), won = r.random() < odds;
     const defender = a.own ? r : g, home = defender.soldiers - (defender.away ?? 0);
     const lost = this.#losses(r, a.soldiers, won, won ? odds : 1 - odds), theirs = this.#losses(r, home, !won, won ? 1 - odds : odds);
     const attacker = a.own ? g : r;
@@ -708,12 +711,12 @@ export class Rivals {
     if (a.own) {
       let text = '';
       if (won && raid) {
-        loot = this.#loot(r, a.soldiers + lost); g.money += loot; r.money = Math.max(0, r.money - loot);
+        loot = this.#loot(r, a.soldiers + lost); g.earn(loot); r.money = Math.max(0, r.money - loot);
         const hit = this.#damage(r, r, a.land, 2);
         text = tx`Your raid on ${a.land} won $${loot}.${hit.length ? ' Some of their buildings were damaged.' : ''}`;
       } else text = won ? tx`Your soldiers took ${a.land}.` : tx`Your attack on ${a.land} was beaten back.`;
       text += lost ? tx` You lost ${people(lost)}.` : ' Everyone came through.';
-      this.#like(r, -8); if (lost) this.#grieve(Math.min(4, lost * 0.5));
+      this.#like(r, -8); if (lost) this.grieve(Math.min(4, lost * 0.5));
       this.#say('battle', r, text, { won, losses: lost, loot, land: a.land });
       line(text, won ? 'good' : 'bad', loot ? { money: loot } : {});
       if (won && !raid) {
@@ -728,12 +731,12 @@ export class Rivals {
       loot = Math.round(Math.min(Math.max(0, g.money) * 0.25, Math.max(80, 1.5 * g.moneyProduction)));
       g.money -= loot; r.money += loot;
       const hit = this.rules.invasions ? this.#damage(r, g, a.land, 1 + Math.floor(r.random() * 2)) : []; // on easy they only want money
-      const love = this.#grieve(4), text = tx`${r.info.name} raided ${a.land} and took $${loot}.${hit.length ? tx` ${hit.length === 1 ? 'One building' : hit.length + ' buildings'} lost a level.` : ''}`;
+      const love = this.grieve(4), text = tx`${r.info.name} raided ${a.land} and took $${loot}.${hit.length ? tx` ${hit.length === 1 ? 'One building' : hit.length + ' buildings'} lost a level.` : ''}`;
       this.#say('raided', r, text, { land: a.land, money: -loot, losses: theirs, figures: hit }); line(text, 'bad', { money: -loot, love: -love });
       r.wins++;
     } else {
-      const love = this.#grieve(8);
-      if (a.land === 'Home') { this.homeLost = r.id; this.#hold(); } else this.#hand(g, r, a.land);
+      const love = this.grieve(8);
+      if (a.land === 'Home') { this.homeLost = r.id; this.hold(); } else this.#hand(g, r, a.land);
       const text = a.land === 'Home' ? tx`${r.info.name} has taken your home. The kingdom is lost.` : tx`${r.info.name} took ${a.land}, with everything on it. An army can win it back.`;
       this.#say('invaded', r, text, { land: a.land, losses: theirs }); line(text, 'bad', { love: -love });
       r.wins += 2;
@@ -749,7 +752,7 @@ export class Rivals {
       if (holder.lands.includes(a.land)) this.#battle(a, lines); else a.back = g.day + MARCH[a.kind];
     }
     this.armies = this.armies.filter(a => a.soldiers > 0 && !(a.back && a.back <= g.day));
-    this.#hold();
+    this.hold();
   }
 
   /** Feelings change a little every day: they follow what the player does, and how happy the player's people are. */
@@ -762,7 +765,7 @@ export class Rivals {
       if (r.status === 'free' && quiet > 12 && r.relation > r.mind.floor && this.rules.raids) r.relation = Math.max(r.mind.floor, r.relation - r.mind.neglect);
       if (r.relation >= -10 && r.random() < 0.05 + g.love / 1500) {
         const spent = 10 + Math.round(g.love * 0.4);
-        this.#visit(r); this.#admire(r, 2); g.money += spent;
+        this.#visit(r); this.#admire(r, 2); g.earn(spent);
         lines.push({ kind: 'guests', text: tx`Guests from ${r.info.name} enjoyed your town`, tone: 'good', weight: 1, money: spent });
       }
     }
@@ -801,7 +804,7 @@ export class Rivals {
     this.#march(lines);
     if (this.homeLost) return lines;
     for (const r of this.kingdoms) { this.#feel(r, lines); if (r.independent) this.#plot(r, lines); }
-    this.#hold();
+    this.hold();
     return lines;
   }
 
@@ -829,7 +832,7 @@ export class Rivals {
   #load(s) {
     const bad = () => { throw new Error('Unreadable save'); };
     const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, day = n => int(n, -99, 1e9), num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
-    const known = id => RIVALS.some(r => r.id === id), named = n => LANDS.some(l => l.name === n && !l.old), flag = b => typeof b === 'boolean';
+    const known = id => RIVALS.some(r => r.id === id), named = n => LANDS.some(l => l.name === n && !l.old && l.kind !== 'storm'), flag = b => typeof b === 'boolean';
     const all = (a, ok) => Array.isArray(a) && a.length < 1000 && a.every(v => v && typeof v === 'object' && ok(v));
     // Before goods had amounts a deal was { kind, good, money }: 'sell' brought the player two units, 'buy' took one.
     const old = d => d.kind !== undefined, today = this.#game.day;
@@ -841,11 +844,11 @@ export class Rivals {
       !single(s.deals.filter(d => !old(d)), d => d.id) || RIVALS.some(r => s.deals.filter(d => d.rival === r.id).length > DEALS_EACH) ||
       !all(s.armies, a => known(a.rival) && flag(a.own) && Object.hasOwn(MARCH, a.kind) && named(a.land) && int(a.soldiers, 1, 1e4) && int(a.id, 1, 1e9) && day(a.leave) && day(a.until) && int(a.back, 0, 1e9)) ||
       !all(s.visits, v => known(v.rival) && int(v.id, 1, 1e9) && day(v.leave) && day(v.until))) bad();
-    const spot = f => key(f.x, f.y) + (TYPES[f.type].onTop ? ' top' : ''), taken = new Set(this.#game.figures.map(spot)), held = new Set();
+    const spots = f => tilesOf(f).map(([x, y]) => key(x, y) + (TYPES[f.type].onTop ? ' top' : '')), taken = new Set(this.#game.figures.flatMap(spots)), held = new Set();
     this.list = RIVALS.map((info, i) => {
       const v = s.list[i], r = new Rival(info, 1);
       const free = ['free', 'ally'].includes(v?.status);
-      if (!v || v.id !== info.id || !(free || ['joined', 'conquered'].includes(v.status)) || !Array.isArray(v.lands) || !Array.isArray(v.figures) || v.figures.length > 1000) bad();
+      if (!v || v.id !== info.id || !(free || ['joined', 'conquered'].includes(v.status)) || !Array.isArray(v.lands) || !Array.isArray(v.figures) || v.figures.length > MOST_FIGURES) bad();
       // A kingdom of its own holds at least its homeland; Home itself never changes hands, losing it ends the game.
       if (free !== v.lands.includes(info.land) || !free && v.lands.length || v.lands.some(n => !named(n) || n === 'Home' || held.has(n) || RIVALS.some(o => o !== info && o.land === n))) bad();
       for (const n of v.lands) { if (held.has(n)) bad(); held.add(n); }
@@ -853,13 +856,13 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || taken.has(spot(f)) || t.shore && !shoreSides(f.x, f.y).length || t.land && t.land !== l.kind || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
-        taken.add(spot(f));
+        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) || !suits(f.type, l) || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        for (const s of spots(f)) taken.add(s);
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();
       const { money, love, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins } = v;
       Object.assign(r, { money, love, day: v.day, seed, relation, admiration, status, atWar, soldiers, lastKind, lastGift, lastFeast, nextRequest, warSince, nextAttack, truce, wins, lands: [...v.lands] });
-      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
+      r.figures = v.figures.map(f => ({ type: f.type, x: f.x, y: f.y, level: f.level, ...(TYPES[f.type].maxLife && { life: f.life }), ...(f.grown === true && { grown: true }), ...Object.fromEntries(['turned', 'stage', 'days', 'paused'].filter(k => f[k] !== undefined).map(k => [k, f[k]])), ...(Number.isFinite(f.paid) && f.paid >= 0 && { paid: f.paid }) }));
       r.request = v.request && { money: v.request.money, until: v.request.until };
       return r;
     });
@@ -872,7 +875,7 @@ export class Rivals {
     });
     this.armies = s.armies.filter(a => a.own || alive(a.rival)).map(({ id, rival, own, kind, land, soldiers, leave, until, back }) => ({ id, rival, own, kind, land, soldiers, leave, until, back }));
     this.visits = s.visits.filter(v => alive(v.rival)).map(({ id, rival, leave, until }) => ({ id, rival, leave, until }));
-    this.#hold();
+    this.hold();
     if (this.#game.figures.some(f => !this.#game.lands.includes(landAt(f.x, f.y)?.name) && !(this.homeLost && landAt(f.x, f.y)?.name === 'Home'))) bad();
     for (const k of [this.#game, ...this.list]) if ((k.away ?? 0) > k.soldiers) bad(); // nobody can be at sea who does not exist
     for (const r of this.list) r.recount();

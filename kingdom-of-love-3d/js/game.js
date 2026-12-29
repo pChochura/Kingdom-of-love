@@ -1,9 +1,15 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, LANDS, ISLANDS, landAt, shoreSides, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, Kingdom } from './kingdom.js';
+import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
-import { TILES, useStart, startNow, apart } from './lands.js';
-import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
+import { TILES, STANDS, useStart, startNow, islandsNow, placeIsland, placeStormwatch, apart } from './lands.js';
+import { SEA_MOST, fillOffers, fitsOn, priceOf, readSea } from './offers.js';
+import { FINDS, goodFinds } from './finds.js';
+import { Storm } from './storm.js';
+import { lastingOf, clockOffer, setClock, readClock } from './clock.js';
+import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, nightsLeft, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
+import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen, queenComes, queensDays, goodGuest } from './mega.js';
+import { startTax, closeYear, billOf, projectOf, readTax } from './tax.js';
 import { STEPS, OVER, readGuide } from './guide.js';
 import { tx, tr } from './lang.js';
 export * from './kingdom.js';
@@ -100,7 +106,7 @@ const VISITORS = [
   {
     id: 'gambler', name: 'A cheerful gambler', text: () => '"Heads you win, tails I win. An honest coin, I swear!"',
     choices: [
-      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => tx`Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.money += Math.round(v.n * 2.2); return won ? tx`You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
+      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => tx`Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 2.2)); return won ? tx`You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
       { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
       { id: 'pass', label: () => 'Show them the road' },
     ],
@@ -110,12 +116,14 @@ const VISIT_DAYS = 4;
 const CARTLOAD = 8; // units a day of what a merchant sold
 
 // What goods from abroad do: every unit of spices a day makes festivals that much stronger, every unit of iron upgrades that much cheaper. Beyond MOST_ABROAD units nothing is added.
+const PLAYED = 0.05; // the same for every instrument made at home
 const SPICED = 0.1, FORGED = 0.02, MOST_ABROAD = 5;
 /** What the town of a rival gives a day of its own goods once it is the player's: always enough for the wedding, and more when it is large. */
 const tribute = people => Math.max(3, Math.round(people / 20));
 
 const FESTIVAL = { days: [4, 4, 6, 6], love: [0.08, 0.1, 0.12, 0.16], income: [0.1, 0.15, 0.2, 0.25], price: [3, 3, 3, 2], rest: 5 }; // love: for every inhabitant, price: in days of income
 // Everything that can go wrong, the worst first. See troubleOf and troubles.
+const CLOSER = 12; // how many promising ideas are looked at tile by tile, see glance()
 const WORRIES = ['love', 'dying', 'raid', 'money', 'wish', 'goal', 'workers', 'cold', 'dry', 'worn', 'idle', 'visitor', 'ship'];
 const FIELDWORK = ['Mill', 'Farm', 'Apiary', 'Vineyard'];
 
@@ -125,41 +133,50 @@ export class Game extends Kingdom {
   #acting = false; // inside such a step
 
   /**
-   * start: the map, see lands.js; a saved kingdom has its own. From here on the rules go by that map, but a scene is built for one map only: whoever just wants
+   * start: the map, see lands.js; a saved kingdom has its own. From here on the rules go by that map, but a scene is built for one map only (islands of the open sea may come and go in it): whoever just wants
    * to look at a kingdom with another map uses Game.check, or apart() from lands.js. old: the kingdom left behind, see old.js; it goes with a start that has a land for it.
    */
   constructor(saved, seed = Date.now() % 2147483646 + 1, difficulty = 'normal', start = startNow(), old = undefined) {
-    useStart(saved ? saved.start : start);
+    useStart(saved ? saved.start : start, saved?.islands);
     super(LANDS.filter(l => !l.rival && !l.old).map(l => l.name), seed);
-    this.start = startNow();
+    this.start = startNow(); this.islands = islandsNow(); // islands of the open sea, see addIsland
     this.old = readOld(saved ? saved.old : old); // never changes
     if (Boolean(this.start?.old) !== Boolean(this.old)) throw new Error('Unreadable save');
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
     this.version = 2; this.edition = 4; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
-    this.money = 90;
+    this.money = 90; this.lowest = 0; // lowest: what this night may bring the money down to, see earn
+    this.tax = null; // yearly taxes after the wedding, see tax.js
     this.rank = 0; this.wish = null; this.nextWishDay = 3;
     this.voyages = []; this.voyagesDone = 0; this.done = []; // ships at sea, trips finished, ids of deeds
     this.chorePriority = Object.keys(CHORES);
     this.guest = null; this.nextVisitDay = 5; this.lastGuest = ''; // guest: { id, until, n, good? }, see visitor
     this.boosts = []; // what visitors left behind: { from, until, love?, income?, upgrades?, good?, money? }
-    this.festival = null; this.nextFestivalDay = 1;
+    this.festival = null; this.nextFestivalDay = 1; this.gamesDay = undefined; // gamesDay: when a Colosseum held its last games
+    this.ball = undefined; // the last winter ball of an ice palace: { day, power }
+    this.cellar = 0; // units of food in all ice cellars together
     this.goal = null; // what the player saves up for: { kind: 'upgrade', type, x, y, level } | { kind: 'build', type, owned }, see saving
     this.weddingDays = 0; // nights that counted, see wedding
     this.since = undefined; // how the kingdom stood when the year began, see #mark
     this.reign = freshReign(); // royal wishes and keepsakes, see reign.js
     this.guide = null; // who shows a new player around, see guide.js
     this.replant = false; // whether gardeners put back what withers
+    this.storm = null; // the conquest of Stormwatch from the day it is seen, see storm.js
+    this.clock = null; // the season that the Season Clock holds, see clock.js
+    this.sea = null; // islands for sale and those on their way, once the open sea has begun: { offers, coming, told }, see offers.js
     if (saved) this.#load(saved);
     else {
       this.figures.push({ type: 'Monument', x: 7, y: 7, level: 1 });
       if (this.old) { this.money += purseOf(this.old.people); this.reign = give(this.reign, this.old.gift); }
     }
     this.rivals = new Rivals(this, saved?.rivals); // also decides who holds which land
+    this.#sightStormwatch();
     if (saved && !this.homeLost && !this.figures.every(f => this.lands.includes(landAt(f.x, f.y).name))) throw new Error('Unreadable save');
+    if (saved && !this.#standsWell()) throw new Error('Unreadable save');
     if (saved && !(saved.edition >= 4)) this.#rehouse(saved.edition >= 3);
     if (saved && !(saved.edition >= 2)) this.#refit();
     this.recount();
     this.since ??= this.#mark(); // older saves: the year is told from today on
+    this.#fillSea();
   }
   /** How the kingdom stands: with this the end of the year compares it. */
   #mark() {
@@ -213,11 +230,12 @@ export class Game extends Kingdom {
   takeEvents() { return this.#events.splice(0); }
   get rules() { return DIFFICULTIES[this.difficulty]; }
   /** What there is to build in this game, also when still locked: no soldiers in a peaceful one. */
-  get buildable() { return BUILDABLE.filter(t => !TYPES[t].military || this.rules.raids); }
+  get buildable() { return BUILDABLE.filter(t => (!TYPES[t].military || this.rules.raids) && (!isSea(t) || this.unlocked(t))); }
   unlocked(type) {
     const t = TYPES[type];
     if (t.military && !this.rules.raids) return false;
     if (t.keepsake) return this.waiting(type) > 0;
+    if (t.mega) return seaIsOpen(this) && this.settled.some(l => suits(type, l)) && (t.land !== 'storm' || this.storm.won); // the Storm Queen moves in once she is a friend
     return t.land ? this.settled.some(l => l.kind === t.land) : RANKS.some((r, i) => i <= this.rank && r.unlocks.includes(type));
   }
   get won() { return Boolean(RANKS[this.rank].win); }
@@ -231,28 +249,163 @@ export class Game extends Kingdom {
   get extras() {
     const e = { income: 1 + (this.festival?.income ?? 0), love: this.festival?.love ?? 0, upgrades: 0 };
     for (const b of this.boosts) { e.income += b.income ?? 0; e.love += b.love ?? 0; e.upgrades = Math.max(e.upgrades, b.upgrades ?? 0); }
-    e.upgrades += FORGED * Math.min(MOST_ABROAD, this.flows.in.Iron ?? 0);
+    e.upgrades += FORGED * Math.min(MOST_ABROAD, (this.flows.in.Iron ?? 0) + (this.once('Forge', () => this.figures.filter(f => f.type === 'Forge')).length ? this.made.Iron ?? 0 : 0)); // from abroad, and from forges at home
     return e;
   }
   get tier() { return this.rank; }
-  /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. */
+  get warmth() { return ballWarmth(this); }
+  // ---- the ice cellars
+  get larder() { return this.cellar; }
+  /** How much food all ice cellars have room for. */
+  get larderRoom() { return this.figures.reduce((n, f) => n + (TYPES[f.type].holds?.[f.level - 1] ?? 0), 0); }
+  /** What a night does to them: { eaten, kept }. Whatever food homes and deals leave goes in, as far as there is room. guests: of the Great Wedding, they eat too. */
+  larderTonight(guests = 0) {
+    const room = this.larderRoom;
+    if (!room) return { eaten: 0, kept: 0 };
+    return this.batch(() => {
+      const { made, flows } = this, food = this.comfortsFor(this.mouths + guests).find(c => c.id === 'food'), eaten = food?.stored ?? 0;
+      const there = COMFORTS.find(c => c.id === 'food').goods.reduce((n, good) => n + Math.max(0, (made[good] ?? 0) + (flows.in[good] ?? 0) - (flows.out[good] ?? 0)), 0);
+      return { eaten, kept: Math.max(0, Math.min(room - this.cellar + eaten, Math.floor(there - (food ? food.have - eaten : 0)))) };
+    });
+  }
+  #useLarder(guests, say) {
+    const { eaten, kept } = this.larderTonight(guests);
+    this.cellar += kept - eaten;
+    if (!eaten) return;
+    if (this.cellar) say('cellar', tx`Food was short. Your people ate ${eaten} from the ice cellar, and ${this.cellar} are left.`, 'plain', 1);
+    else say('cellar', tx`Food was short. Your people ate the last ${eaten} from the ice cellar.`, 'bad', 2);
+  }
+  get sites() { return this.once('sites', () => sitesOf(this)); }
+  /** What deals bring and take, what merchants left, and what the towns of rivals give that are the player's now. Timber for siege towers goes out too. */
   get flows() {
     return this.once('flows', () => {
       const deals = this.rivals?.flows, all = { in: { ...deals?.in }, out: { ...deals?.out } }, add = (good, n) => { all.in[good] = (all.in[good] ?? 0) + n; };
       for (const b of this.boosts) if (b.good) add(b.good, CARTLOAD);
       for (const good in FOREIGN) { const land = LANDS.find(l => l.rival === FOREIGN[good]); if (this.lands.includes(land.name)) add(good, tribute(this.peopleOn(land))); }
+      const logs = this.storm?.kept(all);
+      if (logs) all.out.Timber = (all.out.Timber ?? 0) + logs;
       return all;
     });
   }
   /** The town of a rival that joined goes on looking after itself. */
   get mouths() { return this.figures.reduce((n, f) => landAt(f.x, f.y)?.rival ? n : n + this.capacity(f), 0); }
   get relief() { return this.batch(() => this.comforts.reduce((sum, c, i) => sum + c.share * COMFORTS[i].saves, 0)); }
+  /** Iron from forges at home is not for sale: rivals want none. */
+  get stock() { return super.stock.map(s => GOODS.includes(s.good) ? s : { ...s, spare: 0 }); }
   get bought() { return [...this.rivals?.goods ?? [], ...this.boosts.flatMap(b => b.good ?? [])]; }
+
+  // ---- the open sea
+  /**
+   * Gives the player one more island, settled at once: { kind, name, shape }, as designIsland() in lands.js makes it, with x, y when it has a place of its own. Returns its land, or null when
+   * there is no room for it; then nothing has changed. Money is up to the caller. The scene follows with the next sync() in main.js.
+   */
+  addIsland(island) {
+    const land = this.#arrive(island);
+    if (land) this.settle();
+    return land;
+  }
+  #arrive(island) {
+    const record = placeIsland(island, this.sea?.coming);
+    if (!record) return null;
+    useStart(this.start, [...this.islands, record]); this.islands = islandsNow();
+    const land = LANDS.at(-1);
+    this.lands = [...this.lands, land.name];
+    this.figures.push({ type: 'Landing', x: land.landing.x, y: land.landing.y, level: 1 }); this.addLove(TYPES.Landing.love);
+    for (const [i, j] of land.stands ?? []) this.figures.push({ type: STANDS[land.kind], x: land.x + i, y: land.y + j, level: 1 });
+    return land;
+  }
+  /** Whether the open sea has begun: on the morning after the Great Wedding, for good. */
+  openSea() { return this.rank >= RANKS.findIndex(r => r.wedding) || this.weddingDays >= WEDDING.goal; }
+  /** Islands of the open sea that this kingdom has bought, as records: those that came, and those on their way. */
+  get #bought() { return [...this.islands.filter(l => l.kind !== 'storm'), ...this.sea?.coming ?? []]; }
+  /** Puts new islands where one was bought. */
+  #fillSea() {
+    if (!this.openSea() || this.over) return;
+    const { offers = [], coming = [], told = false } = this.sea ?? {}, owned = this.#bought;
+    this.sea = { offers: owned.length < SEA_MOST ? fillOffers(offers, owned, this.seed) : [], coming, told };
+  }
+  /**
+   * The islands for sale: null before the open sea begins, else { offers, coming: [record], owned, most }. An offer: { kind, name, shape, stands?, cost, reason, large }.
+   * owned: how many were bought so far. reason: why it cannot be bought now, or ''. large: the types of large buildings made for its kind of land, as [{ type, fits }].
+   */
+  get seaOffers() {
+    if (!this.sea || !this.openSea()) return null;
+    const owned = this.#bought, people = RANKS.at(-1).population, big = Object.keys(TYPES).filter(t => TYPES[t].size && !TYPES[t].fixed);
+    const offers = this.sea.offers.map(o => {
+      const cost = priceOf(o, owned, people);
+      return { ...o, cost, reason: this.over ? 'The game is over.' : this.money < cost ? tx`You need ${cash(Math.ceil(cost - this.money))} more.` : '', large: big.filter(t => TYPES[t].land === o.kind).map(type => ({ type, fits: fitsOn(o, TYPES[type].size) })) };
+    });
+    return { offers, coming: [...this.sea.coming], owned: owned.length, most: SEA_MOST };
+  }
+  /** Buys an island by its name. It gets its place in the sea at once and comes with the next night. false, and nothing is paid, when that cannot be. */
+  buyIsland(name) {
+    const offer = this.seaOffers?.offers.find(o => o.name === name);
+    if (!offer || offer.reason || this.#bought.length >= SEA_MOST) return false;
+    const { offers, coming } = this.sea, sold = offers.find(o => o.name === name), record = placeIsland(sold, coming);
+    if (!record) return false;
+    this.money -= offer.cost;
+    this.sea = { told: true, offers: offers.filter(o => o !== sold), coming: [...coming, { ...record, paid: offer.cost }] };
+    this.#fillSea(); this.settle();
+    return true;
+  }
+  /** The night brings the islands that were bought. */
+  #landfall(say) {
+    for (const o of this.sea?.coming ?? []) {
+      this.sea = { ...this.sea, coming: this.sea.coming.filter(c => c !== o) };
+      const land = this.#arrive(o);
+      if (!land) { this.money += o.paid; say('ship', tx`${o.name} could not be reached. You have your money back.`, 'bad', 3); continue; }
+      this.emit({ kind: 'settled', land: land.name }); say('ship', tx`${land.name} is yours. Settlers came ashore.`, 'good', 3, { land: land.name });
+    }
+  }
+  /** Every dig site looks for something that no museum has yet. */
+  #dig(say) {
+    for (const f of this.figures.filter(f => f.type === 'DigSite')) {
+      const left = FINDS.filter(o => !this.finds.includes(o.id));
+      if (!left.length) return;
+      if (this.random() >= this.findChance(f) * this.staffing) continue;
+      const find = pick(this, left); this.finds = [...this.finds, find.id];
+      say('find', tx`Your diggers found something: ${lower(tr(find.name))}. ${find.text}`, 'good', 3, { figure: f });
+    }
+  }
+  /** Whether what stands on an island from the start is where it was when the island came: nothing that never was, and all of it but what can be dug out. A treehouse stands for its tree. */
+  #standsWell() {
+    const all = [...this.figures, ...this.rivals.figures], typeOf = f => TYPES[f.type].on ?? f.type, at = new Map(all.filter(f => Object.values(STANDS).includes(typeOf(f))).map(f => [`${f.x},${f.y}`, typeOf(f)]));
+    for (const l of LANDS) for (const [i, j] of l.stands ?? []) { const key = `${l.x + i},${l.y + j}`, type = STANDS[l.kind]; if (at.get(key) === type) at.delete(key); else if (!TYPES[type].digs) return false; }
+    return !at.size;
+  }
+
+  /** How many islands of the open sea are the player's. Stormwatch is none of them. */
+  get openIslands() { return this.islands.filter(l => l.kind !== 'storm').length; }
+  /** From the first day of the open sea Stormwatch lies on the horizon. */
+  #sightStormwatch() {
+    if (this.storm || !this.openSea()) return;
+    const record = placeStormwatch(this.sea?.coming);
+    if (!record) return;
+    useStart(this.start, [...this.islands, record]); this.islands = islandsNow();
+    this.storm = new Storm(this);
+  }
+  shut(x, y) { return this.storm && landAt(x, y)?.kind === 'storm' ? this.storm.shut(x, y) : ''; }
+  obstacle(type, x, y, turned) {
+    return super.obstacle(type, x, y, turned) || (TYPES[type]?.unique && this.storm?.held.some(f => f.type === type) && landAt(x, y).kind === 'storm' ? tx`${landAt(x, y).name} already has one.` : ''); // it rests there, and comes back
+  }
+  /** The Season Clock holds a season on one island. */
+  heldSeason(land) {
+    const held = this.clock && lastingOf(this);
+    return held && held.land === land ? held.season.id : null;
+  }
+  /** What the Season Clock can do today, see clock.js. */
+  get clockOffer() { return clockOffer(this); }
+  setClock(land, season) {
+    const next = setClock(this, land, season);
+    if (!next) return false;
+    this.clock = next; this.settle();
+    return true;
+  }
 
   // ---- taking things back: building, upgrading, destroying and moving, until something else happens
   keep(touched) {
-    const { rank, wish, nextWishDay, done, goal, reign } = this;
-    return { ...super.keep(touched), own: { rank, wish, nextWishDay, done: [...done], goal, reign } };
+    const { rank, wish, nextWishDay, done, goal, reign, cellar, tax } = this;
+    return { ...super.keep(touched), own: { rank, wish, nextWishDay, done: [...done], goal, reign, cellar, tax } };
   }
   restore(kept) { super.restore(kept); Object.assign(this, kept.own); }
   /** text(result): what was done, or '' when nothing was. */
@@ -264,13 +417,14 @@ export class Game extends Kingdom {
     if (said) this.#steps.push({ kept, events, text: said });
     return result;
   }
-  place(type, x, y) { return this.#step([], () => super.place(type, x, y), f => f && tx`Built ${countOf([f])}`); }
+  place(type, x, y, turned) { return this.#step([], () => super.place(type, x, y, turned), f => f && tx`Built ${countOf([f])}`); }
   placeMany(type, tiles) { return this.#step([], () => super.placeMany(type, tiles), r => r.placed.length && tx`Built ${countOf(r.placed)}`); }
   upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && tx`Upgraded ${countOf([f])}`); }
   raiseMany(figures) { return this.#step(figures, () => super.raiseMany(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
   raiseTop(figures) { return this.#step(figures, () => super.raiseTop(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
   choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && tx`Decided about ${countOf([f])}`); }
-  destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && (TYPES[f.type].keepsake ? tx`Took back ${countOf([f])}` : tx`Destroyed ${countOf([f])}`)); }
+  beginStage(f) { return this.#step([f], () => super.beginStage(f), ok => ok && tx`Began the next stage of ${countOf([f])}`); }
+  destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && (TYPES[f.type].keepsake ? tx`Took back ${countOf([f])}` : TYPES[f.type].digs ? tx`Dug out ${countOf([f])}` : tx`Destroyed ${countOf([f])}`)); }
   move(f, x, y) {
     const { swap } = this.moveOffer(f, x, y), both = swap ? [f, swap] : [f];
     return this.#step(both, () => {
@@ -294,13 +448,13 @@ export class Game extends Kingdom {
   // ---- ships: every settled island keeps one busy, until it feeds itself
   get ships() { return this.figures.reduce((n, f) => n + (TYPES[f.type].ships?.[f.level - 1] ?? 0), 0); }
   get ferries() { return this.settled.filter(l => this.figureAt(l.landing.x, l.landing.y).level < 4).length; }
-  get freeShips() { return this.ships - this.ferries - this.voyages.length - (this.rivals?.shipsAway ?? 0); }
+  get freeShips() { return this.ships - this.ferries - this.voyages.length - (this.rivals?.shipsAway ?? 0) - (this.storm?.shipsAway ?? 0); }
   #hasHarbour(path) { return this.figures.some(f => f.type === 'Harbour' && f.level > 3 && (f.path ?? 'trade') === path); }
   /** What a voyage would cost and bring if it left now: { days, cost, money, love, reason }. land only for 'settle'. */
   voyageOffer(kind, land) {
     const v = VOYAGES[kind], goods = this.goods.length, cargo = goods - Math.max(0, goods - VARIETY) / 2, best = Math.max(0, ...this.figures.filter(f => f.type === 'Harbour').map(f => f.level));
     const o = { days: v.days, cost: 0, money: 0, love: 0 };
-    if (kind === 'settle') o.cost = SETTLE_COST[this.settled.length + this.voyages.filter(a => a.kind === 'settle').length] ?? SETTLE_COST[SETTLE_COST.length - 1];
+    if (kind === 'settle') o.cost = SETTLE_COST[this.settled.filter(l => !l.shape).length + this.voyages.filter(a => a.kind === 'settle').length] ?? SETTLE_COST[SETTLE_COST.length - 1];
     // Every ship already out trading presses the price for the next one.
     const calm = 1 + this.voyages.filter(a => VOYAGES[a.kind].repeats).length / 5;
     if (kind === 'trade') o.money = Math.round(3 * (15 + 9 * cargo) / calm);
@@ -310,13 +464,13 @@ export class Game extends Kingdom {
     if (kind === 'cruise') { const boats = this.#hasHarbour('cruise'); o.cost = Math.round((60 + 6 * this.population) * (boats ? 2 / 3 : 1)); o.love = boats ? 15 : 10; }
     // As much as an ordinary ship brings from two voyages, one short and one long.
     if (kind === 'journey') o.money = this.voyageOffer('trade').money + this.voyageOffer('far').money;
-    o.reason = land && !this.lands.includes(land.name) ? 'Someone else holds this island.' : land && this.isSettled(land) ? 'Already settled.' : this.voyages.some(a => land && a.land === land.name) ? 'Settlers are on their way.'
+    o.reason = land?.kind === 'storm' ? 'Nobody settles here: it has to be won.' : land && !this.lands.includes(land.name) ? 'Someone else holds this island.' : land && this.isSettled(land) ? 'Already settled.' : this.voyages.some(a => land && a.land === land.name) ? 'Settlers are on their way.'
       : kind === 'friends' && !this.old ? 'Nobody is waiting for you there.'
       : kind === 'journey' && this.voyages.some(a => a.kind === kind) ? 'One ship is on this journey already.'
       : kind === 'friends' && this.voyages.some(a => a.kind === kind) ? 'One ship is visiting them already.'
       : !this.ships ? 'You need a harbour.' : this.freeShips < 1 ? 'All ships are busy.'
       : goods < (v.goods ?? 0) ? tx`You need ${v.goods} ${v.goods === 1 ? 'kind' : 'kinds'} of goods.`
-      : this.money < o.cost ? tx`You need $${Math.ceil(o.cost - this.money)} more.` : '';
+      : o.cost > 0 && this.money < o.cost ? tx`You need $${Math.ceil(o.cost - this.money)} more.` : '';
     return o;
   }
   sail(kind, land) {
@@ -345,7 +499,7 @@ export class Game extends Kingdom {
   #comeHome(v) {
     this.voyages.splice(this.voyages.indexOf(v), 1); this.voyagesDone++;
     const gift = treasure(this);
-    if (gift) this.reign = give(this.reign, gift); else this.money += v.money;
+    if (gift) this.reign = give(this.reign, gift); else this.earn(v.money);
     this.emit({ kind: 'journey', gift, text: gift ? tx`The ship is back from its long journey with a keepsake: ${labelOf(gift)}. It waits in the build menu.` : tx`The ship is back from its long journey with ${cash(v.money)}.` });
   }
   #dock(tips, say) {
@@ -363,11 +517,11 @@ export class Game extends Kingdom {
         continue;
       }
       let money = v.money;
-      if (v.kind === 'far' && this.random() < (this.count('Lighthouse') ? 0.1 : 0.3)) {
+      if (v.kind === 'far' && this.random() < (this.count('Lighthouse') ? 0.1 : 0.3) && !this.storm?.calms) {
         money = Math.round(money / 2); this.addLove(-4);
         this.emit({ kind: 'storm', voyage: v }); say('storm', 'A storm took half the cargo of a ship.', 'bad', 3, { love: -4 });
       }
-      this.money += money; this.addLove(v.love); earned += money; if (money) loved += v.love;
+      this.earn(money); this.addLove(v.love); earned += money; if (money) loved += v.love;
       if (money) ships++;
       if (v.kind === 'cruise') { this.emit({ kind: 'cruise', voyage: v }); say('ship', 'The honeymoon couples are back, happier than ever.', 'good', 2, { love: v.love }); }
       if (money && home) tips.push({ figure: home, kind: 'money', amount: money, text: signedCash(money) });
@@ -379,22 +533,22 @@ export class Game extends Kingdom {
   // Every change to the kingdom ends here, so ranks and wishes can never be missed.
   settle() {
     if (!this.#acting) this.#steps = []; // anything else than building: there is no way back past it
-    this.billet(); this.recount(); this.#checkGoal();
+    this.billet(); this.cellar = Math.min(this.cellar, this.larderRoom); this.recount(); this.#checkGoal();
     if (this.wish && this.wishProgress() >= this.wish.target) {
-      this.money += this.wish.money; this.addLove(this.wish.love);
+      this.earn(this.wish.money); this.addLove(this.wish.love);
       this.emit({ kind: 'granted', wish: this.wish });
       this.wish = null; this.nextWishDay = this.day + 2;
     }
     for (const d of DEEDS) if (!this.done.includes(d.id) && this.batch(() => d.have(this)) >= d.goal) {
-      this.done.push(d.id); this.money += d.money; this.addLove(d.love);
+      this.done.push(d.id); this.earn(d.money); this.addLove(d.love);
       this.emit({ kind: 'deed', deed: d });
     }
     for (let next; !this.over && (next = RANKS[this.rank + 1]) && this.population >= next.population && this.love >= (next.love ?? 0) && (!next.steady || this.loveTonight >= 0)
       && this.settled.length >= (next.islands ?? 0) && (this.rivals?.won ?? 0) >= (next.rivals ?? 0) && (!next.wedding || this.weddingDays >= WEDDING.goal);) {
-      this.rank++; this.money += next.reward;
+      this.rank++; this.earn(next.reward);
       this.emit({ kind: this.won ? 'won' : 'rank', rank: next.name, reward: next.reward });
     }
-    this.#openYear(); this.#grantRoyal();
+    this.#openYear(); this.#grantRoyal(); this.#sightStormwatch();
     this.recount();
     this.learn();
   }
@@ -429,8 +583,8 @@ export class Game extends Kingdom {
     if (roll < 0.6) {
       // Only wishes that a few days of income can answer.
       const budget = this.money + 4 * this.moneyProduction;
-      const types = BUILDABLE.filter(t => !TYPES[t].military && !TYPES[t].unique && t !== 'Canal' && t !== 'Sprinkler' && this.unlocked(t) && this.price(t) <= budget && this.hasRoomFor(t));
-      const type = pick(this, types) ?? 'Tree', cost = this.price(type), count = cost <= budget / 6 ? 2 : 1;
+      const types = BUILDABLE.filter(t => !TYPES[t].military && !TYPES[t].unique && t !== 'Canal' && t !== 'Sprinkler' && !TYPES[t].size && this.unlocked(t) && this.cheapest(t) <= budget && this.hasRoomFor(t));
+      const type = pick(this, types) ?? 'Tree', cost = this.cheapest(type), count = cost <= budget / 6 ? 2 : 1;
       return { kind: 'build', type, count, target: this.count(type) + count, until, money: Math.round(cost * count * 0.6), love: 8 };
     }
     if (roll < 0.85 || this.love > 80)
@@ -442,6 +596,7 @@ export class Game extends Kingdom {
   get traffic() {
     const { old, year, yearDay, day } = this, out = this.rivals.traffic;
     if (old && year > 1 && yearDay >= GIFT_DAY - 1 && yearDay <= GIFT_DAY + 1) out.push({ id: `gift-${year}`, kind: 'visitor', from: 'Old Kingdom', to: 'Home', color: '#f2a0b0', leave: day, until: day + 2 });
+    if (this.storm) out.push(...this.storm.traffic);
     return out;
   }
 
@@ -483,6 +638,48 @@ export class Game extends Kingdom {
     if (this.yearDay === 1) say('royal', 'A new year: three royal wishes to choose from.', 'plain', 1);
   }
 
+  // ---- taxes and the royal project, see tax.js
+  /** Money that was earned: it counts for the taxes. What is only given back does not. */
+  earn(n) { this.money += n; if (this.tax && n) this.tax = { ...this.tax, earned: this.tax.earned + n }; }
+  /**
+   * The taxes as the player sees them: null before the wedding, else { due: the day of the next bill, income: a day on average, bill: what it will be if every day of the rest of the year earns as today, soon: in winter,
+   * last: the bill before, see tax.js, back: nights until money that is below zero is back at zero, null when it does not come back }.
+   */
+  get taxes() {
+    const { tax } = this;
+    if (!tax || this.over) return null;
+    const left = nightsLeft(this), due = this.day + left, days = due - tax.since, earned = tax.earned + left * this.moneyProduction;
+    return { due, income: earned / days, bill: billOf(earned, days), soon: this.season.id === 'winter', last: tax.last, back: this.money >= 0 ? 0 : this.moneyProduction > 0 ? Math.ceil(-this.money / this.moneyProduction) : null };
+  }
+  /** On the first morning of a year the bill is paid, whatever is there: only this takes money below zero. The counting begins the night after the wedding. */
+  #payTaxes(say) {
+    if (this.over) return;
+    if (this.tax && this.yearDay === 1) {
+      this.tax = closeYear(this.tax, this.day);
+      const { bill } = this.tax.last;
+      this.money -= bill;
+      if (bill) say('tax', this.money < 0 ? tx`Taxes for the past year: ${cash(bill)}. Building waits until the treasury has recovered.` : tx`Taxes for the past year: ${cash(bill)}.`, 'plain', 4);
+    } else if (!this.tax && this.openSea()) {
+      this.tax = startTax(this.day);
+      say('tax', 'So rich a kingdom pays taxes every New Year. “Your kingdom” shows how much.', 'plain', 3);
+    }
+  }
+  /** What may be built in the name of the couple this year: null until a year of taxes is over, else { type, cost, done: it was paid for this year, next: the day of the next one, reason }. */
+  get royalProject() {
+    const { tax } = this;
+    if (!tax?.last || this.over) return null;
+    const { type, cost } = projectOf(tax.last, this.reign.keepsakes);
+    return { type, cost, done: tax.project === this.year, next: this.day + nightsLeft(this), reason: this.money < 0 ? 'It waits until the treasury has recovered.' : this.money < cost ? tx`You need ${cash(Math.ceil(cost - this.money))} more.` : '' };
+  }
+  payRoyalProject() {
+    const p = this.royalProject;
+    if (!p || p.done || p.reason) return false;
+    this.money -= p.cost; this.tax = { ...this.tax, project: this.year }; this.reign = give(this.reign, p.type);
+    this.emit({ kind: 'keepsake', gift: p.type, text: tx`The royal project is finished: ${labelOf(p.type)}. It waits in the build menu.` });
+    this.settle();
+    return true;
+  }
+
   // ---- visitors
   /** Who is waiting for an answer: null or { id, name, text, until, choices: [{ id, label, text, ok, reason }] }. */
   get visitor() {
@@ -491,7 +688,7 @@ export class Game extends Kingdom {
     const choices = who.choices.map(c => {
       const cost = Math.round((c.cost ?? 0) * v.n), money = Math.round((c.money ?? 0) * v.n);
       const effects = [cost && tx`Costs ${cash(cost)}.`, money && tx`Brings ${cash(money)}.`, c.love && tx`${signed(c.love)}% love.`, tr(c.says?.(v))].filter(Boolean).join(' ');
-      const reason = c.needs?.(this) || (this.money < cost ? tx`You need ${cash(Math.ceil(cost - this.money))} more.` : '');
+      const reason = c.needs?.(this) || (cost > 0 && this.money < cost ? tx`You need ${cash(Math.ceil(cost - this.money))} more.` : '');
       return { id: c.id, label: c.label(v), text: effects || 'Nothing happens.', ok: !reason, reason };
     });
     return { id: v.id, name: who.name, text: who.text(v), until: v.until, choices };
@@ -500,7 +697,7 @@ export class Game extends Kingdom {
     const v = this.guest, seen = this.visitor?.choices.find(c => c.id === choiceId);
     if (!seen?.ok) return false;
     const c = VISITORS.find(w => w.id === v.id).choices.find(c => c.id === choiceId);
-    this.money += Math.round((c.money ?? 0) * v.n) - Math.round((c.cost ?? 0) * v.n); this.addLove(c.love ?? 0);
+    this.earn(Math.round((c.money ?? 0) * v.n)); this.money -= Math.round((c.cost ?? 0) * v.n); this.addLove(c.love ?? 0);
     if (c.boost) { const { days, ...b } = c.boost(v); this.boosts.push({ from: v.id, until: this.day + days, ...b }); }
     const text = c.act?.(this, v);
     if (typeof text === 'string') this.emit({ kind: 'left', visitor: v.id, text });
@@ -523,37 +720,65 @@ export class Game extends Kingdom {
   }
 
   // ---- festivals
-  /** What a festival would cost and bring: { cost, days, love, income, spiced, reason }. love: per day, income: share on top, spiced: how much stronger spices make it, a share. */
+  /** What a festival would cost and bring: { cost, days, love, income, spiced, played, reason }, and with the Storm Queen queen: her power, see queenComes(). love: per day, income: share on top, spiced and played: how much stronger spices and instruments make it, a share. */
   festivalOffer() {
     const level = Math.max(0, ...this.figures.filter(f => f.type === 'Plaza').map(f => f.level)), i = Math.max(0, level - 1);
     const cost = Math.max(150, Math.round(this.moneyProduction / this.extras.income * FESTIVAL.price[i] / 5) * 5);
-    const reason = !level ? 'You need a plaza.' : this.festival ? 'The festival is in full swing.' : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
+    const reason = !level ? 'You need a plaza.' : this.festival ? busyWith(this.festival) : this.day < this.nextFestivalDay ? tx`People need a rest until day ${this.nextFestivalDay}.`
       : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
-    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0);
-    return { cost, days: FESTIVAL.days[i], love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * (1 + spiced)), income: Math.round(FESTIVAL.income[i] * (1 + spiced) * 1000) / 1000, spiced, reason };
+    const spiced = SPICED * Math.min(MOST_ABROAD, this.flows.in.Spices ?? 0), played = PLAYED * Math.min(MOST_ABROAD, this.count('InstrumentMaker') ? this.made.Instruments ?? 0 : 0), more = 1 + spiced + played, queen = this.batch(() => queenComes(this));
+    return { cost, days: FESTIVAL.days[i] + (queen?.days ?? 0), love: Math.round(Math.max(4, Math.round(this.population * FESTIVAL.love[i])) * more), income: Math.round(FESTIVAL.income[i] * more * 1000) / 1000, spiced, played, ...(queen && { queen: queen.power }), reason };
   }
   holdFestival() {
-    const { cost, days, love, income, reason } = this.festivalOffer();
+    const { cost, days, love, income, queen, reason } = this.festivalOffer();
     if (reason) return false;
-    this.money -= cost; this.festival = { until: this.day + days, love, income }; this.nextFestivalDay = this.day + days + FESTIVAL.rest;
+    this.money -= cost; this.festival = { until: this.day + days, love, income, ...(queen && { queen }) }; this.nextFestivalDay = this.day + days - queensDays(this.festival) + FESTIVAL.rest;
     this.reign = hear(this.reign, 'festival');
+    this.settle();
+    return true;
+  }
+  /** The games of a Colosseum, a larger festival once a season: null without one, else as festivalOffer(). */
+  get games() { return this.batch(() => gamesOffer(this)); }
+  holdGames() {
+    const { games } = this;
+    if (!games || games.reason) return false;
+    this.money -= games.cost; this.festival = { until: this.day + games.days, love: games.love, income: games.income, games: true, ...(games.queen && { queen: games.queen }) }; this.gamesDay = this.day;
+    this.settle();
+    return true;
+  }
+  /** The winter ball of an ice palace: null without one, else as festivalOffer(), see mega.js. */
+  get winterBall() { return this.batch(() => ballOffer(this)); }
+  holdBall() {
+    const { winterBall: o } = this;
+    if (!o || o.reason) return false;
+    this.money -= o.cost; this.festival = { until: this.day + o.days, love: o.love, income: 0, ball: true, ...(o.queen && { queen: o.queen }) }; this.ball = { day: this.day, power: o.power };
     this.settle();
     return true;
   }
 
   /**
-   * The Great Wedding, which the last rank asks for: null before the Isles of Love, else { days, goal, today, missing: [text] }.
-   * days: how many nights counted. today: whether the coming one will. The others only wait. Whoever has the last rank has had the wedding.
+   * The Great Wedding, which the last rank asks for: null before the Isles of Love, else { days, goal, today, missing: [text] } and, until it is over,
+   * { guests, price, love, comforts }: who comes in the coming night, what their feast costs, how much love they use up, and what everybody wants and has with them there.
+   * days: how many nights counted. today: whether the coming one will. On the others nobody comes and nothing is paid. Whoever has the last rank has had the wedding.
    */
   get wedding() {
     const { goal } = WEDDING, last = RANKS.findIndex(r => r.wedding);
     if (this.rank < last - 1) return null;
     if (this.rank >= last || this.weddingDays >= goal) return { days: goal, goal, today: false, missing: [] };
-    return this.batch(() => {
-      const missing = this.comforts.filter(c => c.share < 1).map(c => tx`${c.name}: ${c.have} of ${c.need} a day`);
+    return this.once('wedding', () => {
+      const { guests, price } = this.partyOf(this.weddingDays + 1), love = guests * this.drainEach, comforts = this.comfortsFor(this.mouths + guests);
+      const missing = comforts.filter(c => c.share < 1).map(c => tx`${c.name}: ${c.have} of ${c.need} a day`);
       for (const good in FOREIGN) { const n = this.flows.in[good] ?? 0; if (n < WEDDING[good]) missing.push(tx`${good}: ${n} of ${WEDDING[good]} a day`); }
-      return { days: this.weddingDays, goal, today: !missing.length, missing };
+      const short = price - this.money - Math.min(0, this.moneyProduction), fall = love - this.loveProduction - cheerOf(this.plannedChores());
+      if (short > 0) missing.push(tx`${cash(Math.ceil(short))} more for the feast`);
+      if (fall > 0) missing.push(tx`${Math.ceil(fall * 10) / 10}% more love a day`);
+      return { days: this.weddingDays, goal, today: !missing.length, missing, guests, price, love, comforts };
     });
+  }
+  /** Who would come to the wedding on its night number n, and what the feast would cost: a poor kingdom pays by its income, without festivals. A rival's town that joined celebrates too. */
+  partyOf(n) {
+    const day = Math.max(10, this.moneyProduction / this.extras.income);
+    return { guests: Math.round(WEDDING.guests * this.population * n), price: Math.round(Math.min(WEDDING.feast * this.population, WEDDING.income * day) * n) };
   }
 
   // ---- chores
@@ -562,8 +787,9 @@ export class Game extends Kingdom {
     this.chorePriority = [...list];
     return true;
   }
-  /** What the coming night does to love: never more than MOST_FADE is lost, and people who fix up homes give some back. Wishes and visitors come on top. */
-  get loveTonight() { return this.loveChange + cheerOf(this.plannedChores()); }
+  /** What the coming night does to love: never more than MOST_FADE is lost, and people who fix up homes give some back. The guests of a wedding night count. Wishes and visitors come on top. */
+  get loveTonight() { return this.batch(() => this.#loveWith(this.wedding) + cheerOf(this.plannedChores())); }
+  #loveWith(wedding) { return Math.max(-MOST_FADE, this.loveProduction - (wedding?.today ? wedding.love : 0)); }
   /** What people without a job will do in the coming night: [{ kind, figure }]. Every five of them do one thing, the first kinds on the list first. */
   plannedChores() {
     return this.batch(() => {
@@ -611,8 +837,8 @@ export class Game extends Kingdom {
   /** Whether gardeners can pay tonight for everything that withers, so that it stands there again in the morning. */
   get #gardenersPay() {
     return this.replant && this.once('gardeners pay', () => {
-      const night = this.#morning(), cost = this.figures.reduce((n, f) => n + (!f.grown && night.get(f)?.left <= 0 ? this.price(f.type) : 0), 0);
-      return cost <= this.money + Math.min(0, this.moneyProduction);
+      const night = this.#morning(), cost = this.figures.reduce((n, f) => n + (!f.grown && night.get(f)?.left <= 0 ? this.price(f.type, f.x, f.y) : 0), 0);
+      return cost <= this.money - (this.wedding?.today ? this.wedding.price : 0) + Math.min(0, this.moneyProduction);
     });
   }
   /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also, calm }. calm: gardeners see to it, so it is no reason to call the player. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
@@ -643,6 +869,10 @@ export class Game extends Kingdom {
         if (!mills.length) return this.uses(f).some(o => o.type === 'Sawmill') ? idle('No wood', 'The sawmills near it need trees.') : idle('No sawmill nearby', 'Build a sawmill near it, or lead a paved road to one.');
         if (!this.nearMarket(f)) return say('idle', 'No market', 'It sells furniture at the door, for half the price. Lead a road from it to a market.');
       }
+      if (f.type === 'Glassworks' && !this.kilnWood(f)) return idle('No timber', this.uses(f).some(o => o.type === 'Sawmill') ? 'The sawmills near it need trees.' : 'Build a sawmill near it, or lead a paved road to one.');
+      if (f.type === 'Bathhouse' && !this.production(f).love) return say('idle', 'No homes nearby', 'Nobody comes to bathe. Build homes up to 2 tiles away.');
+      if (f.type === 'InstrumentMaker' && !this.production(f).money) return idle('No ancient tree nearby', 'It has to stand up to 2 tiles away from one.');
+      if (f.type === 'Museum' && !this.finds.length) return say('idle', 'Nothing to show', 'There is nothing to show yet. A dig site finds old things.');
       if (f.type === 'Sprinkler' && !this.sprays(f)) return say('idle', 'No water', 'No water reaches it. Bring some closer: a well, a pond, a canal or another sprinkler, up to 5 tiles away.');
       if (f.type === 'Stable' && this.area(f).tiles.length < 2) return say('idle', 'No good road', 'Its horses have nowhere to go. Build a paved road or a cart road beside it.');
       if (f.type === 'Market' && !this.production(f).money) return idle('No customers', 'Bring goods to the kingdom, or lead a road to houses.');
@@ -685,8 +915,10 @@ export class Game extends Kingdom {
       if (this.staffing < 0.95) add('workers', '', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
       const fade = -this.loveTonight, days = Math.ceil(this.love / fade);
       if (fade > 0 && days <= 10) add('love', '', tx`Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
-      if (this.soldiers && this.money + this.moneyProduction < 0) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
-      if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
+      if (this.soldiers && this.money + this.moneyProduction < Math.min(0, this.money)) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
+      if (this.season.id === 'winter' && !this.goods.includes('Timber') && this.population && this.warmth < 1) add('cold', '', 'There is no timber for the stoves, so people cost more love. Build a sawmill beside trees, or buy some.', false, { open: 'people' });
+      const [icy] = this.season.id === 'winter' ? [] : this.coldHomes; // where winter never ends
+      if (icy) add('cold', '', tx`The homes on ${landAt(icy.x, icy.y).name} are cold. Timber keeps them warm: from any sawmill of yours, or bought.`, false, { open: 'people' });
       const wait = this.#wishWaits && this.wish.until - this.day;
       if (wait && wait <= 2) add('wish', '', tx`The wish ${this.#wishText} ends ${soon(wait)}.`, wait <= 1, { open: 'wish' });
       const { guest } = this, stay = guest && guest.until - this.day;
@@ -695,6 +927,8 @@ export class Game extends Kingdom {
         const left = a.until - this.day, who = this.rivals.get(a.rival).info.name;
         add('raid', `${a.rival}-${a.land}-${a.until}`, tx`${who} ${a.kind === 'raid' ? 'raids' : 'invades'} ${a.land} ${soon(left)}: ${Math.round(a.odds * 100)}% chance that they win.`, a.odds >= 0.3, { open: 'army', land: a.land });
       }
+      const queen = this.storm?.threat;
+      if (queen) add('raid', 'stormwatch', tx`The Storm Queen comes to Stormwatch ${soon(queen.until - this.day)}: ${Math.round(queen.odds * 100)}% chance that she wins.`, queen.odds >= 0.3, { open: 'storm', land: 'Stormwatch' });
       const { saving } = this;
       if (saving?.ready) add('goal', '', tx`You have saved enough: ${saving.text}.`, false, { open: 'goal' });
       if (this.freeShips > 0 && !this.voyageOffer('trade').reason) add('ship', '', this.freeShips === 1 ? 'A ship lies idle. Send it trading.' : tx`${this.freeShips} ships lie idle. Send them trading.`, false, { open: 'sea' });
@@ -712,7 +946,9 @@ export class Game extends Kingdom {
       if (this.#wishWaits && this.wish.until <= tomorrow && !(this.wish.kind === 'love' && Math.floor(love) >= this.wish.target)) out.push({ text: tx`The wish ${this.#wishText} will be forgotten.`, open: 'wish' });
       if (this.guest?.until <= tomorrow) out.push({ text: tx`${this.visitor.name} will leave without an answer.`, open: 'visitor' });
       for (const a of this.rivals.threats) if (a.until <= tomorrow && a.odds >= 0.3) out.push({ text: tx`${this.rivals.get(a.rival).info.name} attacks ${a.land}: ${Math.round(a.odds * 100)}% chance that they win.`, open: 'army' });
-      if (this.soldiers && this.money + this.moneyProduction < 0) out.push({ text: 'There is no money to pay your soldiers.', open: 'army' });
+      const queen = this.storm?.threat;
+      if (queen?.until <= tomorrow && queen.odds >= 0.3) out.push({ text: tx`The Storm Queen comes to Stormwatch: ${Math.round(queen.odds * 100)}% chance that she wins.`, open: 'storm' });
+      if (this.soldiers && this.money + this.moneyProduction < Math.min(0, this.money)) out.push({ text: 'There is no money to pay your soldiers.', open: 'army' });
       return out;
     });
   }
@@ -720,15 +956,16 @@ export class Game extends Kingdom {
   ledger() { return this.batch(() => super.ledger().map(row => ({ ...row, trouble: this.troubleOf(row.figure) }))); }
 
   // ---- saving up for something, and ideas for what to do next
-  /** Saves up for the next level of a figure, for something of a type, or with null for nothing any more. */
+  /** Saves up for the next level of a figure, for something of a type (land: the name of an island of the open sea, where it has a price of its own), or with null for nothing any more. */
   saveFor(what) {
     const f = what?.figure, type = f?.type ?? what?.type;
-    this.goal = f ? { kind: 'upgrade', type, x: f.x, y: f.y, level: f.level } : type ? { kind: 'build', type, owned: this.count(type) } : null;
+    this.goal = f ? { kind: 'upgrade', type, x: f.x, y: f.y, level: f.level } : type ? { kind: 'build', type, owned: this.count(type), ...(what.land && { land: what.land }) } : null;
   }
   /** A goal ends when it is reached, or when there is nothing left to save for. */
   #checkGoal() {
     const { goal } = this;
     if (!goal) return;
+    if (goal.land && !this.lands.includes(goal.land)) return this.goal = null;
     const f = goal.kind === 'upgrade' && this.figureAt(goal.x, goal.y), n = this.count(goal.type);
     if (goal.kind === 'upgrade' ? f?.type !== goal.type || f.level !== goal.level : n > goal.owned) this.goal = null;
     else if (goal.kind === 'build' && n < goal.owned) this.goal = { ...goal, owned: n };
@@ -738,9 +975,9 @@ export class Game extends Kingdom {
     const { goal } = this;
     if (!goal) return null;
     const figure = goal.kind === 'upgrade' ? this.figureAt(goal.x, goal.y) : undefined, info = figure && this.upgradeInfo(figure), name = labelOf(goal.type);
-    const cost = figure ? info.cost : this.price(goal.type), left = cost - this.money, reason = info && !noMoney(info.reason) ? info.reason : '';
+    const cost = figure ? info.cost : goal.land ? this.priceOn(goal.type, LANDS.find(l => l.name === goal.land)) : this.price(goal.type), left = cost - this.money, reason = info && !noMoney(info.reason) ? info.reason : '';
     return {
-      text: figure ? tx`${name} to level ${goal.level + 1}` : name, type: goal.type, figure, cost, have: Math.min(cost, Math.floor(this.money)),
+      text: figure ? tx`${name} to level ${goal.level + 1}` : goal.land ? `${tr(name)}, ${tr(goal.land)}` : name, type: goal.type, figure, cost, have: Math.max(0, Math.min(cost, Math.floor(this.money))),
       days: left <= 0 ? 0 : this.moneyProduction > 0 ? Math.ceil(left / this.moneyProduction) : null, ready: left <= 0 && !reason, reason,
     };
   }
@@ -749,9 +986,13 @@ export class Game extends Kingdom {
    * short: money still missing. Only what a few days of income can pay is worth telling.
    */
   get advice() {
-    return this.over ? [] : this.batch(() => this.#ideas());
+    const search = this.#ideas();
+    return this.over ? [] : this.batch(() => { for (;;) { const step = search.next(); if (step.done) return step.value; } });
   }
-  #ideas() {
+  /** The same as a search in steps, see inSteps(): in a large kingdom it takes a while. */
+  adviceInSteps() { return this.inSteps(this.#ideas()); }
+  *#ideas() {
+    if (this.over) return [];
     const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, tonight = this.loveTonight, falling = tonight < 0 && this.love / -tonight < 25;
     const perLove = falling ? WORTH.love : this.love < 75 && this.day > 10 ? WORTH.love / 2 : WORTH.love / 8; // love is worth most while it is short
     const people = (type, level) => (TYPES[type].cap?.[level - 1] ?? 0) - (TYPES[type].cap?.[level - 2] ?? 0);
@@ -768,13 +1009,17 @@ export class Game extends Kingdom {
     for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || noMoney(u.reason))) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
     const dry = this.figures.filter(f => ['dry', 'dying'].includes(this.troubleOf(f)?.kind) && !this.watered(f));
     for (const type of this.buildable) {
-      const t = TYPES[type], cost = this.price(type);
-      if (t.military || t.via && t.noLevels || !this.unlocked(type) || cost > budget || t.love < 0 && this.love + t.love < 25) continue;
+      const t = TYPES[type], prices = this.prices(type), cost = Math.min(...prices.map(p => p.price));
+      if (t.military || t.size || t.via && t.noLevels || !this.unlocked(type) || cost > budget || t.love < 0 && this.love + t.love < 25) continue;
       const wide = type === 'Well' || type === 'Sprinkler' ? t.reach({ level: 1 }) : -1, saved = s => dry.filter(p => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= wide).length;
-      let best = null, most = -Infinity;
-      for (const s of this.spots(type)) { const n = saved(s), v = s.money + s.love * perLove + n * 8; if (v > most) { most = v; best = { ...s, saves: n }; } }
-      if (best) add({ kind: 'build', type, x: best.x, y: best.y }, cost, best.money, best.love, people(type, 1), best.saves);
+      const look = spots => { const best = new Map(); for (const s of spots) { const n = saved(s), v = s.money + s.love * perLove + n * 8, l = landAt(s.x, s.y), land = l.shape ? l : null; if (v > (best.get(land)?.v ?? -Infinity)) best.set(land, { ...s, saves: n, v }); } return best; }; // the best place for each price
+      const offer = (best, closer) => { for (const [land, s] of best) add({ kind: 'build', type, x: s.x, y: s.y, ...(closer && { closer }) }, this.priceOn(type, land), s.money, s.love, people(type, 1), s.saves); };
+      const places = this.places(type), some = glance(places);
+      offer(look(this.spots(type, some)), some !== places && (at => { const here = landAt(at.x, at.y); offer(look(this.spots(type, places.filter(([x, y]) => landAt(x, y) === here)))); }));
+      yield;
     }
+    // Where there was only a glance, the promising lands are searched tile by tile.
+    for (const i of ideas.sort((a, b) => a.rank - b.rank).filter(i => i.closer).slice(0, CLOSER)) { ideas.splice(ideas.indexOf(i), 1); i.closer(i); yield; }
     ideas.sort((a, b) => a.rank - b.rank);
     // Three different things, and not only upgrades or only new buildings.
     const sort = i => TYPES[i.type].category === 'Plant' ? 'plant' : i.type; // one plant is enough
@@ -797,14 +1042,15 @@ export class Game extends Kingdom {
 
   /** Returns { report, tips: [{figure, kind, amount, text}], died: [figure], grown: [figure], over }. */
   nextDay() {
-    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores(), feast = this.wedding?.today, eve = this.batch(() => beforeNight(this));
+    const before = { money: this.money, love: this.love, people: this.population }, lines = [], tips = [], chores = this.plannedChores(), { wedding, sites } = this, eve = this.batch(() => beforeNight(this));
     const say = (kind, text, tone = 'plain', weight = 1, more = {}) => lines.push({ kind, text, tone, weight, ...more });
-    this.#steps = [];
+    this.#steps = []; this.lowest = Math.min(0, this.money);
+    if (wedding?.today) this.money -= wedding.price;
     this.day++;
     const newSeason = this.seasonDay === 1;
     if (newSeason) { this.emit({ kind: 'season', season: this.season.id, text: this.season.text }); say('season', tx`${this.season.name} is here. ${this.season.text}`, 'plain', 3); }
     const grown = this.growPlants(helpOf(chores));
-    this.#dock(tips, say);
+    this.#dock(tips, say); this.#landfall(say); this.#dig(say);
 
     const factor = this.incomeFactor, made = new Map(this.recount().map(p => [p.f, p]));
     for (const [figure, p] of made) {
@@ -819,33 +1065,40 @@ export class Game extends Kingdom {
     }
     earned = Math.round(earned);
     if (chores.length) say('chores', tx`People without a job did ${some(chores.length, 'chore')}${earned ? tx` and earned ${cash(earned)}` : ''}.`, 'good', 1, { money: earned, love: cheer });
-    this.money += this.moneyProduction + earned;
-    this.addLove(this.loveChange + cheer);
+    this.earn(this.moneyProduction + earned);
+    this.addLove(this.#loveWith(wedding) + cheer);
+    this.#useLarder(wedding?.today ? wedding.guests : 0, say);
     const died = this.clearDead();
     const back = this.replant ? this.#putBack(died) : { n: 0 }, withered = died.length === 1 ? tx`A ${labelOf(died[0].type).toLowerCase()} withered` : tx`${died.length} plants withered`;
     if (back.n) say('died', tx`${withered}. Gardeners planted ${back.n === died.length ? back.n === 1 ? 'a new one' : 'new ones' : tx`${back.n} again`} for ${cash(back.cost)}.`, 'plain', 2, { money: -back.cost });
     else if (died.length) say('died', `${withered}.`, 'bad', 2, died.length === 1 ? { figure: died[0] } : {});
     const fresh = grown.filter(f => f.grown && f.level === 1 && !died.includes(f)).length;
     if (fresh) say('grown', tx`${some(fresh, 'plant')} came up by ${fresh === 1 ? 'itself' : 'themselves'} or got fresh care.`, 'good', 1);
-    if (this.money < 0) {
+    if (this.money < this.lowest) {
       const leave = Math.min(this.soldiers - this.away, Math.ceil(this.soldiers / 5));
-      this.money = 0; this.soldiers -= leave;
+      this.money = this.lowest; this.soldiers -= leave;
       say('upkeep', leave ? tx`There is no money for soldiers: ${leave} went home.` : 'The treasury is empty.', 'bad', 3);
     }
 
     for (const line of this.rivals.nextDay(this) ?? []) lines.push(line);
+    this.storm?.nextDay(say);
+    if (this.clock?.year === this.year - 1 && this.yearDay === 1) say('stormwatch', tx`The seasons turn again on ${this.clock.land}. The Season Clock can be set for a new year.`, 'plain', 2);
     const walnut = !this.done.includes('truffles') && this.figures.flatMap(f => f.type === 'Farm' ? this.digs(f) : [])[0];
     if (walnut) say('truffles', 'Your pigs found the first truffles under a walnut tree.', 'good', 3, { figure: walnut });
-    if (feast) {
+    if (wedding?.today) {
       const done = ++this.weddingDays, { goal } = WEDDING;
-      say('wedding', done < goal ? tx`The Great Wedding: day ${done} of ${goal}.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 1 : 3);
+      say('wedding', done < goal ? tx`The Great Wedding, day ${done} of ${goal}: ${wedding.guests} guests danced.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 2 : 3, { money: -wedding.price });
     }
+    buildOn(this, sites, say);
     this.dawning = true;
     this.learn('night');
     this.settle();
     this.dawning = false;
     this.#endings(say);
+    this.#fillSea();
+    if (this.sea && !this.sea.told) say('sea', 'Your ships now find new islands in the open sea. You can buy them on the page of your ships.', 'good', 3);
     if (!this.over && this.reign.year) { eve.died = died.length > 0; this.#royalNight(eve, say); }
+    this.#payTaxes(say);
     if (this.staffing < 1 && !this.over) say('jobs', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
     if (newSeason && this.season.id === 'winter' && !this.goods.includes('Timber')) say('cold', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.', 'bad', 3);
     const tonight = this.loveTonight;
@@ -855,23 +1108,28 @@ export class Game extends Kingdom {
     lines.sort((a, b) => b.weight - a.weight);
     for (const l of lines) l.weight = Math.min(3, l.weight);
     const report = { day: this.day, season: this.season.id, newSeason, money: Math.round(this.money - before.money), love: this.love - before.love, population: this.population - before.people, lines: lines.slice(0, 6) };
+    if (report.lines.some(l => l.kind === 'sea')) this.sea = { ...this.sea, told: true };
     if (this.yearDay === 1) { report.past = this.since; this.since = this.#mark(); } // how it was a year ago
     return { report, tips, died, grown, over: this.over };
   }
   /** What runs out or begins with the new day: festivals, visitors and their gifts, wishes. */
   #endings(say) {
-    if (this.festival && this.day >= this.festival.until) { this.festival = null; say('festival', 'The festival is over. What a time that was!', 'plain', 2); }
+    if (this.festival && this.day >= this.festival.until) { const { games, ball } = this.festival; this.festival = null; say('festival', ball ? 'The winter ball is over. What a time that was!' : games ? 'The games are over. What a time that was!' : 'The festival is over. What a time that was!', 'plain', 2); }
+    else if (this.festival?.income && queensDays(this.festival) && this.day >= this.festival.until - queensDays(this.festival)) { this.festival = { ...this.festival, income: 0 }; say('festival', 'Work goes on as usual, but the Storm Queen dances on.', 'plain', 2); }
     for (const b of this.boosts.filter(b => this.day >= b.until)) {
       this.boosts.splice(this.boosts.indexOf(b), 1);
-      if (b.money) { this.money += b.money; say('visitor', tx`The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
+      if (b.money) { this.earn(b.money); say('visitor', tx`The sailors kept their word: ${cash(b.money)}.`, 'good', 2, { money: b.money }); }
       else if (b.good) say('visitor', tx`The merchant's ${b.good.toLowerCase()} is used up.`, 'plain', 1);
     }
     if (this.wish && this.day >= this.wish.until) {
-      this.emit({ kind: 'expired', wish: this.wish });
-      say('wish', 'A wish was forgotten.', 'bad', 2, { love: -4 });
+      if (this.money < 0) say('wish', 'Your people take their wish back until the treasury has recovered.', 'plain', 1); // nobody could pay for it
+      else {
+        this.emit({ kind: 'expired', wish: this.wish });
+        say('wish', 'A wish was forgotten.', 'bad', 2, { love: -4 });
+        this.addLove(-4);
+      }
       this.wish = null; this.nextWishDay = this.day + 2;
-      this.addLove(-4);
-    } else if (!this.wish && this.day >= this.nextWishDay && !this.over && !this.taught) {
+    } else if (!this.wish && this.money >= 0 && this.day >= this.nextWishDay && !this.over && !this.taught) {
       this.recount(); // the wish looks at the income of an ordinary day
       this.wish = this.#newWish();
       this.emit({ kind: 'wish', wish: this.wish });
@@ -879,7 +1137,7 @@ export class Game extends Kingdom {
     if (this.old && !this.over && this.year > 1 && this.yearDay === GIFT_DAY) {
       this.recount();
       const money = giftOf(this), who = this.old.name || 'Old Kingdom';
-      this.money += money; this.addLove(GIFT_LOVE);
+      this.earn(money); this.addLove(GIFT_LOVE);
       say('friends', tx`A ship from ${who} brought ${cash(money)} and love from old friends.`, 'good', 2, { money, love: GIFT_LOVE, land: 'Old Kingdom' });
     }
     if (this.guest && this.day >= this.guest.until) this.#guestLeaves(); // quietly
@@ -892,8 +1150,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, old, guide } = this;
-    return { version, edition, ...(start && { start }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, islands, old, guide, sea, finds, gamesDay, ball, cellar, storm, clock, tax } = this;
+    return { version, edition, ...(start && { start }), ...(islands.length && { islands }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, ...(gamesDay && { gamesDay }), ...(ball && { ball }), ...(cellar && { cellar }), weddingDays, replant, goal, since, reign, rivals, ...(sea && { sea }), ...(finds.length && { finds }), ...(storm && { storm }), ...(clock && { clock }), ...(tax && { tax }) };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -901,27 +1159,39 @@ export class Game extends Kingdom {
     const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi, num = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi, day = n => int(n, 1, 1e9);
     const list = (a, most) => Array.isArray(a) && a.length <= most, take = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
     ok(s && s.version === 2 && typeof s.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, s.difficulty));
-    ok(day(s.day) && num(s.money, 0, 1e15) && num(s.love, 0, 100) && int(s.rank, 0, RANKS.length - 1) && day(s.nextWishDay) && int(s.seed, 1, 2147483646) && int(s.soldiers, 0, 1e5));
-    ok(list(s.figures, 1000) && s.figures.length);
-    const used = new Set(), once = key => !used.has(key) && Boolean(used.add(key));
-    for (const f of s.figures) {
+    ok(day(s.day) && num(s.money, s.tax ? -1e15 : 0, 1e15) && num(s.love, 0, 100) && int(s.rank, 0, RANKS.length - 1) && day(s.nextWishDay) && int(s.seed, 1, 2147483646) && int(s.soldiers, 0, 1e5));
+    ok(list(s.figures, MOST_FIGURES) && s.figures.length);
+    ok(s.islands?.some(l => l.kind === 'storm') ? s.storm : s.storm === undefined);
+    Object.assign(this, take(s, ['difficulty', 'day', 'soldiers'])); // what follows is checked against these
+    if (s.storm) this.storm = new Storm(this, s.storm);
+    const { storm } = this, held = s.storm?.held ?? [], used = new Set(), once = key => !used.has(key) && Boolean(used.add(key));
+    for (const f of [...s.figures, ...held]) {
       ok(f && typeof f.type === 'string' && Object.hasOwn(TYPES, f.type) && Number.isInteger(f.x) && Number.isInteger(f.y));
       const t = TYPES[f.type], l = landAt(f.x, f.y);
-      ok(l && once(`${f.x},${f.y}${t.onTop ? ' top' : ''}`) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || shoreSides(f.x, f.y).length) && (!t.land || l.kind === t.land) && (!t.unique || once(`${f.type} ${l.name}`)));
+      ok(l && goodBuild(f) && tilesOf(f).every(([x, y]) => once(`${x},${y}${t.onTop ? ' top' : ''}`)) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || atShore(f)) && suits(f.type, l) && (!t.unique || once(`${f.type} ${l.name}`)) && (!t.mega || once(`mega ${l.name}`)));
       ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
-      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e9)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
+      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e15)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.look === undefined || t.project && int(f.look, 1, 999)) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);
+      ok(l.kind !== 'storm' && !held.includes(f) || storm?.fits(f, held.includes(f)));
+      ok(!t.mega || t.land !== 'storm' || storm?.won);
     }
+    ok(!storm?.step || s.figures.some(f => f.type === 'Landing' && landAt(f.x, f.y).kind === 'storm'));
+    ok(s.figures.every(f => !TYPES[f.type].size || tilesOf(f).every(([x, y]) => !used.has(`${x},${y} top`)))); // nothing waters a large building
     const w = s.wish;
     ok(w === null || w && ['build', 'grow', 'love'].includes(w.kind) && int(w.target, 0, 1e6) && day(w.until) && num(w.money, 0, 1e12) && num(w.love, 0, 100) && (w.kind !== 'build' || BUILDABLE.includes(w.type) && int(w.count, 1, 9)));
-    ok(list(s.voyages, 100) && s.voyages.every(v => v && typeof v.kind === 'string' && Object.hasOwn(VOYAGES, v.kind) && day(v.until) && num(v.money, 0, 1e9) && num(v.love, 0, 100) && typeof v.again === 'boolean' && (v.kind === 'settle' ? ISLANDS.some(l => l.name === v.land) && num(v.cost, 0, 1e6) : v.land === undefined) && (v.kind === 'journey' ? num(v.left, 0, JOURNEY_TIME) && (v.seen === null || num(v.seen, 0, 1e16)) : v.left === undefined && v.seen === undefined)) && ['journey', 'friends'].every(k => s.voyages.filter(v => v.kind === k).length < 2) && (this.old || s.voyages.every(v => v.kind !== 'friends')));
+    ok(list(s.voyages, 100) && s.voyages.every(v => v && typeof v.kind === 'string' && Object.hasOwn(VOYAGES, v.kind) && day(v.until) && num(v.money, 0, 1e9) && num(v.love, 0, 100) && typeof v.again === 'boolean' && (v.kind === 'settle' ? ISLANDS.some(l => l.name === v.land && l.kind !== 'storm') && num(v.cost, 0, 1e6) : v.land === undefined) && (v.kind === 'journey' ? num(v.left, 0, JOURNEY_TIME) && (v.seen === null || num(v.seen, 0, 1e16)) : v.left === undefined && v.seen === undefined)) && ['journey', 'friends'].every(k => s.voyages.filter(v => v.kind === k).length < 2) && (this.old || s.voyages.every(v => v.kind !== 'friends')));
     ok(int(s.voyagesDone, 0, 1e9) && list(s.done, 100) && new Set(s.done).size === s.done.length && s.done.every(id => DEEDS.some(d => d.id === id)));
     ok(this.setChorePriority(s.chorePriority));
     const g = s.guest;
     ok(g === null || g && VISITORS.some(v => v.id === g.id) && day(g.until) && num(g.n, 0, 1e9) && (g.id === 'merchant' ? GOODS.includes(g.good) : g.good === undefined));
     ok(day(s.nextVisitDay) && (s.lastGuest === '' || VISITORS.some(v => v.id === s.lastGuest)));
     ok(list(s.boosts, 50) && s.boosts.every(b => b && VISITORS.some(v => v.id === b.from) && day(b.until) && (b.good === undefined || GOODS.includes(b.good)) && [[b.love, 10], [b.income, 1], [b.upgrades, 0.5], [b.money, 1e9]].every(([n, most]) => n === undefined || num(n, 0, most))));
-    ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1));
+    ok(s.festival === null || s.festival && day(s.festival.until) && num(s.festival.love, 0, 1000) && num(s.festival.income, 0, 1) && (s.festival.games === undefined || s.festival.games === true));
+    ok(s.gamesDay === undefined || int(s.gamesDay, 1, s.day));
+    ok(s.ball === undefined || goodBall(s.ball, s.day, this.yearDays, SEASONS.at(-1).days));
+    ok(!s.festival || s.festival.ball === undefined || s.festival.ball === true && s.ball && !s.festival.games && s.festival.income === 0);
+    ok(goodGuest(s.festival, s.day, Boolean(this.storm?.won)));
+    ok(s.cellar === undefined || int(s.cellar, 1, s.figures.reduce((n, f) => n + (TYPES[f.type].holds?.[f.level - 1] ?? 0), 0)));
     ok(s.weddingDays === undefined || int(s.weddingDays, 0, WEDDING.goal)); // older saves know no wedding
     ok(day(s.nextFestivalDay) && (s.replant === undefined || typeof s.replant === 'boolean')); // older saves know no gardeners
     const guide = readGuide(s.guide); // nor a matchmaker who shows them around
@@ -929,22 +1199,30 @@ export class Game extends Kingdom {
     ok(RANKS[s.rank].win || !reign.year && !reign.wish);
     ok(s.figures.every(f => !TYPES[f.type].keepsake || s.figures.filter(o => o.type === f.type).length <= (reign.keepsakes[f.type] ?? 0)));
     const a = s.goal ?? null; // nor savings
-    ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, 1000) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
+    ok(a === null || typeof a.type === 'string' && Object.hasOwn(TYPES, a.type) && (a.kind === 'build' ? BUILDABLE.includes(a.type) && int(a.owned, 0, MOST_FIGURES) && (a.land === undefined || LANDS.some(l => l.shape && l.name === a.land)) : a.kind === 'upgrade' && s.figures.some(f => f.type === a.type && f.x === a.x && f.y === a.y && f.level === a.level)));
 
+    ok(s.finds === undefined || goodFinds(s.finds)); // nor the open sea
+    const last = RANKS.findIndex(r => r.wedding), open = s.rank >= last || s.weddingDays >= WEDDING.goal, sea = s.sea === undefined ? null : open && readSea(s.sea, this.openIslands);
+    ok(s.sea === undefined || sea); ok(this.openIslands <= SEA_MOST);
+    const tax = readTax(s.tax, this); ok(!tax || open); // nor taxes
     const y = s.since; // nor what a year began with
-    ok(y === undefined || y && int(y.day, 1, s.day) && int(y.people, 0, 1e6) && num(y.money, 0, 1e15) && num(y.love, 0, 100) && int(y.rank, 0, RANKS.length - 1) && int(y.done, 0, s.done.length)
+    ok(y === undefined || y && int(y.day, 1, s.day) && int(y.people, 0, 1e6) && num(y.money, s.tax ? -1e15 : 0, 1e15) && num(y.love, 0, 100) && int(y.rank, 0, RANKS.length - 1) && int(y.done, 0, s.done.length)
       && [y.islands, y.won].every(a => list(a, 50) && a.every(n => typeof n === 'string' && n.length < 50)));
 
-    Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'weddingDays', 'replant']));
+    Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'gamesDay', 'weddingDays', 'replant']));
     // Up to 1.0.2 a raid could take a building below level 4 and leave its path: such a path is dropped, so that the save opens.
-    this.figures = s.figures.map(f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', ...f.level > 3 ? ['path'] : [], 'room', 'lodgers']));
-    this.reign = reign; this.guide = guide;
-    this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned']);
+    const figure = f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', ...f.level > 3 ? ['path'] : [], 'room', 'lodgers', 'turned', 'stage', 'days', 'paused', 'look']);
+    this.figures = s.figures.map(figure);
+    if (storm) { storm.held = held.map(figure); ok(open); }
+    this.clock = readClock(s.clock, this.year, Boolean(storm?.won));
+    this.ball = s.ball && take(s.ball, ['day', 'power']); this.cellar = s.cellar ?? 0;
+    this.reign = reign; this.guide = guide; this.sea = sea; this.tax = tax; this.finds = [...s.finds ?? []];
+    this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned', 'land']);
     this.since = y && take(y, ['day', 'people', 'money', 'love', 'rank', 'done', 'islands', 'won']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);
     this.voyages = s.voyages.map(v => take(v, ['kind', 'until', 'money', 'love', 'again', 'land', 'cost', 'left', 'seen'])); this.done = [...s.done];
     this.guest = g && take(g, ['id', 'until', 'n', 'good']);
     this.boosts = s.boosts.map(b => take(b, ['from', 'until', 'love', 'income', 'upgrades', 'good', 'money']));
-    this.festival = s.festival && take(s.festival, ['until', 'love', 'income']);
+    this.festival = s.festival && take(s.festival, ['until', 'love', 'income', 'games', 'ball', 'queen']);
   }
 }

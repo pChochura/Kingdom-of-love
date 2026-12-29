@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Signing in with Apple comes back from the browser here, see apple.html of the game. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.pointlessgames.kingdomoflove" android:host="apple" />
+            </intent-filter>
+
         </activity>
 
         <provider

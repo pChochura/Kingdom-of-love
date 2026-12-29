@@ -57,4 +57,15 @@ The texts and pictures are in `listing/<language>/`: name (30 characters), short
 
 Check the answers against the questions as Google asks them: you confirm them, and they have to stay true when the game changes. Adding ads or purchases changes the answers on ads, data safety and content rating, and the privacy policy.
 
+The table is right as long as `SERVER` in [`js/config.js`](../../../kingdom-of-love-3d/js/config.js) is empty. A version with the World Fair or signing in needs other answers, before it is published:
+
+| Under *App content* | Answer with the server |
+|---|---|
+| App access | Everything can be played without signing in. Signing in only saves kingdoms online |
+| Data safety, collected | *User IDs* (the number from Google or Apple, and the random key of the device) and *Other user-generated content* (shared and saved kingdoms with their names), for *App functionality*, by the player's choice. Encrypted on the way. Players can ask for deletion |
+| Data safety, shared | Check Google's definition: a kingdom at the fair can be seen by everyone, because the player chose to show it |
+| Deleting the account | In the game: *Online kingdoms > Leave the account > Delete the account*. The page to name: <https://pchochura.github.io/Kingdom-of-love/privacy/#delete> |
+| Content rating | Players can show kingdoms with a name to others, and report them. They cannot write to each other |
+| Target audience | Children under 13 bring more rules for accounts and shared content |
+
 Until the app has been published once, Google may accept only drafts from the script: add `--status draft` and finish the release in Play Console.

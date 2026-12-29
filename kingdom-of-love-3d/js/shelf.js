@@ -2,6 +2,7 @@
 // Nothing here ever deletes a kingdom by itself: a kingdom is written to the shelf and read back before another one takes its place.
 import { Game, RANKS } from './game.js';
 import { apart } from './lands.js';
+import { visited } from './visit.js';
 
 const SAVE = 'kingdom-of-love', JOURNAL = 'kingdom-of-love-journal', SHELF = 'kingdom-of-love-shelf-';
 const NOW = 'kingdom-of-love-now', SEEN = 'kingdom-of-love-seen'; // { id, name } of the kingdom being played, and when it was played last
@@ -9,12 +10,12 @@ const SPARE = 150000, LONGEST_NAME = 40; // letters that must stay free, so that
 
 const raw = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
-const drop = key => { try { localStorage.removeItem(key); } catch { /* private window */ } };
-/** Writes and reads back. When there is no room the browser leaves what was there. */
-const put = (key, text) => { try { localStorage.setItem(key, text); return localStorage.getItem(key) === text; } catch { return false; } };
+const drop = key => { if (!visited) try { localStorage.removeItem(key); } catch { /* private window */ } };
+/** Writes and reads back. When there is no room the browser leaves what was there. On a visit nothing is written at all. */
+const put = (key, text) => { if (visited) return false; try { localStorage.setItem(key, text); return localStorage.getItem(key) === text; } catch { return false; } };
 const roomy = () => { const ok = put(SHELF + 'room', ' '.repeat(SPARE)); drop(SHELF + 'room'); return ok; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const nameFrom = name => typeof name === 'string' ? name.trim().slice(0, LONGEST_NAME) : '';
+export const nameFrom = name => typeof name === 'string' ? name.trim().slice(0, LONGEST_NAME) : '';
 /** Throws when a save cannot be played. */
 const gameOf = save => Game.check(save);
 
@@ -27,7 +28,7 @@ let known = null; // the save as this page read or wrote it last
 /** The save as it is kept, not checked. What is not even JSON comes back as its text. */
 export function read() { known = raw(SAVE); return known === null ? null : parsed(known) ?? known; }
 /** Whether another tab went on since: what this page knows is old then, and must not be written over it. */
-export const overtaken = () => { const there = raw(SAVE); return there !== null && there !== known; };
+export const overtaken = () => { const there = raw(SAVE); return !visited && there !== null && there !== known; };
 /** Saves the kingdom being played; a lost one is not kept. Returns 'saved', 'overtaken' or 'failed'. */
 export function write(game) {
   if (overtaken()) return 'overtaken';
@@ -45,6 +46,8 @@ export function playing() {
   put(NOW, JSON.stringify(fresh));
   return fresh;
 }
+/** The journal of the kingdom being played. */
+export const journalNow = () => { const j = parsed(raw(JOURNAL)); return Array.isArray(j) ? j : []; };
 export const see = () => { put(SEEN, String(Date.now())); };
 /** When the kingdom was played last, or null. */
 export const seen = () => { const at = Number(raw(SEEN)); return at > 0 ? at : null; };
