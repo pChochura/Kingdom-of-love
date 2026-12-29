@@ -873,6 +873,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
         h('div', { class: 'weather-today' }, icon(`w-${now.id}`, 'weather-big'), h('div', {}, h('p', {}, w.text), now.id !== 'fair' && h('p', { class: 'hint' }, level > 0 ? tx`${SEVERITY_NAMES[now.severity]} spell.` : 'A weather station tells how bad it is.'), effects(now.id) && h('p', { class: 'hint' }, effects(now.id)), w.tip && h('p', { class: 'hint' }, w.tip))),
         h('p', { class: 'hint' }, level ? tx`Your weather station sees ${range} days ahead.` : 'Without a weather station you see two days ahead. A station sees further and tells how bad it will be.'),
         upcoming.length ? h('ol', { class: 'ranks seasons' }, upcoming.map(row)) : h('p', { class: 'describe' }, 'Nothing special is coming.'),
+        game.climates.length ? h('ul', { class: 'climates' }, game.climates.map(c => h('li', {}, h('b', {}, c.land.name), ': ', [...c.worse.map(id => tx`${WEATHER[id].name} hits harder`), ...c.better.map(id => tx`${WEATHER[id].name} is milder`)].join(', ')))) : null,
         h('p', { class: 'hint' }, tx`This year: ${seasons.map(s => `${tr(s.name)} ${s.days}`).join(' · ')}`)),
     });
   }

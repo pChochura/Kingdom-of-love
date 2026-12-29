@@ -30,3 +30,10 @@ for (const [id, day] of Object.entries(picks)) {
   writeFileSync(`${out}/${id}.json`, JSON.stringify(save));
 }
 console.log(JSON.stringify(picks));
+// A kingdom with a weather station of each level, in the middle of the town, to look at the model.
+for (const level of [1, 2, 3, 4]) {
+  const k = JSON.parse(JSON.stringify(base)), at = k.figures.find(f => f.type === 'Monument');
+  const spots = g.spots('Station').sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+  k.figures.push({ type: 'Station', x: spots[0].x, y: spots[0].y, level }); k.day = picks.fair;
+  writeFileSync(`${out}/station${level}.json`, JSON.stringify(k));
+}

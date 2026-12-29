@@ -35,14 +35,14 @@ export const FAIR = Object.freeze({ id: 'fair', severity: 0, day: 1, length: 1, 
  * repair: dollars for every house below level 7, a night.
  */
 export const EFFECTS = {
-  rain: { waters: true, income: { Mill: 1.15, Apiary: 0.5, Fishery: 0.9 } },
-  dry: { thirst: 0.2 },
-  wind: { income: { Mill: 1.25, Apiary: 0.7, Fishery: 0.85 } },
-  drought: { thirst: 0.4, income: { Mill: 0.75, Farm: 0.85, Apiary: 0.8, Vineyard: 1.15 } },
-  flood: { waters: true, soak: 0.4, income: { Sawmill: 0.7, Quarry: 0.6, Carpenter: 0.8, Mill: 1.1 } },
-  cold: { chill: 0.12, income: { Weaver: 1.2, Sawmill: 1.15, Fishery: 0.7 } },
-  heat: { thirst: 0.3, swelter: 0.1, income: { Inn: 1.25, Vineyard: 1.2, Mill: 0.9 } },
-  storm: { gale: 0.6, repair: 1.5, income: { Fishery: 0.4, Pearlery: 0.5, Mill: 0.5 } },
+  rain: { waters: true, income: { Mill: 1.12, Apiary: 0.5, Fishery: 0.9 } },
+  dry: { thirst: 0.25 },
+  wind: { income: { Mill: 1.2, Apiary: 0.7, Fishery: 0.85 } },
+  drought: { thirst: 0.5, income: { all: 0.93, Mill: 0.7, Farm: 0.8, Apiary: 0.75, Vineyard: 1.15 } },
+  flood: { waters: true, soak: 0.5, income: { all: 0.94, Sawmill: 0.65, Quarry: 0.55, Carpenter: 0.75, Mill: 1.1 } },
+  cold: { chill: 0.08, income: { all: 0.95, Weaver: 1.2, Sawmill: 1.1, Fishery: 0.65 } },
+  heat: { thirst: 0.4, swelter: 0.06, income: { all: 0.94, Inn: 1.3, Vineyard: 1.2, Mill: 0.85 } },
+  storm: { gale: 0.8, repair: 2, income: { all: 0.88, Fishery: 0.35, Pearlery: 0.4, Mill: 0.45 } },
 };
 
 // ---- the dice. A small generator that every call starts anew from its own numbers.
@@ -136,17 +136,40 @@ export class Climate {
     if (w.rank > rank || gentle && !w.gentle) return FAIR;
     return { id: s.id, severity: s.severity, day: day - s.from + 1, length: s.to - s.from + 1, k: SEVERITY[s.severity] * (gentle ? 0.6 : feel) };
   }
+    /**
+   * How strongly a weather works on an island, as a factor: 1 at home. Where an island is rich, stony or on a reef decides some; the rest is the seed of the kingdom,
+   * which gives every other island one weather that is worse there and one that is milder. It never changes what lands.js makes of a seed.
+   */
+  landFactor(name, kind, id) {
+    if (this.seed === null || !name || id === 'fair') return 1;
+    const own = KIND_CLIMATE[kind]?.[id];
+    if (own !== undefined) return own;
+    const roll = dice(this.seed, hashText(name), 7), harmful = WEATHER_IDS.filter(w => w !== 'fair' && w !== 'rain');
+    const worse = harmful[Math.floor(roll() * harmful.length)];
+    let better = harmful[Math.floor(roll() * harmful.length)];
+    if (better === worse) better = harmful[(harmful.indexOf(worse) + 1) % harmful.length];
+    return id === worse ? 1.5 : id === better ? 0.5 : 1;
+  }
+  /** What is worse and what is milder on an island: { worse: [id], better: [id] }. */
+  climateOf(name, kind) {
+    const worse = [], better = [];
+    for (const id of WEATHER_IDS) { const f = this.landFactor(name, kind, id); if (f > 1) worse.push(id); else if (f < 1) better.push(id); }
+    return { worse, better };
+  }
   /** The next days from day on, today included: [{ day, ...weather }]. */
   forecast(day, days, options) { return Array.from({ length: days }, (_, i) => ({ day: day + i, ...this.on(day + i, options) })); }
 }
+/** Where the kind of an island decides: deep soil keeps its water, rock catches the wind, a reef takes the storms, a volcano is hot and dry. */
+const KIND_CLIMATE = { rich: { drought: 0.5, dry: 0.5, flood: 1.5 }, rock: { wind: 1.5, storm: 1.5, flood: 0.5 }, coral: { storm: 1.5, heat: 0.5 }, volcano: { heat: 1.5, drought: 1.5, cold: 0.5 } };
+const hashText = text => { let h = 7; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
 const SEASON_IDS = ['spring', 'summer', 'autumn', 'winter'];
 
 /** What a weather does to the earnings of one type of building: a factor, 1 when nothing. shield: how much of the harm a station has taken away. */
 export function earnsWith(weather, type, shield = 1) {
-  const m = EFFECTS[weather.id]?.income?.[type];
-  if (m === undefined || !weather.k) return 1;
-  const k = m < 1 ? weather.k * shield : weather.k;
-  return Math.max(0, 1 + (m - 1) * k);
+  const income = EFFECTS[weather.id]?.income;
+  if (!income || !weather.k) return 1;
+  const one = m => m === undefined ? 1 : Math.max(0, 1 + (m - 1) * (m < 1 ? weather.k * shield : weather.k));
+  return one(income[type]) * (type === 'Monument' ? 1 : one(income.all));
 }
 
 /** Buildings and plants that answer a weather, for the advice of the people. */

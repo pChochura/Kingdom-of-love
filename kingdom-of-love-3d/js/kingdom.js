@@ -423,7 +423,7 @@ export const TYPES = {
   },
   Station: {
     label: 'Weather station', category: 'Structure', love: 10, road: true, via: 'land', cost: [400, 300, 450, 800], jobs: [1, 1, 2, 2],
-    perks: { 2: 'Barometer: it sees eight days ahead.', 3: 'Early warnings: people save what they can, so the harm of weather is a third smaller. It sees as far as the next season.' },
+    perks: { 2: 'Barometer: it sees eight days ahead.', 3: 'Early warnings: people save what they can, so the harm of weather is halved. It sees as far as the next season.' },
     paths: [{ id: 'almanac', name: 'Almanac', text: 'It sees the whole year ahead and what weather each of your islands will have.' }, { id: 'drill', name: 'Storm drill', text: 'Only a fifth of the harm of weather is left, and ships ride out usual storms.' }],
     describe: f => tx`Sees the weather ${at(lookAhead, f)} days ahead and how bad it is.${f.level > 2 ? ' The harm of weather is smaller.' : ''}`,
   },
@@ -781,7 +781,7 @@ export class Kingdom {
   /** The best weather station: its level, 0 without one. */
   get station() { return this.once('station', () => this.figures.reduce((best, f) => f.type === 'Station' && f.level > best.level ? f : best, { level: 0 })); }
   /** What the weather does to this kingdom is kept down by this: 1 usual, less with a station that warns, and still less with its drill. */
-  get shield() { const s = this.station; return !s.level ? 1 : took(s, 'drill') ? 0.2 : s.level > 2 ? 0.67 : 1; }
+  get shield() { const s = this.station; return !s.level ? 1 : took(s, 'drill') ? 0.2 : s.level > 2 ? 0.5 : 0.85; }
   /** Whether the station has the drill, see the paths of Station. */
   get drilled() { const s = this.station; return s.level > 0 && took(s, 'drill'); }
   /** How many days ahead the weather is known: two, and more with a station. */
@@ -796,7 +796,19 @@ export class Kingdom {
   /** Whether plants count as watered by the rain. */
   get rains() { return Boolean(EFFECTS[this.weather.id]?.waters); }
   /** The earnings of this kind of building are multiplied by this. */
-  weatherFactor(type) { const w = this.weather; return w.k ? earnsWith(w, type, this.shield) : 1; }
+  weatherFactor(type, f) {
+    const w = this.weather;
+    if (!w.k) return 1;
+    const own = f ? this.weatherHere(f) : w;
+    return own.k ? earnsWith(own, type, this.shield) : 1;
+  }
+  /** The weather as it is where a figure stands: the same as at home, or stronger or milder on an island with a climate of its own. */
+  weatherHere(f) {
+    const w = this.weather, land = w.k && landAt(f.x, f.y), k = land && !land.home && land !== LANDS[0] ? this.climate.landFactor(land.name, land.kind, w.id) : 1;
+    return k === 1 ? w : { ...w, k: w.k * k };
+  }
+  /** The islands with a climate of their own: [{ land, worse: [weather ids], better: [weather ids] }]. */
+  get climates() { return this.hasWeather ? ISLANDS.filter(l => this.isSettled(l)).map(land => ({ land, ...this.climate.climateOf(land.name, land.kind) })).filter(c => c.worse.length || c.better.length) : []; }
   /** The weather in the days to come, from today on. */
   outlook(days) { return this.hasWeather ? this.climate.forecast(this.day, days, { rank: this.tier, gentle: this.weatherFeel === 0, feel: this.weatherFeel }) : []; }
 
@@ -913,7 +925,7 @@ export class Kingdom {
   unitsOf(f, money) {
     const n = f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0;
     // Bad weather makes less of it, but never the last unit of a small building: the early game is spared.
-    const less = n > 1 && !this.sheltered ? this.weatherFactor(f.type) : 1;
+    const less = n > 1 && !this.sheltered ? this.weatherFactor(f.type, f) : 1;
     return less < 1 ? Math.max(1, Math.round(n * less)) : n;
   }
   /** Whether goods are kept from the weather, such as during the Great Wedding. */
@@ -1256,7 +1268,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.staffing) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * (t.season?.[this.season.id] ?? 1) * this.weatherFactor(f.type) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands : 1) * (t.season?.[this.season.id] ?? 1) * this.weatherFactor(f.type, f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1340,8 +1352,8 @@ export class Kingdom {
   get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
     const towns = new Map(), add = (f, n) => { const land = landAt(f.x, f.y), key = land?.rival ? land : null, t = towns.get(key) ?? towns.set(key, { people: 0, cold: 0 }).get(key); t.people += this.capacity(f); t.cold += n; };
-    const cold = this.coldHomes, { chill, swelter } = EFFECTS[this.weather.id] ?? {}, k = this.weather.k * this.shield, snug = chill ? this.#snug() : null, shade = swelter ? this.#shade() : null;
-    for (const f of this.figures) add(f, (cold.has(f) ? this.capacity(f) * (COLD - 1) : 0) + (chill && !snug.has(f) ? this.capacity(f) * chill * k : 0) + (swelter && !shade.has(f) ? this.capacity(f) * swelter * k : 0));
+    const cold = this.coldHomes, { chill, swelter } = EFFECTS[this.weather.id] ?? {}, k = this.shield, snug = chill ? this.#snug() : null, shade = swelter ? this.#shade() : null;
+    for (const f of this.figures) add(f, (cold.has(f) ? this.capacity(f) * (COLD - 1) : 0) + (chill && !snug.has(f) ? this.capacity(f) * chill * this.weatherHere(f).k * k : 0) + (swelter && !shade.has(f) ? this.capacity(f) * swelter * this.weatherHere(f).k * k : 0));
     let sum = 0;
     for (const { people, cold } of towns.values()) sum += (people + cold) * Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - ROOMY));
     return sum * this.rates.drain;
@@ -1851,7 +1863,7 @@ export class Kingdom {
   }
   /** Lives a plant loses to the weather of the day, besides growing old: thirst where no water is, soaking beside water, gales for young plants without a wall near. */
   #harm(f, dry) {
-    const w = this.weather, e = EFFECTS[w.id];
+    const w = this.weatherHere(f), e = EFFECTS[w.id];
     if (!e || !w.k) return 0;
     const k = w.k * this.shield;
     let loss = dry && e.thirst ? e.thirst * k : 0;

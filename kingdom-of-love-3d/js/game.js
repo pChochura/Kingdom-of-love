@@ -877,7 +877,7 @@ export class Game extends Kingdom {
     // What the weather to come asks for is worth a little more: a well before a dry spell, a wall before a storm.
     const coming = new Map(); for (const d of this.outlook(this.lookahead)) for (const type of HELPS[d.id] ?? []) if (!coming.has(type) && d.id !== 'rain' && d.id !== 'wind') coming.set(type, d.id);
     const ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
-      const worth = money + love * perLove + guests * WORTH.person + saves * 8 + (coming.has(idea.type) ? 3 * income / 10 + 2 : 0), days = cost / worth;
+      const worth = (money + love * perLove + guests * WORTH.person + saves * 8) * (coming.has(idea.type) ? 1.3 : 1), days = cost / worth;
       if (cost > budget || !(days > 0 && days < 60)) return;
       const back = money > 0 ? Math.round(cost / money) : 0, words = [];
       if (saves) words.push(tx`Saves ${saves === 1 ? 'a plant' : tx`${saves} plants`} from drying out.`);

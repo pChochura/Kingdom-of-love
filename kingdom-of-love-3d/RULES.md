@@ -10,7 +10,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 |---|---|---|---|
 | Hamlet | start with $90 | | House, Tree, Road, Well, Sawmill |
 | Village | 8 people | $60 | Wheat, Mill, Conifer, Fishery, Nursery. Visitors begin to come |
-| Town | 20 people | $200 | Pond, Canal, Sprinkler, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
+| Town | 20 people | $200 | Weather station, Pond, Canal, Sprinkler, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
 | City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
@@ -106,7 +106,7 @@ A path carries nothing. Over a paved road or a cart road a building gets what st
 
 ## Seasons
 
-Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
+Ten days each; day 1 is spring. On the map Long winters, winter has twenty. In a kingdom with [weather](#weather) the first year is like that, and every later year is as long as the first but its seasons are not: each is up to 3 days longer or shorter than the map says, and together they make the same number of days. The page that opens a year, and the seasons page, tell all four lengths, and the seasons page also tells next year's.
 
 | Season | |
 |---|---|
@@ -114,6 +114,39 @@ Ten days each; day 1 is spring. On the map Long winters, winter has twenty.
 | Summer | Inns earn half more. Clover blooms |
 | Autumn | Mills, farms and vineyards earn half more. Heather blooms |
 | Winter | Nothing grows by itself. Weavers earn half more. Without timber, made or bought, people cost a fifth more love. Heated homes have bright windows and smoke |
+
+## Weather
+
+Every kingdom that begins now has weather. It is decided before the first day by one number, the climate seed, so that the same kingdom always has the same weather, and what the player does changes nothing of it. It takes nothing from the dice of the game. The save holds it as `climate`; a save without it has no weather and keeps its seasons of ten days, as before.
+
+- **Spells.** Weather comes in spells of 1 to 5 days, one to three in every season. A spell is mild, usual or harsh (×0.6, ×1, ×1.5 of what it does), and the older the kingdom the more harsh and the fewer mild ones come. Which weather comes depends on the season. Every other day is fair.
+- **The first year** is the same everywhere: rain in spring, a dry spell in summer, wind and rain in autumn, a cold snap and wind in winter, all mild. Every weather of the early ranks comes once.
+- **Rank.** A weather only comes once the kingdom is of the rank that knows it, and is a fair day before that. Peaceful kingdoms only know rain and wind, and those gently.
+- **Forecast.** Everybody sees today and two days ahead. The weather station sees further, tells how bad a spell is, and its almanac tells the year. The forecast is never wrong. The chip under the season on the board, and the page behind it, tell what is on and what is coming. The people's advice (What next?) counts what helps against a coming weather a third more.
+- **Which night.** What a weather does to plants happens in the night that ends the day it is on. What it does to earnings and love is in the figures of that day.
+
+| Weather | From | Season | What it does |
+|---|---|---|---|
+| Rain | Hamlet | Spring, autumn | Every plant counts as watered. Mills ×1.12, apiaries ×0.5, fisheries ×0.9 |
+| Dry spell | Hamlet | Summer | Plants that no water reaches lose 0.25 life more a night |
+| Wind | Village | Spring, autumn, winter | Mills ×1.2, apiaries ×0.7, fisheries ×0.85 |
+| Drought | Town | Summer | Dry plants lose 0.5 more. Everything earns ×0.93; mills ×0.7, farms ×0.8, apiaries ×0.75, vineyards ×1.15. Flour and cheese are made in smaller numbers |
+| Heavy rain | Town | Spring, autumn | Plants beside a canal or pond lose 0.5 a night, other plants are watered. Everything ×0.94; sawmills ×0.65, quarries ×0.55, carpenters ×0.75, mills ×1.1 |
+| Cold snap | Town | Winter | Homes a full granary of level 8 does not warm cost 8% more love. Everything ×0.95; weavers ×1.2, sawmills ×1.1, fisheries ×0.65 |
+| Heat wave | City | Summer | Dry plants lose 0.4 more. Homes with no green within 2 tiles cost 6% more love. Everything ×0.94; inns ×1.3, vineyards ×1.2, mills ×0.85 |
+| Storm | City | Spring, autumn, winter | Plants of level 3 or less without a wall or watchtower within 2 tiles lose 0.8. Houses below level 7 cost $2 each in repairs, never more than a fifth of a day's income. Everything ×0.88; fisheries ×0.35, pearleries ×0.4, mills ×0.45. A far voyage that is at sea meets it |
+
+- **Harm and help.** The factors are those of usual severity; a mild or harsh spell scales what is more or less than 1, and the difficulty does as well. What is harm is made smaller by the weather station: ×0.85 from level 1, ×0.5 from level 3, ×0.2 with the storm drill. Help is never made smaller.
+- **Small buildings are spared.** Goods are made in fewer units only by buildings of level 2 or more, and never less than one unit. The monument earns as always.
+- **The Great Wedding** is kept from the weather: from the Isles of Love until the wedding is over, no weather makes fewer goods, so that no night is lost to it.
+- **Rivals** have no weather, but their seasons are those of the player's kingdom.
+- **Islands.** Every island has its own climate: the kind of land decides some of it (rich soil is dry-proof, rock is windy and stormy, a reef is stormy but cool, a volcano is hot and dry) and the seed of the kingdom gives each island one weather that hits it harder (×1.5) and one that is milder (×0.5). Home has none. The forecast page lists them. A weather is felt on every island as it is there; the forecast is the same for all.
+
+In the code: `js/weather.js` holds the years (`Climate`: `lengths`, `at`, `spells`, `on`, `forecast`, `landFactor`) and the table `EFFECTS`; `game.weather`, `game.weatherOn(day)`, `game.outlook(days)`, `game.seasonsOf(year)`, `game.shield`, `game.lookahead`; the look in `js/sky.js` (rain, gusts, dust, ice, lightning, light and fog) and `js/models/sky.js` (the station); `game.setWeather` of the world draws it. To add a weather: an entry in `WEATHER` and `EFFECTS`, a look in `LOOKS` (sky.js) and an icon `w-<id>` in `js/dom.js`.
+
+### Simulation
+
+`sim/` plays the real rules without a screen, to see what a change does to the pace of a game: `node --no-warnings sim/run.mjs [games] [difficulty] [days]` for the day each rank is reached (with `NO_WEATHER=1` for the game as it was, and `IGNORE_FORECAST=1` for a player who never reads the forecast) and `node --no-warnings sim/drag.mjs` for what weather costs a finished town, with and without a station. `sim/baseline.txt` is the game before weather. `sim/saves.mjs` writes kingdoms that stand on a day of each weather, for a look in the browser.
 
 ## What everything earns
 
@@ -182,6 +215,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Farm | $150, $160, $350, $450 | **3** Good manure: its wheat grows one level higher. |
 | Apiary | $160, $130, $250, $350 | **3** Shares its flowers with one apiary less. |
 | Fishery | $90, $150, $210, $270 | **3** Sails further out: one fishery nearby no longer takes its fish. |
+| Weather station | $400, $300, $450, $800 | **2** Barometer: it sees eight days ahead. **3** Early warnings: the harm of weather is halved, and it sees the next season. |
 | Harbour | $400, $805, $920, $1,035 | **3** Fast ships: trading voyages take a day less. |
 | Lighthouse | $600, $175, $400, $460 | **3** Brighter: boats in its light earn 75% more instead of half. **4** A beacon: boats in its light earn twice as much. |
 | Landing | $0, $175, $290, $1,035 | **4** The island feeds itself: it no longer keeps a ship busy. |
@@ -211,6 +245,7 @@ When one of these reaches level 4 you choose what it becomes, for good (undo wor
 | Granary | **Wide cellars.** Fisheries and apiaries on its roads count too. | **Rich pantry.** Mills, farms and wheat bring two fifths more love. |
 | Library | **Books by boat.** People on your other lands read too. | **Printing press.** It sells newspapers: $1 a day for everyone on its island. |
 | Church | **Great bells.** They drown the noise: houses up to 3 tiles away no longer mind it. | **Pilgrims.** They come for the love: $0.50 a day for every 1% of it. |
+| Weather station | **Almanac.** It sees the whole year ahead and the climate of every island. | **Storm drill.** Only a fifth of the harm of weather is left, and ships ride out usual storms. |
 | Nursery | **Glasshouse.** It works in winter too. | **Orchard.** It sells fruit: $0.50 a day per level of every tree it reaches. |
 | Farm | **Warm barn.** It works in winter too. | **Wool and ham.** Its animals earn a third more. |
 | Apiary | **Candle makers.** Candles for every home: 2% love a day. | **Clover honey.** Every plant earns half as much again. |
@@ -270,7 +305,7 @@ Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have 
 | Voyage | Days | Needs | Brings |
 |---|---|---|---|
 | Along the coast | 3 | 1 kind of goods | $45, plus $27 per kind |
-| Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. 30% risk of a storm (10% with a lighthouse): half the money and 4% love lost |
+| Across the ocean | 8 | 3 kinds of goods | $240, plus $120 per kind. A storm may hit: half the money and 4% love lost. With [weather](#weather) it hits when a storm blows over the sea on a day of the voyage that is harder than a lighthouse (mild) and a storm drill (usual) ride out. In a kingdom without weather it is a 30% risk, 10% with a lighthouse |
 | Visit old friends | 3 | an [old kingdom](#an-old-kingdom-across-the-sea), 1 kind of goods | 15% more than along the coast, and 1% love. One ship at a time |
 | Honeymoon cruise | 4 | $60, plus $6 per person | 10% love |
 | Long journey | 10, or 8 real hours, whichever comes first | | As much as both trading voyages together would bring when it leaves. One time in five a keepsake instead; the first is always the star globe. No storms |
@@ -369,7 +404,7 @@ From the first win on, every year (from spring to winter) offers three royal wis
 | Good neighbours | 3 deals with rivals were kept to the end |
 | White sails | voyages came home: 5 for every ship that is not busy with an island, 6 to 25 |
 | A green year | 20 nights in a row no plant withers and there are at least 80% as many plants as when you chose, 20 or more |
-| A warm winter | on every winter night all homes are warm and love is 75% or more |
+| A warm winter | on every winter night all homes are warm and love is 75% or more, for as many nights as the winter of that year has |
 | Nobody goes without | on 10 nights every home has all its food and comfort |
 | Made by hand | you make 2 more kinds of goods at a time than now, 5 to 8 |
 
@@ -399,12 +434,12 @@ In the save a deal is `{ id, rival, out, in, money, since, until }`. Kingdoms fr
 
 Barracks have room for 5, 10, 18, 30 soldiers. Training costs $40, keeping one $2 a day. The defence of a land is the soldiers at home (they defend every land), plus its watchtowers (4, 7, 11, 16, and 0.5 for every building they reach) and its walls (1 each, 2 at the shore).
 
-| Difficulty | Income | Love people cost | Raids | Invasions | Home can fall | Choice at level 4 |
-|---|---|---|---|---|---|---|
-| Peaceful | ×1.1 | ×0.85 | no | no | no | no |
-| Easy | ×1.1 | ×0.9 | yes | no | no | no |
-| Normal | ×1 | ×1 | yes | yes | no | yes |
-| Hard | ×0.9 | ×1.1 | yes | yes | yes, and that ends the game | yes |
+| Difficulty | Income | Love people cost | Raids | Invasions | Home can fall | Choice at level 4 | Weather |
+|---|---|---|---|---|---|---|---|
+| Peaceful | ×1.1 | ×0.85 | no | no | no | no | only rain and wind, gently |
+| Easy | ×1.1 | ×0.9 | yes | no | no | no | ×0.7 |
+| Normal | ×1 | ×1 | yes | yes | no | yes | ×1 |
+| Hard | ×0.9 | ×1.1 | yes | yes | yes, and that ends the game | yes | ×1.25 |
 
 The rivals build none of the goods and roads above that came later: better roads, stables, cherries, walnuts, flowers, pastures, carpenters, weavers and shepherd huts. They may hold them on a land they took, and they buy these goods.
 
