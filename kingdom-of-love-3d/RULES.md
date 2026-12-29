@@ -581,7 +581,7 @@ The rivals build none of the goods and roads above that came later: better roads
 
 A year is the four seasons together. On the first morning of a new one a page takes the place of the morning's note: people, money and love a year ago and now, and the best that happened. For this the save holds `since`, how the kingdom stood when the year began: `{ day, people, money, love, rank, done, islands, won }`. A save without it starts counting on the day it is loaded.
 
-**Rest** (from that page or the menu) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
+**Rest** (from that page) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
 
 **Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
 

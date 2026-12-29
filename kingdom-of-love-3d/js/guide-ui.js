@@ -48,15 +48,14 @@ export function createGuide({ spot, buildButton, nextButton, openDialog, openPan
   const lines = list => h('dl', { class: 'help' }, list.map(([about, text]) => h('div', {}, h('dt', {}, about), h('dd', {}, text))));
   const pages = {
     home: { title: 'How to play', render: (game, nav) => [
-      h('ul', { class: 'page-links' }, TOPICS.filter(t => open(game, t.type)).map(t => pageLink(nav, t.id, undefined, { mark: icon(t.mark), name: t.name, fact: t.fact })), pageLink(nav, 'said', undefined, { mark: icon('guest'), name: 'What the matchmaker says', fact: 'Her stories and hints, to read again' })),
+      h('ul', { class: 'page-links tiles' }, TOPICS.filter(t => open(game, t.type)).map(t => pageLink(nav, t.id, undefined, { mark: icon(t.mark), name: t.name, fact: t.fact })), pageLink(nav, 'said', undefined, { mark: icon('guest'), name: 'What the matchmaker says', fact: 'Her stories and hints, to read again' })),
       h('p', { class: 'hint' }, game.guide ? 'The matchmaker looks in when there is something new.' : 'Shall the matchmaker look in when there is something new?'),
       orderButton('guide', game.guide ? 'No more hints' : 'Yes, show me hints', () => onGuide(game.guide ? 'off' : 'on'), { icon: 'guest' }),
       h('p', { class: 'hint' }, h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, 'Privacy policy'))] },
-    said: { title: 'What the matchmaker says', back: 'home', render: game => [
-      h('p', { class: 'describe' }, STORY),
-      h('h3', {}, 'The first days'), lines(STEPS.slice(0, -1).map(s => [s.task, s.says])),
-      game.rank > 0 && [h('h3', {}, 'New ranks'), lines(RANKS.slice(0, game.rank + 1).filter(r => TALES[r.name]).map(r => [r.name, TALES[r.name]]))],
-      game.rank > 0 && [h('h3', {}, 'Hints'), lines(Object.entries(HINTS).filter(([id]) => id === 'choice' ? game.choosing : !TYPES[id] || game.unlocked(id)).map(([, { about, text }]) => [TYPES[about] ? nameOf(about) : about, text]))]] },
+    said: { title: 'What the matchmaker says', back: 'home', tabs: game => [
+      { id: 'first', label: 'The first days', render: () => [h('p', { class: 'describe' }, STORY), lines(STEPS.slice(0, -1).map(s => [s.task, s.says]))] },
+      game.rank > 0 && { id: 'ranks', label: 'New ranks', render: () => lines(RANKS.slice(0, game.rank + 1).filter(r => TALES[r.name]).map(r => [r.name, TALES[r.name]])) },
+      game.rank > 0 && { id: 'hints', label: 'Hints', render: () => lines(Object.entries(HINTS).filter(([id]) => id === 'choice' ? game.choosing : !TYPES[id] || game.unlocked(id)).map(([, { about, text }]) => [TYPES[about] ? nameOf(about) : about, text])) }] },
     ...Object.fromEntries(TOPICS.map(t => [t.id, { title: t.name, back: 'home', render: game => lines(t.lines.filter(l => open(game, l[2]))) }])),
   };
   const showHelp = () => openPanel({ cls: 'dialog-help', pages });

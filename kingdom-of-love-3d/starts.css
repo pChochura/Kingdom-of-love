@@ -14,6 +14,6 @@
 .start-code-box { display: flex; align-items: center; gap: 9px; } .start-code { width: 104px; font-weight: 700; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
 .dialog-new .dialog-actions { position: sticky; bottom: calc(-1 * var(--pb)); margin: 6px calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 12px var(--px) var(--pb); background: var(--paper); border-radius: 0 0 13px 13px; box-shadow: 0 -8px 12px -10px rgb(64 37 4 / .35); }
 @media (max-width: 620px) {
-  .starts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .starts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .start-view { aspect-ratio: 5 / 2; } .start-map { aspect-ratio: 2 / 1; }
   .dialog-new { --pb: 14px; } .dialog-new .dialog-paper { --pb: 14px; }
 }

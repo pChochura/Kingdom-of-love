@@ -24,7 +24,8 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     return storm.open ? tx`Step ${storm.step + 1} of ${storm.steps.length}: ${lower(next.name)}` : 'Nobody knows the way yet';
   }
   /** The way to the page, once the island has been seen. */
-  const link = (game, nav) => game.storm && h('ul', { class: 'page-links' }, pageLink(nav, 'storm', undefined, { mark: icon('tower'), name: 'Stormwatch', fact: stateOf(game), bad: Boolean(game.storm.threat), calls: Boolean(game.storm.threat || game.storm.asks || game.clockOffer?.ok) }));
+  const calls = game => Boolean(game.storm && (game.storm.threat || game.storm.asks || game.clockOffer?.ok));
+  const link = (game, nav) => game.storm && h('ul', { class: 'page-links' }, pageLink(nav, 'storm', undefined, { mark: icon('tower'), name: 'Stormwatch', fact: stateOf(game), bad: Boolean(game.storm.threat), calls: calls(game) }));
 
   function steps(storm) {
     return h('ol', { class: 'ranks storm-steps' }, storm.steps.map(s => h('li', { class: s.state === 'won' ? 'reached' : s.state }, icon(s.state === 'won' ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, s.name), s.state === 'next' && h('span', { class: 'badge' }, s.taken ? 'Taken back' : 'Next step'),
@@ -54,7 +55,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
   function gather(game) {
     const { storm } = game, { wanted, towers } = storm, wares = Object.entries(wanted), o = storm.towerOffer, war = storm.way === 'war';
     if (!wares.length && !(war && storm.step)) return null;
-    return h('section', {}, h('h3', {}, 'Set aside'),
+    return h('section', { class: 'storm-goods' },
       wares.length > 0 && [h('p', { class: 'hint' }, 'Homes, deals and building sites come first. Only what is left over is stored.'),
         wanted.Timber > 0 && h('p', { class: 'hint' }, tx`Timber is scarce in large towns: up to ${LOGS} units a day are kept back before homes get theirs.`),
         h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: storm.saving, 'data-k': 'storm-save', onchange: e => { const { checked } = e.currentTarget; order(() => onStorm?.('save', checked))(); } }), 'Store what is left over every day'),
@@ -80,7 +81,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
       setText(no, o.reason); no.hidden = !o.reason; send.disabled = !!o.reason;
     };
     show();
-    return h('section', { class: 'plan', 'aria-label': 'Set out' }, h('h3', {}, 'Set out'),
+    return h('section', { class: 'plan', 'aria-label': 'Set out' },
       h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Soldiers to send' }, men)),
       storm.step > 0 && h('div', { class: 'plan-soldiers' }, h('b', {}, 'Siege towers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Siege towers to send' }, machines)),
       h('dl', { class: 'storm-strengths' }, h('div', {}, h('dt', {}, 'Your strength'), mine), h('div', {}, h('dt', {}, 'Her strength'), hers)),
@@ -88,7 +89,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
   }
   function peacePlan(game) {
     const { storm } = game, o = storm.offer(), last = storm.step === 2;
-    return h('section', { class: 'plan', 'aria-label': 'Set out' }, h('h3', {}, 'Set out'),
+    return h('section', { class: 'plan', 'aria-label': 'Set out' },
       h('dl', { class: 'facts' }, row('coin', 'Cost', cash(o.money)), row('ship', 'Ships', String(o.ships)), row('moon', 'At sea', days(o.days), last ? tx`Then ${LONG} days of talks` : null)),
       last && [h('p', { class: 'hint' }, 'The talks need this every day, and love of at least 70%:'), foodRows(storm)],
       o.reason && h('p', { class: 'reason' }, o.reason), button('btn-rose', 'Set sail', () => confirm(game), 'ship', { 'data-k': 'storm-send', disabled: !!o.reason }));
@@ -122,7 +123,7 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     const seasons = seasonsFor(o.lands.find(l => l.name === choice.land));
     if (!seasons.some(s => s.id === choice.season)) choice.season = '';
     const pickOf = (key, value, content) => h('label', { class: 'choice' }, h('input', { type: 'radio', class: 'sr', name: `clock-${key}`, checked: choice[key] === value, 'data-k': `clock-${key}-${value}`, onchange: order(() => { choice[key] = value; }) }), content);
-    return h('section', { class: 'clock' }, h('h3', {}, 'The Season Clock'), h('p', {}, 'Once a year, in spring, it holds one season on one island until the year is over. It does not work on your first island.'),
+    return h('section', { class: 'clock' }, h('p', {}, 'Once a year, in spring, it holds one season on one island until the year is over. It does not work on your first island.'),
       o.now && h('p', { class: 'rival-state' }, icon(o.now.season.id), tx`${o.now.land.name}: ${lower(o.now.season.name)} until the end of the year`),
       o.reason ? h('p', { class: 'hint' }, o.reason) : [
         h('fieldset', { class: 'choices' }, h('legend', {}, 'Island'), o.lands.map(l => pickOf('land', l.name, h('span', {}, l.name)))),
@@ -133,12 +134,14 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
           actions: [{ label: 'Not now', cls: 'btn-plain', focus: true }, { label: 'Set the clock', cls: 'btn-rose', icon: choice.season, run: order(() => onClock?.(choice.land, choice.season)) }] }), 'moon', { 'data-k': 'clock-set', disabled: !choice.land || !choice.season })]);
   }
 
-  function page(game) {
-    const { storm } = game, { land, won, trip } = storm;
-    return [h('div', { class: 'rival-head' }, h('p', { class: 'describe' }, won ? 'You hold the whole island, and the castle guards its northern shore.' : storm.way === 'war' ? 'The island of the Storm Queen. It has to be won, one part after the other.' : 'The island of the Storm Queen. Win her friendship, and she shares it with you, one part after the other.'), visit(land)),
-      threatBox(game, storm.threat), won && favour(game), trip && tripPart(game), !won && steps(storm),
-      !won && (storm.open ? [!trip && (storm.way === 'war' ? warPlan(game) : peacePlan(game)), gather(game)] : h('p', { class: 'reason' }, storm.offer().reason)),
-      won && clockPart(game)];
+  /** One question a tab: how far it is, setting out, what is gathered for it. Once the island is won: its queen, and the clock. */
+  function tabs(game) {
+    const { storm } = game, { land, won, trip } = storm, goods = !won && storm.open && gather(game), clock = won && clockPart(game);
+    const head = h('div', { class: 'rival-head' }, h('p', { class: 'describe' }, won ? 'You hold the whole island, and the castle guards its northern shore.' : storm.way === 'war' ? 'The island of the Storm Queen. It has to be won, one part after the other.' : 'The island of the Storm Queen. Win her friendship, and she shares it with you, one part after the other.'), visit(land));
+    if (won) return [{ id: 'queen', label: 'The queen', calls: storm.asks, render: () => [head, favour(game)] }, clock && { id: 'clock', label: 'The Season Clock', calls: game.clockOffer?.ok, render: () => clock }];
+    return [{ id: 'way', label: 'The way', calls: storm.threat, render: () => [head, threatBox(game, storm.threat), steps(storm), !storm.open && h('p', { class: 'reason' }, storm.offer().reason)] },
+      storm.open && { id: 'sail', label: trip ? 'Under way' : 'Set out', render: () => trip ? tripPart(game) : storm.way === 'war' ? warPlan(game) : peacePlan(game) },
+      goods && { id: 'goods', label: 'Set aside', render: () => goods }];
   }
-  return { link, page };
+  return { link, calls, tabs };
 }

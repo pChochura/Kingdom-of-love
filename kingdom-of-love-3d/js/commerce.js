@@ -35,13 +35,14 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
         w.today ? [h('p', { class: 'mark-line gain' }, icon('check'), h('b', {}, 'Today counts.')), next && h('p', {}, tx`Tomorrow: ${num(next.guests)} guests, a feast for ${cash(next.price)}.`)]
           : [h('p', {}, h('b', {}, 'Still missing today:')), h('ul', { class: 'missing' }, w.missing.map(m => h('li', {}, m))), h('p', {}, 'Until then nobody comes, and nothing is lost.')]]));
   }
-  function goodsPage(game) {
+  function goodsTabs(game) {
     const rows = game.stock.filter(s => s.made || s.got);
-    return [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort)),
-      game.larderRoom > 0 && h('p', { class: 'hint' }, tx`In the ice cellar: ${num(game.larder)} of ${num(game.larderRoom)} units of food.`)],
-      wedding(game), waitingSites(game),
+    const party = wedding(game), needs = game.comforts.length > 0 || party;
+    return [needs && { id: 'needs', label: 'What people need', render: () => [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort)),
+      game.larderRoom > 0 && h('p', { class: 'hint' }, tx`In the ice cellar: ${num(game.larder)} of ${num(game.larderRoom)} units of food.`)], party] },
+      { id: 'stock', label: 'What you make', render: () => [waitingSites(game),
       rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`, s.building > 0 && ['. ', tx`Building takes ${num(s.building)}`]), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))
-        : h('p', { class: 'hint' }, 'You make no goods yet. Mills, sawmills, farms and fisheries do.')];
+        : h('p', { class: 'hint' }, 'You make no goods yet. Mills, sawmills, farms and fisheries do.')] }];
   }
 
   // ---------- trade ----------
@@ -62,5 +63,5 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
       part('You can buy', offers.filter(o => o.in)), part('You can sell', offers.filter(o => o.out)),
       h('p', { class: 'hint' }, offers.length ? tx`A deal runs for ${days(offers[0].days)}.` : 'Nothing to trade right now. Come back later.')];
   }
-  return { goodsPage, tradePage, wedding, goodsFact };
+  return { goodsTabs, tradePage, wedding, goodsFact };
 }

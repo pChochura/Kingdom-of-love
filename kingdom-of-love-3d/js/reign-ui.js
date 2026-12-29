@@ -33,10 +33,15 @@ export function createReign({ thumb, meter, pageLink, orderButton, project, onWi
   /** Every keepsake the player was given, and the way to place those that wait. */
   function keepsakes(game) {
     const own = KEEPSAKES.map(type => ({ type, n: game.reign.keepsakes[type] ?? 0, waits: game.waiting(type) })).filter(k => k.n);
-    return own.length > 0 && [h('h3', {}, 'Your keepsakes'), h('ul', { class: 'keepsakes' }, own.map(({ type, n, waits }) => h('li', {}, thumb(type), h('b', {}, nameOf(type), n > 1 && ` ×${n}`),
-      waits ? button('btn-small btn-wood', 'Place it', () => onPlace(type), null, { 'data-k': `place-${type}` }) : h('span', { class: 'hint' }, 'In your town'))))];
+    return own.length > 0 && h('ul', { class: 'keepsakes' }, own.map(({ type, n, waits }) => h('li', {}, thumb(type), h('b', {}, nameOf(type), n > 1 && ` ×${n}`),
+      waits ? button('btn-small btn-wood', 'Place it', () => onPlace(type), null, { 'data-k': `place-${type}` }) : h('span', { class: 'hint' }, 'In your town'))));
   }
-  const page = game => { const r = game.royal; return r ? [thisYear(r), project(game), keepsakes(game)] : []; };
+  const tabs = game => {
+    const r = game.royal;
+    if (!r) return [];
+    const grand = project(game), own = keepsakes(game);
+    return [{ id: 'wish', label: 'This year', calls: r.waits, render: () => thisYear(r) }, grand && { id: 'project', label: 'Royal project', render: () => grand }, own && { id: 'keepsakes', label: 'Keepsakes', render: () => own }];
+  };
 
   /** The wish of this year among the goals. */
   function goal(game) {
@@ -49,5 +54,5 @@ export function createReign({ thumb, meter, pageLink, orderButton, project, onWi
     const nights = Math.max(1, v.until - game.day), left = v.left - Math.max(0, Date.now() - (v.seen ?? Date.now())), hours = Math.ceil(left / HOUR);
     return left <= 0 ? 'The ship is in sight: it is home by tomorrow.' : `${nights === 1 ? tr('Back tomorrow') : tx`Back in ${nights} days`}${hours <= 1 ? tr(', or within the hour') : tx`, or in ${hours} hours of real time`}.`;
   }
-  return { link, onBoard, calls, page, goal, journeyBack };
+  return { link, onBoard, calls, tabs, goal, journeyBack };
 }

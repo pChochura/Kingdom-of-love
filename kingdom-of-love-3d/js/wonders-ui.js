@@ -31,16 +31,19 @@ export function createWonders({ thumb, pageLink, orderButton, royalWish, onOpen,
     const secret = isSecret(game, w.type), done = w.state === 'done', on = followed === w;
     return h('li', { class: `wonder ${done ? 'done' : ''}` },
       h('button', { type: 'button', class: 'wonder-go', 'data-k': `wonder-${w.type}`, onclick: () => onGo(w) }, secret ? h('span', { class: 'thumb wonder-secret', 'aria-hidden': 'true' }, '?') : thumb(w.type),
-        h('span', { class: 'wonder-words' }, h('b', {}, secret ? 'The last wonder' : nameOf(w.type)), h('span', { class: 'wonder-step' }, done && icon('check'), h('span', {}, stepOf(w))), !secret && h('span', { class: 'wonder-does' }, MEGA[w.type].describe()))),
+        h('span', { class: 'wonder-words' }, h('b', {}, secret ? 'The last wonder' : nameOf(w.type)), h('span', { class: 'wonder-step' }, done && icon('check'), h('span', {}, stepOf(w))))),
       !done && orderButton(`follow-${w.type}`, on ? 'Following' : 'Follow', () => onFollow(on ? null : w.type), { cls: on ? 'btn-wood' : 'btn-plain', icon: on ? 'check' : undefined, title: 'Show its next step on the board' }));
   }
-  function page(game) {
+  /** Two tabs: how far each one is, and what each one does. */
+  function tabs(game) {
     const all = game.wonders;
     if (!all) return [];
     const { list, built, followed } = all;
-    return [h('p', { class: 'describe' }, built === list.length ? 'All seven stand. No other kingdom has them.' : 'Seven great buildings, each on an island of its own. Follow one, and the board shows its next step.'),
-      h('p', { class: 'wonder-count' }, countOf(all)), h('ul', { class: 'wonders' }, list.map(w => item(game, w, followed))),
+    const does = w => h('li', { class: 'wonder done' }, h('div', { class: 'wonder-go' }, thumb(w.type), h('div', { class: 'wonder-words' }, h('b', {}, nameOf(w.type)), h('p', { class: 'wonder-does' }, MEGA[w.type].describe()))));
+    const steps = () => [h('p', { class: 'describe' }, built === list.length ? 'All seven stand. No other kingdom has them.' : 'Seven great buildings, each on an island of its own. Follow one, and the board shows its next step.'),
+      h('ul', { class: 'wonders' }, list.map(w => item(game, w, followed))),
       list.some(w => w.state === 'island') && h('p', { class: 'hint' }, 'Every kind of island comes up for sale in time: buying one makes room for the next.')];
+    return [{ id: 'steps', label: countOf(all), render: steps }, { id: 'does', label: 'What they do', render: () => h('ul', { class: 'wonders' }, list.filter(w => !isSecret(game, w.type)).map(does)) }];
   }
 
   const text = h('span'), step = h('small'), mark = icon('tower');
@@ -58,5 +61,5 @@ export function createWonders({ thumb, pageLink, orderButton, royalWish, onOpen,
     step.hidden = !w;
     if (w) setText(step, isSecret(game, w.type) ? stepOf(w) : `${tr(nameOf(w.type))}: ${tr(stepOf(w))}`);
   }
-  return { link, page, line, update };
+  return { link, tabs, line, update };
 }

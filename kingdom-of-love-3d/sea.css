@@ -5,5 +5,5 @@
 .island-scene { overflow: hidden; margin: 2px; border-radius: 14px; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark); } .island-scene .island-view { width: 100%; max-height: 30vh; object-fit: cover; border-radius: 0; box-shadow: none; } .island-words { display: grid; gap: 4px; padding: 9px 14px 11px; }
 .sea-list.islands li { align-items: flex-start; } .sea-list li > .island-view + div { flex: 1; min-width: 0; } .sea-list.islands .btn { align-self: center; } .sea-list.islands .offer .pair { font-weight: 700; color: var(--ink); }
 .sea-list .island-fits, .island-fits { display: flex; align-items: center; gap: 5px; color: #2c5a1b; } .sea-list .island-fits.not, .island-fits.not { color: var(--ink-soft); } .island-fits .icon { width: 18px; height: 18px; flex: none; }
-@media (max-width: 480px) { .sea-list li > .island-view { width: 100%; } .sea-list.islands li { flex-wrap: wrap; gap: 8px 12px; } .sea-list.islands .btn { margin-left: auto; } }
+@media (max-width: 520px) { .sea-list li > .island-view { width: 104px; } .sea-list.islands li { display: grid; grid-template: auto 1fr / 104px minmax(0, 1fr); gap: 8px 12px; } .sea-list.islands li > div { grid-area: 1 / 2 / 3; } .sea-list.islands .btn { width: 100%; min-width: 0; align-self: start; } }
 .island-life { font-weight: 700; }

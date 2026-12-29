@@ -40,7 +40,7 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because browsers do not load JavaScript modules that way.
 
-You need a browser with WebGL 2, and an internet connection for the first visit: three.js and the fonts come from a CDN. The game saves itself in the browser. To go on in another browser or on another device, choose *Move to another browser* in the menu: it makes a link that holds your whole kingdom. You can have several kingdoms: a new one never deletes the others, they wait under *Saved kingdoms*.
+You need a browser with WebGL 2, and an internet connection for the first visit: three.js and the fonts come from a CDN. The game saves itself in the browser. To go on in another browser or on another device, choose *Move to another browser* on the start screen: it makes a link that holds your whole kingdom. You can have several kingdoms: a new one never deletes the others, they wait under *Saved kingdoms*.
 
 ## What is in it
 
