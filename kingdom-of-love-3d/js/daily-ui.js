@@ -17,7 +17,6 @@ const AIMS = {
   wood: { say: n => tx`Let the sawmills earn at least ${cash(n)} a day.`, label: 'Sawmills earn a day', show: cash },
   income: { label: 'Money a day', show: cash }, people: { label: 'Inhabitants', show: String },
 };
-const titleOf = t => t.rescue ? RESCUES[t.rescue].name : TWISTS[t.twist].name;
 const wishOf = t => { if (!t.rescue) return GOALS[t.goal].text; const [[of, least]] = Object.entries(t.aims); return AIMS[of].say(least); };
 /** How a town ended, in a few words. s: { hearts, value }, from the game or the album. */
 const resultOf = (t, { hearts: n, value }) => !t.rescue ? amount(t.goal, value) : n === 1 ? 'Not solved yet' : tx`Solved in ${DAYS - value} days`;
@@ -51,8 +50,6 @@ export function createDaily({ thumb, meter, openDialog, onPlay, onClaim, onLeave
   }
   const showGift = type => openDialog({ title: 'A keepsake for your town', body: h('div', { class: 'dialog-body town-gift' }, thumb(type), h('p', { class: 'level' }, nameOf(type)), h('p', { class: 'describe' }, 'It waits in the build menu.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true }] });
   /** Today's town in a few words, for a button. */
-  const factOf = () => { const { stamps, waiting } = album(), done = stamps[today()]; return waiting ? 'A keepsake waits for you' : done ? 'Finished for today' : titleOf(townOn(today())); };
-  const calls = () => { const a = album(); return a.waiting > 0 || !a.stamps[today()]; };
 
   // ---- in the town
   /** What this town is about. first: before anything was done. */
@@ -101,5 +98,5 @@ export function createDaily({ thumb, meter, openDialog, onPlay, onClaim, onLeave
   /** The reason is told only to who found a way out: the others may want to look again. */
   const endOfRescue = (t, n) => n === 1 ? h('p', { class: 'describe' }, 'Your people held out, but the trouble is still there. Try this town again and look at what stands beside what.')
     : [h('p', { class: 'describe' }, RESCUES[t.rescue].cause), n < 3 && h('p', { class: 'hint' }, tx`Within ${t.fast} days it would be three hearts.`)];
-  return { showToday, factOf, calls, note, refresh, showAbout, showEnd };
+  return { showToday, note, refresh, showAbout, showEnd };
 }

@@ -4,7 +4,6 @@ import { h, icon, button, setText, num, cash, people, lovePercent, wishText } fr
 import { tx, tr, language } from './lang.js';
 import { WEATHER, SEVERITY_NAMES } from './weather.js';
 import * as shelf from './shelf.js';
-import { album } from './town.js';
 import { STARTS, startNow } from './lands.js';
 
 const TOLD = 'kingdom-of-love-told'; // that Safari forgets has been said at the end of a year
@@ -65,13 +64,13 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   function showWelcome(game) {
     const { saving, visitor, wish } = game, care = game.troubles.filter(t => !['goal', 'visitor', 'wish'].includes(t.kind))
       .map(({ urgent, text }) => ({ urgent, text: tr(text).replace(/\. .*/s, '.') })).filter((t, i, all) => all.findIndex(o => o.text === t.text) === i).slice(0, 3); // what is wrong; what to do about it stands behind the bell
-    const waited = [visitor && { icon: 'guest', text: tx`${visitor.name} is waiting for you` }, wish && game.wishProgress(wish) < wish.target && { icon: 'heart', text: tx`The people wish: ${wishText(wish).toLowerCase()}` }, album().open && daily.calls() && { icon: 'love', text: `${tr('Town of the Day')}: ${tr(daily.factOf())}` }].filter(Boolean);
+    const waited = [visitor && { icon: 'guest', text: tx`${visitor.name} is waiting for you` }, wish && game.wishProgress(wish) < wish.target && { icon: 'heart', text: tx`The people wish: ${wishText(wish).toLowerCase()}` }].filter(Boolean);
     const part = (heading, list) => list.length > 0 && [h('h3', {}, heading), lines(list)];
     openDialog({ title: 'Welcome back', cls: 'dialog-welcome', body: h('div', { class: 'dialog-body' },
       h('p', { class: 'level' }, tx`Day ${game.day}, ${game.season.name.toLowerCase()} of year ${game.year}`),
       saving && part('You were saving for', [{ icon: 'coin', text: `${tr(saving.text)}: ${tr(saving.ready ? 'You can pay for it now' : saving.reason || tx`${cash(saving.have)} of ${cash(saving.cost)}`)}` }]),
       part('What needs care', care.map(t => ({ icon: t.urgent ? 'alert' : 'dot', text: t.text }))), part('What waited for you', waited)),
-      actions: [album().open && daily.calls() && { label: 'Town of the Day', cls: 'btn-plain', run: () => daily.showToday(true) }, { label: 'Keep playing', cls: 'btn-rose', icon: 'love', focus: true }].filter(Boolean) });
+      actions: [{ label: 'Keep playing', cls: 'btn-rose', icon: 'love', focus: true }] });
   }
 
   // ---------- the shelf ----------

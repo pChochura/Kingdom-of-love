@@ -355,7 +355,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   });
   keepBack();
 
-  const rest = createRest({ root, openDialog, onRest, onWake, onOpen, daily });
+  const rest = createRest({ root, openDialog, onRest, onWake, onOpen });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
   const mega = createMega({ openDialog, row, figureHead, onStage, onGames, onBall });
@@ -990,7 +990,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
         h('div', { class: 'menu-tiles' }, place('Neighbours', 'crown', 'plum', kingdomsButton), place('The sea', 'ship', 'sea', seaButton), place('All buildings', 'list', 'brick', watch.listButton),
           place('Journal', 'book', 'wood', journalButton), place('What next?', 'bulb', 'sun', adviceButton), tile('How to play', 'guest', 'leaf', () => guide.showHelp())),
         account.calls() && h('button', { type: 'button', class: 'menu-tile menu-online calls', onclick: leave(account.show) }, icon('cloud'), h('span', {}, 'Online kingdoms'), account.state()),
-        switches, foot(album().open && button('btn-plain', 'Town of the Day', leave(() => daily.showToday(true)), 'heart'), button('btn-plain', 'Show your kingdom', leave(() => share(lastGame)), 'guest'), button('btn-plain', 'Back to the title', leave(() => onMenu?.()), 'arrow'))];
+        switches, foot(button('btn-plain', 'Show your kingdom', leave(() => share(lastGame)), 'guest'), button('btn-plain', 'Back to the title', leave(() => onMenu?.()), 'arrow'))];
     } });
   }
 
@@ -1091,7 +1091,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
         h('p', { class: 'describe' }, won ? dream ? tx`Songs about day ${game.day} are sung on every shore. One dream is left: the Seven Wonders, each on an island of its own.` : last ? tx`Songs about day ${game.day} are sung on every shore, and life here goes on.` : tx`It took you ${days(game.day)}. ${tx`Next: ${next.name}. ${needs(next)}.`}` : fallen ? tx`On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : tx`Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
         won && guide.tale(game, rank.name),
         won && h('p', { class: 'describe' }, 'Every year you may now choose a royal wish and win a keepsake for your town. Look into “Your kingdom”.'),
-        won && h('p', { class: 'describe' }, 'And every day a small Town of the Day now waits for you in the menu.'),
+        won && h('p', { class: 'describe' }, 'And every day a small Town of the Day now waits for you on the title screen.'),
         endFacts(game, news)),
       actions: won
         ? [old.canRetire(game) && { label: 'Retire', cls: 'btn-plain', run: () => retire(game, () => showEnd(options)) }, { label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, dream && { label: 'See the wonders', cls: 'btn-wood', icon: 'tower', run: () => { wonLines = []; go?.(); showKingdom(game, 'wonders'); } }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }].filter(Boolean)

@@ -1244,8 +1244,6 @@ export const TEXTS = {
   'Play': 'Graj',
   'Play again': 'Zagraj ponownie',
   'A keepsake for your town': 'Pamiątka dla twojego miasta',
-  'A keepsake waits for you': 'Czeka na ciebie pamiątka',
-  'Finished for today': 'Na dziś gotowe',
   'Your own kingdom is safe and waits at home.': 'Twoje królestwo jest bezpieczne i czeka w domu.',
   'Begin': 'Zacznij',
   'Three hearts': 'Trzy serca',
@@ -1270,7 +1268,7 @@ export const TEXTS = {
   'About this town': 'O tym miasteczku',
   'Start this town again': 'Zacznij to miasteczko od nowa',
   'Finish': 'Zakończ',
-  'And every day a small Town of the Day now waits for you in the menu.': 'A w menu czeka na ciebie codziennie małe miasteczko dnia.',
+  'And every day a small Town of the Day now waits for you on the title screen.': 'A na ekranie startowym czeka na ciebie codziennie małe miasteczko dnia.',
   // rescues
   'Nobody can sleep': 'Nikt nie może spać',
   'Our people are tired and cross, and love fades every night. The houses are fine and there is work for all. What are we doing wrong?': 'Ludzie są zmęczeni i rozdrażnieni, a miłość gaśnie z każdą nocą. Domy są porządne i pracy starcza dla wszystkich. Co robimy źle?',

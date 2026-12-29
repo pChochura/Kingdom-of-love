@@ -579,7 +579,7 @@ The rivals build none of the goods and roads above that came later: better roads
 
 ## The Town of the Day
 
-Whoever has won a Kingdom of Love once finds a small town on the title screen and in the menu: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
+Whoever has won a Kingdom of Love once finds a small town on the title screen: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
 
 - **Ten days**, beginning as a town (rank 2) with $600. There are no visitors, wishes, raids or royal wishes, so luck decides nothing: the same moves always bring the same result.
 - **Every town has a twist**: something that cannot be built, more or less money, or a gift for all ten days. They stand in `TWISTS` in `js/daily.js`.
