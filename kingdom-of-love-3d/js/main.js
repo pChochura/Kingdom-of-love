@@ -15,7 +15,7 @@ import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
-import { apart as aside, landsFor, sameStart, startNow } from './lands.js';
+import { ALWAYS, STANDS, apart as aside, landOf, landsFor, sameStart, startNow } from './lands.js';
 import { middleOf } from './kingdom.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
@@ -101,12 +101,12 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
 const world = createWorld({ renderer, scene, camera, reducedMotion });
-const town3D = new THREE.Group(); scene.add(town3D); // all that people built, and the people: on the map it sinks into the ground
-const figures3D = createFigures(town3D), across = createFigures(town3D, { still: true }); // across: the old kingdom
+const crowd = new THREE.Group(); scene.add(crowd); // the people and the plans: on the way to the map they sink into the ground
+const figures3D = createFigures(scene), across = createFigures(scene, { still: true }); // across: the old kingdom
 const influence = createInfluence(scene, figures3D);
-const people = createPeople(town3D, { reducedMotion });
+const people = createPeople(crowd, { reducedMotion });
 const ground = createGround(scene, { reducedMotion });
-const plans = createPlans(town3D);
+const plans = createPlans(crowd);
 const controls = new MapControls(camera, canvas);
 Object.assign(controls, { enableDamping: !reducedMotion, dampingFactor: 0.08, minDistance: 7, maxDistance: 36, maxPolarAngle: THREE.MathUtils.degToRad(70), autoRotateSpeed: 0.35 });
 controls.listenToKeyEvents(window);
@@ -150,7 +150,7 @@ function moveFlight(dt) {
 }
 
 // ---- The map: from far enough away only the islands are drawn, with their names
-let mapped = false, sunk = 0; // sunk: how far the town is gone, 0 to 1
+let mapped = false, sunk = 0; // sunk: how far the town is gone and the land wild again, 0 to 1
 let before = null; // where the player looked before the button of the map was pressed: { x, z, far }
 const distance = () => camera.position.distanceTo(controls.target);
 const setDistance = far => camera.position.sub(controls.target).setLength(far).add(controls.target);
@@ -178,20 +178,24 @@ function moveMap(dt) {
   if (mapped ? far < CLOSE * 1.25 : far > CLOSE * 1.4) {
     mapped = !mapped;
     if (mapped) { if (tools.selected) tools.stop(); ui.setLabels([]); ui.showNumbers([]); } else { before = null; ui.setNames([]); }
-    world.setMapped(mapped); ui.setMap(mapped);
+    ui.setMap(mapped);
   }
   if (sunk !== Number(mapped)) {
-    sunk = reducedMotion ? Number(mapped) : clampTo(sunk + (mapped ? dt : -dt) * 4, [0, 1]);
-    town3D.visible = sunk < 1; town3D.scale.y = Math.max(0.01, 1 - sunk);
+    showMapped(reducedMotion ? Number(mapped) : clampTo(sunk + (mapped ? dt : -dt) / 0.9, [0, 1]));
   }
   if (mapped) ui.setNames(names());
+}
+/** Draws the town (0), the map (1) or what is between them. */
+function showMapped(k) {
+  sunk = k; figures3D.recede(k); across.recede(k); world.setMapped(k);
+  crowd.visible = k < 0.5; crowd.position.y = -4 * k;
 }
 const isMine = l => l === LANDS[0] || game.isSettled(l) || Boolean(l.rival) && game.lands.includes(l.name);
 /** The names on the map: home, then the player's islands, the newest first, then all others. Where two would overlap the earlier one stays. */
 function names() {
   const [home, ...rest] = LANDS, own = rest.filter(isMine).reverse();
-  return [home, ...own, ...rest.filter(l => !own.includes(l))].map(l => {
-    const { x, z } = world.centreOf(l), p = toScreen(x, 0, z);
+  return [home, ...own, ...rest.filter(l => !own.includes(l))].filter(world.centreOf).map(l => {
+    const { x, front } = world.centreOf(l), p = toScreen(x, 0, front); // along the shore, so that the land can be seen
     return { land: l, text: l === home && visited ? 'First island' : l.name, kind: l === home ? 'home' : isMine(l) ? 'mine' : 'other', x: p.x, y: p.y, visible: p.visible };
   }).filter(n => n.visible);
 }
@@ -245,7 +249,8 @@ function quarter(model) {
 /** The model of a large building stands with its middle at 0, 0 and its `size` along x and z; it is also told the stage it is in. */
 const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
 const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
-const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
+const NATIVE = new Set(Object.values(STANDS)); // no building: it belongs to the island, and is on the map too
+const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z, NATIVE.has(f.type)); };
 const showPlans = (figures, blocked) => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })), blocked);
 /** Everyone who builds: the player first, then the rivals once they are awake. */
 const kingdoms = () => [game, ...game.rivals.kingdoms];
@@ -524,18 +529,18 @@ function openKingdom(id, close) {
 }
 /** The town on a canvas of its own, 1.6 times as wide as high. What is on the screen stays: both are drawn before anything is shown. */
 function townView(width, far = 19) {
-  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas'), { visible } = town3D, high = town3D.scale.y;
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas'), was = sunk;
   const draw = () => { camera.updateProjectionMatrix(); figures3D.cull(camera); across.cull(camera); world.render(); };
   view.width = width; view.height = width / 1.6;
   try {
-    town3D.visible = true; town3D.scale.y = 1; world.setMapped(false);
+    showMapped(0);
     camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5);
     draw();
     view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height);
     return view;
   } finally {
     camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn);
-    town3D.visible = visible; town3D.scale.y = high; world.setMapped(mapped);
+    showMapped(was);
     draw();
   }
 }
@@ -562,10 +567,17 @@ function viewOf(start) {
   const key = start.id + (start.seed ?? '');
   if (!views.has(key)) {
     for (const old of views.keys()) if (start.id === 'random' && old.startsWith('random')) views.delete(old);
-    views.set(key, world.portrait(landsFor(start).lands.filter(l => !l.rival && !l.old), start.id === 'winter' ? 'winter' : 'summer', 720, 480, MODELS.House(3, 7)));
+    views.set(key, world.portrait(landsFor(start).lands.filter(l => !l.rival && !l.old), start.id === 'winter' ? 'winter' : 'summer', 720, 480));
     world.render();
   }
   return views.get(key);
+}
+
+/** An island for sale from the air, on a canvas of its own. In summer, as the starts are, unless its season never ends. */
+function islandView(offer) {
+  const view = world.portrait([landOf(offer)], ALWAYS[offer.kind] ?? 'summer', 720, 480);
+  world.render();
+  return view;
 }
 
 // ---- Rest: the town falls asleep, and after a while nothing is drawn at all, so that the phone cools down
@@ -739,7 +751,7 @@ showPlans([]);
 function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
 const orders = {
-  thumbnails, viewOf,
+  thumbnails, viewOf, islandView,
   onNextDay: nextDay,
   onBuild: () => { if (!busy) tools.openBuild(); },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
@@ -782,7 +794,7 @@ const orders = {
     act(answer);
     return answer;
   },
-  onVisit: land => { const { x, z } = world.centreOf(land); flyTo(x, z); },
+  onVisit: land => { const at = world.centreOf(land); if (at) flyTo(at.x, at.z); },
   onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
   onRest: rest, onWake: wake, onOpen: openKingdom,
   onGuide: (what, id) => {

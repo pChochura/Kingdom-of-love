@@ -185,12 +185,17 @@ export function goodStands(kind, stands, tiles, landing) {
   return Array.isArray(stands) && (SINGLE.includes(kind) ? stands.length === 1 : stands.length > 0 && stands.length < 30) && stands.every(s => Array.isArray(s) && s.length === 2 && s.every(Number.isInteger)
     && (crater ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).every(([i, j]) => { const t = String([s[0] + i, s[1] + j]); return land.has(t) && !used.has(t) && used.add(t); }));
 }
+/** The land of a good record or offer. Without a place it lies in the middle, where home is: to look at it. */
+export function landOf({ kind, name, shape, stands, x, y }) {
+  const s = readShape(shape); x ??= MIDDLE - Math.floor(s.w / 2); y ??= MIDDLE - Math.floor(s.h / 2);
+  return { name, kind, x, y, w: s.w, h: s.h, shape, ...(stands && { stands: stands.map(([i, j]) => [i, j]) }), tiles: s.tiles.map(([i, j]) => [x + i, y + j]) };
+}
 /** The land that a record stands for; null when there is something wrong with it. others: all land so far. */
 function openLand(record, others) {
   const { kind, name, x, y, shape, landing, stands } = record ?? {}, s = readShape(shape), whole = n => Number.isInteger(n) && Math.abs(n) <= EDGE;
   if (!s || typeof kind !== 'string' || !Object.hasOwn(KINDS, kind) || !goodName(name) || !whole(x) || !whole(y) || !whole(x + s.w) || !whole(y + s.h) || !Array.isArray(landing) || landing.length !== 2
     || !s.tiles.some(([i, j]) => i === landing[0] && j === landing[1]) || !goodStands(kind, stands, s.tiles, landing)) return null;
-  const l = { name, kind, x, y, w: s.w, h: s.h, shape, landing: { x: x + landing[0], y: y + landing[1] }, text: KINDS[kind].text, ...(stands && { stands: stands.map(([i, j]) => [i, j]) }), tiles: s.tiles.map(([i, j]) => [x + i, y + j]) };
+  const l = { ...landOf(record), landing: { x: x + landing[0], y: y + landing[1] }, text: KINDS[kind].text };
   if ((kind === 'storm' || name === STORMWATCH) && (kind !== 'storm' || name !== STORMWATCH || shape !== STORM_SHAPE || String(landing) !== String(LANDING))) return null; // always the same island
   if (name === 'Old Kingdom' || others.some(o => o.name === name || gap(l, o) < APART)) return null;
   return shoresOf(l).has(tileOf(l.landing.x, l.landing.y)) ? l : null;

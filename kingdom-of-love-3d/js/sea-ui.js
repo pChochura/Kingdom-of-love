@@ -20,20 +20,6 @@ const LIFE = {
 /** What can only be built on this kind of island, without its large buildings: those are told apart, as they do not fit everywhere. */
 const onlyOn = kind => BUILDABLE.filter(t => TYPES[t].land === kind && !TYPES[t].size && SEA_KINDS.has(kind));
 
-/** The outline of an island as a small map: its tiles, and what stands on some of them from the start. */
-function drawing({ kind, shape, stands = [] }) {
-  const { tiles: land, w, h: high } = readShape(shape), size = Math.max(w, high) + 1.6, x0 = (size - w) / 2, y0 = (size - high) / 2, n = v => Number(v.toFixed(2));
-  const tile = ([x, y], wide = 1, by = 0) => `M${n(x0 + x - by)} ${n(y0 + y - by)}h${wide + 2 * by}v${wide + 2 * by}h${-wide - 2 * by}z`, all = by => land.map(t => tile(t, 1, by)).join('');
-  const dots = (cls, r) => stands.map(([x, y]) => `<circle class="${cls}" cx="${n(x0 + x + 0.5)}" cy="${n(y0 + y + 0.5)}" r="${r}"/>`).join('');
-  const marks = kind === 'springs' ? dots('map-warm', 0.44) + dots('map-pool', 0.27)
-    : kind === 'forest' ? dots('map-crown', 0.56) + dots('map-top', 0.27)
-    : kind === 'volcano' ? stands.map(([x, y]) => `<circle class="map-rock" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r="1"/><circle class="map-fire" cx="${n(x0 + x + 1)}" cy="${n(y0 + y + 1)}" r=".48"/>`).join('')
-    : stands.map(([x, y]) => `<rect class="map-wall" x="${n(x0 + x + 0.17)}" y="${n(y0 + y + 0.17)}" width=".66" height=".66" rx=".12"/>`).join('');
-  const el = h('span', { class: `island-map map-${kind}`, 'aria-hidden': 'true' });
-  el.innerHTML = `<svg viewBox="0 0 ${n(size)} ${n(size)}"><path class="map-shore" d="${all(0.32)}"/><path class="map-land" d="${all(0.02)}"/><path class="map-lines" d="${all(0)}"/>${marks}</svg>`; // numbers only
-  return el;
-}
-
 /** Everything about an offer that is worth knowing before paying. */
 function facts(o) {
   const only = onlyOn(o.kind);
@@ -43,12 +29,31 @@ function facts(o) {
     o.large.map(({ type, fits }) => h('p', { class: `island-fits ${fits ? '' : 'not'}` }, icon(fits ? 'check' : 'close'), h('span', {}, fits ? tx`Room for: ${nameOf(type)}` : tx`No room for: ${nameOf(type)}`)))];
 }
 
-/** order, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. */
-export function createSea({ openDialog, order, entry, why, onBuy }) {
+/** islandView(offer): the island from the air, as a canvas; it takes a moment. order, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. */
+export function createSea({ openDialog, islandView, order, entry, why, onBuy }) {
+  const views = new Map(), waiting = []; let timer = 0; // views: what an island is made of -> its picture; the page of the ships is drawn anew after every change
+  const KEPT = 40; // more than can be for sale and on their way at once
+  /** One picture at a time, with room to breathe between them; the page opens first. */
+  function next() {
+    timer = 0;
+    const job = waiting.shift(); if (!job) return;
+    if (job.el.isConnected) job.draw();
+    timer = setTimeout(next, job.el.isConnected ? 120 : 0);
+  }
+  /** An island from the air. */
+  function picture({ kind, name, shape, stands }) {
+    const key = JSON.stringify([kind, shape, stands]), el = h('canvas', { class: 'island-view', width: 720, height: 480, 'aria-hidden': 'true' });
+    const draw = () => {
+      if (!views.has(key)) { if (views.size >= KEPT) views.delete(views.keys().next().value); views.set(key, islandView({ kind, name, shape, stands })); }
+      el.getContext('2d').drawImage(views.get(key), 0, 0);
+    };
+    if (views.has(key)) draw(); else { waiting.push({ el, draw }); timer ||= setTimeout(next, 260); }
+    return el;
+  }
   const left = by => by === 1 ? 'You can buy one more island.' : tx`You can buy ${by} more islands.`;
   function confirm(o, game) {
     openDialog({
-      title: tx`Buy ${o.name}?`, cls: 'dialog-island', body: h('div', { class: 'dialog-body' }, h('div', { class: 'island-head' }, drawing(o), h('div', {}, facts(o))),
+      title: tx`Buy ${o.name}?`, cls: 'dialog-island', body: h('div', { class: 'dialog-body' }, h('div', { class: 'island-scene' }, picture(o), h('div', { class: 'island-words' }, facts(o))),
         LIFE[o.kind]?.slice(1).map(words => h('p', { class: 'describe' }, words)),
         h('p', { class: 'describe' }, 'Settlers sail tonight. The island is yours in the morning.'),
         h('p', { class: 'hint' }, 'It keeps one ship busy until its landing has level 4. Prices for buildings begin low there: every island counts its own.'),
@@ -63,11 +68,11 @@ export function createSea({ openDialog, order, entry, why, onBuy }) {
     if (!sea) return null;
     const free = sea.most - sea.owned;
     return [
-      sea.coming.length > 0 && h('section', {}, h('h3', {}, 'Tomorrow morning'), h('ul', { class: 'sea-list' }, sea.coming.map(o => entry(o.name, h('p', {}, tr(KIND[o.kind]), ', ', tiles(readShape(o.shape).tiles.length)), drawing(o))))),
+      sea.coming.length > 0 && h('section', {}, h('h3', {}, 'Tomorrow morning'), h('ul', { class: 'sea-list' }, sea.coming.map(o => entry(o.name, h('p', {}, tr(KIND[o.kind]), ', ', tiles(readShape(o.shape).tiles.length)), picture(o))))),
       h('section', {}, h('h3', {}, 'Islands for sale'),
         free <= 0 ? h('p', { class: 'describe' }, tx`You have ${sea.most} islands in the open sea. Your captains cannot look after more.`)
           : [h('p', { class: 'hint' }, 'They wait for you as long as you like. Every island you buy makes the next one dearer.', ' ', free <= 3 && left(free)),
-            h('ul', { class: 'sea-list islands' }, sea.offers.map(o => h('li', { class: o.reason ? 'blocked' : '' }, drawing(o), h('div', {}, h('b', {}, o.name), facts(o), h('p', { class: 'offer' }, h('span', { class: 'pair' }, icon('coin'), cash(o.cost))), why(o.reason)),
+            h('ul', { class: 'sea-list islands' }, sea.offers.map(o => h('li', { class: o.reason ? 'blocked' : '' }, picture(o), h('div', {}, h('b', {}, o.name), facts(o), h('p', { class: 'offer' }, h('span', { class: 'pair' }, icon('coin'), cash(o.cost))), why(o.reason)),
               button('btn-small btn-wood', 'Buy', () => confirm(o, game), undefined, { disabled: Boolean(o.reason), 'data-k': `buy-${o.name}`, 'aria-label': tx`Buy ${o.name}` }))))])];
   }
   /** What was dug out so far, for the page of a museum. */

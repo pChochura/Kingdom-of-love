@@ -1,12 +1,9 @@
 /* The islands of the open sea: see js/sea-ui.js */
 .dialog-island { width: min(480px, calc(100% - 24px)); }
-.island-map { flex: none; display: block; width: 92px; height: 92px; padding: 5px; border-radius: 13px; background: #8fcdd2; box-shadow: inset 0 0 0 2px #5fa5ad; } .island-map svg { display: block; width: 100%; height: 100%; }
-.map-shore { fill: #f0d6a0; stroke: #f0d6a0; stroke-width: .3; stroke-linejoin: round; } .map-land { fill: #82b552; } .map-lines { fill: none; stroke: #4f7f35; stroke-opacity: .35; stroke-width: .07; }
-.map-volcano .map-land { fill: #97897b; } .map-volcano .map-lines { stroke: #4a4249; } .map-ruins .map-land { fill: #a9b05c; } .map-rock { fill: #4a4249; } .map-fire { fill: #ff8a3c; } .map-wall { fill: #fff6e4; stroke: #7d6c50; stroke-width: .1; }
-.map-springs .map-land { fill: #9cc46a; } .map-warm { fill: #fff3dc; } .map-pool { fill: #4fc0c4; }
-.map-forest .map-land { fill: #5d9150; } .map-forest .map-lines { stroke: #2f5a35; } .map-crown { fill: #2f6440; } .map-top { fill: #6fa758; }
-.sea-list.islands li { align-items: flex-start; } .sea-list li > .island-map + div { flex: 1; min-width: 0; } .sea-list.islands .btn { align-self: center; } .sea-list.islands .offer .pair { font-weight: 700; color: var(--ink); }
-.island-head { display: flex; align-items: center; gap: 16px; } .island-head .island-map { width: 128px; height: 128px; } .island-head > div { display: grid; gap: 4px; }
+/* From the air, as on the page where a kingdom begins. */
+.island-view { display: block; flex: none; width: 156px; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; background: #17688f; box-shadow: 0 0 0 2px var(--wood-dark); }
+.island-scene { overflow: hidden; margin: 2px; border-radius: 14px; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark); } .island-scene .island-view { width: 100%; max-height: 30vh; object-fit: cover; border-radius: 0; box-shadow: none; } .island-words { display: grid; gap: 4px; padding: 9px 14px 11px; }
+.sea-list.islands li { align-items: flex-start; } .sea-list li > .island-view + div { flex: 1; min-width: 0; } .sea-list.islands .btn { align-self: center; } .sea-list.islands .offer .pair { font-weight: 700; color: var(--ink); }
 .sea-list .island-fits, .island-fits { display: flex; align-items: center; gap: 5px; color: #2c5a1b; } .sea-list .island-fits.not, .island-fits.not { color: var(--ink-soft); } .island-fits .icon { width: 18px; height: 18px; flex: none; }
-@media (max-width: 480px) { .island-map { width: 68px; height: 68px; padding: 4px; } .island-head .island-map { width: 104px; height: 104px; } .sea-list.islands li { flex-wrap: wrap; gap: 8px 12px; } .sea-list.islands .btn { margin-left: auto; } }
-.map-snowy .map-land { fill: #eef4fb; } .map-snowy .map-lines { stroke: #7fa3bd; } .map-snowy .map-shore { fill: #cfe2ee; stroke: #cfe2ee; } .island-life { font-weight: 700; }
+@media (max-width: 480px) { .sea-list li > .island-view { width: 100%; } .sea-list.islands li { flex-wrap: wrap; gap: 8px 12px; } .sea-list.islands .btn { margin-left: auto; } }
+.island-life { font-weight: 700; }

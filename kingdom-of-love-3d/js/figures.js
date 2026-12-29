@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { matte, water, glow, rngFrom } from './kit.js';
 import { SIZE } from './kingdom.js';
 
+const HALF = (SIZE - 1) / 2;
+
 /** Random values for the shaders. One smooth texture read replaces four hashes per noise sample. */
 function noiseTexture() {
   const rng = rngFrom(31), data = Uint8Array.from({ length: 256 * 256 }, () => rng() * 256), t = new THREE.DataTexture(data, 256, 256, THREE.RedFormat);
@@ -102,6 +104,12 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
   return material;
 }
 
+/** On the way to the map the land goes back to what it was before anybody came, tile by tile: first what was built there goes, then the wild plants come.
+ *  k: how far all of it is, 0 (the town) to 1 (the map). Both tell from 0 to 1 how much there is on tile x, y. */
+const turnOf = (k, x, y) => THREE.MathUtils.clamp(k * 1.5 - (((x * 7 + y * 13) % 5 + 5) % 5) / 8, 0, 1);
+export const builtOn = (k, x, y) => 1 - THREE.MathUtils.smoothstep(turnOf(k, x, y), 0, 0.6);
+export const wildOn = (k, x, y) => THREE.MathUtils.smoothstep(turnOf(k, x, y), 0.4, 1);
+
 const PAGE = 80000; // vertices in one buffer
 const SPARE = 5; // tiles around the view in which figures are still drawn
 /** still: scenery that never moves. It is left out as a whole while nobody looks that way, and then costs nothing. */
@@ -166,16 +174,18 @@ export function createFigures(scene, { still = false } = {}) {
     return model;
   }
 
-  const pose = f => m4.compose(spot.set(f.x, f.y, f.z), upright, size.setScalar(Math.max(f.scale, 1e-3)));
+  const pose = f => m4.compose(spot.set(f.x, f.y, f.z), upright, size.setScalar(Math.max(f.scale * f.left, 1e-3)));
   function place(f, liveOnly = false) {
     pose(f);
     f.model.parts.forEach((p, i) => { if (!liveOnly || p.live) p.batch.setMatrixAt(f.ids[i], local.multiplyMatrices(m4, p.mesh.matrixWorld)); });
   }
   const local = new THREE.Matrix4();
 
-  /** key names the look: figures with the same key share the model that build() returns. */
-  function add(key, build, x, z) {
-    const model = modelFor(key, build), f = { model, x, y: 0, z, scale: 1, ids: [], light: null, warm: 0, seen: true };
+  let away = 0; // how far the town has made room for the map, see recede()
+  const leftOf = f => f.stays ? 1 : builtOn(away, Math.round(f.x + HALF), Math.round(f.z + HALF));
+  /** key names the look: figures with the same key share the model that build() returns. stays: it belongs to the land, and is on the map too. */
+  function add(key, build, x, z, stays = false) {
+    const model = modelFor(key, build), f = { model, x, y: 0, z, stays, left: 1, scale: 1, ids: [], light: null, warm: 0, seen: true };
     model.users++;
     for (const p of model.parts) {
       const info = p.batch.userData;
@@ -183,7 +193,7 @@ export function createFigures(scene, { still = false } = {}) {
       info.instances++;
       f.ids.push(p.batch.addInstance(p.geometry));
     }
-    figures.add(f); place(f); stale = true; if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
+    f.left = leftOf(f); figures.add(f); place(f); stale = true; if (still) for (const p of model.parts) p.batch.boundingSphere = null; // worked out anew when it is asked for
     shine(f, shining.get(spotKey(x, z)) ?? DARK);
     return f;
   }
@@ -210,6 +220,13 @@ export function createFigures(scene, { still = false } = {}) {
   /** Moves or scales a figure: set(f, { x, y, z, scale }). */
   function set(f, change) { Object.assign(f, change); place(f); }
 
+  /** Makes room for the map: every figure shrinks on its own tile. k as in builtOn(). They keep their form, for pressed flat their surfaces would flicker through each other. */
+  function recede(k) {
+    if (k === away) return;
+    away = k; stale = true;
+    for (const f of figures) { const left = leftOf(f); if (left !== f.left) { f.left = left; place(f); } }
+  }
+
   let stale = true; // figures came since cull() looked
   const eye = new THREE.Vector3(Infinity), gaze = new THREE.Quaternion(), frustum = new THREE.Frustum(), ball = new THREE.Sphere();
   /** Leaves out what is out of view. three.js could do it, but for every picture and every shadow anew, and the graphics chip of a phone is kept busy by the lists that takes.
@@ -221,7 +238,7 @@ export function createFigures(scene, { still = false } = {}) {
     frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const f of figures) {
       ball.copy(f.model.ball); ball.center.x += f.x; ball.center.y += f.y; ball.center.z += f.z; ball.radius += SPARE;
-      const seen = frustum.intersectsSphere(ball);
+      const seen = f.left > 0 && frustum.intersectsSphere(ball);
       if (seen === f.seen) continue;
       f.seen = seen; f.model.parts.forEach((p, i) => p.batch.setVisibleAt(f.ids[i], seen));
     }
@@ -246,5 +263,5 @@ export function createFigures(scene, { still = false } = {}) {
   }
   /** The view has another shape. */
   const recull = () => { stale = true; };
-  return { add, remove, set, update, cull, recull, pick, highlight, heat, vents, spot: spotKey };
+  return { add, remove, set, recede, update, cull, recull, pick, highlight, heat, vents, spot: spotKey };
 }
