@@ -33,6 +33,7 @@ import { models as keepsakes } from './models/keepsakes.js';
 import { models as projects } from './models/projects.js';
 import { models as megas } from './models/mega.js';
 import { models as sky } from './models/sky.js';
+import { models as bank } from './models/bank.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
@@ -48,6 +49,7 @@ const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...p
   ...springs,
   ...forest,
   ...sky,
+  ...bank,
 };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
@@ -766,6 +768,7 @@ const orders = {
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
   onProject: () => act(game.payRoyalProject()),
+  onBorrow: sum => act(game.borrow(sum)), onPayOff: () => act(game.payOff()),
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),

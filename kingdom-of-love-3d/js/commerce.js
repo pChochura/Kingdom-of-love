@@ -46,7 +46,7 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
 
   // ---------- trade ----------
   function tradePage(game, nav, id) {
-    const all = game.rivals, { info, status, atWar } = all.list.find(o => o.id === id);
+    const all = game.rivals, { info, status, atWar } = all.get(id);
     if (status === 'joined' || status === 'conquered') return h('p', { class: 'rival-state' }, icon('crown'), tx`${info.name} is part of your kingdom. Its goods come without a deal.`);
     if (atWar) return h('p', { class: 'rival-state war' }, icon('swords'), 'There is no trade until there is peace.');
     const running = all.deals.filter(d => d.rival === id), offers = all.dealOffers(id);

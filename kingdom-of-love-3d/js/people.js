@@ -172,7 +172,7 @@ const WORK = {
   Bathhouse: [['sweep', 'broom'], ['bend', 'none']], TeaGarden: [['reap', 'sickle'], ['tend', 'none']],
   InstrumentMaker: [['hammer', 'hammer'], ['tend', 'none']],
   Apiary: [['tend', 'none'], ['sell', 'basket']], Fishery: [['sell', 'basket'], ['tend', 'none']], Harbour: [['bend', 'none'], ['hammer', 'hammer']],
-  Lighthouse: [['sweep', 'broom']], Station: [['read', 'book']], Landing: [['hammer', 'hammer'], ['bend', 'none']], Market: [['sell', 'none'], ['sell', 'basket']], Inn: [['drink', 'mug'], ['sweep', 'broom']],
+  Lighthouse: [['sweep', 'broom']], Station: [['read', 'book']], Bank: [['read', 'book'], ['sell', 'none']], Landing: [['hammer', 'hammer'], ['bend', 'none']], Market: [['sell', 'none'], ['sell', 'basket']], Inn: [['drink', 'mug'], ['sweep', 'broom']],
   Vineyard: [['reap', 'sickle'], ['tend', 'none']], Quarry: [['mine', 'pick']], Pearlery: [['tend', 'none'], ['sell', 'basket']], Guildhall: [['read', 'book'], ['hammer', 'hammer']], Monument: [['sweep', 'broom']],
 };
 const CHORE = { water: ['water', 'pour'], harvest: ['reap', 'sickle'], tend: ['tend', 'none'], haul: ['bend', 'none'], repair: ['hammer', 'hammer'] };

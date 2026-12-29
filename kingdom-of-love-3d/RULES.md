@@ -11,7 +11,7 @@ Population raises your rank. Ranks are never lost. "Not falling" means that the 
 | Hamlet | start with $90 | | House, Tree, Road, Well, Sawmill |
 | Village | 8 people | $60 | Wheat, Mill, Conifer, Fishery, Nursery. Visitors begin to come |
 | Town | 20 people | $200 | Weather station, Pond, Canal, Sprinkler, Paved road, Granary, Farm, Pasture, Apiary, Clover, Wildflowers, Cherry, Harbour |
-| City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall. The rivals wake |
+| City | 40 people | $600 | Church, Library, Market, Inn, Cart road, Stable, Walnut, Heather, Carpenter, Weaver, Shepherd hut, Lighthouse, Plaza, Barracks, Watchtower, Wall, Bank. The rivals wake |
 | Kingdom of Love (win) | 80 people, 80% love, not falling | $1,000 | Great oak, Guildhall |
 | Isles of Love (win) | 140 people, 85% love, not falling, all 3 islands | $3,000 | |
 | Crown of Hearts (win) | 280 people, 85% love, not falling, 3 islands, both rivals allied, joined or conquered, and the Great Wedding. A rival joins with all its people at 100 admiration, but admiration stops at 60 until you rule the Isles of Love | | |
@@ -238,6 +238,7 @@ The first price is for the first copy, the others are upgrades. A bold number is
 | Guildhall | $2,000, $920, $1,035, $1,725 | **3** Apprentices: workplaces on its island need one hand less. **4** Masters: upgrades on its island cost 10% less. |
 | Barracks | $400, $345, $520, $690 | **3** Drill: soldiers at home defend for one and a half. |
 | Watchtower | $250, $230, $345, $520 | **3** Signal fires: every building it guards counts double. |
+| Bank | $900, $700, $1,000, $1,800 | See [the bank](#the-bank). |
 | Wall | $25 |  |
 
 ### The choice at level 4
@@ -270,6 +271,7 @@ When one of these reaches level 4 you choose what it becomes, for good (undo wor
 | Stable | **Riding school.** Every child learns to ride: 3% more love a day. | **Long reins.** Goods travel half as far again on its roads: 6 paved tiles or 12 of cart road. |
 | Barracks | **Field kitchen.** All your soldiers cost half the upkeep. | **More bunks.** Room for 12 more soldiers. |
 | Watchtower | **Night watch.** Everyone sleeps soundly: 2% love a day. | **Bastion.** Thick walls: 8 more defence. |
+| Bank | **Fair lender.** Loans cost only half the interest. | **Big vault.** It lends 16 days of income, over 50 nights. |
 
 Landmarks (plaza, great oak, guildhall) stand once per land and work for all of it. The great oak keeps plants from ageing and gives trees 50, 75, 100, 150% more love. The guildhall adds 10, 15, 20, 30% to workplaces. The plaza gives 2, 3, 4, 6% love a day and holds **festivals**: three days of income (two at level 4) buy 4 days (6 from level 3) of 10, 15, 20, 25% more income and 0.08, 0.1, 0.12, 0.16% love a day per person. Then people rest for 5 days.
 
@@ -346,10 +348,10 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 
 It begins on the morning after the Great Wedding, and at once for kingdoms whose wedding is over. Nobody hears of it before. One line in the news tells it; after that the page of the ships has three islands for sale.
 
-- **What is for sale**: an ordinary island, a special one, and one more of either. The first three have a volcano among them. A bought offer makes room for a new one. Offers never run out, so there is no hurry.
+- **What is for sale**: an ordinary island, a special one, and one more of either. The first three have a volcano among them. A bought offer makes room for a new one, until the kingdom has all it can buy. Offers do not go away, so there is no hurry.
 - **Ordinary islands** are green meadows of 20 to 80 tiles in any of the six outlines. **Volcanoes** have 40 to 80 tiles, always with room for a building of 4×4 beside the crater. **Ruins** have 25 to 60, with room for one of 1×4 or 4×1. Beside that at least 12 more tiles are free on both. If there is a large building for a kind, the offer says whether it fits.
-- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Every special island bought makes all others 50% dearer, every ordinary one 35%. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
-- **Buying** is paid at once, and only on the button that names the price. The island comes with the next night, with a landing of level 1. It cannot be undone. Like every island it keeps a ship busy until its landing has level 4. A kingdom can buy 12.
+- **Price**: $50,000 for the first special island of 49 tiles, half of that for an ordinary one, more or less by tiles. Each of the first 12 bought makes all others dearer: a special one by 50%, an ordinary one by 35%. From the 13th on it is 10% for either. Where the last crown asks for fewer than 280 people, prices are lower by as much. All rounded to $500.
+- **Buying** is paid at once, and only on the button that names the price. The island comes with the next night, with a landing of level 1. It cannot be undone. Like every island it keeps a ship busy until its landing has level 4. A kingdom can buy 30.
 - **Prices of buildings** count for every such island on its own: ten houses at home do not make the first one there dearer, nor the other way round. Home and all islands of the map count together, as ever. Build menu and quick buttons show the price of the island in view. Opened from a tile, the menu greys out what cannot stand on that island and says why on the card. A building that is moved to where the next one costs more pays the difference.
 - **The crater** covers 2×2 tiles in the middle of a volcano. Nothing can be built on it, and houses beside it lose love as they do beside a quarry.
 - **Old walls**, 5 to 8 on an island with ruins, raise love by 0.3% a day each. They can be dug out for nothing; nobody can build new ones. A dig site finds a quarter more for each of up to four walls beside it.
@@ -396,7 +398,7 @@ In the code: `STAND` in `js/offers.js` puts the spring and the trees on an offer
 
 ### Stormwatch
 
-The island of the Storm Queen, 147 tiles, always with the same coast. It lies at the northern edge from the first day of the open sea, cannot be bought or settled, and takes none of the 12 places. Nor does it make other islands dearer. Ships find the way once three islands of the open sea are settled. It is won in three steps, each of which brings a part of the land to build on: the shore, the middle with old fields and ruins, and the rest. The castle stays, and nothing can be built in its place.
+The island of the Storm Queen, 147 tiles, always with the same coast. It lies at the northern edge from the first day of the open sea, cannot be bought or settled, and takes none of the 30 places. Nor does it make other islands dearer. Ships find the way once three islands of the open sea are settled. It is won in three steps, each of which brings a part of the land to build on: the shore, the middle with old fields and ruins, and the rest. The castle stays, and nothing can be built in its place.
 
 | Step | Her strength | What it takes |
 |---|---|---|
@@ -496,18 +498,38 @@ On the first morning of every year the bill comes for the days counted, the firs
 
 | Of the income of an average day | Tax |
 |---|---|
-| up to $5,000 | 0% |
-| $5,000 to $20,000 | 10% |
-| $20,000 to $50,000 | 30% |
-| above $50,000 | 50% |
+| up to $10,000 | 0% |
+| $10,000 to $30,000 | 5% |
+| $30,000 to $60,000 | 15% |
+| above $60,000 | 30% |
 
-For a whole year of 40 days that is 2 days of income at $10,000 a day, 7½ at $40,000 and 14 at $100,000.
+For a whole year of 40 days that is nothing at $10,000 a day, 1⅓ days of income at $30,000, 2½ at $40,000 and 7 at $100,000. The page of the kingdom shows the average day beside the bill: it is higher than the daily income in the bar, because ships, deals and gifts count too.
 
-The bill is paid in full, whatever is there, and only it takes money below zero. Until the money is back nothing can be bought: no buildings, upgrades, festivals, gifts, ships that cost something or plants by the gardeners. Income, homes, love, deals and stages that are paid for go on, and what is free can still be placed. There is no interest. The people make no new wish, and one that runs out costs no love. No soldier leaves because of a bill; only when a night makes the debt larger some go home, as they do at zero, and the debt stays as it was.
+The bill is paid in full, whatever is there, and only it takes money below zero. Until the money is back nothing can be bought: no buildings, upgrades, festivals, gifts, ships that cost something or plants by the gardeners. Income, homes, love, deals and stages that are paid for go on, and what is free can still be placed. A [bank](#the-bank) that stands already still lends. There is no interest on this debt. The people make no new wish, and one that runs out costs no love. No soldier leaves because of a bill; only when a night makes the debt larger some go home, as they do at zero, and the debt stays as it was.
 
 Once a year from the first bill on, a royal project can be paid for on the page of the royal wishes: 16 average days of the year before, rounded to $1,000. It brings one of ten keepsakes that come in no other way, each with 2% love a day: carousel, hot-air balloon, swan pool, music box, lantern tree, peacock, telescope, crystal heart, wind harp and ferris wheel, in this order, those you have least of first. Every further copy of one has other colours.
 
 In the save, `tax` is `{ since, earned, last: null | { days, average, bill }, project }`: the day the counting began, money earned since then, the last bill, and the year of the last project (0 for none). Only a save with `tax` may have money below zero. A figure from a project has `look` when it is not the first copy: 1, 2 and so on.
+
+## The bank
+
+A kingdom can have one bank, from the rank of City on. It needs a road and 1, 2, 3 or 4 workers, earns nothing itself, and lends money:
+
+| Level | Days of income | Paid back over |
+|---|---|---|
+| 1 | 3 | 15 nights |
+| 2 | 5 | 20 nights |
+| 3 | 8 | 30 nights |
+| 4 | 12 | 40 nights |
+| 4, Big vault | 16 | 50 nights |
+
+- **Borrowing**: all of that, half or a quarter of it, rounded down. A festival does not make it more. The page of the bank names what goes back every night and in all before you agree. The money comes at once, also while money is below zero, and no taxes are due on it.
+- **Interest** is 10% of the sum, 5% with a fair lender, and never grows.
+- **Every night** the bank takes the same share, after everything that was earned and before a tax bill. If there is less, it takes what is there, and the loan runs longer; below zero it takes nothing. There is no penalty.
+- **Paying back early** is possible any day. It saves the interest of the nights to come.
+- One loan at a time. The bank cannot be torn down while one runs. If it is lost in a raid, the loan runs on as agreed.
+
+Borrowing and paying back can be undone until something else happens. In the save, `loan` is `{ owed, night, rate }`: what is still to pay back, interest included, what goes back every night, and the interest.
 
 ## Trade with the rivals
 
@@ -522,6 +544,8 @@ Rivals make offers, and you accept them or leave them: so much of a good a day f
 Base prices: timber 15, flour, fish 20, honey 25, cheese 30, cloth 35, wine, furniture 40, stone 45, truffles, iron 50, pearls, spices 60.
 
 A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
+
+**Trading towns.** Once both rivals have joined or are conquered, two towns from far away want to do business: Farhaven (fish, cloth, honey, stone) and Goldwick (cheese, furniture, wine, timber), 24 of each a day. They make offers by the same rules, as towns of 200 people who earn $26 each a day and neither like nor dislike you, so an ally pays more. They only trade: no gifts, no war, no land on the map. In the save, `rivals.ports` is `true` once they have come.
 
 A deal brings 2 relation when it starts and 4 when it ends, if any goods came at the end.
 

@@ -163,7 +163,7 @@ export const NOUNS = {
   Wheat: ['a wheat field', 'wheat fields'], Pond: ['a pond', 'ponds'], Road: ['a piece of road', 'pieces of road'], Granary: ['a granary', 'granaries'],
   Conifer: ['a conifer', 'conifers'], Library: ['a library', 'libraries'], Church: ['a church', 'churches'],
   Nursery: ['a nursery', 'nurseries'], Farm: ['a farm', 'farms'], Apiary: ['an apiary', 'apiaries'], Fishery: ['a fishery', 'fisheries'], Harbour: ['a harbour', 'harbours'], Lighthouse: ['a lighthouse', 'lighthouses'], Station: ['a weather station', 'weather stations'],
-  Landing: ['a landing', 'landings'], Market: ['a market', 'markets'], Inn: ['an inn', 'inns'], Vineyard: ['a vineyard', 'vineyards'], Quarry: ['a quarry', 'quarries'], Pearlery: ['a pearlery', 'pearleries'],
+  Landing: ['a landing', 'landings'], Market: ['a market', 'markets'], Bank: ['a bank', 'banks'], Inn: ['an inn', 'inns'], Vineyard: ['a vineyard', 'vineyards'], Quarry: ['a quarry', 'quarries'], Pearlery: ['a pearlery', 'pearleries'],
   Cherry: ['a cherry tree', 'cherry trees'], Walnut: ['a walnut tree', 'walnut trees'], Clover: ['a patch of clover', 'patches of clover'], Wildflowers: ['a patch of wildflowers', 'patches of wildflowers'], Heather: ['a patch of heather', 'patches of heather'],
   PavedRoad: ['a piece of paved road', 'pieces of paved road'], CartRoad: ['a piece of cart road', 'pieces of cart road'],
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
