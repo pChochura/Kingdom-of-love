@@ -169,6 +169,8 @@ const M = Object.fromEntries(['idle', 'chop', 'hoe', 'hammer', 'water', 'reap', 
 const WORK = {
   Sawmill: [['chop', 'axe'], ['chop', 'axe']], Mill: [['bend', 'none'], ['sweep', 'broom']], Granary: [['bend', 'none'], ['sweep', 'broom']],
   Church: [['read', 'book'], ['sweep', 'broom']], Library: [['read', 'book']], Nursery: [['water', 'pour'], ['hoe', 'hoe']], Farm: [['hoe', 'hoe'], ['reap', 'sickle']],
+  Bathhouse: [['sweep', 'broom'], ['bend', 'none']], TeaGarden: [['reap', 'sickle'], ['tend', 'none']],
+  InstrumentMaker: [['hammer', 'hammer'], ['tend', 'none']],
   Apiary: [['tend', 'none'], ['sell', 'basket']], Fishery: [['sell', 'basket'], ['tend', 'none']], Harbour: [['bend', 'none'], ['hammer', 'hammer']],
   Lighthouse: [['sweep', 'broom']], Station: [['read', 'book']], Landing: [['hammer', 'hammer'], ['bend', 'none']], Market: [['sell', 'none'], ['sell', 'basket']], Inn: [['drink', 'mug'], ['sweep', 'broom']],
   Vineyard: [['reap', 'sickle'], ['tend', 'none']], Quarry: [['mine', 'pick']], Pearlery: [['tend', 'none'], ['sell', 'basket']], Guildhall: [['read', 'book'], ['hammer', 'hammer']], Monument: [['sweep', 'broom']],
@@ -176,9 +178,9 @@ const WORK = {
 const CHORE = { water: ['water', 'pour'], harvest: ['reap', 'sickle'], tend: ['tend', 'none'], haul: ['bend', 'none'], repair: ['hammer', 'hammer'] };
 /** What a tool turns into while its owner walks. */
 const ON_THE_WAY = { [T.pour]: T.can, [T.book]: T.none, [T.rod]: T.rodUp };
-const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate };
+const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate, Tea: T.basket, Instruments: T.crate };
 /** Worth a walk: what there is to do for someone without work. */
-const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'] };
+const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'], HotSpring: ['bend', 'none'], AncientTree: ['admire', 'none'] };
 const POSTS = new Set(['Barracks', 'Watchtower']);
 const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && roomIn(f) ? 2 : 0);
 const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
@@ -676,8 +678,11 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     if (p.soldier) Object.assign(p, { dress: CLOTHES.armour, hat: HATS.helmet, top: ink('#7c8792'), bottom: BOTTOMS[1], accent: ink(p.town.kingdom.info?.color ?? P.roofRed), size: 1.2, hair: HAIRS.short });
     else changeHat(p);
   }
+  /** The season where a town is. */
+  const seasonIn = town => town.own ?? season;
   function changeHat(p) {
     if (p.soldier) return;
+    const season = seasonIn(p.town);
     p.hat = season === 'winter' ? HATS.wool : p.town.party && p.nr % 2 ? HATS.party : season === 'summer' && p.ownHat === HATS.none && p.nr % 3 ? HATS.straw : p.ownHat;
   }
   function settle(p, town, home, soldier, atOnce) {
@@ -706,7 +711,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
       const rival = Boolean(town.kingdom.info), guards = town.posts.length ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
-      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[season] ?? 0.7)), Math.ceil(town.open * 1.1), left);
+      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), Math.ceil(town.open * 1.1), left);
       if (rival) quota = Math.min(quota, RIVAL_CROWD);
       const soldiers = Math.min(guards, left); quota = town.homes.length ? Math.min(quota, left - soldiers) : 0;
       left -= quota + soldiers;
@@ -782,10 +787,10 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       const n = land.w * land.h;
       if (n > cost.length) { cost = new Float32Array(n); next = new Int16Array(n); }
       if (!towns.has(land)) towns.set(land, { land, size: land.w, deep: land.h, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int16Array(n), doors: [], away: 0 });
-      const town = towns.get(land), was = town.party;
+      const town = towns.get(land), was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
       if (town.kingdom && town.kingdom !== kingdom) for (const p of people) if (p.town === town) p.used = false; // new masters
       town.kingdom = kingdom; survey(town, kingdom === game ? chores : []);
-      if (town.party !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
+      if (town.party + town.own !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
     }
     for (const p of people) if (p.used) check(p);
     measure(); recruit(fresh);

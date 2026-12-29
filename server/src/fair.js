@@ -99,7 +99,7 @@ export async function bouquet(call, given) {
   const { db, params } = call, giver = await hash(`bouquet ${params.id} ${deviceKey(call)}`);
   if (given) await countToday(call, 'bouquet');
   const [, found] = await db.batch([
-    given ? ['INSERT OR IGNORE INTO bouquets (kingdom, giver) SELECT id, ? FROM kingdoms WHERE id = ? AND hidden = 0', giver, params.id] : ['DELETE FROM bouquets WHERE giver = ? AND kingdom = ?', giver, params.id],
+    given ? ['INSERT INTO bouquets (kingdom, giver) SELECT id, ? FROM kingdoms WHERE id = ? AND hidden = 0 ON CONFLICT DO NOTHING', giver, params.id] : ['DELETE FROM bouquets WHERE giver = ? AND kingdom = ?', giver, params.id],
     ['SELECT flowers FROM kingdoms WHERE id = ? AND hidden = 0', params.id],
   ]);
   if (!found.length) throw missing();

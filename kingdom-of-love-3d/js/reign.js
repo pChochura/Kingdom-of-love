@@ -8,7 +8,7 @@ export const JOURNEY_TIME = 8 * 3600 * 1000;
 export const KEEPSAKES = Object.keys(TYPES).filter(t => TYPES[t].keepsake);
 /** What only a long journey can bring. The first one it brings is always this. */
 export const RARE = 'StarGlobe';
-const GIFTS = KEEPSAKES.filter(t => t !== RARE), RARELY = 0.2; // RARELY: how often a journey brings a keepsake instead of money
+const FOUND = KEEPSAKES.filter(t => !TYPES[t].project), GIFTS = FOUND.filter(t => t !== RARE), RARELY = 0.2; // FOUND: all but those of royal projects. // RARELY: how often a journey brings a keepsake instead of money
 
 const CRAFTS = 8; // kinds of goods that can be made on any land
 const FOOD = COMFORTS[0], ADORING = 75, FIGHTS = ['battle', 'raided', 'invaded', 'defended'], LOST = -1, AGAIN = -2; // what counts for a wish: how much more, or one of these
@@ -87,7 +87,7 @@ export const give = (r, type) => ({ ...r, keepsakes: { ...r.keepsakes, [type]: (
 /** What a long journey brings home: the type of a keepsake, or null for its money. */
 export function treasure(g) {
   if (g.random() >= RARELY) return null;
-  const { keepsakes: own } = g.reign, least = Math.min(...KEEPSAKES.map(t => own[t] ?? 0)), list = own[RARE] ? KEEPSAKES.filter(t => (own[t] ?? 0) === least) : [RARE];
+  const { keepsakes: own } = g.reign, least = Math.min(...FOUND.map(t => own[t] ?? 0)), list = own[RARE] ? FOUND.filter(t => (own[t] ?? 0) === least) : [RARE];
   return list[Math.floor(g.random() * list.length)];
 }
 

@@ -35,24 +35,34 @@ test('odd calls', () => using({}, async ({ call }) => {
   assert.match(html.headers.get('Content-Type'), /^application\/json/); assert.equal(html.headers.get('X-Content-Type-Options'), 'nosniff');
 }));
 
-test('too many calls in a minute', () => using({ limits: { READS: 5, WRITES: 3 } }, async ({ call }) => {
-  const get = address => call('GET', '/v1/fair/calendar', { address }), seen = [];
-  for (let i = 0; i < 7; i++) seen.push((await get('2001:db8:1:2::1')).status);
-  assert.deepEqual(seen, [200, 200, 200, 200, 200, 429, 429]);
-  const more = await get('2001:db8:1:2:9:9:9:9'); assert.deepEqual([more.status, more.headers.get('Retry-After'), more.body.error], [429, '60', 'too_many']);
+test('too many calls in a minute', () => using({}, async ({ call }) => {
+  const left = 60000 - Date.now() % 60000; if (left < 20000) await new Promise(done => setTimeout(done, left + 50)); // all in one minute
+  const get = address => call('GET', '/v1/fair/calendar', { address }), put = address => call('PUT', '/v1/fair/calendar', { address }), seen = [];
+  for (let i = 0; i < 13; i++) seen.push(...await Promise.all(Array.from({ length: 25 }, () => get('2001:db8:1:2::1'))));
+  assert.equal(seen.filter(r => r.status === 200).length, 300); assert.equal(seen.filter(r => r.status === 429).length, 25);
+  const more = await get('2001:db8:1:2:9:9:9:9'), wait = Number(more.headers.get('Retry-After')); assert.deepEqual([more.status, more.body.error], [429, 'too_many']); assert.ok(wait > 0 && wait <= 60);
   assert.equal((await get('2001:db8:1:3::1')).status, 200);
+  const sent = await Promise.all(Array.from({ length: 31 }, () => call('POST', '/v1/fair/kingdoms', { address: '192.0.2.9', as: newDevice(), body: {} })));
+  assert.equal(sent.filter(r => r.status === 429).length, 1);
 }));
 
-test('too many deeds in a day, and forgetting the addresses after it', () => using({}, async ({ call, db, mf }) => {
+test('too many deeds in a day, and forgetting the addresses after it', () => using({}, async ({ call, db }) => {
   const report = address => call('POST', `/v1/fair/kingdoms/${'a'.repeat(22)}/report`, { as: newDevice(), body: { reason: 'name' }, address });
-  for (let i = 0; i < 30; i++) assert.equal((await report('203.0.113.5')).status, 404);
+  assert.equal((await report('203.0.113.5')).status, 404);
+  await db.all('UPDATE quotas SET used = 29 WHERE expires % 86400000 = 0'); // as if it had done so all day
+  assert.equal((await report('203.0.113.5')).status, 404);
   const over = await report('203.0.113.5'); assert.equal(over.status, 429); assert.ok(Number(over.headers.get('Retry-After')) <= 86400);
   assert.equal((await report('203.0.113.6')).status, 404);
-  const rows = async () => (await db.prepare('SELECT * FROM quotas').all()).results;
-  assert.equal((await rows()).length, 2); assert.ok((await rows()).every(r => r.expires - Date.now() <= 86400000));
-  await db.prepare('UPDATE quotas SET expires = 1').run();
-  await (await mf.getWorker()).scheduled({ cron: '7 * * * *' });
+  const rows = () => db.all('SELECT * FROM quotas');
+  assert.equal((await rows()).filter(r => r.expires % 86400000 === 0).length, 2); assert.ok((await rows()).every(r => r.expires - Date.now() <= 86400000));
+  await db.all('SELECT tidy()'); assert.ok((await rows()).length >= 2);
+  await db.all('UPDATE quotas SET expires = 1'); await db.all('SELECT tidy()');
   assert.equal((await rows()).length, 0);
+}));
+
+test('visitors of the database itself see nothing', () => using({}, async ({ sql }) => {
+  for (const role of ['anon', 'authenticated']) await assert.rejects(sql.begin(async t => { await t.unsafe(`SET LOCAL ROLE ${role}`); await t.unsafe('SELECT * FROM game.accounts'); }), /permission denied for schema game/);
+  assert.deepEqual([...await sql.unsafe("SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'game' AND relkind = 'r' AND NOT relrowsecurity")], []);
 }));
 
 test('without its secrets the server stays shut', async () => {

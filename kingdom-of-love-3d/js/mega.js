@@ -15,12 +15,21 @@ const HALF = 0.5; // strength without all of that
 
 // Love a day for every different keepsake and find; how much of the noise the bells drown, and love a day for every level of every home; the games.
 const SHOWN = 5, DROWNED = 0.8, CHIME = 0.15;
+const BLOOM = 8; // love a day for every kind of plant
 const GAMES = { days: 8, love: 0.24, income: 0.25, price: 2 }; // as a festival: love for every inhabitant, income a share on top, price in days of income
+const BALL = { days: 8, love: 0.24, price: 1 }; // the same for the winter ball, which earns nothing
+const QUEEN = { days: 2, love: 0.25 }; // what the Storm Queen adds: days of love to a festival, love as a share to the games and the ball. They fill most of a season already
 
 /** Everything different that a gallery can show. Finds come with the open sea; a rival has neither. */
 const shownIn = g => Object.values(g.reign?.keepsakes ?? {}).filter(n => n > 0).length + new Set(g.finds ?? []).size;
 
+/** What a botanical garden counts, each kind once. */
+export const GREENERY = ['Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Clover', 'Wildflowers', 'Heather', 'Vineyard', 'GreatOak', 'TeaGarden', 'AncientTree', 'Treehouse'];
+/** The kinds of plants in a kingdom. A treehouse stands on an ancient tree. */
+const plantsOf = g => new Set(g.figures.filter(f => GREENERY.includes(f.type)).map(f => f.type === 'Treehouse' ? 'AncientTree' : f.type)).size;
+
 // size: the tiles, see TYPES. land: the kind of island, none: any of the open sea. price: all four stages together. goods: units a day while it is built.
+// each: it only works for its own island, so several of a kind do not get in each other's way.
 // wants: what has to stand near it for its full strength: at least n of these types. work: what it gives a day, as in TYPES, power: 0.5 or 1.
 export const MEGA = {
   Gallery: {
@@ -40,10 +49,31 @@ export const MEGA = {
     wants: [{ what: 'an inn', n: 1, types: ['Inn'] }, { what: '4 pieces of road', n: 4, types: ['Road'] }],
     describe: () => tx`Hold games here once a season: ${GAMES.days} days of joy for the whole kingdom.`,
   },
+  GreatTreehouse: {
+    label: 'Great treehouse', size: [3, 3], land: 'forest', price: 200000, goods: { Timber: 40, Cloth: 5 }, each: true,
+    wants: [{ what: '3 ancient trees', n: 3, types: ['AncientTree', 'Treehouse'] }],
+    describe: () => tx`Homes on its island are never crowded: however large the kingdom grows, people there cost as little love as in a small town.`,
+  },
+  BotanicalGarden: {
+    label: 'Botanical garden', size: [3, 3], land: 'springs', price: 250000, goods: { Glass: 10, Stone: 10 },
+    wants: [{ what: 'a pond', n: 1, types: ['Pond'] }, { what: '3 patches of flowers', n: 3, types: ['Clover', 'Wildflowers', 'Heather'] }],
+    work: (g, f, add, power) => add(f, 0, BLOOM * plantsOf(g) * power),
+    describe: () => tx`Every plant of the kingdom grows here: ${BLOOM}% love a day for every different kind you have, from trees and flowers to wheat, grapes and tea.`,
+  },
+  IcePalace: {
+    label: 'Ice palace', size: [3, 3], land: 'snowy', price: 250000, goods: { Glass: 10, Timber: 10 },
+    wants: [{ what: 'a sledge run', n: 1, types: ['SledgeRun'] }, { what: '3 houses', n: 3, types: ['House'] }],
+    describe: () => tx`Hold a ball here once every winter: ${BALL.days} days of joy, and no home is cold until spring.`,
+  },
+  StormPalace: {
+    label: 'Storm Palace', size: [5, 5], land: 'storm', price: 1000000, goods: { Stone: 20, Glass: 10, Pearls: 5 },
+    wants: [{ what: 'a plaza', n: 1, types: ['Plaza'] }, { what: '4 patches of flowers or cherry trees', n: 4, types: ['Clover', 'Wildflowers', 'Heather', 'RoseBed', 'Cherry'] }],
+    describe: () => tx`The Storm Queen lives here and comes to your feasts. Festivals last ${QUEEN.days} days longer: days of love, without extra money. Games and winter balls bring ${QUEEN.love * 100}% more love. Only the land beside her castle has room for it.`,
+  },
 };
 /** The same as entries of TYPES. mega: one of these on an island, and only on those of the open sea. */
 export const megaTypes = Object.fromEntries(Object.entries(MEGA).map(([type, m]) => [type, {
-  category: 'Mega', mega: true, love: 0, road: true, dearer: 1, cost: [m.price / STAGES.length], noLevels: true, size: m.size, stages: STAGES.length, ...(m.land && { land: m.land }), reach: () => AROUND,
+  ...(m.label && { label: m.label }), category: 'Mega', mega: true, love: 0, road: true, dearer: 1, cost: [m.price / STAGES.length], noLevels: true, size: m.size, stages: STAGES.length, ...(m.land && { land: m.land }), reach: () => AROUND,
   work: (g, f, add) => { const power = m.work && powerOf(g, f); if (power) m.work(g, f, add, power); }, describe: m.describe,
 }]));
 
@@ -66,16 +96,53 @@ export function powerOf(g, f) {
 const best = (g, type) => Math.max(0, ...g.allOf(type).map(f => strengthOf(g, f)));
 /** What the bells of a cathedral leave of the noise at homes: 1 without one. */
 export const noiseLeft = g => 1 - DROWNED * best(g, 'Cathedral');
+/** Where people never feel crowded: land -> how much of it, 0.5 or 1. */
+export const calmOf = g => new Map(g.allOf('GreatTreehouse').map(f => [g.landOf(f), strengthOf(g, f)]));
 
+/** What the Storm Queen brings to a feast that begins today: null without her palace, else { power, days, love }: days a festival lasts longer, love: what games and a ball bring, times this. */
+export function queenComes(g) {
+  const power = best(g, 'StormPalace');
+  return power ? { power, days: QUEEN.days * power, love: 1 + QUEEN.love * power } : null;
+}
+/** The days of a festival that are only hers, at its end: they bring love and no money, and people rest meanwhile as they would without her. So she makes festivals longer but neither rarer nor more frequent, and no richer. */
+export const queensDays = festival => festival?.queen && !festival.games && !festival.ball ? QUEEN.days * festival.queen : 0;
+/** What games and a ball bring more with her, a share. */
+export const queensLove = power => QUEEN.love * power;
+/** Where she can be seen today: at the feast she came to, else at her palace. null, or the figure. */
+export function queenAt(g) {
+  const f = g.festival, done = type => g.allOf(type).filter(o => o.stage === undefined), first = list => list.reduce((a, b) => !a || b.level > a.level ? b : a, null);
+  return f?.queen && first(done(f.games ? 'Colosseum' : f.ball ? 'IcePalace' : 'Plaza')) || first(done('StormPalace'));
+}
+/** Whether a save can say that she came to a feast: only as a friend, and a festival brings no money in the days that are hers. */
+export const goodGuest = (festival, today, friend) => festival?.queen === undefined
+  || friend && (festival.queen === 1 || festival.queen === HALF) && festival.until <= today + GAMES.days && (!queensDays(festival) || festival.until - queensDays(festival) > today || festival.income === 0);
+
+/** What keeps the kingdom from another feast. */
+export const busyWith = ({ games, ball }) => games ? 'The games are on.' : ball ? 'The winter ball is on.' : 'The festival is in full swing.';
 /** The games of the Colosseum: null without one, else as festivalOffer() in game.js. Once a season; they need no rest after a festival, and cost no more or less when it works at half strength. */
 export function gamesOffer(g) {
   const power = best(g, 'Colosseum');
   if (!power) return null;
-  const cost = Math.max(150, Math.round(g.moneyProduction / g.extras.income * GAMES.price / 5) * 5);
-  const reason = g.festival ? g.festival.games ? 'The games are on.' : 'The festival is in full swing.' : g.gamesDay > g.day - g.seasonDay ? 'The next games can begin next season.'
+  const cost = Math.max(150, Math.round(g.moneyProduction / g.extras.income * GAMES.price / 5) * 5), queen = queenComes(g);
+  const reason = g.festival ? busyWith(g.festival) : g.gamesDay > g.day - g.seasonDay ? 'The next games can begin next season.'
     : g.money < cost ? tx`You need $${Math.ceil(cost - g.money)} more.` : '';
-  return { cost, days: GAMES.days, love: Math.round(Math.max(8, g.population * GAMES.love) * power), income: GAMES.income * power, reason };
+  return { cost, days: GAMES.days, love: Math.round(Math.max(8, g.population * GAMES.love) * power * (queen?.love ?? 1)), income: GAMES.income * power, ...(queen && { queen: queen.power }), reason };
 }
+
+const isThisWinter = g => g.season.id === 'winter' && g.ball?.day > g.day - g.seasonDay;
+/** The winter ball of an ice palace: null without one, else as gamesOffer(), with power: how much of the cold it keeps away until spring. Once a winter, by the calendar of home. */
+export function ballOffer(g) {
+  const power = best(g, 'IcePalace');
+  if (!power) return null;
+  const cost = Math.max(150, Math.round(g.moneyProduction / g.extras.income * BALL.price / 5) * 5), queen = queenComes(g);
+  const reason = g.festival ? busyWith(g.festival) : g.season.id !== 'winter' ? 'The ball can begin in winter.' : isThisWinter(g) ? 'The next ball can begin next winter.'
+    : g.money < cost ? tx`You need $${Math.ceil(cost - g.money)} more.` : '';
+  return { cost, days: BALL.days, love: Math.round(Math.max(8, g.population * BALL.love) * power * (queen?.love ?? 1)), income: 0, power, ...(queen && { queen: queen.power }), reason };
+}
+/** How much of the cold the ball of this winter keeps away from every home, 0 to 1. It lasts until spring, also when the palace is gone by then. */
+export const ballWarmth = g => isThisWinter(g) ? g.ball.power : 0;
+/** Whether what a save says about the last ball can be true: it began on a winter's day, and winter is the end of the year, as long as that winter was. winterOf: the days of the winter of a year. */
+export const goodBall = (ball, today, yearDays, winterOf) => Boolean(ball) && Number.isInteger(ball.day) && ball.day > 0 && ball.day <= today && (ball.day - 1) % yearDays >= yearDays - winterOf(Math.floor((ball.day - 1) / yearDays) + 1) && (ball.power === 1 || ball.power === HALF);
 
 // ---------- how it is built ----------
 /** Units a day of a good that deals and homes leave. */
@@ -99,7 +166,7 @@ export const lackOf = (g, good) => g.sites.reduce((n, s) => good in s.short ? n 
 export function buildOn(g, sites, say) {
   for (const { figure: f, works, short } of sites) {
     if (!g.figures.includes(f)) continue; // the island was lost in the night
-    const { name: land } = g.landOf(f), tell = (text, tone, weight) => say('mega', `${tr(f.type)}: ${tr(text)}`, tone, weight, { land });
+    const { name: land } = g.landOf(f), tell = (text, tone, weight) => say('mega', `${tr(MEGA[f.type].label ?? f.type)}: ${tr(text)}`, tone, weight, { land });
     if (!works) {
       if (!f.paused) tell(tx`building waits for ${Object.keys(short).map(good => good.toLowerCase()).join(', ')}.`, 'bad', 2);
       f.paused = true;

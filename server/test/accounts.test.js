@@ -23,7 +23,7 @@ test('signing in with Google and Apple', async () => {
     const other = `Session ${second.body.session}`;
     assert.equal((await call('DELETE', '/v1/account/sessions', { as: other })).status, 204); assert.equal((await call('GET', '/v1/account', { as: other })).status, 401);
   }
-  assert.equal((await server.db.prepare('SELECT count(*) n FROM accounts').first()).n, 2);
+  assert.equal((await server.db.first('SELECT count(*) n FROM accounts')).n, 2);
 });
 
 test('tokens that are refused', async () => {
@@ -42,15 +42,15 @@ test('tokens that are refused', async () => {
   assert.equal((await end('google', good, (await begin()).proof)).status, 401); // the proof of another sign-in
   assert.equal((await end('google', good, nonce.slice(1))).body.error, 'bad_proof');
   for (const provider of ['facebook', 'toString', null]) assert.equal((await end(provider, good, proof)).body.error, 'bad_provider');
-  await server.db.prepare('UPDATE nonces SET expires = 1').run();
+  await server.db.all('UPDATE nonces SET expires = 1');
   assert.equal((await end('google', good, proof)).status, 401);
 });
 
 test('nothing is stored but the subject and hashes', async () => {
   const as = await server.signIn('private'), device = newDevice();
   await call('POST', '/v1/fair/kingdoms', { as: device, body: sharing() });
-  const tables = ['accounts', 'sessions', 'nonces', 'kingdoms', 'bouquets', 'reports', 'quotas'], all = JSON.stringify(await Promise.all(tables.map(async t => (await server.db.prepare(`SELECT * FROM ${t}`).all()).results)));
-  for (const secret of ['example.com', 'Some Body', '192.0.2.1', as.split(' ')[1], device.split(' ')[1]]) assert.ok(!all.includes(secret), secret);
+  const tables = ['accounts', 'sessions', 'nonces', 'kingdoms', 'bouquets', 'reports', 'quotas'], all = JSON.stringify(await Promise.all(tables.map(async t => await server.db.all(`SELECT * FROM ${t}`))));
+  for (const secret of ['example.com', 'Some Body', '2001:db8', as.split(' ')[1], device.split(' ')[1]]) assert.ok(!all.includes(secret), secret);
 });
 
 test('what a device shared moves to the account', async () => {
@@ -86,6 +86,15 @@ test('two devices never overwrite each other', async () => {
   assert.equal((await call('GET', path)).status, 401); assert.equal((await call('GET', path, { as: newDevice() })).status, 401);
 });
 
+test('many at the same moment: one goes on, the others are kept, and no flower gets lost', async () => {
+  const as = await server.signIn('crowd'), path = '/v1/account/kingdoms', { body: { id } } = await call('POST', path, { as, body: { name: '', save: saveOf() } });
+  const all = await Promise.all(Array.from({ length: 8 }, (_, i) => call('PUT', `${path}/${id}`, { as, body: { version: 1, name: '', save: saveOf({ day: i + 2 }), journal: [] } })));
+  assert.deepEqual(all.map(r => r.status).sort(), [200, ...Array(7).fill(409)]);
+  assert.equal((await call('GET', path, { as })).body.kingdoms.length, 8);
+  const { body: shared } = await call('POST', '/v1/fair/kingdoms', { as, body: sharing() }), given = await Promise.all(Array.from({ length: 20 }, () => call('PUT', `/v1/fair/kingdoms/${shared.id}/bouquet`, { as: newDevice() })));
+  assert.ok(given.every(r => r.status < 300)); assert.equal((await call('GET', `/v1/fair/kingdoms/${shared.id}`)).body.flowers, 20);
+});
+
 test('at most thirty saves, and a conflict then changes nothing', async () => {
   const as = await server.signIn('hoarder'), path = '/v1/account/kingdoms', add = day => call('POST', path, { as, body: { name: '', save: saveOf({ day }) } });
   const { body: first } = await add(1);
@@ -100,11 +109,11 @@ test('deleting an account removes everything, and tells Apple', async () => {
   const as = await server.signIn('leaver', 'apple'), { body: { id } } = await call('POST', '/v1/fair/kingdoms', { as, body: sharing() });
   await call('PUT', `/v1/fair/kingdoms/${id}/bouquet`, { as: newDevice() }); await call('POST', `/v1/fair/kingdoms/${id}/report`, { as: newDevice(), body: { reason: 'other' } });
   await call('POST', '/v1/account/kingdoms', { as, body: { save: saveOf() } });
-  const { id: account } = await server.db.prepare("SELECT id FROM accounts WHERE subject = 'leaver'").first();
+  const { id: account } = await server.db.first("SELECT id FROM accounts WHERE subject = 'leaver'");
   assert.deepEqual((await call('POST', '/v1/account/delete', { as, body: { apple: { code: 'good-code', client: 'com.example.game' } } })).body, { appleRevoked: true });
   assert.deepEqual(server.asked.slice(-2).map(a => a.url), ['https://appleid.apple.com/auth/token', 'https://appleid.apple.com/auth/revoke']);
   assert.equal(server.asked.at(-1).body.token, 'refresh-1');
-  const count = async (table, column, value) => (await server.db.prepare(`SELECT count(*) n FROM ${table} WHERE ${column} = ?`).bind(value).first()).n;
+  const count = async (table, column, value) => (await server.db.first(`SELECT count(*) n FROM ${table} WHERE ${column} = ?`, value)).n;
   for (const [table, column, value] of [['accounts', 'id', account], ['sessions', 'account', account], ['saves', 'account', account], ['kingdoms', 'account', account], ['contents', 'kingdom', id], ['bouquets', 'kingdom', id], ['reports', 'kingdom', id]]) assert.equal(await count(table, column, value), 0, table);
   assert.equal((await call('GET', '/v1/account', { as })).status, 401);
   // Without a good code from Apple the account goes all the same.
@@ -114,10 +123,10 @@ test('deleting an account removes everything, and tells Apple', async () => {
 });
 
 test('a session goes on while it is used, and ends when it is not', async () => {
-  const as = await server.signIn('sleeper'), set = expires => server.db.prepare("UPDATE sessions SET expires = ? WHERE account = (SELECT id FROM accounts WHERE subject = 'sleeper')").bind(expires).run();
+  const as = await server.signIn('sleeper'), set = expires => server.db.all("UPDATE sessions SET expires = ? WHERE account = (SELECT id FROM accounts WHERE subject = 'sleeper')", expires);
   await set(Date.now() + 86400000);
   assert.equal((await call('GET', '/v1/account', { as })).status, 200);
-  assert.ok((await server.db.prepare("SELECT expires FROM sessions WHERE account = (SELECT id FROM accounts WHERE subject = 'sleeper')").first()).expires > Date.now() + 170 * 86400000);
+  assert.ok((await server.db.first("SELECT expires FROM sessions WHERE account = (SELECT id FROM accounts WHERE subject = 'sleeper')")).expires > Date.now() + 170 * 86400000);
   await set(Date.now() - 1);
   assert.equal((await call('GET', '/v1/account', { as })).status, 401);
 });

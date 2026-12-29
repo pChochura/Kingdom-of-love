@@ -2,7 +2,8 @@
 // A save holds only the id and the seed. So whatever landsFor() makes of them must stay the same for ever, or old kingdoms would find themselves in the sea:
 // never change the order of anything random here, a size, a place or a list of names. A new kind of map gets a new id.
 import { visited } from './visit.js';
-import { SIDES, rngOf, makeShape, readShape } from './shapes.js';
+import { SIDES, rngOf, makeShape, readShape, writeShape } from './shapes.js';
+import { STORMWATCH, LANDING, TILES as STORM_TILES } from './storm-map.js';
 
 const SAVE = 'kingdom-of-love';
 
@@ -21,12 +22,29 @@ const KINDS = {
   rock: { text: 'Bare rock. A quarry finds stone here.', names: ['Stonehook', 'Greyfell', 'Flintrock', 'Slatehorn', 'Boulder Isle', 'Ravenscar'] },
   coral: { text: 'Warm shallows. Divers find pearls here.', names: ['Coral Cay', 'Pearl Reef', 'Shell Bank', 'Starfish Key', 'Mermaid Rock', 'Turtle Cay'] },
   plain: { text: 'A green meadow with room for homes.', names: ['Gull Island', 'Windmere', 'Larkmoor', 'Sandy Nook', 'Maple Isle', 'Castaway Isle', 'Moonlit Isle', 'Swan Island', 'Lantern Isle', 'Hazel Point', 'Otter Isle', 'Bluebell Isle'] },
+  storm: { text: 'The island of the Storm Queen. Nobody settles here: it has to be won.', names: [] }, // see placeStormwatch
   // Only in the open sea.
   volcano: { text: 'A sleeping volcano. Glass and iron are made here.', names: ['Emberfell', 'Cinder Peak', 'Ashmoor', 'Smoky Rock', 'Lava Isle', 'Firefly Peak', 'Copper Peak', 'Sleeping Giant'] },
   ruins: { text: 'Old walls that nobody remembers. The ground hides old things.', names: ['Lost Harbour', 'Old Pillars', 'Ivy Walls', 'Forgotten Isle', 'Marble Bay', 'Echo Isle', 'Mosaic Isle', 'Silent Stones'] },
+  springs: { text: 'Hot springs. Winter never comes here.', names: ['Misty Pools', 'Kettle Isle', 'Lotus Isle', 'Bubbling Bay', 'Jasmine Isle', 'Warmwater', 'Pearl Mist', 'Steamy Hollow'] },
+  forest: { text: 'An old forest. Nobody may fell its ancient trees.', names: ['Elderwood', 'Owl Island', 'Mossy Hollow', 'Whispering Wood', 'Greenshade', 'Acorn Isle', 'Deepwood', 'Hollow Oak'] },
+  snowy: { text: 'It is always winter here. Nothing grows, but warm homes are cosy.', names: ['Frostholm', 'Snowcap', 'Icicle Isle', 'Winterwick', 'Polar Rock', 'White Haven', 'Northern Light', 'Penguin Isle'] },
 };
-/** What stands on an island of a kind before anybody comes: a crater of 2 by 2 tiles, or old walls of one tile each. See TYPES. */
-export const STANDS = { volcano: 'Crater', ruins: 'OldWall' };
+/** What stands on an island of a kind before anybody comes: a crater of 2 by 2 tiles, or old walls, a hot spring or ancient trees of one tile each. See TYPES. */
+export const STANDS = {
+  volcano: 'Crater', ruins: 'OldWall',
+  springs: 'HotSpring',
+  forest: 'AncientTree',
+};
+/** Kinds with one of these and no more. */
+const SINGLE = ['volcano', 'springs'];
+/** The kinds of islands that only the open sea has, with something of their own to build. */
+export const SEA_KINDS = new Set([
+  ...Object.keys(STANDS),
+  'snowy',
+]);
+/** The season that never ends on an island of a kind. Everywhere else the calendar decides, see Kingdom.seasonAt(). */
+export const ALWAYS = { snowy: 'winter' };
 
 // Names for the islands of the open sea, on top of those above that a map has not used.
 const MORE_NAMES = ['Driftwood Isle', 'Heron Island', 'Willow Isle', 'Foxglove Isle', 'Seal Rock', 'Thyme Island', 'Cloudberry Isle', 'Puffin Island', 'Amber Isle', 'Rowan Isle', 'Dolphin Island', 'Evening Isle',
@@ -158,13 +176,13 @@ export const sameStart = (a, b) => JSON.stringify(plainStart(a)) === JSON.string
 // A kingdom can own more islands than its map has. They come during play, in any outline (see shapes.js), and stand in the save as `islands`, each one a record
 // { kind, name, x, y, shape, landing, stands? }: shape as in shapes.js, x, y the corner of the box around it, landing: [x, y] counted from there. stands: where what is in
 // STANDS stood when the island came, [[x, y]] counted the same way. So an island stays as it was offered whatever becomes of the code that made it. They follow after all land of the map, in the order they came.
-const EDGE = 116, OUT = 14, APART = 4; // no island beyond so many tiles, nor so close to home; and the least water between two boxes that a save may have
+const EDGE = 116, OUT = 14, APART = 4, STORMY = 10; // no island beyond so many tiles, nor so close to home; and the least water between two boxes that a save may have; and around Stormwatch
 export const goodName = n => typeof n === 'string' && n.length <= 30 && /^\p{L}+(['’ -]\p{L}+)*$/u.test(n);
 /** Whether `stands` can be true for an island of this kind: [[x, y]], all of it on land and nothing on the landing. */
 export function goodStands(kind, stands, tiles, landing) {
   if (!Object.hasOwn(STANDS, kind)) return stands === undefined;
   const crater = kind === 'volcano', land = new Set(tiles.map(String)), used = new Set(landing && [String(landing)]);
-  return Array.isArray(stands) && (crater ? stands.length === 1 : stands.length > 0 && stands.length < 30) && stands.every(s => Array.isArray(s) && s.length === 2 && s.every(Number.isInteger)
+  return Array.isArray(stands) && (SINGLE.includes(kind) ? stands.length === 1 : stands.length > 0 && stands.length < 30) && stands.every(s => Array.isArray(s) && s.length === 2 && s.every(Number.isInteger)
     && (crater ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).every(([i, j]) => { const t = String([s[0] + i, s[1] + j]); return land.has(t) && !used.has(t) && used.add(t); }));
 }
 /** The land that a record stands for; null when there is something wrong with it. others: all land so far. */
@@ -173,6 +191,7 @@ function openLand(record, others) {
   if (!s || typeof kind !== 'string' || !Object.hasOwn(KINDS, kind) || !goodName(name) || !whole(x) || !whole(y) || !whole(x + s.w) || !whole(y + s.h) || !Array.isArray(landing) || landing.length !== 2
     || !s.tiles.some(([i, j]) => i === landing[0] && j === landing[1]) || !goodStands(kind, stands, s.tiles, landing)) return null;
   const l = { name, kind, x, y, w: s.w, h: s.h, shape, landing: { x: x + landing[0], y: y + landing[1] }, text: KINDS[kind].text, ...(stands && { stands: stands.map(([i, j]) => [i, j]) }), tiles: s.tiles.map(([i, j]) => [x + i, y + j]) };
+  if ((kind === 'storm' || name === STORMWATCH) && (kind !== 'storm' || name !== STORMWATCH || shape !== STORM_SHAPE || String(landing) !== String(LANDING))) return null; // always the same island
   if (name === 'Old Kingdom' || others.some(o => o.name === name || gap(l, o) < APART)) return null;
   return shoresOf(l).has(tileOf(l.landing.x, l.landing.y)) ? l : null;
 }
@@ -200,6 +219,16 @@ export function placeIsland({ kind, name, shape, stands, x, y }, coming = []) {
   const record = { kind, name, x, y, shape, landing: landingOn({ x, y, w: s.w, h: s.h, tiles: s.tiles.map(([i, j]) => [x + i, y + j]) }, stands && blocked(kind, stands)), ...(stands && { stands }) };
   return openLand(record, lands) && record;
 }
+const STORM_SHAPE = writeShape(STORM_TILES), FAR_NORTH = -66; // how far north of home its first row lies
+/** The record of Stormwatch, at the northern edge of the open sea. It keeps away from the land that is there already, and later islands keep away from it. coming: as in placeIsland(). */
+export function placeStormwatch(coming = []) {
+  const { w, h } = readShape(STORM_SHAPE), lands = [...LANDS]; for (const o of coming) lands.push(openLand(o, lands) ?? bad());
+  for (let y = FAR_NORTH; y >= -EDGE; y--) for (let k = 0; k <= EDGE; k++) { // straight ahead, else a little to the side, else further out
+    const x = MIDDLE - (w >> 1) + (k % 2 ? -1 : 1) * Math.ceil(k / 2);
+    if (lands.every(l => gap({ x, y, w, h }, l) >= STORMY)) return { kind: 'storm', name: STORMWATCH, x, y, shape: STORM_SHAPE, landing: [...LANDING] };
+  }
+  return null;
+}
 /** The tiles that `stands` covers, as text. */
 const blocked = (kind, stands) => new Set(stands.flatMap(([i, j]) => (kind === 'volcano' ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).map(([a, b]) => String([i + a, j + b]))));
 /** The tile closest to home from where the open sea can be seen: no bay, so that every ship finds in. taken: tiles it cannot be, counted from the corner. */
@@ -213,7 +242,7 @@ function landingOn(l, taken) {
 // ---------- the land in use ----------
 // These stay the same arrays for ever; useStart() fills them anew. An island that comes during play is added at the end, and what is there already stays the same object.
 /**
- * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also volcano or ruins. x, y, w, h: the box around it.
+ * All land, in one grid of tiles. Home is first; the islands open up once a ship brings settlers to their landing. kind: rich, rock, coral or plain, in the open sea also one of SEA_KINDS or storm. x, y, w, h: the box around it.
  * Land of the map is square, with a `size`; an island of the open sea has a `shape` instead, and not every tile of its box belongs to it: ask TILES or landAt().
  */
 export const LANDS = [];

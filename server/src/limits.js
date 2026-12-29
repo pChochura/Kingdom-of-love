@@ -1,9 +1,10 @@
-// How often one address may do something, and throwing away what has run out.
+// How often one address may do something. The database throws away what has run out, see tidy() in supabase/migrations.
 import { Problem } from './http.js';
 import { keyedHash } from './secrets.js';
 
-const DAY = 86400000;
-/** What one address may do in a day. Many players can share an address, so these are generous. */
+const MINUTE = 60000, DAY = 86400000;
+/** What one address may do. Many players can share an address, so these are generous. */
+const A_MINUTE = { read: 300, write: 30 };
 const A_DAY = { publish: 40, bouquet: 300, report: 30, signin: 100 };
 
 const tooMany = seconds => new Problem(429, 'too_many', 'That was too much at once. Try again later.', {}, { 'Retry-After': String(seconds) });
@@ -16,16 +17,13 @@ export function placeOf(address) {
   return all.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
-/** Counts a call in the minute; the provider keeps this count in memory only. */
-export async function slowDown({ request, allowed, address }) {
-  if (!await allowed(request.method === 'GET' ? 'READS' : 'WRITES', placeOf(address))) throw tooMany(60);
+/** Counts something that an address does, and says no when it is too much. The address itself is not stored, and what is stored goes soon after the time is over. */
+async function count({ db, env, address, now }, what, most, time) {
+  const n = Math.floor(now / time), ends = (n + 1) * time, key = await keyedHash(env.ADDRESS_KEY, `${time} ${n} ${what} ${placeOf(address)}`);
+  const { used } = await db.first('INSERT INTO quotas (key, used, expires) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET used = quotas.used + 1 RETURNING used', key, ends);
+  if (used > most) throw tooMany(Math.ceil((ends - now) / 1000));
 }
-/** Counts a deed in the day. The address itself is not stored, and what is stored goes when the day is over. */
-export async function countToday({ db, env, address, now }, deed) {
-  const day = Math.floor(now / DAY), key = await keyedHash(env.ADDRESS_KEY, `${day} ${deed} ${placeOf(address)}`);
-  const { used } = await db.first('INSERT INTO quotas (key, used, expires) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET used = used + 1 RETURNING used', key, (day + 1) * DAY);
-  if (used > A_DAY[deed]) throw tooMany(Math.ceil(((day + 1) * DAY - now) / 1000));
-}
-
-/** Runs every hour. */
-export const tidy = (db, now = Date.now()) => db.batch(['quotas', 'nonces', 'sessions'].map(table => [`DELETE FROM ${table} WHERE expires <= ?`, now]));
+/** Every call counts in its minute. */
+export const slowDown = call => { const kind = call.request.method === 'GET' ? 'read' : 'write'; return count(call, kind, A_MINUTE[kind], MINUTE); };
+/** Some deeds count in the day too. */
+export const countToday = (call, deed) => count(call, deed, A_DAY[deed], DAY);

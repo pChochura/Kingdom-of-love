@@ -30,12 +30,25 @@ import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
+import { models as projects } from './models/projects.js';
 import { models as megas } from './models/mega.js';
 import { models as sky } from './models/sky.js';
 import { models as opensea } from './models/opensea.js';
+import { models as snowy } from './models/snowy.js';
+import { sightsOf } from './models/storm.js';
+import { models as palace, queenModel, wayOf } from './models/palace.js';
+import { queenAt } from './mega.js';
+import { models as springs } from './models/springs.js';
+import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas, ...sky };
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...projects, ...opensea, ...megas,
+  ...snowy,
+  ...palace,
+  ...springs,
+  ...forest,
+  ...sky,
+};
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
   Road: ['roadMask', (f, mask, seed) => buildRoad(mask, seed, f.level)],
@@ -141,7 +154,7 @@ const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
 const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
-const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}`;
+const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}${f.look ? `/look ${f.look}` : ''}`;
 const spotOf = f => { const { x, y } = middleOf(f); return { x: x - HALF, z: y - HALF }; }; // where a figure stands in the scene
 const UP = new THREE.Vector3(0, 1, 0);
 /** A model the other way round, with what its userData tells. */
@@ -152,7 +165,7 @@ function quarter(model) {
 }
 /** The model of a large building stands with its middle at 0, 0 and its `size` along x and z; it is also told the stage it is in. */
 const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
-const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f)); };
+const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
 const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
 const showPlans = figures => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })));
 /** Everyone who builds: the player first, then the rivals once they are awake. */
@@ -180,9 +193,29 @@ function syncTown() {
   } });
 }
 
+/** What stands on Stormwatch and is nobody's building: her fort, her wall and her castle. */
+const sights = new Map(); // key and place -> body
+function syncSights() {
+  const all = sightsOf(game), keyOf = o => `${o.key} ${o.x},${o.y}`, here = new Set(all.map(keyOf));
+  for (const [key, body] of sights) if (!here.has(key)) { across.remove(body); sights.delete(key); }
+  for (const o of all) if (!sights.has(keyOf(o))) { const body = across.add(o.key, o.build, o.x + (o.w - 1) / 2 - HALF, o.y + (o.h - 1) / 2 - HALF); if (o.lit) across.heat(body, 1); sights.set(keyOf(o), body); }
+  return all;
+}
+
+/** The Storm Queen, who is nobody's building either: { key, body } at the feast she came to, or at her palace. */
+let queen = null;
+function syncQueen() {
+  const f = queenAt(game), key = f ? `queen ${wayOf(f)} ${f.x},${f.y}` : '';
+  for (const p of game.allOf('StormPalace')) if (p.stage === undefined) figures3D.heat(shown.get(p).body, 1); // somebody lives there: bright windows in winter
+  if ((queen?.key ?? '') === key) return;
+  if (queen) figures3D.remove(queen.body);
+  const at = f && spotOf(f); queen = f && { key, body: figures3D.add(`queen ${wayOf(f)}`, () => queenModel(f), at.x, at.z) };
+}
+
 function sync(animate = true) {
   if (world.syncLands()) REACH = reachOf(); // an island of the open sea
   syncTown();
+  const seen = syncSights();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
@@ -200,10 +233,11 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
     shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
   }
-  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' ? 1 : 0); }
-  world.setTiles(game, town ? [...all, town] : all);
+  for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' || f.type === 'IcePalace' ? 1 : 0); }
+  syncQueen();
+  world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
-  world.setSeason(game.season.id, animate);
+  world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setWeather(game.weather, animate);
   world.setTraffic(game.traffic);
   people.sync(game, all);
@@ -571,7 +605,7 @@ function tileAt(clientX, clientY, height) {
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
   const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
-  const island = !body && town && across.pick(ray.ray) ? LANDS.find(l => l.old) : p && world.islandAt(p.x, p.z);
+  const far = !body && across.pick(ray.ray), island = far ? LANDS.find(l => [...sights.values()].includes(far) ? l.kind === 'storm' : l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
 addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same
@@ -646,13 +680,17 @@ const orders = {
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
   landHere, onBuyIsland: name => act(game.buyIsland(name)),
+  onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return changed(); } act(how && storm[how](...args)); },
+  onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
+  onProject: () => act(game.payRoyalProject()),
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),
+  onBall: () => act(game.holdBall()),
   onFestival: () => act(game.holdFestival()),
   onTrain: n => act(game.train(n)),
   onDismiss: n => act(game.dismiss(n)),

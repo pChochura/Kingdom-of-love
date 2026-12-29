@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "wrangler d1 migrations apply kingdom-of-love --local && wrangler dev",
-    "build": "wrangler deploy --dry-run --outdir .wrangler/built",
+    "build": "esbuild src/index.js --bundle --format=esm --platform=neutral --external:npm:* --outfile=supabase/functions/kingdom/index.js --log-level=warning",
     "test": "npm run build && node --test --test-concurrency=2 test/*.test.js",
     "try": "npm run build && node test/try.js"
   },
   "devDependencies": {
-    "miniflare": "5.20261217.1",
-    "wrangler": "4.177.0"
+    "deno": "2.9.10",
+    "embedded-postgres": "17.12.0-beta.19",
+    "esbuild": "0.28.2",
+    "postgres": "3.4.12"
   }
 }

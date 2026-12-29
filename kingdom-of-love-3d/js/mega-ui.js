@@ -1,6 +1,6 @@
-// Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games. The rules are in mega.js.
+// Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games and the ball they hold. The rules are in mega.js.
 import { TYPES } from './kingdom.js';
-import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft } from './mega.js';
+import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from './mega.js';
 import { h, icon, cash, days, percent, signedLove, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -17,8 +17,14 @@ export function placeWords(game, f) {
 /** What every building site waits for, on the page of goods; nothing while all goes well. */
 export const waitingSites = game => game.sites.filter(s => !s.works).map(s => h('p', { class: 'reason' }, tx`${nameOf(s.figure)}: building waits for ${Object.keys(s.short).map(lower).join(', ')}.`));
 
-/** row, figureHead, action, openDialog: from ui.js. onStage(f): pays for the next stage. onGames(): holds the games. */
-export function createMega({ openDialog, row, figureHead, onStage, onGames }) {
+/** The line about the Storm Queen when she comes to a feast, null when she does not: an offer or what goes on now, see festivalOffer() in game.js. */
+export function guestRow(row, feast, games) {
+  const { queen, income } = feast, extra = queensDays({ queen });
+  return queen ? row('crown', 'Guest of honour', 'The Storm Queen', games ? tx`${queensLove(queen) * 100}% more love with her` : income ? tx`She stays ${days(extra)} longer: love, but no extra money` : 'She dances on: love, but no extra money') : null;
+}
+
+/** row, figureHead, action, openDialog: from ui.js. onStage(f): pays for the next stage. onGames(): holds the games. onBall(): holds the winter ball. */
+export function createMega({ openDialog, row, figureHead, onStage, onGames, onBall }) {
   /** How far it is, in a few words. */
   const stateOf = f => f.stage === undefined ? 'Finished' : tx`Stage ${f.stage + 1} of ${STAGES.length}`;
 
@@ -35,7 +41,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames }) {
       }
     }
     add('star', 'Ability', TYPES[f.type].describe(f), '', 'told');
-    const full = !less, idle = strengthOf(game, f) > 0 && game.allOf(f.type).some(o => o !== f && strengthOf(game, o) > 0);
+    const full = !less, idle = !MEGA[f.type].each && strengthOf(game, f) > 0 && game.allOf(f.type).some(o => o !== f && strengthOf(game, o) > 0);
     add('reach', 'Strength', full ? 'full' : tx`half. Nearby it lacks: ${less}`, idle ? 'Of several of a kind only the strongest works.' : '');
     return out;
   }
@@ -64,23 +70,29 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames }) {
       actions: [{ label: 'Not now', cls: 'btn-plain', focus: poor }, { label: tx`Pay ${cash(cost)}`, cls: 'btn-rose', icon: 'hammer', disabled: poor, focus: !poor, run: onPay }],
     });
   }
-  function showGames(game) {
-    const { games: o, festival } = game, on = festival?.games;
+  /** What some structures hold: offer and on: what the rules say about it, before and while it lasts. */
+  const FEASTS = {
+    Colosseum: { label: 'Games', offer: g => g.games, on: f => f?.games, title: 'Hold the games?', now: 'The games are on', text: 'Races, music and cheering crowds', often: 'Once a season.', run: 'Hold the games', hold: () => onGames?.() },
+    IcePalace: { label: 'Winter ball', offer: g => g.winterBall, on: f => f?.ball, title: 'Hold the winter ball?', now: 'The winter ball is on', text: 'Music, candles and dancing on the ice', often: 'Once every winter.', run: 'Hold the ball', hold: () => onBall?.(),
+      more: ({ power }) => row('winter', 'Homes', power < 1 ? 'Half as cold until spring' : 'No home is cold until spring', 'Even without timber') },
+  };
+  function showFeast(game, type) {
+    const feast = FEASTS[type], o = feast.offer(game), { festival } = game, on = feast.on(festival);
     if (!o) return;
     const now = on ? festival : o;
-    openDialog({ title: on ? 'The games are on' : 'Hold the games?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Colosseum', on ? tx`They last until day ${festival.until}` : 'Races, music and cheering crowds', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
-      h('dl', { class: 'facts' }, !on && row('moon', 'Lasts', days(o.days)), row('heart', 'Love a day', signedLove(now.love), null, 'gain'), row('coin', 'Money a day', `+${percent(now.income + 1e-9)}`, null, 'gain')),
-      !on && h('p', { class: 'hint' }, 'Once a season.'), !on && o.reason && h('p', { class: 'reason' }, o.reason)),
-      actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!o.reason }, { label: 'Hold the games', cls: 'btn-rose', icon: 'flags', disabled: !!o.reason, focus: !o.reason, run: () => onGames?.() }] });
+    openDialog({ title: on ? feast.now : feast.title, cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead(type, on ? type === 'IcePalace' ? tx`It lasts until day ${festival.until}` : tx`They last until day ${festival.until}` : feast.text, !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
+      h('dl', { class: 'facts' }, !on && row('moon', 'Lasts', days(o.days)), row('heart', 'Love a day', signedLove(now.love), null, 'gain'), now.income > 0 && row('coin', 'Money a day', `+${percent(now.income + 1e-9)}`, null, 'gain'), feast.more?.(on ? game.ball : o), guestRow(row, now, true)),
+      !on && h('p', { class: 'hint' }, feast.often), !on && o.reason && h('p', { class: 'reason' }, o.reason)),
+      actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!o.reason }, { label: feast.run, cls: 'btn-rose', icon: 'flags', disabled: !!o.reason, focus: !o.reason, run: feast.hold }] });
   }
   /** Its buttons in the menu of a figure: { list, update(game) }. action: makes one, see showFigureMenu(). */
   function buttonsFor(f, action, latest) {
-    const cost = h('small'), next = action('menu-up', '', 'hammer', () => askStage(latest(), f), cost), games = action('menu-up', 'Games', 'flags', () => showGames(latest())), words = next.querySelector('span:not(.icon)');
-    return { list: [next, games], update(game) {
+    const cost = h('small'), next = action('menu-up', '', 'hammer', () => askStage(latest(), f), cost), feast = action('menu-up', FEASTS[f.type]?.label ?? '', 'flags', () => showFeast(latest(), f.type)), words = next.querySelector('span:not(.icon)');
+    return { list: [next, feast], update(game) {
       const o = game.stageOffer(f);
-      next.hidden = !o; games.hidden = f.type !== 'Colosseum' || f.stage !== undefined;
+      next.hidden = !o; feast.hidden = !FEASTS[f.type] || f.stage !== undefined;
       if (o) { words.textContent = tr(STAGES[o.stage].name); cost.textContent = cash(o.cost); next.classList.toggle('blocked', Boolean(o.reason)); next.title = tr(o.reason); }
     } };
   }
-  return { stateOf, notesOf, factsOf, cardNote, askStage, showGames, buttonsFor };
+  return { stateOf, notesOf, factsOf, cardNote, askStage, buttonsFor };
 }

@@ -1,11 +1,15 @@
 // The islands of the open sea that are for sale: what is on offer, what it costs, and what of it a save may hold. Pure rules, no rendering. See "The open sea" in RULES.md.
-import { LANDS, freeNames, goodStands, goodName, placeIsland, shoreTiles } from './lands.js';
+import { LANDS, STANDS, freeNames, goodStands, goodName, placeIsland, shoreTiles } from './lands.js';
 import { OUTLINES, makeShape, readShape, rngOf } from './shapes.js';
 
 /** How many islands of the open sea one kingdom can have, and how many are for sale at a time. */
 export const SEA_MOST = 12, SEA_OFFERS = 3;
 /** The kinds for sale: least and most tiles. room: the building that must always fit, [w, h], either way round. */
-const SIZES = { plain: { tiles: [20, 80] }, volcano: { tiles: [40, 80], room: [4, 4] }, ruins: { tiles: [25, 60], room: [1, 4] } };
+const SIZES = { plain: { tiles: [20, 80] }, volcano: { tiles: [40, 80], room: [4, 4] }, ruins: { tiles: [25, 60], room: [1, 4] },
+  springs: { tiles: [21, 35], room: [3, 3] },
+  forest: { tiles: [35, 80], room: [3, 3] },
+  snowy: { tiles: [25, 60], room: [3, 3] },
+};
 const LEFT = 12; // tiles that stay free on a special island beside its large building
 export const isSpecial = kind => kind !== 'plain';
 const SPECIAL = Object.keys(SIZES).filter(isSpecial);
@@ -52,6 +56,40 @@ function wallsOf(shape, rng) {
   }
   return stands;
 }
+/** Whether all tiles around what stands there hang together along their sides, so that a road gets everywhere: nobody can take these away. */
+function isWhole({ kind, shape, stands }) {
+  const taken = standing(kind, stands), left = new Set(readShape(shape).tiles.map(([x, y]) => keyOf(x, y)).filter(k => !taken.has(k))), way = [...left].slice(0, 1);
+  for (const k of way) if (left.delete(k)) way.push(...[1, -1, 256, -256].map(d => k + d).filter(n => left.has(n)));
+  return !left.size;
+}
+/** A hot spring: anywhere the large building leaves room for it. null when there is no such place. */
+function springOf(shape, rng) {
+  const left = [...readShape(shape).tiles];
+  while (left.length) {
+    const stands = left.splice(Math.floor(rng() * left.length), 1), o = { kind: 'springs', shape, stands };
+    if (isRoomy(o) && isWhole(o)) return stands;
+  }
+  return null;
+}
+const GROVE = 3; // ancient trees that a great treehouse wants around it
+/** Ancient trees: a grove around a place for the large building, the others anywhere. null when that does not work out, or would not with some landing. */
+function treesOf(shape, rng) {
+  const s = readShape(shape), { tiles } = s, all = places(tiles, SIZES.forest.room, new Set()), stands = [], draw = list => list.splice(Math.floor(rng() * list.length), 1)[0];
+  if (!all.length) return null;
+  const middle = all[Math.floor(rng() * all.length)], near = ([x, y], [corner]) => { const i = x + 64 - corner % 256, j = y + 64 - Math.floor(corner / 256); return i > -3 && i < 5 && j > -3 && j < 5; }; // up to 2 tiles away
+  const free = tiles.filter(([x, y]) => !middle.includes(keyOf(x, y))), grove = free.filter(t => near(t, middle));
+  while (stands.length < GROVE && grove.length) stands.push(draw(grove));
+  const others = free.filter(t => !stands.includes(t)), want = Math.min(8, 2 + Math.floor(tiles.length / 10));
+  while (stands.length < want) stands.push(draw(others));
+  const o = { kind: 'forest', shape, stands }, good = places(tiles, SIZES.forest.room, standing('forest', stands)).filter(p => stands.filter(t => near(t, p)).length >= GROVE);
+  return isRoomy(o) && isWhole(o) && shoreTiles(s).every(([x, y]) => good.some(p => !p.includes(keyOf(x, y)))) ? stands : null;
+}
+/** What stands on a special island from the start. */
+const STAND = {
+  volcano: craterOf, ruins: wallsOf,
+  springs: springOf,
+  forest: treesOf,
+};
 /** One island for sale: { kind, name, shape, stands? }; null when no name is left. */
 function designOffer(kind, rng, taken) {
   const names = freeNames(kind, taken), int = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1)), name = names[int(0, names.length - 1)], [least, most] = SIZES[kind].tiles;
@@ -59,7 +97,8 @@ function designOffer(kind, rng, taken) {
   for (;;) {
     const shape = makeShape(OUTLINES[int(0, OUTLINES.length - 1)], int(least, most), int(0, 1e6));
     if (kind === 'plain') return { kind, name, shape };
-    const stands = kind === 'volcano' ? craterOf(shape) : wallsOf(shape, rng);
+    if (!STANDS[kind]) { if (isRoomy({ kind, shape })) return { kind, name, shape }; continue; }
+    const stands = STAND[kind](shape, rng);
     if (stands && isRoomy({ kind, shape, stands })) return { kind, name, shape, stands };
   }
 }

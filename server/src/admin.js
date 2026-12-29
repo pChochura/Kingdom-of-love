@@ -15,7 +15,7 @@ export async function reports({ db, url }) {
 }
 /** Everything about one kingdom, hidden or not. Its picture comes along, because hidden ones have no address. */
 export async function look({ db, params }) {
-  const k = await db.first(`SELECT ${CARD}, ${COUNTS}, c.save, c.type, c.picture FROM kingdoms k JOIN contents c ON c.kingdom = k.id LEFT JOIN reports r ON r.kingdom = k.id WHERE k.id = ? GROUP BY k.id`, params.id);
+  const k = await db.first(`SELECT ${CARD}, ${COUNTS}, c.save, c.type, c.picture FROM kingdoms k JOIN contents c ON c.kingdom = k.id LEFT JOIN reports r ON r.kingdom = k.id WHERE k.id = ? GROUP BY k.id, c.kingdom`, params.id);
   if (!k) throw missing();
   return { ...full(k), picture: `data:${k.type};base64,${k.picture}`, save: JSON.parse(k.save) };
 }

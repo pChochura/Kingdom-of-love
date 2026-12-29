@@ -32,6 +32,7 @@ export const ICONS = {
   globe: svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M3 12h18M12 3c-6 5.500-6 12.500 0 18M12 3c6 5.500 6 12.500 0 18" fill="none" stroke="currentColor" stroke-width="2"/>'),
   mute: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M16 9.500l5 5M21 9.500l-5 5')),
   ship: svg('<path d="M3 14.500h18l-3 5.500H6.500z" fill="currentColor"/><path d="M11 3v10H4.500C5 9 7.500 5 11 3zM13 5c3.500 1.500 5.500 4.500 6 8h-6z" fill="currentColor"/>'),
+  tower: svg('<path d="M6.500 21V10L4 8V3h3.200v2h3.200V3h3.200v2h3.200V3H20v5l-2.500 2v11h-3.700v-3.300a1.800 1.800 0 0 0-3.600 0V21z" fill="currentColor"/>'),
   flag: svg('<path d="M6 21V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0z" fill="currentColor"/>'),
   tools: svg('<path d="M4 8.500L9.500 3l6.500 4-1.500 1.500 1 1-3 3-1-1-1.500 1.500z" fill="#6b4326"/><path d="M12 11.500l8 8" stroke="#a06a3c" stroke-width="3.600" stroke-linecap="round"/>'),
   menu: svg(line('M5 7h14M5 12h14M5 17h14')),
@@ -80,7 +81,7 @@ export const ICONS = {
   flags: svg('<path d="M2 5c6 4 14 4 20 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/><path d="M4 6.500l4.500 1.300L5.500 13zM10 8h4.500L12 13.500zM15.700 7.800L20 6.500 18.700 13z" fill="currentColor"/>'),
 };
 
-const SPOKEN = new Set(['aria-label', 'title', 'placeholder']);
+const SPOKEN = new Set(['aria-label', 'title', 'placeholder', 'alt', 'aria-valuetext']);
 /** h('p', { class: 'x', onclick }, 'text', node): strings are translated and always become text nodes, never HTML. */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -167,7 +168,11 @@ export const NOUNS = {
   Pasture: ['a pasture', 'pastures'], Carpenter: ['a carpenter', 'carpenters'], Weaver: ['a weaver', 'weavers'], ShepherdHut: ['a shepherd hut', 'shepherd huts'], Stable: ['a stable', 'stables'],
   Gallery: ['a gallery', 'galleries'], Cathedral: ['a cathedral', 'cathedrals'], Colosseum: ['a colosseum', 'colosseums'],
   Canal: ['a canal', 'canals'], Sprinkler: ['a sprinkler', 'sprinklers'], Barracks: ['barracks', 'barracks'], Watchtower: ['a watchtower', 'watchtowers'], Wall: ['a piece of wall', 'pieces of wall'], Plaza: ['a plaza', 'plazas'], GreatOak: ['a great oak', 'great oaks'], Guildhall: ['a guildhall', 'guildhalls'],
+  Bathhouse: ['a bathhouse', 'bathhouses'], TeaGarden: ['a tea garden', 'tea gardens'], HotSpring: ['a hot spring', 'hot springs'], BotanicalGarden: ['a botanical garden', 'botanical gardens'],
+  Treehouse: ['a treehouse', 'treehouses'], InstrumentMaker: ['an instrument maker', 'instrument makers'], AncientTree: ['an ancient tree', 'ancient trees'], GreatTreehouse: ['a great treehouse', 'great treehouses'],
   Glassworks: ['a glassworks', 'glassworks'], Forge: ['a forge', 'forges'], DigSite: ['a dig site', 'dig sites'], Museum: ['a museum', 'museums'], Crater: ['a crater', 'craters'], OldWall: ['an old wall', 'old walls'],
+  StormPalace: ['a storm palace', 'storm palaces'],
+  IceCellar: ['an ice cellar', 'ice cellars'], SledgeRun: ['a sledge run', 'sledge runs'], IcePalace: ['an ice palace', 'ice palaces'],
 };
 /** The better roads, worst first: only to be built. What then stands there is a Road of a higher level. */
 export const BETTER_ROADS = Object.keys(TYPES).filter(t => TYPES[t].lays).sort((a, b) => TYPES[a].lays - TYPES[b].lays);

@@ -1,11 +1,11 @@
-// How much weather costs a finished town: the same kingdom plays 80 days without anyone building anything, once without weather
+// How much weather costs a finished town: the same kingdom plays a year of 40 days without anyone building anything, once without weather
 // and then with the weather of many climates. The numbers are the money it earned and the plants that withered, as a share of no weather at all.
-//   node --no-warnings sim/drag.mjs [climates=40] [days=80]
+//   node --no-warnings sim/drag.mjs [climates=40] [days=40]
 import { freshGame } from './bot.mjs';
 import { Game } from '../js/game.js';
 
-const [climates = 40, days = 80] = process.argv.slice(2).map(Number);
-const g = freshGame({ seed: 7919 });
+const [climates = 40, days = 40] = process.argv.slice(2).map(Number);
+const g = freshGame({ seed: 7919, weather: false }); // the town is built as before weather, so that it is the same stable one whatever the weather does to it
 for (let guard = 0; g.rank < 4 && guard < 120; guard++) {
   for (let n = 0; n < 40 && !g.over; n++) { const idea = g.advice.find(i => i.short === 0 && (i.kind === 'build' || i.kind === 'upgrade')); if (!idea || !(idea.kind === 'build' ? g.place(idea.type, idea.x, idea.y) : g.upgrade(idea.figure))) break; }
   g.nextDay();
@@ -23,7 +23,7 @@ function run(seed, { station = 0, drill = false, rank = base.rank } = {}) {
     k.figures.push(f); k.recount();
   }
   const start = k.money; let withered = 0, repairs = 0;
-  for (let i = 0; i < days && !k.over; i++) { const r = k.nextDay(); withered += r.died.length; repairs += r.report.lines.filter(l => l.kind === 'weather' && l.money < 0).reduce((s, l) => s - l.money, 0); }
+  for (let i = 0; i < days && !k.over; i++) { k.wish = null; k.nextWishDay = 1e9; /* nobody answers wishes here: it is the weather that is measured */ const r = k.nextDay(); withered += r.died.length; repairs += r.report.lines.filter(l => l.kind === 'weather' && l.money < 0).reduce((s, l) => s - l.money, 0); }
   return { earned: k.money - start, love: k.love, withered, repairs };
 }
 const avg = (list, key) => list.reduce((s, r) => s + r[key], 0) / list.length;
