@@ -588,8 +588,13 @@ export const TYPES = {
     ['Statue', 'Statue', 1, 'Two lovers of white stone, dancing.'], ['Maypole', 'Maypole', 1, 'Long ribbons turn in the wind around a wreath of flowers.'], ['Fountain', 'Fountain', 1, 'Water falls from bowl to bowl. People toss in a coin and make a wish.'],
     ['RoseBed', 'Rose bed', 1, 'Rare blue roses that bloom all year, in the shape of a heart.'], ['Sundial', 'Sundial', 1, 'It only counts the sunny hours.'], ['LoveArch', 'Love arch', 1, 'Whoever kisses under these roses stays together, they say.'],
     ['Bandstand', 'Bandstand', 1, 'On warm evenings somebody always plays here.'], ['Dovecote', 'Dovecote', 1, 'White doves carry the love letters of the town.'], ['StarGlobe', 'Star globe', 2, 'Golden rings from the far side of the sea. They show where every star stands.'],
-  ].map(([type, label, love, text]) => [type, {
-    label, category: 'Keepsake', keepsake: true, love: 0, road: false, cost: [0], noLevels: true, work: (g, f, add) => add(f, 0, love), describe: () => tx`${text} Raises love by ${love}% a day.`,
+    // for royal projects only, see tax.js, in the order in which they come
+    ['Carousel', 'Carousel', 2, 'Painted horses go round and round to a little tune.', true], ['Balloon', 'Hot-air balloon', 2, 'From up there the whole kingdom looks like a heart.', true], ['SwanPool', 'Swan pool', 2, 'Two swans who never leave each other.', true],
+    ['MusicBox', 'Music box', 2, 'It plays the waltz of the Great Wedding, over and over.', true], ['LanternTree', 'Lantern tree', 2, 'Every lantern holds the wish of somebody who loves.', true], ['Peacock', 'Peacock', 2, 'It shows off its tail to everyone who walks by.', true],
+    ['Telescope', 'Telescope', 2, 'Couples pick a star here and give it a name.', true], ['CrystalHeart', 'Crystal heart', 2, 'It was found deep under the hills, already in this shape.', true], ['WindHarp', 'Wind harp', 2, 'The wind plays it, and no two songs are the same.', true],
+    ['FerrisWheel', 'Ferris wheel', 2, 'It always stops at the top for a while, just long enough for a kiss.', true],
+  ].map(([type, label, love, text, project = false]) => [type, {
+    label, category: 'Keepsake', keepsake: true, project, love: 0, road: false, cost: [0], noLevels: true, work: (g, f, add) => add(f, 0, love), describe: () => tx`${text} Raises love by ${love}% a day.`,
   }])),
   Monument: {
     category: 'Structure', love: 25, road: false, cost: [500], cap: [1], noLevels: true, fixed: true,
@@ -733,7 +738,7 @@ const STIRS = {
 };
 const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter', 'SledgeRun'], FOR_PEOPLE = ['Market', 'Library', 'Cathedral', 'SledgeRun'];
 
-const lack = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
+const lack = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const LACK = lack(0, 7).split('7')[0]; // how that begins in the language of the player
 /** Whether money is all that is missing. */
 export const noMoney = reason => Boolean(reason) && reason.startsWith(LACK);
@@ -1431,6 +1436,7 @@ export class Kingdom {
     const t = TYPES[type], cost = this.price(type, x, y), all = this.#allUnder({ type, x, y, turned }), [gone] = all, over = gone?.type === 'Road', f = { ...laid(type), x, y, ...(turned && canTurn(type) && { turned: true }), ...(t.stages && { stage: 0, days: 0 }), paid: cost + (over ? gone.paid ?? 0 : 0) };
     for (const o of all) this.figures.splice(this.figures.indexOf(o), 1);
     if (t.maxLife) f.life = t.maxLife(f);
+    if (t.project) { const looks = new Set(this.figures.filter(o => o.type === type).map(o => o.look ?? 0)); let look = 0; while (looks.has(look)) look++; if (look) f.look = look; } // every copy in other colours
     this.money -= cost; if (!over) this.addLove(t.love); // the old road was a joy already
     this.figures.push(f);
     return f;

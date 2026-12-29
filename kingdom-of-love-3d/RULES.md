@@ -453,6 +453,27 @@ A granted wish gives a keepsake: statue, maypole, fountain, rose bed, sundial, l
 
 In the save, `reign` is `{ year, offer: [{ id, gift }], wish, declined, won: [{ id, year }], keepsakes: { type: how many } }`, and the voyage `journey` has `left` (real milliseconds still to go) and `seen` (when the clock was last looked at). Older saves have neither.
 
+## Taxes and the royal project
+
+The night after the Great Wedding is complete a kingdom begins to count what it earns: production less upkeep, chores, voyages, deals (what they cost taken off), guests, loot, wishes, goals, gifts and what visitors pay. Money that is only given back, for what is destroyed or a settling that failed, does not count, and what is bought makes no difference. A kingdom that was married before there were taxes begins to count on its next night.
+
+On the first morning of every year the bill comes for the days counted, the first time only for those since the wedding. The average day is taxed in parts, and the sum is multiplied by the number of days:
+
+| Of the income of an average day | Tax |
+|---|---|
+| up to $5,000 | 0% |
+| $5,000 to $20,000 | 10% |
+| $20,000 to $50,000 | 30% |
+| above $50,000 | 50% |
+
+For a whole year of 40 days that is 2 days of income at $10,000 a day, 7½ at $40,000 and 14 at $100,000.
+
+The bill is paid in full, whatever is there, and only it takes money below zero. Until the money is back nothing can be bought: no buildings, upgrades, festivals, gifts, ships that cost something or plants by the gardeners. Income, homes, love, deals and stages that are paid for go on, and what is free can still be placed. There is no interest. The people make no new wish, and one that runs out costs no love. No soldier leaves because of a bill; only when a night makes the debt larger some go home, as they do at zero, and the debt stays as it was.
+
+Once a year from the first bill on, a royal project can be paid for on the page of the royal wishes: 16 average days of the year before, rounded to $1,000. It brings one of ten keepsakes that come in no other way, each with 2% love a day: carousel, hot-air balloon, swan pool, music box, lantern tree, peacock, telescope, crystal heart, wind harp and ferris wheel, in this order, those you have least of first. Every further copy of one has other colours.
+
+In the save, `tax` is `{ since, earned, last: null | { days, average, bill }, project }`: the day the counting began, money earned since then, the last bill, and the year of the last project (0 for none). Only a save with `tax` may have money below zero. A figure from a project has `look` when it is not the first copy: 1, 2 and so on.
+
 ## Trade with the rivals
 
 Rivals make offers, and you accept them or leave them: so much of a good a day for so much money a day, for 10 days. A rival runs three deals with you at once. Only what a kingdom makes itself and can spare is for sale; rivals also sell what their merchants bring (4 of each a day), and at least half of everything they have. You cannot buy and sell the same good, not even with two different rivals. Rosmere alone has spices, Ironholt alone has iron: 1 a day, and 1 more for every 20 of their people.

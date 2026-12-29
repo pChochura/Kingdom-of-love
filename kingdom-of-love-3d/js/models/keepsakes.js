@@ -6,16 +6,16 @@ import { ring, dome, puffyHeart, taper } from './landmarks.js';
 
 const { PI, sin, cos } = Math, HALF = PI / 2, TURN = PI * 2;
 const MARBLE = '#f1ebe0', MARBLE_DARK = '#d8cfc0', BLUE = ['#4f74d9', '#6f95ee', '#3c57b5'], ROSES = ['#e8485f', '#ff9aa8', '#fff3e0'], WATER_DEEP = '#2c7f8c';
-const round = (n, f, turn = 0) => Array.from({ length: n }, (_, i) => f(i / n * TURN + turn, i));
+export const round = (n, f, turn = 0) => Array.from({ length: n }, (_, i) => f(i / n * TURN + turn, i));
 /** A rod between two points, thicker at one end. */
-function limb(a, b, ra, rb, color, sides = 7) {
+export function limb(a, b, ra, rb, color, sides = 7) {
   const u = new THREE.Vector3(...a), v = new THREE.Vector3(...b), m = part(new THREE.CylinderGeometry(rb, ra, u.distanceTo(v), sides), color, u.clone().lerp(v, 0.5).toArray(), { smooth: true });
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.sub(u).normalize()); return m;
 }
 /** A body turned on a lathe: outline [[radius, height], ...] from the bottom up. */
-const lathe = (outline, color, pos, sides = 14, o) => part(new THREE.LatheGeometry(outline.map(p => new THREE.Vector2(...p)), sides), color, pos, { smooth: true, ...o });
+export const lathe = (outline, color, pos, sides = 14, o) => part(new THREE.LatheGeometry(outline.map(p => new THREE.Vector2(...p)), sides), color, pos, { smooth: true, ...o });
 /** A rose on a cushion of leaves. */
-const rose = (pos, color, s = 1) => at(pos, 0, ball(0.026 * s, color, [0, 0, 0], { detail: 1, scale: [1, 0.85, 1] }), ball(0.013 * s, dark(color, 0.22), [0, 0.017 * s, 0], { detail: 0 }));
+export const rose = (pos, color, s = 1) => at(pos, 0, ball(0.026 * s, color, [0, 0, 0], { detail: 1, scale: [1, 0.85, 1] }), ball(0.013 * s, dark(color, 0.22), [0, 0.017 * s, 0], { detail: 0 }));
 
 // ---------- two lovers, dancing ----------
 function Statue(level, seed) {

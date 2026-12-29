@@ -27,6 +27,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
   /** The first morning of a year. then: what comes once the player goes on. */
   function showYear(game, past, picture, then) {
     const row = (name, label, was, now) => h('div', { class: 'fact' }, icon(name), h('dt', {}, label), h('dd', {}, h('span', { class: 'was' }, was), icon('arrow'), h('span', { class: 'sr' }, ' → '), now));
+    const fact = (name, label, value) => h('div', { class: 'fact' }, icon(name), h('dt', {}, label), h('dd', {}, value)), taxed = game.tax?.last?.bill ? game.tax.last : null;
     const best = bestOf(game, past), whole = past.day === game.day - game.yearDays;
     let hint = null;
     try { if (inSafari() && !localStorage.getItem(TOLD)) { localStorage.setItem(TOLD, '1'); hint = safariHint(); } } catch { /* private window */ }
@@ -34,7 +35,8 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
       title: tx`Year ${game.year - 1} is over`, cls: 'dialog-year', onDismiss: then, body: h('div', { class: 'dialog-body' },
         picture && h('img', { class: 'postcard', src: picture, alt: 'Your town' }),
         h('p', { class: 'hint' }, whole ? 'A year ago and today' : tx`Day ${past.day} and today`),
-        h('dl', { class: 'facts' }, row('people', 'People', num(past.people), num(game.population)), row('coin', 'Money', cash(past.money), cash(Math.floor(game.money))), row('heart', 'Love', lovePercent(past.love) + '%', lovePercent(game.love) + '%')),
+        h('dl', { class: 'facts' }, row('people', 'People', num(past.people), num(game.population)), row('coin', 'Money', cash(past.money), cash(Math.floor(game.money))), row('heart', 'Love', lovePercent(past.love) + '%', lovePercent(game.love) + '%'), taxed && fact('coin', 'Taxes', cash(-taxed.bill))),
+        game.taxes?.back !== 0 && game.taxes && h('p', { class: 'hint' }, 'The treasury is below zero. Building waits until it has recovered; everything else goes on.'),
         best.length ? lines(best) : h('p', { class: 'describe' }, 'It was a quiet year.'), hint),
       actions: [{ label: 'Begin the new year', cls: 'btn-plain', run: then }, { label: 'Rest here', cls: 'btn-rose', icon: 'moon', focus: true, run: () => onRest() }],
     });

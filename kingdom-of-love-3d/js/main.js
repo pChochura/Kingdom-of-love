@@ -30,6 +30,7 @@ import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
+import { models as projects } from './models/projects.js';
 import { models as megas } from './models/mega.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
@@ -40,7 +41,7 @@ import { models as springs } from './models/springs.js';
 import { models as forest } from './models/forest.js';
 import { models as realm, buildWall, buildCanal, buildSprinkler, buildWatchtower } from './models/realm.js';
 
-const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...opensea, ...megas,
+const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...produce, ...crafts, ...keepsakes, ...projects, ...opensea, ...megas,
   ...snowy,
   ...palace,
   ...springs,
@@ -151,7 +152,7 @@ const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
 const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
-const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}`;
+const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}${f.look ? `/look ${f.look}` : ''}`;
 const spotOf = f => { const { x, y } = middleOf(f); return { x: x - HALF, z: y - HALF }; }; // where a figure stands in the scene
 const UP = new THREE.Vector3(0, 1, 0);
 /** A model the other way round, with what its userData tells. */
@@ -162,7 +163,7 @@ function quarter(model) {
 }
 /** The model of a large building stands with its middle at 0, 0 and its `size` along x and z; it is also told the stage it is in. */
 const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
-const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f)); };
+const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
 const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
 const showPlans = figures => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })));
 /** Everyone who builds: the player first, then the rivals once they are awake. */
@@ -682,6 +683,7 @@ const orders = {
   onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
+  onProject: () => act(game.payRoyalProject()),
   onRetire: (difficulty, start, old) => startNew({ difficulty, start, old, retired: true }),
   onVisitorAnswer: id => act(game.answerVisitor(id)),
   onStage: f => act(game.beginStage(f)), onGames: () => act(game.holdGames()),

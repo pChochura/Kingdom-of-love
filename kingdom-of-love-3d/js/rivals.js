@@ -59,7 +59,7 @@ const GRACE = 15; // days after waking without any attack
 const MARCH = { raid: 2, invade: 3 };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const key = (x, y) => (y + 512) * 1024 + x + 512;
-const needs = (have, cost) => have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
+const needs = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const CITY = RANKS.find(r => r.name === 'City').population;
@@ -489,8 +489,8 @@ export class Rivals {
     let sum = 0;
     for (const { d, out, in: into, money } of this.#carried().sort((a, b) => b.money - a.money)) { // what comes in can pay for the rest
       const r = this.get(d.rival), less = out < (d.out?.n ?? 0) || into < (d.in?.n ?? 0), pay = money > 0 ? Math.min(money, Math.floor(r.money)) : money;
-      if (g.money < -pay) { broke.push(d); continue; }
-      g.money += pay; r.money -= pay; sum += pay;
+      if (g.money + pay < g.lowest) { broke.push(d); continue; }
+      g.earn(pay); r.money -= pay; sum += pay;
       if ((less || pay < money) && !d.told) {
         const good = (d.out && out < d.out.n ? d.out : d.in ?? d.out).good.toLowerCase();
         d.told = true;
@@ -711,7 +711,7 @@ export class Rivals {
     if (a.own) {
       let text = '';
       if (won && raid) {
-        loot = this.#loot(r, a.soldiers + lost); g.money += loot; r.money = Math.max(0, r.money - loot);
+        loot = this.#loot(r, a.soldiers + lost); g.earn(loot); r.money = Math.max(0, r.money - loot);
         const hit = this.#damage(r, r, a.land, 2);
         text = tx`Your raid on ${a.land} won $${loot}.${hit.length ? ' Some of their buildings were damaged.' : ''}`;
       } else text = won ? tx`Your soldiers took ${a.land}.` : tx`Your attack on ${a.land} was beaten back.`;
@@ -765,7 +765,7 @@ export class Rivals {
       if (r.status === 'free' && quiet > 12 && r.relation > r.mind.floor && this.rules.raids) r.relation = Math.max(r.mind.floor, r.relation - r.mind.neglect);
       if (r.relation >= -10 && r.random() < 0.05 + g.love / 1500) {
         const spent = 10 + Math.round(g.love * 0.4);
-        this.#visit(r); this.#admire(r, 2); g.money += spent;
+        this.#visit(r); this.#admire(r, 2); g.earn(spent);
         lines.push({ kind: 'guests', text: tx`Guests from ${r.info.name} enjoyed your town`, tone: 'good', weight: 1, money: spent });
       }
     }
