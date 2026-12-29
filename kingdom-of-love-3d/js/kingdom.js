@@ -1340,11 +1340,13 @@ export class Kingdom {
   isOpen(land) { return this.lands.includes(land.name) && (!land.landing || this.isSettled(land)); }
   /** 1 while the flower on this tile blooms. */
   bloomMask(x, y) { const f = this.figureAt(x, y); return f && inBloom(this, f) ? 1 : 0; }
-  /** 1 while a pig digs for truffles under the walnut on this tile. */
-  truffleMask(x, y) {
+  /** How many pigs dig for truffles under the walnut on this tile: farms choose for themselves, so each may send one. */
+  pigsAt(x, y) {
     const f = this.figureAt(x, y);
-    return f?.type === 'Walnut' && this.batch(() => this.#usersOf(f).some(o => o.type === 'Farm' && this.digs(o).includes(f))) ? 1 : 0;
+    return f?.type === 'Walnut' ? this.batch(() => this.#usersOf(f).filter(o => o.type === 'Farm' && this.digs(o).includes(f)).length) : 0;
   }
+  /** 1 while a pig digs for truffles under the walnut on this tile. */
+  truffleMask(x, y) { return this.pigsAt(x, y) ? 1 : 0; }
   /** Bitmask of sides a tile joins: 1 = x-1, 2 = y-1, 4 = x+1, 8 = y+1. */
   #mask(x, y, joins) { return SIDES.reduce((m, [dx, dy], i) => { const f = this.figureAt(x + dx, y + dy); return f && joins(f) ? m | 1 << i : m; }, 0); }
   roadMask(x, y) { return this.#mask(x, y, f => TYPES[f.type].road); }

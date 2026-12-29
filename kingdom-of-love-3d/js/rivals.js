@@ -49,7 +49,8 @@ const CROWDS = ['Fishery', 'Apiary', 'Watchtower', 'Nursery', 'Farm']; // share 
 const HOPE = { Well: 6, Wheat: 3, Tree: 2, Conifer: 3, Pond: 6, Nursery: 8, Farm: 8, Harbour: 30, Mill: 12, Sawmill: 6 };
 const STAPLE = { Timber: 15, Flour: 20, Fish: 20, Honey: 25, Wine: 40, Stone: 45, Pearls: 60, Furniture: 40, Cloth: 35, Cheese: 30, Truffles: 50, Spices: 60, Iron: 50 }; // what a kingdom gives for one unit of goods it has none of
 
-const DEALS_EACH = 3, CREW = 10; // soldiers aboard one ship
+const DEALS_EACH = 3;
+export const CREW = 10; // soldiers aboard one ship
 // TRADE. An offer is always seen from the player's side, per day: { out, in, money, days }. out: what the player gives, in: what they get, both { good, n } or null.
 // money above 0 is paid to the player, below 0 by them. Prices of a good are sums over its units, counted from what the same two already trade, so many
 // small deals never pay better than one big one. A good goes one way only, in or out, or the two rivals could be played against each other.

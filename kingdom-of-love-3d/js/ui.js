@@ -1,7 +1,7 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
 import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf } from './kingdom.js';
-import { RIVALS } from './rivals.js';
+import { RIVALS, CREW } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { WEATHER, SEVERITY_NAMES, EFFECTS } from './weather.js';
 import { createWatch } from './watch.js';
@@ -403,7 +403,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       add('people', 'Animals', [sheep && `${sheep} sheep`, pigs && `${pigs} ${pigs === 1 ? 'pig' : 'pigs'}`].filter(Boolean).join(', ') || 'None yet', '');
       if (pigs && game.unlocked('Walnut')) add('truffle', 'Truffles', !digging ? '' : pigs > 1 ? tx`${digging} of ${pigs} pigs digging` : 'Its pig is digging', digging ? digging < pigs ? 'Another walnut tree nearby gives the others a place to dig.' : '' : 'Plant a walnut tree nearby and the pigs will find truffles.', 'truffles');
     }
-    if (type === 'Walnut') { const digs = game.truffleMask(f.x, f.y); add('truffle', 'Truffles', digs ? 'A pig digs here' : '', digs ? '' : 'Build a farm with pigs nearby and they will find truffles here.', 'truffles'); }
+    if (type === 'Walnut') { const digs = game.pigsAt(f.x, f.y); add('truffle', 'Truffles', digs > 1 ? tx`${digs} pigs dig here` : digs ? 'A pig digs here' : '', digs ? '' : 'Build a farm with pigs nearby and they will find truffles here.', 'truffles'); }
     return out;
   }
 
@@ -848,6 +848,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       h('div', { class: 'plan-goals', role: 'radiogroup', 'aria-label': 'Plan an attack' }, goals.map(g => g.el)),
       lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(where)),
       h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Soldiers to send' }, less, count, more)),
+      h('p', { class: 'hint' }, tx`Each ship carries ${CREW} soldiers. Free ships: ${Math.max(0, game.freeShips)}.`),
       h('div', { class: 'plan-odds' }, odds, bar.el, takes), no, send);
   }
 

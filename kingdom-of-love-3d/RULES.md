@@ -100,7 +100,7 @@ A path carries nothing. Over a paved road or a cart road a building gets what st
 ## Animals, flowers and workshops
 
 - **Flock.** A farm has 2, 3, 3, 4 sheep and 1, 1, 2, 2 pigs. Every pasture it uses adds a sheep, up to 4 more. A pasture feeds the animals like wheat of level 3 and never wears down.
-- **Truffles.** Every pig digs under one walnut that its farm has in reach or gets by road: $8 a day, and $1 more per level of the walnut. The pigs choose the best walnuts. They are goods only while a pig digs.
+- **Truffles.** Every pig digs under one walnut that its farm has in reach or gets by road: $8 a day, and $1 more per level of the walnut. The pigs choose the best walnuts. Pigs of different farms can dig under the same walnut, and each earns the full price. They are goods only while a pig digs.
 - **Flowers** have no levels, never age and never wither. They rest and bloom again. In bloom a clover counts as 5 plants for bees (summer), wildflowers as 2 (spring to autumn), heather as 6 (autumn), and a cherry as 2 (spring). A resting flower counts as none. In summer clover also feeds farm animals like wheat of level 3, and all year wheat beside it does not age.
 - **Furniture.** A carpenter earns for each of its working sawmills, 4 at most, times the kinds of wood they cut together. A road to a market, however long, brings the full price; without one it is half.
 
