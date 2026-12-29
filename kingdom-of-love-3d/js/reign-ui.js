@@ -5,8 +5,8 @@ import { tx, tr } from './lang.js';
 
 const HOUR = 3600 * 1000;
 
-/** thumb, meter, pageLink, orderButton: from ui.js. onWish(id): chooses one of the wishes, or null for none. onPlace(type): goes on to place a keepsake. */
-export function createReign({ thumb, meter, pageLink, orderButton, onWish, onPlace }) {
+/** thumb, meter, pageLink, orderButton: from ui.js. project(game): the royal project of this year, see tax-ui.js. onWish(id): chooses one of the wishes, or null for none. onPlace(type): goes on to place a keepsake. */
+export function createReign({ thumb, meter, pageLink, orderButton, project, onWish, onPlace }) {
   const amount = (w, n) => num(n) + w.unit;
   const progress = w => tx`${amount(w, w.have)} of ${amount(w, w.target)}`;
   const bar = w => { const m = meter('meter-leaf', w.name); m.set(w.have / w.target, progress(w)); return h('div', { class: 'wish-row' }, m.el, h('span', {}, progress(w))); };
@@ -34,7 +34,7 @@ export function createReign({ thumb, meter, pageLink, orderButton, onWish, onPla
     return own.length > 0 && [h('h3', {}, 'Your keepsakes'), h('ul', { class: 'keepsakes' }, own.map(({ type, n, waits }) => h('li', {}, thumb(type), h('b', {}, nameOf(type), n > 1 && ` ×${n}`),
       waits ? button('btn-small btn-wood', 'Place it', () => onPlace(type), null, { 'data-k': `place-${type}` }) : h('span', { class: 'hint' }, 'In your town'))))];
   }
-  const page = game => { const r = game.royal; return r ? [thisYear(r), keepsakes(game)] : []; };
+  const page = game => { const r = game.royal; return r ? [thisYear(r), project(game), keepsakes(game)] : []; };
 
   /** The wish of this year among the goals. */
   function goal(game) {
