@@ -137,11 +137,12 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .cost, .card-love, .card-folk { display: inline-flex; align-items: center; gap: 3px; } .card-row .icon { width: 16px; height: 16px; }
 .card-note { min-height: 19px; font-size: 14px; line-height: 19px; }
 .card.ready .card-note { display: none; }
-.card.poor .card-pick, .card.locked .card-pick { background: var(--paper-deep); box-shadow: 0 0 0 2px var(--paper-line); cursor: default; }
-.card.poor .thumb { opacity: .55; } .card.locked .thumb { opacity: .4; filter: grayscale(.8); }
+.card:is(.poor, .locked, .unfit) .card-pick { background: var(--paper-deep); box-shadow: 0 0 0 2px var(--paper-line); cursor: default; }
+.card.poor .thumb { opacity: .55; } .card:is(.locked, .unfit) .thumb { opacity: .4; filter: grayscale(.8); }
 .card.poor .cost, .card.poor .card-note { color: var(--loss); }
-.card.locked :is(.card-name, .card-row, .card-note, .card-love) { color: var(--ink-soft); }
-.card.locked .card-love .icon { filter: grayscale(.6); }
+.card.unfit .card-note { margin-top: 4px; font-weight: 700; }
+.card.locked :is(.card-name, .card-row, .card-note, .card-love), .card.unfit :is(.card-name, .card-row, .card-love) { color: var(--ink-soft); }
+.card:is(.locked, .unfit) .card-love .icon { filter: grayscale(.6); }
 .card-info { position: absolute; top: 0; right: 0; }
 .card-info .icon { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--ink); color: var(--paper); }
 .card-info:hover { background: none; } .card-info:hover .icon { background: var(--rose); }
