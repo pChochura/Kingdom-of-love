@@ -35,7 +35,7 @@ export const WISHES = [
   { id: 'voyages', name: 'White sails', days: () => 24, target: g => atMost(5 * (g.ships - g.ferries), 6, 25), size: g => g.voyagesDone, have: (g, w) => g.voyagesDone - w.size, text: w => tx`Bring ${w.target} voyages home.` },
   { id: 'plants', name: 'A green year', days: () => 22, target: () => 20, size: g => Math.max(20, Math.floor(plants(g) * 0.8)), nights: true, night: (g, w, { died }) => !died && plants(g) >= w.size ? 1 : AGAIN,
     text: w => tx`Have ${w.size} plants or more, and let none wither for 20 nights in a row.` },
-  { id: 'warm', name: 'A warm winter', days: () => 1, target: g => SEASONS.find(s => s.id === 'winter').days, hurdle: g => g.season.id === 'winter' ? 'Winter is here already.' : '',
+  { id: 'warm', name: 'A warm winter', days: () => 1, target: g => g.seasonsOf().find(s => s.id === 'winter').days, hurdle: g => g.season.id === 'winter' ? 'Winter is here already.' : '',
     nights: true, night: (g, w, { winter, cold }) => !winter ? 0 : cold || g.love < ADORING ? LOST : 1, text: () => tx`Keep every home warm and love at ${ADORING}% or more, all winter long.` },
   { id: 'comforts', name: 'Nobody goes without', days: () => 14, target: () => 10, nights: true, night: (g, w, { cared }) => cared ? 1 : 0, text: () => 'Give every home all the food and comfort it wants, on 10 nights.' },
   { id: 'crafts', name: 'Made by hand', days: () => 8, fits: g => homeMade(g) < CRAFTS, target: g => Math.min(CRAFTS, Math.max(5, homeMade(g) + 2)), have: homeMade, text: w => tx`Make ${w.target} kinds of goods yourselves, all at the same time.` },

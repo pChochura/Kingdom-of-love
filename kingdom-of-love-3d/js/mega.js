@@ -141,8 +141,8 @@ export function ballOffer(g) {
 }
 /** How much of the cold the ball of this winter keeps away from every home, 0 to 1. It lasts until spring, also when the palace is gone by then. */
 export const ballWarmth = g => isThisWinter(g) ? g.ball.power : 0;
-/** Whether what a save says about the last ball can be true: it began on a winter's day, and winter is the end of the year. */
-export const goodBall = (ball, today, yearDays, winterDays) => Boolean(ball) && Number.isInteger(ball.day) && ball.day > 0 && ball.day <= today && (ball.day - 1) % yearDays >= yearDays - winterDays && (ball.power === 1 || ball.power === HALF);
+/** Whether what a save says about the last ball can be true: it began on a winter's day, and winter is the end of the year, as long as that winter was. winterOf: the days of the winter of a year. */
+export const goodBall = (ball, today, yearDays, winterOf) => Boolean(ball) && Number.isInteger(ball.day) && ball.day > 0 && ball.day <= today && (ball.day - 1) % yearDays >= yearDays - winterOf(Math.floor((ball.day - 1) / yearDays) + 1) && (ball.power === 1 || ball.power === HALF);
 
 // ---------- how it is built ----------
 /** Units a day of a good that deals and homes leave. */

@@ -15,7 +15,7 @@ function noiseTexture() {
 export const PLACES = 256, NOWHERE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NOWHERE.needsUpdate = true;
 export const placesTexture = (data = new Uint8Array(PLACES * PLACES * 4)) => { const t = new THREE.DataTexture(data, PLACES, PLACES); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 /** Shared by every material: how much of each season there is (summer is what is left), and how strongly highlighted figures shine. */
-export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uPlaces: { value: NOWHERE }, uNight: { value: 0 }, uPulse: { value: 1 } };
+export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uPlaces: { value: NOWHERE }, uDry: { value: 0 }, uWet: { value: 0 }, uGust: { value: 0 }, uNight: { value: 0 }, uPulse: { value: 1 } };
 /** yearAt( place ): how much spring (x), autumn (y) and snow (z) there is at a spot of the world. */
 export const YEAR_AT = /* glsl */`
   uniform sampler2D uPlaces; uniform float uSpring, uAutumn, uSnow;
@@ -23,7 +23,7 @@ export const YEAR_AT = /* glsl */`
   vec3 yearAt( vec2 p ) { vec4 own = ownYear( p ); return vec3( uSpring, uAutumn, uSnow ) * ( 1.0 - own.a ) + own.rgb; }
 `;
 export const NOISE = /* glsl */`
-  uniform sampler2D uNoise;
+  uniform sampler2D uNoise; uniform float uDry, uWet;
   float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
   float noise( vec2 p ) {
     vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -41,7 +41,7 @@ const DRESS = {
     vec3 c = diffuseColor.rgb; float crown = CROWN;
     TURNED
     diffuseColor.rgb = c;
-    if ( vYear.x + vYear.y + vYear.z > 0.0 ) { // nothing to do in summer
+    if ( vYear.x + vYear.y + vYear.z + uDry + uWet > 0.0 ) { // nothing to do in a plain summer
     float own = hash( floor( vRoot * 8.0 ) + 5.0 ), patchy = noise( vSpot.xz * 7.0 + vSpot.y * 9.0 );
     float leaf = smoothstep( 0.0, 0.04, c.g - max( c.r, c.b ) * 1.02 ) * smoothstep( 0.40, 0.30, c.b / max( c.g, 0.001 ) );
     c = mix( c, c * vec3( 1.12, 1.16, 0.8 ), vYear.x * leaf );
@@ -50,6 +50,8 @@ const DRESS = {
     vec3 gold = mix( mix( ${rgb('#c9481f')}, ${rgb('#e98a1f')}, smoothstep( 0.1, 0.5, own ) ), ${rgb('#f2bd2e')}, smoothstep( 0.45, 0.9, own ) );
     gold = mix( ${rgb('#c9a548')}, gold * ( 0.8 + 0.4 * patchy ), crown );
     c = mix( c, gold * clamp( 0.45 + c.g * 1.5, 0.5, 1.15 ), vYear.y * leaf * 0.92 );
+    c = mix( c, c * vec3( 1.32, 0.98, 0.5 ), uDry * leaf * 0.6 ); // dry spells and droughts scorch the leaves
+    c *= 1.0 - 0.14 * uWet; // rain darkens everything
     float plant = max( leaf, smoothstep( 0.02, 0.06, c.g - c.r ) * smoothstep( 0.0, 0.03, c.g - c.b ) ); // pines too
     c = mix( c, mix( c, ${rgb('#8b8263')}, 0.45 ), vYear.z * leaf );
     WILD

@@ -500,3 +500,10 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 .link-field { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px #a67c45; color: var(--ink); font: 400 17px/1 var(--text); user-select: text; -webkit-user-select: text; }
 .link-field:focus-visible { outline: 3px solid var(--ink); }
 .link-buttons, .title-small { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; } .link-form { display: flex; align-items: center; gap: 10px; } .dialog-move .hint:empty { display: none; }
+
+/* Weather: the chip under the season, and the page that tells what is coming */
+.weather[data-tone="good"] { color: #2c6a2f; } .weather[data-tone="bad"] { color: #8a3a1c; }
+.weather .weather-next { font-size: 12px; font-weight: 600; opacity: .8; }
+.weather-today { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; } .weather-today p { margin: 0 0 4px; }
+.weather-today .weather-big { flex: none; width: 56px; height: 56px; }
+.dialog-weather .badge { margin-left: 6px; }

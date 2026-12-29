@@ -64,7 +64,7 @@ const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const CITY = RANKS.find(r => r.name === 'City').population;
 /** What only the player's people know how to make. */
-const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut']);
+const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut', 'Station']); // Station: rivals have no weather
 const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const goods = (g, n) => ({ good: g, n });
 /** One side of an offer: null, { good, n }, or undefined when it is neither. */
@@ -251,7 +251,7 @@ export class Rival extends Kingdom {
   }
   /** One night: a day's work and a little building. The player's income sets the pace, so nobody is left behind or runs away. */
   night(game) {
-    this.day = game.day;
+    this.day = game.day; this.climateSeed = game.climateSeed; // the same years as the player's
     this.growPlants(); this.recount();
     // Their harbours trade along the coast just like the player's ships.
     const ships = this.figures.reduce((n, f) => n + (TYPES[f.type].ships?.[f.level - 1] ?? 0), 0);

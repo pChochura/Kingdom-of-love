@@ -32,6 +32,7 @@ import { models as crafts } from './models/crafts.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as projects } from './models/projects.js';
 import { models as megas } from './models/mega.js';
+import { models as sky } from './models/sky.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
@@ -46,6 +47,7 @@ const MODELS = { ...buildings, ...landmarks, ...nature, ...isles, ...realm, ...p
   ...palace,
   ...springs,
   ...forest,
+  ...sky,
 };
 // Figures that join their neighbours: which sides they join, and the model for it.
 const JOINED = {
@@ -236,6 +238,7 @@ function sync(animate = true) {
   world.setTiles(game, town ? [...all, town] : all, seen);
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate, l => game.ownSeason(l));
+  world.setWeather(game.weather, animate);
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }

@@ -1,5 +1,6 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
 import { tx, tr } from './lang.js';
+import { Climate, EFFECTS, FAIR, WEATHER, earnsWith } from './weather.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
 import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
@@ -26,10 +27,10 @@ export const SEASONS = [
 ];
 // income and drain multiply what the kingdom earns and what its people cost in love. choices: whether the player decides what a building becomes at level 4.
 export const DIFFICULTIES = {
-  peaceful: { name: 'Peaceful', text: 'No fighting at all. Rivals only trade and visit.', income: 1.1, drain: 0.85, raids: false, invasions: false, homeAtRisk: false, choices: false },
-  easy: { name: 'Easy', text: 'Raiders may take money. Nobody loses land.', income: 1.1, drain: 0.9, raids: true, invasions: false, homeAtRisk: false, choices: false },
-  normal: { name: 'Normal', text: 'Raids and invasions. Your islands can be taken, your home cannot.', income: 1, drain: 1, raids: true, invasions: true, homeAtRisk: false, choices: true },
-  hard: { name: 'Hard', text: 'Less money, more worries. Lose your home and the game is over.', income: 0.9, drain: 1.1, raids: true, invasions: true, homeAtRisk: true, choices: true },
+  peaceful: { name: 'Peaceful', text: 'No fighting at all. Rivals only trade and visit.', income: 1.1, drain: 0.85, raids: false, invasions: false, homeAtRisk: false, choices: false, weather: 0 },
+  easy: { name: 'Easy', text: 'Raiders may take money. Nobody loses land.', income: 1.1, drain: 0.9, raids: true, invasions: false, homeAtRisk: false, choices: false, weather: 0.7 },
+  normal: { name: 'Normal', text: 'Raids and invasions. Your islands can be taken, your home cannot.', income: 1, drain: 1, raids: true, invasions: true, homeAtRisk: false, choices: true, weather: 1 },
+  hard: { name: 'Hard', text: 'Less money, more worries. Lose your home and the game is over.', income: 0.9, drain: 1.1, raids: true, invasions: true, homeAtRisk: true, choices: true, weather: 1.25 },
 };
 
 // Most figures stand on one tile. One whose type has a `size` stands on a whole rectangle: x, y is its corner with the lowest numbers, `turned` that it lies the other way round.
@@ -70,7 +71,7 @@ const at = (arr, f) => arr[f.level - 1];
 export const RANKS = [
   { name: 'Hamlet', population: 0, reward: 0, unlocks: ['House', 'Tree', 'Road', 'Well', 'Sawmill'] },
   { name: 'Village', population: 8, reward: 60, unlocks: ['Wheat', 'Mill', 'Conifer', 'Fishery', 'Nursery'] },
-  { name: 'Town', population: 20, reward: 200, unlocks: ['Pond', 'Canal', 'Sprinkler', 'PavedRoad', 'Granary', 'Farm', 'Pasture', 'Apiary', 'Clover', 'Wildflowers', 'Cherry', 'Harbour'] },
+  { name: 'Town', population: 20, reward: 200, unlocks: ['Station', 'Pond', 'Canal', 'Sprinkler', 'PavedRoad', 'Granary', 'Farm', 'Pasture', 'Apiary', 'Clover', 'Wildflowers', 'Cherry', 'Harbour'] },
   { name: 'City', population: 40, reward: 600, unlocks: ['Church', 'Library', 'Market', 'Inn', 'CartRoad', 'Stable', 'Walnut', 'Heather', 'Carpenter', 'Weaver', 'ShepherdHut', 'Lighthouse', 'Plaza', 'Barracks', 'Watchtower', 'Wall'] },
   { name: 'Kingdom of Love', population: 80, love: 80, steady: true, win: true, reward: 1000, unlocks: ['GreatOak', 'Guildhall'] },
   { name: 'Isles of Love', population: 140, love: 85, steady: true, islands: 3, win: true, reward: 3000, unlocks: [] },
@@ -114,7 +115,7 @@ const glassMoney = [60, 120, 200, 300], forgeMoney = [50, 100, 165, 240], digLov
 const bathLove = [0.6, 1.2, 1.8, 2.5], teaMoney = [40, 80, 130, 190], teaLove = [1, 1.5, 2, 3];
 const treetopMoney = 10, treetopLove = [6, 10, 14, 18], tuneMoney = [15, 30, 50, 75], MOST_TUNES = 3; // ancient trees one instrument maker works with
 const iceHolds = [40, 90, 180, 350], sledgeLove = [0.5, 1, 1.5, 2];
-const growReach = [2, 2, 3, 3], growDays = [3, 2, 2, 1], beamReach = [4, 5, 6, 7], beamMore = [0.5, 0.5, 0.75, 1];
+const lookAhead = [4, 8, 14, 30], growReach = [2, 2, 3, 3], growDays = [3, 2, 2, 1], beamReach = [4, 5, 6, 7], beamMore = [0.5, 0.5, 0.75, 1];
 const wideReach = [1, 1, 1, 1, 2, 2, 2, 2], pondReach = [1, 1, 1, 2, 2, 2, 2, 3];
 const plazaLove = [2, 3, 4, 6], oakLove = [1.5, 1.75, 2, 2.5], guildMoney = [0.1, 0.15, 0.2, 0.3];
 const towerDefence = [4, 7, 11, 16];
@@ -427,6 +428,12 @@ export const TYPES = {
     perks: { 3: 'Brighter: boats in its light earn 75% more instead of half.', 4: 'A beacon: boats in its light earn twice as much.' },
     describe: f => tx`Fisheries and pearl divers up to ${at(beamReach, f)} tiles away earn ${percent(at(beamMore, f))} more. Storms hit far voyages three times less often.`,
   },
+  Station: {
+    label: 'Weather station', weather: true, category: 'Structure', love: 10, road: true, via: 'land', cost: [400, 300, 450, 800], jobs: [1, 1, 2, 2],
+    perks: { 2: 'Barometer: it sees eight days ahead.', 3: 'Early warnings: people save what they can, so the harm of weather is halved. It sees as far as the next season.' },
+    paths: [{ id: 'almanac', name: 'Almanac', text: 'It sees the whole year ahead and what weather each of your islands will have.' }, { id: 'drill', name: 'Storm drill', text: 'Only a fifth of the harm of weather is left, and ships ride out usual storms.' }],
+    describe: f => tx`Sees the weather ${at(lookAhead, f)} days ahead and how bad it is.${f.level > 2 ? ' The harm of weather is smaller.' : ''}`,
+  },
   Landing: {
     category: 'Shore', love: 10, road: true, shore: true, cost: [0, 175, 290, 1035], cap: [3, 5, 8, 12], fixed: true,
     perks: { 4: 'The island feeds itself: it no longer keeps a ship busy.' },
@@ -719,12 +726,14 @@ export const DEEDS = [
   { id: 'adored', name: 'Truly adored', text: 'Reach 100% love', goal: 100, money: 1000, love: 0, have: g => Math.floor(g.love) },
 ];
 
+let baseDays = SEASONS.map(s => s.days); // what the map says; see Kingdom.climate
 // What another map changes: goals, seasons and prices. The arrays and what is in them stay the same objects.
 const PLAIN = RANKS.map(r => ({ ...r }));
 onStart(({ lands, ranks, seasons, settle }) => {
   const early = ranks.flatMap(r => r.early ?? []); // comes with this rank instead of a later one
   RANKS.forEach((r, i) => { const { early: more = [], ...goals } = ranks[i], { unlocks } = PLAIN[i]; Object.assign(r, PLAIN[i], goals, { unlocks: early.length ? [...unlocks.filter(t => !early.includes(t)), ...more] : unlocks }); });
   for (const s of SEASONS) s.days = seasons[s.id];
+  baseDays = SEASONS.map(s => s.days);
   SETTLE_COST.splice(0, SETTLE_COST.length, ...settle);
   DEEDS.find(d => d.id === 'islands').goal = lands.filter(l => l.kind).length; // those of the map; what comes later in the open sea is no part of it
 });
@@ -767,6 +776,8 @@ export const glance = places => places.length <= 2 * GLANCE ? places : Array.fro
 export class Kingdom {
   #index = null; // figures by tile, see figureAt
   #memo = null; // answers that hold while nothing changes, see once
+  #climate = null; #seasons = new Map(); // see climate, seasonsOf
+  passing = null; // the weather of the day that ends tonight, while the night goes by
 
   /** lands: names of the lands it may build on. */
   constructor(lands, seed) {
@@ -799,18 +810,76 @@ export class Kingdom {
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
   settle() { this.recount(); }
 
-  get yearDays() { return SEASONS.reduce((n, s) => n + s.days, 0); }
+  /** Seed of the years and the weather in them, or null: then every year is the one of the map and there is no weather. Kept in the save. */
+  climateSeed = null;
+  /** The years of this kingdom. */
+  get climate() {
+    const c = this.#climate;
+    if (c && c.seed === this.climateSeed && c.base === baseDays) return c;
+    const next = new Climate(this.climateSeed, baseDays);
+    return this.#climate = next;
+  }
+  /** Every year is as long as the map says; seasons within it may be longer or shorter, see Climate. */
+  get yearDays() { return this.climate.total; }
   /** The first year is 1, and so is the first day of each. */
   get year() { return Math.floor((this.day - 1) / this.yearDays) + 1; }
   get yearDay() { return (this.day - 1) % this.yearDays + 1; }
+  /** The seasons of a year, as SEASONS but with the days they have then. */
+  seasonsOf(year = this.year) {
+    const lens = this.climate.lengths(year);
+    let list = this.#seasons.get(year);
+    if (!list || list.base !== lens) { list = SEASONS.map((s, i) => ({ ...s, days: lens[i] })); list.base = lens; this.#seasons.set(year, list); }
+    return list;
+  }
   /** The season of the calendar, as it is at home. What stands somewhere asks seasonOf(), a place seasonAt(). */
-  get season() { let day = this.yearDay; return SEASONS.find(s => (day -= s.days) <= 0); }
+  get season() { const { year, index } = this.climate.at(this.day); return this.seasonsOf(year)[index]; }
+  get seasonDay() { return this.climate.at(this.day).day; }
+
+  // ---- weather. Only the player's kingdom has any, see Game.
+  /** Whether weather happens here. */
+  get hasWeather() { return false; }
+  /** How hard the weather is on the player: 0 for the gentle ones only, 1 usual. */
+  get weatherFeel() { return 1; }
+  /** The best weather station: its level, 0 without one. */
+  get station() { return this.once('station', () => this.figures.reduce((best, f) => f.type === 'Station' && f.level > best.level ? f : best, { level: 0 })); }
+  /** What the weather does to this kingdom is kept down by this: 1 usual, less with a station that warns, and still less with its drill. */
+  get shield() { const s = this.station; return !s.level ? 1 : took(s, 'drill') ? 0.2 : s.level > 2 ? 0.5 : 0.85; }
+  /** Whether the station has the drill, see the paths of Station. */
+  get drilled() { const s = this.station; return s.level > 0 && took(s, 'drill'); }
+  /** How many days ahead the weather is known: two, and more with a station. */
+  get lookahead() { const s = this.station; return s.level ? took(s, 'almanac') ? this.yearDays : at(lookAhead, s) : 2; }
+  /** The weather of a day, today when none is given. */
+  weatherOn(day = this.day) {
+    if (!this.hasWeather) return FAIR;
+    return this.climate.on(day, { rank: this.tier, gentle: this.weatherFeel === 0, feel: this.weatherFeel });
+  }
+  /** The weather that counts now. During the night that ends a day it is the weather of the day that is over. */
+  get weather() { return this.passing ?? this.weatherOn(); }
+  /** Whether plants count as watered by the rain. */
+  get rains() { return Boolean(EFFECTS[this.weather.id]?.waters); }
+  /** The earnings of this kind of building are multiplied by this. */
+  weatherFactor(type, f) {
+    const w = this.weather;
+    if (!w.k) return 1;
+    const own = f ? this.weatherHere(f) : w;
+    return own.k ? earnsWith(own, type, this.shield) : 1;
+  }
+  /** The weather as it is where a figure stands: the same as at home, or stronger or milder on an island with a climate of its own. */
+  weatherHere(f) {
+    const w = this.weather, land = w.k && landAt(f.x, f.y), k = land && !land.home && land !== LANDS[0] ? this.climate.landFactor(land.name, land.kind, w.id) : 1;
+    return k === 1 ? w : { ...w, k: w.k * k };
+  }
+  /** The islands with a climate of their own: [{ land, worse: [weather ids], better: [weather ids] }]. */
+  get climates() { return this.hasWeather ? ISLANDS.filter(l => this.isSettled(l)).map(land => ({ land, ...this.climate.climateOf(land.name, land.kind) })).filter(c => c.worse.length || c.better.length) : []; }
+  /** The weather in the days to come, from today on. */
+  outlook(days) { return this.hasWeather ? this.climate.forecast(this.day, days, { rank: this.tier, gentle: this.weatherFeel === 0, feel: this.weatherFeel }) : []; }
+
   /** The id of the season an island has whatever the calendar says, or null. The only place that decides it: rules and picture both ask here. Around hot springs it is spring while it is winter everywhere else. */
   ownSeason(land) { return this.heldSeason(land) ?? ALWAYS[land?.kind] ?? (land?.kind === 'springs' && this.season.id === 'winter' ? 'spring' : null); }
   /** The id of the season that the Season Clock holds there, or null. */
   heldSeason() { return null; }
   /** The season of a land, one of SEASONS. */
-  seasonAt(land) { const own = this.ownSeason(land); return own ? SEASONS.find(s => s.id === own) : this.season; }
+  seasonAt(land) { const own = this.ownSeason(land); return own ? this.seasonsOf().find(s => s.id === own) : this.season; }
   /** The season where a figure stands, or anything with x and y. */
   seasonOf(f) { return this.seasonAt(landAt(f.x, f.y)); }
   /** What a season does for the money of a figure. One that the Season Clock holds brings little more than a year with all four: there is no hurry to buy what is always there. */
@@ -818,7 +887,6 @@ export class Kingdom {
     const land = landAt(f.x, f.y), more = (TYPES[f.type].season?.[this.seasonAt(land).id] ?? 1) - 1;
     return 1 + (more && this.heldSeason(land) ? more * LASTING : more);
   }
-  get seasonDay() { let day = this.yearDay; for (const s of SEASONS) { if (day <= s.days) return day; day -= s.days; } }
 
   // ---- looking things up. Others may change `figures` too, so the index checks that it still fits.
   #tiles() {
@@ -945,7 +1013,14 @@ export class Kingdom {
   /** Whether a figure makes its goods now. A farm has truffles only while a pig digs. */
   makes(f) { return f.type === 'Farm' ? this.digs(f).length > 0 : Boolean(TYPES[f.type].good) && this.#work(f).money > 0; }
   /** Units of its goods a figure makes a day: one for every level while it works, and one truffle for every pig that digs. money: what it earns, when that is known. */
-  unitsOf(f, money) { return f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0; }
+  unitsOf(f, money) {
+    const n = f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0;
+    // Bad weather makes less of it, but never the last unit of a small building: the early game is spared.
+    const less = n > 1 && !this.sheltered ? this.weatherFactor(f.type, f) : 1;
+    return less < 1 ? Math.max(1, Math.round(n * less)) : n;
+  }
+  /** Whether goods are kept from the weather, such as during the Great Wedding. */
+  get sheltered() { return false; }
   /** What the kingdom makes itself a day: { good: units }. */
   get made() {
     return this.once('made', () => {
@@ -1251,7 +1326,7 @@ export class Kingdom {
   }
   /** Plants that are cared for do not age: flowers that rest and come back, wheat beside clover, everything near water, around a nursery or farm of their kind, under a great oak, and on rich soil. */
   watered(f) {
-    if (TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
+    if (this.rains || TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
     return this.once('growers', () => this.figures.filter(o => TYPES[o.type].sows)).some(o => within(o, f, TYPES[o.type].reach(o)) && TYPES[o.type].sows.tends(f));
   }
   lightBonus(f) {
@@ -1285,7 +1360,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.staffing) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * this.#inSeason(f) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands : 1) * this.#inSeason(f) * this.weatherFactor(f.type, f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1351,6 +1426,10 @@ export class Kingdom {
       return true;
     });
   }
+  /** Homes a cold snap leaves alone: the ones a full granary keeps warm. */
+  #snug() { return this.once('snug', () => { const warm = new Set(); for (const f of this.figures) if (f.type === 'Granary' && f.level > 7) for (const o of this.connected(f)) warm.add(o); return warm; }); }
+  /** Homes with green around them: a heat wave is kinder there. */
+  #shade() { return this.once('shade', () => new Set(this.figures.filter(f => this.capacity(f) && this.around(f, 2).some(o => isGreen(o, f))))); }
   /** Love the people cost a day. */
   get drain() { return this.burden * (1 - this.relief); }
   /** Homes where it is winter. */
@@ -1372,8 +1451,8 @@ export class Kingdom {
   get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
     const calm = calmOf(this), towns = new Map(), add = (f, n) => { const land = landAt(f.x, f.y), key = land?.rival ? land : null, t = towns.get(key) ?? towns.set(key, { people: 0, cold: 0, calm: 0 }).get(key); t.people += this.capacity(f); t.cold += n; if (calm.size) t.calm += (this.capacity(f) + n) * (calm.get(land) ?? 0); };
-    const cold = this.coldHomes;
-    for (const f of this.figures) add(f, cold.has(f) ? this.capacity(f) * (COLD - 1) * (1 - this.warmth) : 0);
+    const cold = this.coldHomes, { chill, swelter } = EFFECTS[this.weather.id] ?? {}, shield = this.shield, snug = chill ? this.#snug() : null, shade = swelter ? this.#shade() : null;
+    for (const f of this.figures) add(f, (cold.has(f) ? this.capacity(f) * (COLD - 1) * (1 - this.warmth) : 0) + (chill && !snug.has(f) ? this.capacity(f) * chill * this.weatherHere(f).k * shield : 0) + (swelter && !shade.has(f) ? this.capacity(f) * swelter * this.weatherHere(f).k * shield : 0));
     let sum = 0;
     for (const { people, cold, calm } of towns.values()) { const each = Math.min(MOST_EACH, DRAIN + CROWD * Math.max(0, people - ROOMY)); sum += (people + cold) * each - calm * (each - DRAIN); }
     return sum * this.rates.drain;
@@ -1895,6 +1974,16 @@ export class Kingdom {
     const sprayed = pond === 1 && this.figures.some(o => o.type === 'Sprinkler' && this.sprays(o) && within(o, f, SPRAY));
     return { level: Math.min(TYPES.Wheat.cost.length, Math.min(Math.max(1, mill), 1 + pond) + seed), mill, pond, seed, sprayed };
   }
+  /** Lives a plant loses to the weather of the day, besides growing old: thirst where no water is, soaking beside water, gales for young plants without a wall near. */
+  #harm(f, dry) {
+    const w = this.weatherHere(f), e = EFFECTS[w.id];
+    if (!e || !w.k) return 0;
+    const k = w.k * this.shield;
+    let loss = dry && e.thirst ? e.thirst * k : 0;
+    if (e.soak && this.canalMask(f.x, f.y)) loss += e.soak * k;
+    if (e.gale && f.level < 4 && !this.around(f, 2).some(o => o.type === 'Wall' || o.type === 'Watchtower')) loss += e.gale * k;
+    return loss;
+  }
   /** One night of ageing and harvesting. helped: extra lives from people doing chores. Returns the wheat that grew or shrank.
    *  told: a Map to fill with what takes life from each plant: { loss: lives a night, by: the mills and sawmills, healed: by water }. */
   age(helped = new Map(), told = new Map()) {
@@ -1909,7 +1998,7 @@ export class Kingdom {
           if (level !== f.level) { f.level = level; grown.add(f); }
         }
         if (t.maxLife && !t.perennial) {
-          const loss = (helped.has(f) || this.watered(f) ? 0 : 0.2) - (water?.heals ? 1 : 0) - (helped.get(f) ?? 0);
+          const dry = !(helped.has(f) || this.watered(f)), loss = (dry ? 0.2 : 0) + this.#harm(f, dry) - (water?.heals ? 1 : 0) - (helped.get(f) ?? 0);
           this.wear(f, loss); told.set(f, { loss, by: [], healed: Boolean(water?.heals) });
         }
       }

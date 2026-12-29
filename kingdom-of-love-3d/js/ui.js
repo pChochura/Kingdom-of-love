@@ -1,8 +1,9 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
-import { kindOf, woodQuality, placesFor, noMoney, VIEW } from './kingdom.js';
+import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf } from './kingdom.js';
 import { RIVALS } from './rivals.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
+import { WEATHER, SEVERITY_NAMES, EFFECTS } from './weather.js';
 import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
 import { createRest } from './rest.js';
@@ -60,6 +61,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const rankButton = h('button', { type: 'button', class: 'rank-btn', title: 'Ranks and moods', onclick: () => lastGame && showRanks(lastGame) }, el.rank, icon('info', 'rank-info'));
   const seasonIcon = icon('spring');
   const seasonButton = h('button', { type: 'button', class: 'season', onclick: () => lastGame && showSeasons(lastGame) }, seasonIcon, el.season, el.day);
+  const weatherIcon = icon('w-fair'), weatherName = h('span', { class: 'weather-name' }), weatherNext = h('span', { class: 'day weather-next' });
+  const weatherButton = h('button', { type: 'button', class: 'season weather', hidden: true, onclick: () => lastGame && showForecast(lastGame) }, weatherIcon, weatherName, weatherNext);
   const shortHands = h('p', { class: 'short-hands', hidden: true }), missing = h('p', { class: 'short-hands', hidden: true }), owed = h('p', { class: 'short-hands', hidden: true });
   const wishNote = h('section', { class: 'wish', 'aria-label': 'Wish of the people', hidden: true },
     h('div', { class: 'wish-head' }, h('span', { class: 'wish-label' }, 'The people wish'), el.wishDays),
@@ -70,7 +73,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   const moreButton = h('button', { type: 'button', class: 'hud-more', 'aria-label': 'Goals, season and wish', 'aria-expanded': 'false', onclick: () => openBoard(!root.classList.contains('board-open')) });
   const openBoard = on => { root.classList.toggle('board-open', on); moreButton.setAttribute('aria-expanded', String(on)); };
   const hudBoard = h('section', { class: 'hud board', 'aria-label': 'Your kingdom' },
-    h('div', { class: 'hud-head' }, rankButton), seasonButton,
+    h('div', { class: 'hud-head' }, rankButton), seasonButton, weatherButton,
     h('div', { class: 'paper hud-stats' },
       h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
       h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext, el.popGoal), popBar.el),
@@ -129,6 +132,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     setText(el.season, `${tr(season.name)} ${game.seasonDay}/${season.days}`);
     seasonButton.title = tx`Day ${game.seasonDay} of ${season.days} of ${season.name.toLowerCase()}. ${season.text}`;
     seasonButton.setAttribute('aria-label', tx`Day ${game.day}. ${seasonButton.title}`);
+    showWeather(game);
     el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
     el.money.classList.toggle('loss', game.money < 0);
     const debt = taxes.owed(game); owed.hidden = !debt; if (debt) setText(owed, debt);
@@ -866,9 +870,47 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       !on && no && h('p', { class: 'reason' }, no)),
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
   }
+  /** What the weather is now, and what it will be tomorrow. */
+  function showWeather(game) {
+    weatherButton.hidden = !game.hasWeather;
+    if (weatherButton.hidden) return;
+    const now = game.weather, next = game.outlook(2)[1], w = WEATHER[now.id], detail = game.station.level > 0;
+    if (weatherButton.dataset.weather !== now.id) { weatherButton.dataset.weather = now.id; weatherIcon.innerHTML = ICONS[`w-${now.id}`]; }
+    weatherButton.dataset.tone = now.id === 'fair' ? 'plain' : w.good ? 'good' : 'bad';
+    setText(weatherName, now.id === 'fair' ? tr(w.name) : `${tr(w.name)} ${now.day}/${now.length}`);
+    setText(weatherNext, next && next.id !== now.id ? tx`Then ${WEATHER[next.id].name.toLowerCase()}` : '');
+    weatherButton.title = now.id === 'fair' ? tx`${w.name}. ${w.text}` : tx`${w.name}${detail ? `, ${SEVERITY_NAMES[now.severity].toLowerCase()}` : ''}. ${w.text}`;
+    weatherButton.setAttribute('aria-label', weatherButton.title);
+  }
+  /** Days that come one after the other with the same weather are one line. */
+  const spansOf = list => list.reduce((out, d) => {
+    const last = out.at(-1);
+    if (last && last.id === d.id && last.severity === d.severity && last.to === d.day - 1) last.to = d.day;
+    else out.push({ id: d.id, severity: d.severity, from: d.day, to: d.day });
+    return out;
+  }, []);
+  function showForecast(game) {
+    const now = game.weather, w = WEATHER[now.id], range = game.lookahead, level = game.station.level;
+    const upcoming = spansOf(game.outlook(range).slice(1).filter(d => d.id !== 'fair')).filter(s => s.from > game.day);
+    const effects = id => Object.entries(EFFECTS[id]?.income ?? {}).map(([type, m]) => `${type === 'all' ? tr('Everything') : tr(labelOf(type))} ${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`).join(', ');
+    const spanText = sp => sp.from === sp.to ? tx`Day ${sp.from}` : tx`Days ${sp.from} to ${sp.to}`;
+    const row = sp => h('li', {}, icon(`w-${sp.id}`, 'rank-mark'), h('div', {}, h('b', {}, WEATHER[sp.id].name, level > 0 && h('span', { class: 'badge' }, SEVERITY_NAMES[sp.severity])), h('p', {}, spanText(sp), ' · ', WEATHER[sp.id].tip || WEATHER[sp.id].text)));
+    const seasons = game.seasonsOf();
+    openDialog({
+      title: now.id === 'fair' ? w.name : tx`${w.name}, day ${now.day} of ${now.length}`, cls: 'dialog-ranks dialog-weather',
+      body: h('div', { class: 'dialog-body' },
+        h('div', { class: 'weather-today' }, icon(`w-${now.id}`, 'weather-big'), h('div', {}, h('p', {}, w.text), now.id !== 'fair' && h('p', { class: 'hint' }, level > 0 ? tx`${SEVERITY_NAMES[now.severity]} spell.` : 'A weather station tells how bad it is.'), effects(now.id) && h('p', { class: 'hint' }, effects(now.id)), w.tip && h('p', { class: 'hint' }, w.tip))),
+        h('p', { class: 'hint' }, level ? tx`Your weather station sees ${range} days ahead.` : 'Without a weather station you see two days ahead. A station sees further and tells how bad it will be.'),
+        upcoming.length ? h('ol', { class: 'ranks seasons' }, upcoming.map(row)) : h('p', { class: 'describe' }, 'Nothing special is coming.'),
+        game.climates.length ? h('ul', { class: 'climates' }, game.climates.map(c => h('li', {}, h('b', {}, c.land.name), ': ', [...c.worse.map(id => tx`${WEATHER[id].name} hits harder`), ...c.better.map(id => tx`${WEATHER[id].name} is milder`)].join(', ')))) : null,
+        h('p', { class: 'hint' }, tx`This year: ${seasons.map(s => `${tr(s.name)} ${s.days}`).join(' · ')}`)),
+    });
+  }
   function showSeasons(game) {
-    openDialog({ title: tx`${game.season.name}, day ${game.seasonDay} of ${game.season.days}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, SEASONS.map(s =>
-      h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name), s.id === game.season.id && h('span', { class: 'badge' }, 'Now'), h('p', {}, s.text))))),
+    const here = game.seasonsOf(), next = game.seasonsOf(game.year + 1);
+    openDialog({ title: tx`${game.season.name}, day ${game.seasonDay} of ${game.season.days}`, cls: 'dialog-ranks', body: h('div', { class: 'dialog-body' }, h('ol', { class: 'ranks seasons' }, here.map(s =>
+      h('li', { class: s.id === game.season.id ? 'now' : '' }, icon(s.id, 'rank-mark'), h('div', {}, h('b', {}, s.name, h('span', { class: 'badge' }, tx`${s.days} days`), s.id === game.season.id && h('span', { class: 'badge' }, 'Now')), h('p', {}, s.text))))),
+      game.hasWeather && h('p', { class: 'hint' }, tx`Next year: ${next.map(s => `${tr(s.name)} ${s.days}`).join(' · ')}`),
       LANDS.filter(l => game.ownSeason(l) && game.isOpen(l)).map(l => h('p', { class: 'hint' }, tx`${l.name} has a season of its own: ${game.seasonAt(l).name.toLowerCase()}.`))) });
   }
   /** Each language is offered in its own words. */
@@ -1242,7 +1284,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { tax: 'coin', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { tax: 'coin', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', weather: 'w-fair', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {

@@ -1,0 +1,8 @@
+30 kingdoms, normal, up to 60 days
+rank               reached  median   p10   p90
+Village              30/30       5     4     5
+Town                 30/30      18    13    20
+City                 30/30      27    22    29
+Kingdom of Love      30/30      40    35    45
+Isles of Love            0
+Crown of Hearts          0
