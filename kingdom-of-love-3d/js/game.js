@@ -7,7 +7,7 @@ import { SEA_MOST, fillOffers, fitsOn, priceOf, readSea } from './offers.js';
 import { FINDS, goodFinds } from './finds.js';
 import { Storm } from './storm.js';
 import { lastingOf, clockOffer, setClock, readClock } from './clock.js';
-import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, nightsLeft, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
+import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, nightsLeft, isGranted, grant, miss, give, leastOwned, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
 import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen, queenComes, queensDays, goodGuest } from './mega.js';
 import { allStand, goodWonder, titleOf, wondersOf } from './wonders.js';
@@ -615,6 +615,8 @@ export class Game extends Kingdom {
   /** The royal wishes of this year: null before the first win, else { year, left: nights, next: the day new ones come, offer: [{ id, name, text, gift, reason }], wish: null | { ..., state: 'open' | 'granted' | 'missed', have, target, unit, fresh }, waits, granted }. */
   get royal() { return this.won && this.reign.year ? this.batch(() => describeReign(this)) : null; }
   /** Chooses one of the three wishes, or with null none; on the same day a choice can still be taken back that way. */
+  /** Takes in the keepsake for a full page of stamps, see town.js. Returns its type. */
+  takeStampGift() { const type = leastOwned(this.reign); this.reign = give(this.reign, type); this.settle(); return type; }
   chooseRoyal(id) {
     const { wish } = this.reign;
     if (!this.royal || this.over) return false;

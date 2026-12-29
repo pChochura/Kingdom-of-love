@@ -62,6 +62,12 @@ export function linkBox(label, copied, making) {
   return [link, h('div', { class: 'link-buttons' }, buttons), said];
 }
 
+/** Gives a few words to the share sheet, or copies them where there is none. Returns what to say then, or '' when the sheet said enough. */
+export async function shareText(text) {
+  if (native || navigator.share) try { await sheet({ text }); return ''; } catch (e) { if (closed(e)) return ''; }
+  try { await navigator.clipboard.writeText(text); return 'Copied. Paste it wherever you like.'; } catch { return 'Sharing did not work here.'; }
+}
+
 /** what: { image, link }: the picture as others will get it, and the link on its way. onFair: goes on to the World Fair, where there is one. */
 export function showShare(openDialog, game, { image, link }, onFair) {
   const said = h('p', { class: 'hint', role: 'status' });

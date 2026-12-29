@@ -183,7 +183,7 @@ export const nounOf = (type, many) => NOUNS[type]?.[many ? 1 : 0] ?? (many ? `${
 export const ownedOf = (game, type) => game.figures.filter(f => kindOf(f) === type).length;
 export const mayFight = game => DIFFICULTIES[game.difficulty].raids;
 /** Whether the player may know about a type. What only the open sea has stays a secret until there is an island for it. */
-export const allowed = (game, type) => isSea(type) || TYPES[type].mega ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
+export const allowed = (game, type) => game.bans?.includes(type) ? false : isSea(type) || TYPES[type].mega ? game.unlocked(type) : !TYPES[type].military || mayFight(game);
 export const reachOf = f => TYPES[f.type].reach?.(f) ?? 0;
 export const FAR = { road: 'Along its roads', land: 'All over its island', canal: 'Along canals too' };
 export const tiles = n => `${n} ${n === 1 ? 'tile' : 'tiles'}`;

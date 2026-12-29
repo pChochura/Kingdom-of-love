@@ -2,6 +2,7 @@
 // A save holds only the id and the seed. So whatever landsFor() makes of them must stay the same for ever, or old kingdoms would find themselves in the sea:
 // never change the order of anything random here, a size, a place or a list of names. A new kind of map gets a new id.
 import { visited } from './visit.js';
+import { town } from './town.js';
 import { SIDES, rngOf, makeShape, readShape, writeShape } from './shapes.js';
 import { STORMWATCH, LANDING, TILES as STORM_TILES } from './storm-map.js';
 
@@ -317,8 +318,9 @@ export function apart(work) {
   try { return work(); } finally { useStart(before, had); }
 }
 
-/** The start of the kingdom this browser keeps, or of the one that is visited. Anything odd means the classic map; whether the rest can be read is up to Game. */
+/** The start of the kingdom this browser keeps, or of the one that is visited, or of the town of the day. Anything odd means the classic map; whether the rest can be read is up to Game. */
 function kept() {
+  if (town) return town.start;
   try { const { start } = visited ? visited.save : JSON.parse(localStorage.getItem(SAVE)); return goodStart(start) ? start : null; } catch { return null; }
 }
 useStart(kept());

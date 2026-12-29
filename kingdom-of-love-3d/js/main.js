@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
+import { Game, RANKS, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -21,6 +21,8 @@ import { middleOf } from './kingdom.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
 import { visited } from './visit.js';
+import { town as daily, album, openAlbum, holdsTown, keepTown, keptTown, dropTown, stamp, claimed, today, townAddress } from './town.js';
+import { openTown } from './rescue.js';
 import { fairAddress, fairIdIn } from './remote.js';
 import { startOnline, playedOn, settled } from './online.js';
 import { drawCard, factsOf, photoOf } from './share.js';
@@ -84,6 +86,7 @@ const store = {
 const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
    RESUME = 'kingdom-of-love-resume';
 function loadGame() {
+  if (daily) try { return openTown(daily, keptTown(daily.id)); } catch { return openTown(daily); }
   if (visited) try { const g = visited.save && new Game(visited.save); if (g) g.guide = null; return g; } catch { return null; } // the matchmaker has nothing to teach here
   const saved = shelf.read();
   if (!saved) return null;
@@ -401,6 +404,7 @@ function pointAway() {
 let unsaved = false; // the browser had no room for the last save
 function save() {
   if (visited) return;
+  if (daily) { keepTown(daily.id, game); return; }
   const how = shelf.write(game);
   if (how === 'overtaken') return again(playing);
   if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
@@ -413,7 +417,7 @@ function again(on, address) {
   playing = false; busy = true; // nothing more is noted for the kingdom that was played here
   ui.afterBack(() => {
     // The Back button leads out of a visit, but not into it again.
-    if (address !== undefined) history[visited ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + address);
+    if (address !== undefined) history[visited || daily ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + address);
     location.reload();
   });
 }
@@ -427,6 +431,8 @@ function changed({ report } = {}) {
   findUrgent();
   if (numbers) countNumbers();
   const events = game.takeEvents();
+  if (daily && (game.finished || game.over)) return endTown();
+  if (events.some(e => e.kind === 'won')) openAlbum();
   if (report) ui.showReport(report, events); else events.forEach(e => ui.toast(e));
   const news = newsSound(events), won = events.some(e => e.kind === 'won'), wonders = events.some(e => e.kind === 'wonders');
   if (news && !won && !wonders && !game.over) play(news, report ? 0 : 0.4);
@@ -445,6 +451,33 @@ function end(won, then = () => {}) {
 }
 /** All seven wonders stand. */
 function finale() { tools.stop(); play('won', 0.3); ui.showFinale(game); }
+/** A town of the day is over: into the album with it. */
+function endTown() {
+  const { finished } = game;
+  tools.stop();
+  play(finished ? 'won' : 'lost', 0.3);
+  ui.showTownEnd(game, finished ? stamp(daily.id, game.standing) : null);
+}
+/** Goes to the town of today. It has a map of its own, so the page loads anew; the kingdom here is saved already. */
+function visitTown() {
+  if (busy) return;
+  const go = () => again(false, townAddress(today()));
+  worthKeeping() && !isKept() ? ui.askUnkept(() => ui.showMove(true), go) : go();
+}
+/** A keepsake for seven stamps. The kingdom is saved with it first: a stamp must not be used up for nothing. Returns its type, or null. */
+function takeStampGift() {
+  if (busy || !album().waiting || shelf.overtaken()) { play('error'); return null; }
+  const type = game.takeStampGift();
+  play('upgrade'); changed();
+  if (!unsaved) claimed();
+  return type;
+}
+/** Whoever once ruled a Kingdom of Love gets to see the towns of the day, also in a kingdom begun later. */
+function findAlbum() {
+  if (album().open) return;
+  const early = RANKS.filter(r => !r.win).map(r => r.name);
+  if (game.won || game.old || shelf.list().some(k => k.rank && !early.includes(k.rank))) openAlbum();
+}
 /** Whether this browser really holds the kingdom as it is now. */
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
@@ -478,14 +511,15 @@ function openOnline({ save, journal, name, ...entry }, behind) {
 /** Home again. The address decides where the page is, see visit.js. */
 const leaveVisit = () => again(false, '');
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
-function openLink() {
+function openLink(changedHash) {
   const { href } = location;
-  if (visited) return location.reload();
+  if (visited || daily || changedHash && holdsTown(href)) return location.reload();
+  if (holdsTown(href)) return history.replaceState(null, '', location.pathname + location.search); // the town of another day
   if (!holdsKingdom(href) && !holdsVisit(href) && !fairIdIn(href)) return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!busy) bring(href);
 }
-addEventListener('hashchange', openLink);
+addEventListener('hashchange', () => openLink(true));
 const worthKeeping = () => !game.over && (game.day + game.figures.length > 2 || Boolean(game.old)); // whoever just retired goes on there
 /** How a kingdom looks today, for the save of the next one. id: of the one being played, or of one on the shelf. */
 function pastOf(id) {
@@ -624,7 +658,7 @@ const AWAY = 3 * 3600e3;
 let left = shelf.seen(); // when the player went away; asked before anything is saved again
 /** A word of welcome after some hours. When the kingdom was played last stands in the browser, not in the save. */
 function greet() {
-  if (visited) return;
+  if (visited || daily) return;
   const seen = left;
   left = null; shelf.see();
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
@@ -641,16 +675,16 @@ document.addEventListener('visibilitychange', () => {
 });
 /** Tells the rules the time outside: the ship of a long journey also comes home while nobody plays. */
 function passTime() {
-  if (busy || resting || game.over || visited) return;
+  if (busy || resting || game.over || visited || daily) return;
   if (game.passTime(Date.now())) changed(); else if (game.voyages.some(v => v.kind === 'journey')) save(); // since when it was looked at
 }
 async function nextDay() {
-  if (busy || game.over) return;
+  if (busy || game.over || game.finished) return;
   busy = true;
   tools.stop(); ui.closeBuild();
   ui.setBusy(true);
   light = null;
-  const picture = game.yearDay === game.yearDays && postcard(); // the last evening of the year
+  const picture = !daily && game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
   const night = world.playNight();
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
@@ -800,6 +834,7 @@ const orders = {
   },
   onVisit: land => { const at = world.centreOf(land); if (at) flyTo(at.x, at.z); },
   onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
+  onTown: visitTown, onStampGift: takeStampGift, onTownAgain: () => { if (busy) return; dropTown(); again(true); }, onLeave: leaveVisit,
   onRest: rest, onWake: wake, onOpen: openKingdom,
   onGuide: (what, id) => {
     if (what === 'told') game.tell(id); else { game.showAround(what === 'on'); if (!game.taught) store.set(GUIDED, true); play('select'); ui.refresh(game); }
@@ -827,6 +862,7 @@ function startPlay() {
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
+  if (daily) { game.finished || game.over ? endTown() : game.untouched && ui.showTown(daily, true); return; }
   game.guide?.step === 0 ? ui.showStory() : greet();
 }
 function showTitle(hasSave) {
@@ -838,15 +874,16 @@ function showTitle(hasSave) {
 }
 
 ui.setSound(sound.on);
-const cameHome = !visited && game.passTime(Date.now()); // while nobody played
+const cameHome = !visited && !daily && game.passTime(Date.now()); // while nobody played
 sync(false);
 ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was
 try { resume = Boolean(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* private window */ }
-if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
-resume || visited ? startPlay() : showTitle(worthKeeping());
-if (!visited) openLink(); else if (!loaded) visited.card || visited.missing ? ui.showMissing(leaveVisit) : ui.showBadLink(leaveVisit);
+if (!visited && !daily) findAlbum();
+if (daily) save(); else if (cameHome) changed(); else if (shelf.read() !== null && worthKeeping()) save(); // since when the clock was looked at
+resume || visited || daily ? startPlay() : showTitle(worthKeeping());
+if (daily) { /* nothing else to open */ } else if (!visited) openLink(); else if (!loaded) visited.card || visited.missing ? ui.showMissing(leaveVisit) : ui.showBadLink(leaveVisit);
 startOnline(game, worthKeeping);
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.

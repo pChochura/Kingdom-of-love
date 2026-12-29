@@ -1,6 +1,7 @@
 // Keeps the kingdoms of whoever signed in at the server as well, quietly while they play. The kingdom on this device always comes first: nothing here changes or
 // replaces it, and without a connection it only waits. How versions and conflicts work stands in server/API.md.
 import { visited } from './visit.js';
+import { town } from './town.js';
 import * as shelf from './shelf.js';
 import { ask, asPlayer, isId, kept, served, session, sessionEnded } from './remote.js';
 
@@ -72,7 +73,7 @@ let soon = 0, last = 0, wait = MINUTE, first = true, running = false;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 /** all: every kingdom of this device, else only the one being played. */
 async function pass(all) {
-  if (visited || !session() || shelf.overtaken()) return;
+  if (visited || town || !session() || shelf.overtaken()) return;
   if (running) return later(3000);
   running = true; clearTimeout(soon); soon = 0;
   try {
@@ -101,7 +102,7 @@ function later(ms) { if (!soon) soon = setTimeout(() => { soon = 0; pass(first);
 
 /** Begins when the page has loaded. worthy(): whether the kingdom on the screen is worth keeping. */
 export function startOnline(game, worthy) {
-  if (!served || visited) return;
+  if (!served || visited || town) return;
   current = game; worth = worthy; load();
   if (session()) later(3000); // the town comes first
   addEventListener('online', () => { if (session()) { clearTimeout(soon); soon = 0; later(2000); } });
@@ -110,7 +111,7 @@ export function startOnline(game, worthy) {
 }
 /** After every change to the kingdom. A new day is sent once; whatever else was done waits for the next one, or until the player leaves. */
 export function playedOn(game) {
-  if (!served || visited) return;
+  if (!served || visited || town) return;
   current = game;
   const k = map.kingdoms[shelf.playing().id];
   if (session() && !k?.off && k?.day !== game.day) later(Math.max(2000, last + MINUTE - Date.now()));
