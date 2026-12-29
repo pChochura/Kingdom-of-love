@@ -2,7 +2,7 @@
 
 The World Fair, where players show their kingdoms, and accounts that keep kingdoms online. The game plays without it. How to call it is in [API.md](API.md).
 
-It is one [Edge Function](https://supabase.com/docs/guides/functions) of Supabase, called `kingdom`, with a Postgres database. It uses one library, [postgres.js](https://github.com/porsager/postgres), to talk to it. Of Supabase it uses nothing else: not its sign-in, which would store e-mail addresses, nor its Data API. Nothing has been deployed yet.
+It is one [Edge Function](https://supabase.com/docs/guides/functions) of Supabase, called `kingdom`, with a Postgres database. It uses one library, [postgres.js](https://github.com/porsager/postgres), to talk to it. Of Supabase it uses nothing else: not its sign-in, which would store e-mail addresses, nor its Data API. It runs since 29 December 2026, in the project `iwyrywyqjowzxcjcnujk`.
 
 ## Trying it out
 
@@ -96,7 +96,7 @@ What else the policy has to say:
 
 ## Setting it up
 
-Nothing of this has been done. Only the owner can do it, because it needs accounts and money.
+Steps 1 and 2 are done, apart from the Google ids for Android and iOS. Apple is not. Only the owner can do them, because it needs accounts and money.
 
 ### 1. Supabase
 

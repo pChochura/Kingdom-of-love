@@ -1,6 +1,6 @@
 # Kingdom of Love as an app
 
-The game from [`../kingdom-of-love-3d`](../kingdom-of-love-3d) packed as an app for Android and iOS with [Capacitor](https://capacitorjs.com). Everything it needs is inside, so it plays without a connection from the first start. Only the World Fair and online kingdoms need one, once they are [switched on](#the-world-fair-and-signing-in).
+The game from [`../kingdom-of-love-3d`](../kingdom-of-love-3d) packed as an app for Android and iOS with [Capacitor](https://capacitorjs.com). Everything it needs is inside, so it plays without a connection from the first start. Only the World Fair and online kingdoms [need one](#the-world-fair-and-signing-in).
 
 You need Node 24 or newer. Then, in this folder:
 
@@ -59,7 +59,7 @@ The app keeps its own kingdoms, apart from those in a browser. To bring one over
 
 ## The World Fair and signing in
 
-Both are switched off. [`js/config.js`](../kingdom-of-love-3d/js/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
+Both are switched on, signing in only with Google. [`js/config.js`](../kingdom-of-love-3d/js/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
 
 | In `config.js` | What it is | Without it |
 |---|---|---|
