@@ -22,9 +22,9 @@ async function add({ db, now }, account, s, copyOf = null) {
   const id = newId();
   const [made, twin] = await db.batch([
     [`INSERT INTO saves (id, account, version, name, day, people, islands, start, retired, digest, copy_of, created, changed, content) SELECT ?1, ?2, 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12
-      WHERE (SELECT count(*) FROM saves WHERE account = ?2) < ${MOST_SAVED} AND NOT EXISTS (SELECT 1 FROM saves WHERE account = ?2 AND digest = ?9 AND copy_of IS ?10) RETURNING ${FIELDS}`,
+      WHERE (SELECT count(*) FROM saves WHERE account = ?2) < ${MOST_SAVED} AND NOT EXISTS (SELECT 1 FROM saves WHERE account = ?2 AND digest = ?9 AND copy_of IS NOT DISTINCT FROM ?10) RETURNING ${FIELDS}`,
     id, account, s.name, s.day, s.people, s.islands, s.start, s.retired, s.digest, copyOf, now, s.content],
-    [`SELECT ${FIELDS} FROM saves WHERE account = ? AND digest = ? AND copy_of IS ? LIMIT 1`, account, s.digest, copyOf],
+    [`SELECT ${FIELDS} FROM saves WHERE account = ? AND digest = ? AND copy_of IS NOT DISTINCT FROM ? LIMIT 1`, account, s.digest, copyOf],
   ]);
   const entry = made[0] ?? twin[0];
   if (!entry) throw new Problem(409, 'full', `At most ${MOST_SAVED} kingdoms can be saved. Remove one first.`);

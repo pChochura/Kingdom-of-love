@@ -63,7 +63,7 @@ Both are switched off. [`js/config.js`](../kingdom-of-love-3d/js/config.js) says
 
 | In `config.js` | What it is | Without it |
 |---|---|---|
-| `SERVER` | The address that `wrangler deploy` prints, without a slash at the end | No World Fair and no accounts |
+| `SERVER` | `https://REFERENCE.supabase.co/functions/v1/kingdom`, without a slash at the end | No World Fair and no accounts |
 | `GOOGLE_WEB` | Google client id of the type *Web* | No Google in browsers and on Android |
 | `GOOGLE_IOS` | Google client id of the type *iOS* | No Google on iPhones |
 | `APPLE_WEB` | Apple Services ID | No Apple in browsers and on Android |
