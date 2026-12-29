@@ -470,6 +470,16 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 - **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival. `ball: { day, power }` is the last winter ball, on a day of a winter, with a power of 1 or 0.5, and `festival.ball` tells it from a festival. `festival.queen` (1 or 0.5) says that the Storm Queen came and how strong her palace was; only a kingdom that has won Stormwatch can have it, and a festival has no `income` in the days that are hers.
 - **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
+### The Seven Wonders
+
+The seven mega structures are the goal after the last crown. The rules are in `js/wonders.js`, the page and the line on the board in `js/wonders-ui.js`.
+
+- **The page** is in "Your kingdom" from the first day of the open sea. It names all seven, also those that cannot be built yet, with what they do and their next step. A tap goes there. Only the Storm Palace stays a secret until all of Stormwatch is won.
+- **The board** shows how many are built once the highest rank is reached, and the next step of the one the player follows. Nothing is followed by itself.
+- **What counts** is what stands finished today. One that is taken down no longer counts.
+- **The Cathedral** is only sent to islands that no other wonder needs. Whoever begins it elsewhere is told before paying which wonder loses its place.
+- In a save, `wonder` is the type the player follows. Everything else is worked out.
+
 ## Royal wishes and keepsakes
 
 From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.

@@ -17,6 +17,7 @@ import { createAccount } from './account.js';
 import { onOnline } from './online.js';
 import { STARTS, startNow, codeOf } from './lands.js';
 import { createReign } from './reign-ui.js';
+import { createWonders } from './wonders-ui.js';
 import { createTaxes } from './tax-ui.js';
 import { createBank } from './bank-ui.js';
 import { lendsOf } from './bank.js';
@@ -31,7 +32,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onFollow, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -72,6 +73,14 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
   const goalText = h('span'), goalState = h('small');
   const goalLine = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'Go there', onclick: () => onGoal?.() }, icon('coin'), h('span', {}, goalText, goalState)), iconButton('saving-stop', 'Stop saving for this', 'close', () => onSave?.(null)));
+  const wonders = createWonders({ thumb, pageLink: (...a) => pageLink(...a), orderButton: (...a) => orderButton(...a), onOpen: () => lastGame && showKingdom(lastGame, 'wonders'), onFollow: type => onFollow?.(type), onGo: goToWonder });
+  /** To what has to be done next for a wonder: its building site, a place for it, or the ships that find an island. */
+  function goToWonder({ type, state, figure, land, by }) {
+    if (!figure && !land) return showSea(lastGame, state === 'secret' && lastGame.storm ? 'storm' : 'home');
+    panel?.dialog.shut(); menu?.dismiss();
+    if (figure) return onAdvice?.({ kind: 'visit', figure });
+    onVisit?.(land); if (!by) onQuick?.(type);
+  }
   // On a small screen the board is one thin strip, so that the city has the room. A tap on it shows the rest: rank, season, goals and wish.
   const moreButton = h('button', { type: 'button', class: 'hud-more', 'aria-label': 'Goals, season and wish', 'aria-expanded': 'false', onclick: () => openBoard(!root.classList.contains('board-open')) });
   const openBoard = on => { root.classList.toggle('board-open', on); moreButton.setAttribute('aria-expanded', String(on)); };
@@ -81,7 +90,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
       h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext, el.popGoal), popBar.el),
       h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
-      goals, owed, missing, shortHands, goalLine, moreButton));
+      goals, owed, missing, shortHands, wonders.line, goalLine, moreButton));
   const goalsCount = h('span', { class: 'tool-count' });
   const kingdomButton = visited ? iconButton('tool kingdom-btn', 'About this kingdom', 'flag', () => showVisited(lastGame)) : iconButton('tool kingdom-btn', 'Your kingdom: goals, people and goods', 'flag', () => lastGame && showKingdom(lastGame));
   kingdomButton.append(h('span', { class: 'tool-name' }, visited ? 'About this kingdom' : 'Your kingdom'), visited ? '' : goalsCount);
@@ -170,6 +179,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     if (staffing < 1) setText(shortHands, tx`Too few workers: ${percent(staffing)} of ${game.jobs} jobs filled`);
     setText(goalsCount, `${game.done.length}/${DEEDS.length}`);
     kingdomButton.classList.toggle('calls', reign.calls(game)); seaButton.classList.toggle('calls', game.freeShips > 0 || Boolean(game.storm?.asks || game.clockOffer?.ok)); kingdomsButton.classList.toggle('calls', game.rivals.threats.length > 0);
+    wonders.update(game, !next && !visited);
     const { saving } = game;
     goalLine.hidden = !saving; goalLine.classList.toggle('ready', !!saving?.ready);
     if (saving) {
@@ -601,6 +611,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       home: { title: 'Your kingdom', render: kingdomPage },
       ranks: { title: 'Ranks and moods', back: 'home', render: ranksPage },
       goals: { title: 'Goals', back: 'home', render: goalsPage },
+      wonders: { title: 'The Seven Wonders', back: 'home', render: wonders.page },
       royal: { title: 'Royal wishes', back: 'home', render: reign.page },
       people: { title: 'People', back: 'home', render: peoplePage },
       goods: { title: 'Goods', back: 'home', render: commerce.goodsPage },
@@ -616,6 +627,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     return h('ul', { class: 'page-links' },
       link('ranks', RANKS[game.rank].name, 'crown', wayUp(game)),
       link('goals', 'Goals', 'star', tx`${game.done.length} of ${DEEDS.length} reached`),
+      wonders.link(game, nav),
       reign.link(game, nav),
       link('people', 'People', 'people', game.staffing < 1 ? tx`Too few workers: ${percent(game.staffing)} of ${game.jobs} jobs filled` : tx`${people(game.population)}, all jobs filled`, { bad: game.staffing < 1 }),
       link('goods', 'Goods', 'crate', commerce.goodsFact(game)),
@@ -625,11 +637,11 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       old.canRetire(game) && pageLink({ go: () => { panel?.dialog.shut(); retire(game, () => showKingdom(game)); } }, 'retire', undefined, { mark: icon('home'), name: 'Retire', fact: 'Begin another kingdom, with this one as a neighbour' }));
   }
 
-  function goalsPage(game) {
+  function goalsPage(game, nav) {
     const next = RANKS[game.rank + 1], open = DEEDS.filter(d => !game.done.includes(d.id)), reached = DEEDS.filter(d => game.done.includes(d.id));
     const item = d => { const done = game.done.includes(d.id), have = Math.min(d.goal, d.have(game)), bar = meter('meter-leaf', d.name); bar.set(have / d.goal, tx`${num(have)} of ${num(d.goal)}`);
       return h('li', { class: done ? 'done' : '' }, icon(done ? 'check' : 'ring', 'rank-mark'), h('div', {}, h('b', {}, d.name), !done && h('p', {}, d.text), !done && h('div', { class: 'wish-row' }, bar.el, h('span', {}, tx`${num(have)} of ${num(d.goal)}`)), !done && h('p', { class: 'offer' }, rewardParts(d)))); };
-    return [h('p', { class: 'describe' }, next ? tx`Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'),
+    return [h('p', { class: 'describe' }, next ? tx`Next rank: ${next.name}. ${needs(next)}.` : 'You reached the highest rank.'), !next && h('ul', { class: 'page-links' }, wonders.link(game, nav)),
       reign.goal(game), commerce.wedding(game), open.length > 0 && h('ul', { class: 'ranks deeds' }, open.map(item)),
       reached.length > 0 && h('details', { class: 'fold' }, h('summary', { 'data-k': 'reached' }, tx`Reached: ${reached.length}`), h('ul', { class: 'ranks deeds' }, reached.map(item)))];
   }

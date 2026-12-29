@@ -760,6 +760,7 @@ const orders = {
   onFly: figures => showOnMap([figures].flat()),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
+  onFollow: type => { game.followWonder(type); play('select'); ui.refresh(game); save(); },
   onGoal: () => { const { saving, goal } = game; if (busy || !saving) return; if (saving.figure) return tools.visit(saving.figure); const land = LANDS.find(l => l.name === goal.land); if (land) orders.onVisit(land); tools.startPlacing(saving.type); },
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
