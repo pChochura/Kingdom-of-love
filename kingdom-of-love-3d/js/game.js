@@ -10,6 +10,7 @@ import { lastingOf, clockOffer, setClock, readClock } from './clock.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, nightsLeft, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
 import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen, queenComes, queensDays, goodGuest } from './mega.js';
+import { goodWonder, wondersOf } from './wonders.js';
 import { lendsOf, loanOf, mostOf, payoffOf, readLoan, sumsOf } from './bank.js';
 import { startTax, closeYear, billOf, projectOf, readTax } from './tax.js';
 import { STEPS, OVER, readGuide } from './guide.js';
@@ -157,6 +158,7 @@ export class Game extends Kingdom {
     this.festival = null; this.nextFestivalDay = 1; this.gamesDay = undefined; // gamesDay: when a Colosseum held its last games
     this.ball = undefined; // the last winter ball of an ice palace: { day, power }
     this.cellar = 0; // units of food in all ice cellars together
+    this.wonder = undefined; // the type of the wonder the player follows, see wonders.js
     this.goal = null; // what the player saves up for: { kind: 'upgrade', type, x, y, level } | { kind: 'build', type, owned }, see saving
     this.weddingDays = 0; // nights that counted, see wedding
     this.since = undefined; // how the kingdom stood when the year began, see #mark
@@ -1005,6 +1007,11 @@ export class Game extends Kingdom {
   /** Every figure in a row: [{ figure, land, money, love, trouble, upgrade: null | { cost, reason, money, love, payback } }]. money, love: a day; for an upgrade what the whole kingdom gains. */
   ledger() { return this.batch(() => super.ledger().map(row => ({ ...row, trouble: this.troubleOf(row.figure) }))); }
 
+  // ---- the goal after the last crown, see wonders.js
+  get wonders() { return this.batch(() => wondersOf(this)); }
+  /** The board tells about this wonder from now on, or with null about none. */
+  followWonder(type) { this.wonder = type ?? undefined; }
+
   // ---- saving up for something, and ideas for what to do next
   /** Saves up for the next level of a figure, for something of a type (land: the name of an island of the open sea, where it has a price of its own), or with null for nothing any more. */
   saveFor(what) {
@@ -1232,8 +1239,8 @@ export class Game extends Kingdom {
   }
 
   toJSON() {
-    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, islands, old, guide, sea, finds, gamesDay, ball, cellar, storm, clock, tax, loan, climateSeed } = this;
-    return { version, edition, ...(start && { start }), ...(islands.length && { islands }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, ...(gamesDay && { gamesDay }), ...(ball && { ball }), ...(cellar && { cellar }), weddingDays, replant, goal, since, reign, rivals, ...(sea && { sea }), ...(finds.length && { finds }), ...(storm && { storm }), ...(clock && { clock }), ...(tax && { tax }), ...(loan && { loan }), ...(climateSeed !== null && { climate: climateSeed }) };
+    const { version, edition, difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, weddingDays, replant, goal, since, reign, rivals, start, islands, old, guide, sea, finds, gamesDay, ball, cellar, storm, clock, tax, loan, climateSeed, wonder } = this;
+    return { version, edition, ...(start && { start }), ...(islands.length && { islands }), ...(old && { old }), ...(guide && { guide }), difficulty, day, money, love, figures, soldiers, rank, wish, nextWishDay, seed, voyages, voyagesDone, done, chorePriority, guest, nextVisitDay, lastGuest, boosts, festival, nextFestivalDay, ...(gamesDay && { gamesDay }), ...(ball && { ball }), ...(cellar && { cellar }), weddingDays, replant, goal, since, reign, rivals, ...(sea && { sea }), ...(finds.length && { finds }), ...(storm && { storm }), ...(clock && { clock }), ...(tax && { tax }), ...(loan && { loan }), ...(wonder && { wonder }), ...(climateSeed !== null && { climate: climateSeed }) };
   }
   // Saves come from browser storage, so nothing in them is trusted: everything is checked, and only what is known is taken over.
   #load(s) {
@@ -1289,6 +1296,7 @@ export class Game extends Kingdom {
     ok(s.sea === undefined || sea); ok(this.openIslands <= SEA_MOST);
     const tax = readTax(s.tax, this); ok(!tax || open); // nor taxes
     const loan = readLoan(s.loan); // nor banks
+    ok(goodWonder(s.wonder) && (!s.wonder || open)); // nor wonders
     const y = s.since; // nor what a year began with
     ok(y === undefined || y && int(y.day, 1, s.day) && int(y.people, 0, 1e6) && num(y.money, s.tax ? -1e15 : 0, 1e15) && num(y.love, 0, 100) && int(y.rank, 0, RANKS.length - 1) && int(y.done, 0, s.done.length)
       && [y.islands, y.won].every(a => list(a, 50) && a.every(n => typeof n === 'string' && n.length < 50)));
@@ -1300,7 +1308,7 @@ export class Game extends Kingdom {
     if (storm) { storm.held = held.map(figure); ok(open); }
     this.clock = readClock(s.clock, this.year, Boolean(storm?.won));
     this.ball = s.ball && take(s.ball, ['day', 'power']); this.cellar = s.cellar ?? 0;
-    this.reign = reign; this.guide = guide; this.sea = sea; this.tax = tax; this.loan = loan; this.finds = [...s.finds ?? []];
+    this.reign = reign; this.guide = guide; this.sea = sea; this.tax = tax; this.loan = loan; this.wonder = s.wonder; this.finds = [...s.finds ?? []];
     this.goal = a && take(a, ['kind', 'type', 'x', 'y', 'level', 'owned', 'land']);
     this.since = y && take(y, ['day', 'people', 'money', 'love', 'rank', 'done', 'islands', 'won']);
     this.wish = w && take(w, ['kind', 'type', 'count', 'target', 'until', 'money', 'love']);

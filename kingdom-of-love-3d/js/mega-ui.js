@@ -1,6 +1,7 @@
 // Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games and the ball they hold. The rules are in mega.js.
 import { TYPES } from './kingdom.js';
 import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from './mega.js';
+import { costsPlaceOf, isSecret } from './wonders.js';
 import { h, icon, cash, days, percent, signedLove, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -57,7 +58,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
   /** Everything about the next stage, before it is paid. f: a building site, or a plan that does not stand yet; then onPay builds it. */
   function askStage(game, f, onPay = () => onStage?.(f)) {
     const offer = game.stageOffer(f), stage = offer?.stage ?? 0, cost = offer?.cost ?? TYPES[f.type].cost[0], { goods, price } = MEGA[f.type], poor = game.money < cost, left = goodsLeft(game);
-    const short = Object.entries(goods).filter(([good, n]) => left(good) < n).map(([good]) => lower(good)), less = lacking(wantsOf(game, f)), { name } = STAGES[stage];
+    const short = Object.entries(goods).filter(([good, n]) => left(good) < n).map(([good]) => lower(good)), less = lacking(wantsOf(game, f)), { name } = STAGES[stage], spoiled = !stage && costsPlaceOf(game, f.type, game.landOf(f));
     openDialog({
       title: tx`${nameOf(f)}: ${lower(name)}`, cls: 'dialog-upgrade dialog-stage', body: h('div', { class: 'dialog-body' },
         figureHead(f.type, tx`Stage ${stage + 1} of ${STAGES.length}`, h('p', { class: 'price' }, icon('coin'), cash(cost))),
@@ -66,6 +67,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
         h('p', { class: 'hint' }, 'Homes and deals come first. The building takes only what is left.'),
         short.length > 0 && h('p', { class: 'describe' }, tx`Building will wait for ${short.join(', ')}. Nothing is lost meanwhile.`),
         !stage && h('p', { class: 'describe' }, tx`All four stages cost ${cash(price)}. It cannot be moved. Taking it down gives back half of the money and no goods.`),
+        spoiled && h('p', { class: 'reason' }, tx`Every island has room for one wonder. Here it takes the place of: ${isSecret(game, spoiled) ? 'another wonder' : nameOf(spoiled)}.`),
         poor && h('p', { class: 'reason' }, tx`You need $${Math.ceil(cost - game.money)} more.`)),
       actions: [{ label: 'Not now', cls: 'btn-plain', focus: poor }, { label: tx`Pay ${cash(cost)}`, cls: 'btn-rose', icon: 'hammer', disabled: poor, focus: !poor, run: onPay }],
     });

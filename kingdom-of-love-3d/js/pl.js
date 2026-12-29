@@ -991,6 +991,14 @@ export const TEXTS = {
   'That is half of what you paid. The goods are gone.': 'To połowa tego, co zapłacono. Towary przepadają.', 'Turn': 'Obróć', 'Turn it the other way round (R)': 'Obróć w drugą stronę (R)', 'Building takes {0}': 'Budowa zużywa {0}',
   'Began the next stage of {0}': 'Następny etap budowy: {0}', 'Part of it would stand in the water.': 'Część stałaby w wodzie.', 'Something stands on one of its tiles.': 'Na jednym z tych pól coś już stoi.',
   'This only stands on an island of the open sea.': 'To może stać tylko na wyspie otwartego morza.', '{0} already has a mega structure.': '{0}: wielka budowla już tu stoi.',
+  // the Seven Wonders
+  'The Seven Wonders': 'Siedem cudów', '{0} of {1} built': 'Zbudowane: {0} z {1}', 'Wonders: {0} of {1}': 'Cuda: {0} z {1}', 'The last wonder': 'Ostatni cud', 'Follow': 'Śledź', 'Following': 'Śledzisz', 'Show its next step on the board': 'Pokazuj następny krok na tablicy',
+  'Seven great buildings, each on an island of its own. Follow one, and the board shows its next step.': 'Siedem wielkich budowli, każda na osobnej wyspie. Śledź jedną z nich, a tablica pokaże jej następny krok.',
+  'All seven stand. No other kingdom has them.': 'Stoi wszystkie siedem. Nie ma ich żadne inne królestwo.', 'Every kind of island comes up for sale in time: buying one makes room for the next.': 'Z czasem na sprzedaż trafi każdy rodzaj wyspy: kupiona robi miejsce następnej.',
+  'Finished on {0}': 'Gotowe, wyspa: {0}', '{0}, day {1} of {2}': '{0}, dzień {1} z {2}', 'Building waits for {0}': 'Budowa czeka na {0:acc}', 'Next stage: {0}, {1}': 'Następny etap: {0}, {1}', '{0} has room: choose a place': '{0} ma miejsce: wybierz, gdzie budować',
+  '{0} takes its place on {1}': 'Miejsce na wyspie {1} zajmuje {0}', '{0} arrives tomorrow': '{0} przybędzie jutro', '{0} is for sale': 'Na sprzedaż: {0}', 'Something waits beyond the storm': 'Coś czeka za burzą',
+  'Needs an island with ruins': 'Potrzebuje wyspy z ruinami', 'Needs an old forest': 'Potrzebuje starego lasu', 'Needs hot springs': 'Potrzebuje gorących źródeł', 'Needs a snowy island': 'Potrzebuje śnieżnej wyspy', 'Needs a volcano': 'Potrzebuje wulkanu', 'Needs a free island of the open sea': 'Potrzebuje wolnej wyspy na otwartym morzu',
+  'Every island has room for one wonder. Here it takes the place of: {0}.': 'Na każdej wyspie zmieści się jeden cud. Tutaj zajmie miejsce, które ma: {0}.', 'another wonder': 'inny cud',
   // Stormwatch and the Season Clock
   'Next step': 'Następny krok', 'Timber is scarce in large towns: up to {0} units a day are kept back before homes get theirs.': 'W dużych miastach drewna brakuje: do {0} jednostek dziennie odkłada się, zanim dostaną je domy.',
   'Honey, wine and pearls': 'Miód, wino i perły', 'Cloth and furniture': 'Tkaniny i meble', 'The harbour fort': 'Fort w porcie', 'The shore around the landing.': 'Brzeg wokół przystani.', 'The wall': 'Mur',
