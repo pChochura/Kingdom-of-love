@@ -84,6 +84,9 @@ export const grant = r => change(give({ ...r, won: [...r.won, { id: r.wish.id, y
 export const miss = r => isOpen(r) ? change(r, { state: 'missed' }) : r;
 export const give = (r, type) => ({ ...r, keepsakes: { ...r.keepsakes, [type]: (r.keepsakes[type] ?? 0) + 1 } });
 
+/** The keepsake for a full page of stamps, see town.js: one of those the player has least of. */
+export const leastOwned = ({ keepsakes: own }) => GIFTS.reduce((a, b) => (own[b] ?? 0) < (own[a] ?? 0) ? b : a);
+
 /** What a long journey brings home: the type of a keepsake, or null for its money. */
 export function treasure(g) {
   if (g.random() >= RARELY) return null;

@@ -577,6 +577,37 @@ Barracks have room for 5, 10, 18, 30 soldiers. Training costs $40, keeping one $
 
 The rivals build none of the goods and roads above that came later: better roads, stables, cherries, walnuts, flowers, pastures, carpenters, weavers and shepherd huts. They may hold them on a land they took, and they buy these goods.
 
+## The Town of the Day
+
+Whoever has won a Kingdom of Love once finds a small town on the title screen: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
+
+- **Ten days**, beginning as a town (rank 2) with $600. There are no visitors, wishes, raids or royal wishes, so luck decides nothing: the same moves always bring the same result.
+- **Every town has a twist**: something that cannot be built, more or less money, or a gift for all ten days. They stand in `TWISTS` in `js/daily.js`.
+- **And one goal**: people at home, money earned a day, or money in the treasury, counted on the morning after day 10.
+- **Hearts**: one for finishing, two and three for reaching the amounts of the town with at least 60% love. When love runs out there is no stamp, but the town can be played again as often as one likes; the best result counts.
+- **Stamps**: every finished date gives one, and seven bring a keepsake of the kind the kingdom has least of. Stamps never expire and need not come in a row.
+- **The player's kingdom** is not touched. The address `#town=2026-12-29` decides what the page shows, as for a visit; while it does, `js/shelf.js` and `js/online.js` write nothing. Only the town of today opens, or one that was begun before midnight.
+
+The list of towns, `js/towns.js`, is written by `node --no-warnings sim/towns.mjs`. It plays every candidate with somebody who does nothing, casual players, one that follows "What next?" to the letter, and planners who play for the goal. A town stays only when the best plan brings at least 35% more than play without a plan: the usual casual result, or doing nothing where that is better. Two hearts lie a fifth of the way from there to the best plan found, about where following "What next?" leads; three lie three fifths of the way, so they take a plan of one's own. `sim/towns.mjs check` plays the list again with other dice. After a change to prices or incomes, run it anew.
+
+### Rescues
+
+A rescue is a town that already stands, with a problem. The letter of the mayor tells what the people see, not why. The towns and letters stand in `RESCUES` in `js/rescue.js`: three plans for each problem, turned and mirrored.
+
+| Letter | What is wrong | What has to get better |
+|---|---|---|
+| Nobody can sleep | Sawmills beside the houses | Love must not fade any more |
+| The garden is dying | Dry plants, and a well where nothing grows | So many plants with lasting water; rain does not count |
+| Everyone works, nobody earns | Too many sawmills share too few trees | What the sawmills earn a day |
+
+- **Nothing else may suffer.** There must be at least as many people as at the beginning. In the first problem the town also has to earn nine tenths of what it did, in the others love may fall by little.
+- **Solved** is it when everything holds on two mornings in a row; then the town ends at once. One heart for holding out ten days, two for solving it, three for solving it in the few days the town allows. The reason is told only at the end, to who solved it.
+- **No money from tearing down.** Nothing was paid for what stands there, so destroying it gives nothing back.
+
+`node --no-warnings sim/rescues.mjs` writes the list, `js/rescues.js`. It plays every plan in every season with somebody who does nothing, with casual players, with one that follows "What next?", and with four that look for an answer in one way only: moving, building, upgrading, or tearing down and building. The amounts come from what the second best way reaches. A rescue stays only when doing nothing does not solve it, following "What next?" does not bring three hearts, and at least two ways solve it. `sim/rescues.mjs check` plays the list again with other dice.
+
+In the browser, `kingdom-of-love-town` holds `{ id, save }` and `kingdom-of-love-stamps` holds `{ open, stamps: { date: { hearts, value } }, claimed }`. They stay on the device and are not saved online.
+
 ## Years, rest and several kingdoms
 
 A year is the four seasons together. On the first morning of a new one a page takes the place of the morning's note: people, money and love a year ago and now, and the best that happened. For this the save holds `since`, how the kingdom stood when the year began: `{ day, people, money, love, rank, done, islands, won }`. A save without it starts counting on the day it is loaded.

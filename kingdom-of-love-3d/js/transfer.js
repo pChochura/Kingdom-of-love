@@ -11,11 +11,13 @@ async function through(bytes, stream) {
 const toText = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const toBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
+/** Where the game is found by others. */
+export const homeAddress = () => window.Capacitor?.isNativePlatform() ? WEB : location.origin + location.pathname;
 /** The first letter says how: z is packed, j is not, for browsers that cannot pack. */
 async function link(mark, what) {
   const plain = new TextEncoder().encode(JSON.stringify(what));
   const text = window.CompressionStream ? 'z' + toText(await through(plain, new CompressionStream('deflate-raw'))) : 'j' + toText(plain);
-  return (window.Capacitor?.isNativePlatform() ? WEB : location.origin + location.pathname) + mark + text;
+  return homeAddress() + mark + text;
 }
 const codeIn = (text, mark) => text.slice(text.indexOf(mark) + mark.length).replace(/\s/g, '');
 async function read(text, mark) {
