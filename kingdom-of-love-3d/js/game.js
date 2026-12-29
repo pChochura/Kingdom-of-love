@@ -392,8 +392,8 @@ export class Game extends Kingdom {
     this.storm = new Storm(this);
   }
   shut(x, y) { return this.storm && landAt(x, y)?.kind === 'storm' ? this.storm.shut(x, y) : ''; }
-  obstacle(type, x, y, turned) {
-    return super.obstacle(type, x, y, turned) || (TYPES[type]?.unique && this.storm?.held.some(f => f.type === type) && landAt(x, y).kind === 'storm' ? tx`${landAt(x, y).name} already has one.` : ''); // it rests there, and comes back
+  unfit(type, land) {
+    return super.unfit(type, land) || (TYPES[type].unique && land.kind === 'storm' && this.storm?.held.some(f => f.type === type) ? tx`${land.name} already has one.` : ''); // it rests there, and comes back
   }
   /** The Season Clock holds a season on one island. */
   heldSeason(land) {

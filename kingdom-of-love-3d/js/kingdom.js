@@ -945,6 +945,15 @@ export class Kingdom {
   isAvailable(x, y) { return Boolean(landAt(x, y)) && (Boolean(this.figureAt(x, y)) || this.around({ x, y }, 1).length > 0); }
   /** Why nobody can use a tile of a land that is theirs; '' for nearly all, see storm.js. */
   shut() { return ''; }
+  /** Why nothing of this type can be built on a land, whichever tile it is; '' when some tile may do. */
+  unfit(type, land) {
+    const t = TYPES[type];
+    if (freezes(type, land)) return tx`It is always winter on ${land.name}. Nothing grows here.`;
+    if (!suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
+    if (t.mega && this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === land)) return tx`${land.name} already has a mega structure.`;
+    if (t.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === land)) return tx`${land.name} already has one.`;
+    return '';
+  }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */
   obstacle(type, x, y, turned) {
     const l = landAt(x, y), t = TYPES[type], there = this.#under(type, x, y);
@@ -953,11 +962,8 @@ export class Kingdom {
     if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
     if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
     if (this.shut(x, y)) return this.shut(x, y);
-    const foreign = !t || suits(type, l) ? '' : freezes(type, l) ? tx`It is always winter on ${l.name}. Nothing grows here.` : t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
-    if (t?.mega) { // no other tile of this island would do
-      if (foreign) return foreign;
-      if (this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === l)) return tx`${l.name} already has a mega structure.`;
-    }
+    const unfit = t ? this.unfit(type, l) : '';
+    if (unfit) return unfit; // first of all: no other tile of this land would do
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown && there.type !== t?.on) return 'Something already stands here.';
     if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
@@ -968,10 +974,8 @@ export class Kingdom {
     }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
     if (t?.onTop && !this.#nearWater(x, y)) return tx`No water within ${HOSE} tiles. Start nearer to the sea, a well, a pond or another sprinkler.`;
-    if (foreign) return foreign;
     if (t?.on && there?.type !== t.on) return 'This only stands on an ancient tree.';
     if (t?.shore && !atShore({ type, x, y, turned })) return 'This needs a tile at the edge of the land.';
-    if (t?.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === l)) return tx`${l.name} already has one.`;
     return '';
   }
   canPlace(x, y, type, turned) { return !this.obstacle(type, x, y, turned); }
