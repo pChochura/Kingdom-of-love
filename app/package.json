@@ -1,6 +1,6 @@
 {
   "name": "kingdom-of-love-app",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Kingdom of Love as an app for Android and iOS. The game itself is in ../kingdom-of-love-3d.",
