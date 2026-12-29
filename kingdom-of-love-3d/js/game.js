@@ -10,7 +10,7 @@ import { lastingOf, clockOffer, setClock, readClock } from './clock.js';
 import { JOURNEY_TIME, freshReign, openYear, choose as chooseRoyal, hear, night, beforeNight, nightsLeft, isGranted, grant, miss, give, treasure, describeReign, readReign } from './reign.js';
 import { readOld, purseOf, giftOf, GIFT_DAY, GIFT_LOVE, FRIENDLY, FRIENDLY_LOVE } from './old.js';
 import { sitesOf, buildOn, gamesOffer, busyWith, ballOffer, ballWarmth, goodBall, seaIsOpen, queenComes, queensDays, goodGuest } from './mega.js';
-import { goodWonder, wondersOf } from './wonders.js';
+import { allStand, goodWonder, titleOf, wondersOf } from './wonders.js';
 import { lendsOf, loanOf, mostOf, payoffOf, readLoan, sumsOf } from './bank.js';
 import { startTax, closeYear, billOf, projectOf, readTax } from './tax.js';
 import { STEPS, OVER, readGuide } from './guide.js';
@@ -230,7 +230,7 @@ export class Game extends Kingdom {
   /** For everything that wants to tell the player something; see takeEvents. */
   emit(event) { this.#events.push(event); this.reign = hear(this.reign, event.kind, event); }
   /**
-   * Everything since last asked: { kind: 'rank' | 'won' | 'lost' | 'wish' | 'granted' | 'expired' | 'deed' | 'settled' | 'cruise' | 'storm' | 'season' | 'visitor' | 'left' | 'journey' | 'keepsake',
+   * Everything since last asked: { kind: 'rank' | 'won' | 'wonders' | 'lost' | 'wish' | 'granted' | 'expired' | 'deed' | 'settled' | 'cruise' | 'storm' | 'season' | 'visitor' | 'left' | 'journey' | 'keepsake',
    * rank?, reward?, wish?, deed?, land?, voyage?, season?, visitor?, text? }, and what the rivals emit.
    */
   takeEvents() { return this.#events.splice(0); }
@@ -1008,6 +1008,8 @@ export class Game extends Kingdom {
   ledger() { return this.batch(() => super.ledger().map(row => ({ ...row, trouble: this.troubleOf(row.figure) }))); }
 
   // ---- the goal after the last crown, see wonders.js
+  /** The name of the rank, or a greater one once all wonders stand. */
+  get title() { return titleOf(this, RANKS[this.rank].name); }
   get wonders() { return this.batch(() => wondersOf(this)); }
   /** The board tells about this wonder from now on, or with null about none. */
   followWonder(type) { this.wonder = type ?? undefined; }
@@ -1155,7 +1157,9 @@ export class Game extends Kingdom {
       const done = ++this.weddingDays, { goal } = WEDDING;
       say('wedding', done < goal ? tx`The Great Wedding, day ${done} of ${goal}: ${wedding.guests} guests danced.` : 'The Great Wedding is complete. The whole kingdom danced!', 'good', done < goal ? 2 : 3, { money: -wedding.price });
     }
+    const stood = allStand(this);
     buildOn(this, sites, say);
+    if (!stood && allStand(this)) this.emit({ kind: 'wonders' });
     this.dawning = true;
     this.learn('night');
     this.settle();

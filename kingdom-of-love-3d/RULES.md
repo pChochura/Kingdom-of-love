@@ -476,6 +476,8 @@ The seven mega structures are the goal after the last crown. The rules are in `j
 
 - **The page** is in "Your kingdom" from the first day of the open sea. It names all seven, also those that cannot be built yet, with what they do and their next step. A tap goes there. Only the Storm Palace stays a secret until all of Stormwatch is won.
 - **The board** shows how many are built once the highest rank is reached, and the next step of the one the player follows. Nothing is followed by itself.
+- **The last crown** ends with a page that names the wonders as what is left to do, with a button to them.
+- **When the seventh is finished** in the night, a page celebrates it and offers the picture to share. The kingdom is called Kingdom of the Seven Wonders on the board, on its picture and for visitors, for as long as all seven stand, and the board tells about the royal wish of the year instead. The rank stays what it was.
 - **What counts** is what stands finished today. One that is taken down no longer counts.
 - **The Cathedral** is only sent to islands that no other wonder needs. Whoever begins it elsewhere is told before paying which wonder loses its place.
 - In a save, `wonder` is the type the player follows. Everything else is worked out.

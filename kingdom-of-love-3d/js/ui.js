@@ -73,7 +73,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
   const goalText = h('span'), goalState = h('small');
   const goalLine = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'Go there', onclick: () => onGoal?.() }, icon('coin'), h('span', {}, goalText, goalState)), iconButton('saving-stop', 'Stop saving for this', 'close', () => onSave?.(null)));
-  const wonders = createWonders({ thumb, pageLink: (...a) => pageLink(...a), orderButton: (...a) => orderButton(...a), onOpen: () => lastGame && showKingdom(lastGame, 'wonders'), onFollow: type => onFollow?.(type), onGo: goToWonder });
+  const wonders = createWonders({ thumb, pageLink: (...a) => pageLink(...a), orderButton: (...a) => orderButton(...a), royalWish: game => reign.onBoard(game), onOpen: id => lastGame && showKingdom(lastGame, id), onFollow: type => onFollow?.(type), onGo: goToWonder });
   /** To what has to be done next for a wonder: its building site, a place for it, or the ships that find an island. */
   function goToWonder({ type, state, figure, land, by }) {
     if (!figure && !land) return showSea(lastGame, state === 'secret' && lastGame.storm ? 'storm' : 'home');
@@ -136,7 +136,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   function refresh(game) {
     lastGame = game;
     const next = RANKS[game.rank + 1], final = next && next.love !== undefined, tonight = game.loveTonight, pop = game.population, love = lovePercent(game.love), mood = game.mood, season = game.season;
-    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.comingIn), pop: num(pop), love: love + '%', loveDay: signedLove(tonight), mood: mood.name, day: tx`Day ${game.day}`, rank: RANKS[game.rank].name };
+    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.comingIn), pop: num(pop), love: love + '%', loveDay: signedLove(tonight), mood: mood.name, day: tx`Day ${game.day}`, rank: game.title };
     for (const [key, value] of Object.entries(values)) {
       setText(el[key], value);
       if (seen && seen[key] !== value && key !== 'day') bump(el[key]);
@@ -960,7 +960,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
           h('span', { class: 'menu-words' }, h('b', {}, 'Your kingdom'), h('span', {}, tr(RANKS[game.rank].name), ' · ', wayUp(game)), next && way.el), icon('arrow', 'page-arrow')),
         h('div', { class: 'menu-tiles' }, place('Neighbours', 'crown', 'plum', kingdomsButton), place('The sea', 'ship', 'sea', seaButton), place('All buildings', 'list', 'brick', watch.listButton),
           place('Journal', 'book', 'wood', journalButton), place('What next?', 'bulb', 'sun', adviceButton), tile('How to play', 'guest', 'leaf', () => guide.showHelp())),
-        switches, h('ul', { class: 'menu-lines' }, line('Map of all islands', 'map', () => onMap()), line('Rest', 'moon', () => onRest()), line('Saved kingdoms', 'home', () => rest.showShelf(lastGame)), line('Show your kingdom', 'guest', () => showShare(openDialog, lastGame, onShare(), fair.served && (() => fair.showSharing()))), toFair, account.shown() && line('Online kingdoms', 'cloud', account.show, account.state()), line('Move to another browser', 'move', () => showMove(true)), line('Back to the title', 'arrow', () => onMenu?.()))];
+        switches, h('ul', { class: 'menu-lines' }, line('Map of all islands', 'map', () => onMap()), line('Rest', 'moon', () => onRest()), line('Saved kingdoms', 'home', () => rest.showShelf(lastGame)), line('Show your kingdom', 'guest', () => share(lastGame)), toFair, account.shown() && line('Online kingdoms', 'cloud', account.show, account.state()), line('Move to another browser', 'move', () => showMove(true)), line('Back to the title', 'arrow', () => onMenu?.()))];
     } });
   }
 
@@ -975,7 +975,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       h('form', { class: 'link-form', onsubmit: e => { e.preventDefault(); if (paste.value.trim()) { const { value } = paste; dialog.shut(); onBring(value); } } }, paste, h('button', { type: 'submit', class: 'btn btn-wood btn-small' }, 'Open'))) });
   }
   /** What to call the kingdom that is visited, also one that was never named. */
-  const nameOfHost = game => nameFrom(visited.name) || tr(RANKS[game.rank].name);
+  const nameOfHost = game => nameFrom(visited.name) || tr(game.title);
   /** The page about it: how it stands, and its islands. */
   function showVisited(game) {
     const lands = LANDS.filter((l, i) => !i || ISLANDS.includes(l) && game.isSettled(l)), map = STARTS.find(s => s.id === (startNow()?.id ?? 'classic'));
@@ -1032,21 +1032,38 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     pumpToasts();
   }
 
+  /** People, love and money today, and what else the night brought. */
+  const endFacts = (game, news) => [h('dl', { class: 'end-facts' }, [['people', 'People', String(game.population)], ['heart', 'Love', `${lovePercent(game.love)}%`], ['coin', 'Money', cash(game.money)]].map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))),
+    news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))];
+  /** The morning on which the last of the seven wonders is finished. */
+  function showFinale(game) {
+    const news = wonLines; wonLines = [];
+    foldNote(); closeToast(); closeBuild(); hidePlacing(); hideFigureMenu();
+    const dialog = openDialog({
+      title: 'Kingdom of the Seven Wonders', cls: 'dialog-end won', dismissible: false,
+      body: h('div', { class: 'dialog-body' }, h('div', { class: 'end-wonders' }, game.wonders.list.map(w => thumb(w.type))),
+        h('p', { class: 'describe' }, tx`On day ${game.day} the last of the seven was finished. Ships come from every shore to see them, and from today your kingdom carries their name.`),
+        h('p', { class: 'describe' }, 'Royal wishes come back every spring. The board now shows the one of this year.'), endFacts(game, news)),
+      actions: [{ label: 'Show your kingdom', cls: 'btn-wood', icon: 'guest', run: () => share(game) }, { label: 'Go on', cls: 'btn-rose', icon: 'love', focus: true }],
+    });
+    if (!calm()) dialog.querySelector('.paper').prepend(confetti(18));
+  }
+
   function showEnd(options) {
     const { won, game, onContinue: go = onContinue } = options, rank = RANKS[game.rank], last = game.rank === RANKS.length - 1, next = RANKS[game.rank + 1], news = won ? wonLines : [];
     const fallen = !won && game.homeLost; // hard: a rival took the home island
     foldNote(); closeToast(); fresh = fresh.filter(e => e.kind !== 'rank');
     closeBuild(); hidePlacing(); hideFigureMenu();
-    const facts = [['people', 'People', String(game.population)], ['heart', 'Love', `${lovePercent(game.love)}%`], ['coin', 'Money', cash(game.money)]];
+    const dream = won && last && game.wonders?.built < game.wonders?.list.length; // what is left to do after the last crown
     const dialog = openDialog({
       title: fallen ? 'Your home has fallen' : !won ? 'Love has run out' : rank.rivals ? rank.name === 'Crown of Hearts' ? 'The Crown of Hearts is yours' : tx`The ${rank.name} is yours` : rank.islands ? 'You united the Isles of Love' : 'You built the Kingdom of Love', cls: `dialog-end ${won ? 'won' : 'lost'}`, dismissible: false,
       body: h('div', { class: 'dialog-body' }, icon(won ? 'crown' : 'broken', 'end-icon'),
-        h('p', { class: 'describe' }, won ? last ? tx`Songs about day ${game.day} are sung on every shore, and life here goes on.` : tx`It took you ${days(game.day)}. ${tx`Next: ${next.name}. ${needs(next)}.`}` : fallen ? tx`On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : tx`Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
+        h('p', { class: 'describe' }, won ? dream ? tx`Songs about day ${game.day} are sung on every shore. One dream is left: the Seven Wonders, each on an island of its own.` : last ? tx`Songs about day ${game.day} are sung on every shore, and life here goes on.` : tx`It took you ${days(game.day)}. ${tx`Next: ${next.name}. ${needs(next)}.`}` : fallen ? tx`On day ${game.day} foreign soldiers took the last of your land. Towers, walls and good friends keep them away.` : tx`Your people packed their things on day ${game.day}. Trees and ponds near houses keep them happy for longer.`),
         won && guide.tale(game, rank.name),
         won && h('p', { class: 'describe' }, 'Every year you may now choose a royal wish and win a keepsake for your town. Look into “Your kingdom”.'),
-        h('dl', { class: 'end-facts' }, facts.map(([i, label, value]) => h('div', {}, icon(i), h('dd', {}, value), h('dt', {}, label)))), news.length > 0 && h('ul', { class: 'lines' }, news.map(l => lineItem(l)))),
+        endFacts(game, news)),
       actions: won
-        ? [old.canRetire(game) && { label: 'Retire', cls: 'btn-plain', run: () => retire(game, () => showEnd(options)) }, { label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }].filter(Boolean)
+        ? [old.canRetire(game) && { label: 'Retire', cls: 'btn-plain', run: () => retire(game, () => showEnd(options)) }, { label: 'Start a new kingdom', cls: 'btn-plain', run: () => confirmEnd(options) }, dream && { label: 'See the wonders', cls: 'btn-wood', icon: 'tower', run: () => { wonLines = []; go?.(); showKingdom(game, 'wonders'); } }, { label: 'Go on', cls: 'btn-rose', icon: 'love', run: () => { wonLines = []; go?.(); }, focus: true }].filter(Boolean)
         : [...shelved().length ? [{ label: 'Saved kingdoms', cls: 'btn-plain', run: () => rest.showShelf(null, () => showEnd(options)) }] : [], { label: 'Start a new kingdom', cls: 'btn-rose', icon: 'love', run: () => showNew(options.onNew ?? onNew, '', () => showEnd(options)), focus: true }],
     });
     if (won && !calm()) dialog.querySelector('.paper').prepend(confetti(18));
@@ -1054,6 +1071,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   // Declining to start over after a win leads back to the win screen, so the choice is never lost.
   const confirmEnd = options => showNew(options.onNew ?? onNew, waits(), () => showEnd(options));
   const waits = () => keeps() && 'Your present kingdom then waits for you under "Saved kingdoms".';
+  const share = game => showShare(openDialog, game, onShare(), fair.served && (() => fair.showSharing()));
   /** What is chosen here holds for the whole kingdom. note: what becomes of the kingdom there is. leaving: { id, name } of the one that retires now. */
   function showNew(start, note, onBack, leaving) {
     const friends = shelved().filter(k => k.retired && !k.damaged).map(k => ({ id: k.id, name: `${k.name || tr(k.rank || 'A kingdom')} (${tx`year ${k.year}`})` }));
@@ -1346,14 +1364,14 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const TOLD = { settled: 'ship', cruise: 'ship', storm: 'storm', expired: 'wish', season: 'season', visitor: 'visitor', lost: 'lost', raided: 'battle', invaded: 'battle', defended: 'battle' };
   /** After a night: exactly one quiet note, or the card of a new rank with the same lines in it, or the page that ends a year. Everything goes into the journal. */
   function showReport(report, events = []) {
-    const told = report.lines ?? [], lines = [...told, ...events.filter(e => !['won', 'lost', 'left'].includes(e.kind) && !told.some(l => l.kind === (TOLD[e.kind] ?? e.kind) || l.text === e.text)).map(lineOf).filter(Boolean)].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
+    const told = report.lines ?? [], lines = [...told, ...events.filter(e => !['won', 'wonders', 'lost', 'left'].includes(e.kind) && !told.some(l => l.kind === (TOLD[e.kind] ?? e.kind) || l.text === e.text)).map(lineOf).filter(Boolean)].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
     foldNote(); closeToast();
     journal = [{ day: report.day, season: report.season?.name ?? report.season, money: report.money, love: report.love, population: report.population, lines: lines.map(({ kind, text, tone, weight, money, love, land, detail }) => ({ kind, text, tone, weight, money, love, land: land?.name ?? land, detail })) },
       ...journal.filter(r => r.day < report.day)].slice(0, KEPT);
     keepJournal();
     if (lines.some(l => l.tone === 'bad' && (l.weight ?? 1) >= 2)) journalButton.classList.add('calls');
     const rank = events.find(e => e.kind === 'rank');
-    if (events.some(e => e.kind === 'won')) { wonLines = lines.slice(0, 3); return; }
+    if (events.some(e => ['won', 'wonders'].includes(e.kind))) { wonLines = lines.slice(0, 3); return; }
     if (events.some(e => e.kind === 'lost')) return; // the end screen tells it
     // Small everyday things are for the journal, and a visitor who just came already has a chip of their own.
     const news = lines.filter(l => ((l.weight ?? 1) > 1 || l.kind === 'wish') && l.kind !== 'rank' && !(l.kind === 'visitor' && lastGame?.visitor && l.text.includes(tr(lastGame.visitor.name))));
@@ -1396,7 +1414,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   // Toasts answer what the player just did. What happens at once becomes one card, and a newer card takes the place of an older one.
   let fresh = [], showing = null;
   function toast(event) {
-    if (!event || ['won', 'lost'].includes(event.kind)) return;
+    if (!event || ['won', 'wonders', 'lost'].includes(event.kind)) return;
     if (!fresh.length) setTimeout(pumpToasts, 0);
     fresh.push(event);
   }
@@ -1499,5 +1517,5 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   });
 
   return { ...rest, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
-    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, setNames, nameAt, setMap, toast, tip, showEnd, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
+    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, setNames, nameAt, setMap, toast, tip, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

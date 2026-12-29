@@ -7,6 +7,11 @@ const isStorm = type => MEGA[type].land === 'storm';
 /** Whether nobody may know yet what it is: the Storm Palace, until all of Stormwatch is won. */
 export const isSecret = (g, type) => isStorm(type) && !g.storm?.won;
 
+/** Whether all seven stand finished today. */
+export const allStand = g => WONDERS.every(type => g.allOf(type).some(f => f.stage === undefined));
+/** What a kingdom is called: by its rank, until all seven stand. */
+export const titleOf = (g, rank) => allStand(g) ? 'Kingdom of the Seven Wonders' : rank;
+
 /** Of several of a kind the one that is furthest. */
 const furthest = figures => figures.reduce((a, b) => !a || (b.stage ?? STAGES.length) > (a.stage ?? STAGES.length) ? b : a, null);
 /** Islands of the player where this can still stand. */

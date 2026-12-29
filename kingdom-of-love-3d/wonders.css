@@ -8,3 +8,5 @@
 .wonder-words { display: grid; gap: 3px; min-width: 0; } .wonder-words b { font: 600 20px/1.2 var(--display); }
 .wonder-step { display: flex; align-items: center; gap: 6px; font-weight: 700; } .wonder-step .icon { flex: none; width: 20px; height: 20px; } .wonder.done .wonder-step { color: var(--leaf); } .wonder-go:hover .wonder-step > span:last-child { text-decoration: underline; text-underline-offset: 2px; }
 .wonder-does { font-size: 15px; color: var(--ink-soft); }
+.end-wonders { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; } .end-wonders .thumb { width: 76px; height: 76px; }
+@media (max-width: 480px) { .end-wonders .thumb { width: 62px; height: 62px; } }

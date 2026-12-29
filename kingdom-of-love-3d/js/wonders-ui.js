@@ -1,7 +1,7 @@
 // The Seven Wonders as the player sees them: their page in "Your kingdom" and the line on the board. The rules are in wonders.js.
 import { MEGA, STAGES, STAGE_DAYS } from './mega.js';
 import { isSecret } from './wonders.js';
-import { h, icon, cash, nameOf, setText } from './dom.js';
+import { ICONS, h, icon, cash, nameOf, setText } from './dom.js';
 import { tx, tr } from './lang.js';
 
 const lower = name => name.toLowerCase();
@@ -23,8 +23,8 @@ const STEPS = {
 const stepOf = w => STEPS[w.state](w);
 const countOf = ({ built, list }) => tx`${built} of ${list.length} built`;
 
-/** thumb, pageLink, orderButton: from ui.js. onOpen(): opens the page. onGo(wonder): goes to where its next step is. onFollow(type): the board tells about this one, or about none with null. */
-export function createWonders({ thumb, pageLink, orderButton, onOpen, onGo, onFollow }) {
+/** thumb, pageLink, orderButton: from ui.js. royalWish(game): see onBoard() in reign-ui.js. onOpen(id): opens a page of "Your kingdom". onGo(wonder): goes to where its next step is. onFollow(type): the board tells about this one, or about none with null. */
+export function createWonders({ thumb, pageLink, orderButton, royalWish, onOpen, onGo, onFollow }) {
   const link = (game, nav) => { const all = game.wonders; return all && pageLink(nav, 'wonders', undefined, { mark: icon('tower'), name: 'The Seven Wonders', fact: countOf(all) }); };
 
   function item(game, w, followed) {
@@ -43,14 +43,17 @@ export function createWonders({ thumb, pageLink, orderButton, onOpen, onGo, onFo
       list.some(w => w.state === 'island') && h('p', { class: 'hint' }, 'Every kind of island comes up for sale in time: buying one makes room for the next.')];
   }
 
-  const text = h('span'), step = h('small');
-  /** The line on the board, once there is no rank left to reach. */
-  const line = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'The Seven Wonders', onclick: onOpen }, icon('tower'), h('span', {}, text, step)));
+  const text = h('span'), step = h('small'), mark = icon('tower');
+  let opens = 'wonders';
+  /** The line on the board, once there is no rank left to reach: the wonders, and when all of them stand the royal wish of the year. */
+  const line = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', onclick: () => onOpen(opens) }, mark, h('span', {}, text, step)));
   function update(game, shown) {
     const all = shown ? game.wonders : null;
     line.hidden = !all;
     if (!all) return;
-    const { followed: w, built, list } = all;
+    const { followed: w, built, list } = all, wish = built === list.length ? royalWish(game) : null, to = wish ? 'royal' : 'wonders';
+    if (opens !== to) { opens = to; mark.innerHTML = ICONS[wish ? 'crown' : 'tower']; }
+    if (wish) { setText(text, wish.name); step.hidden = false; return setText(step, wish.fact); }
     setText(text, tx`Wonders: ${built} of ${list.length}`);
     step.hidden = !w;
     if (w) setText(step, isSecret(game, w.type) ? stepOf(w) : `${tr(nameOf(w.type))}: ${tr(stepOf(w))}`);
