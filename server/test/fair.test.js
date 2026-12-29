@@ -35,7 +35,7 @@ test('a kingdom is shared, listed, visited, changed and removed', async () => {
   assert.equal((await call('GET', '/v1/fair/mine', { as })).body.kingdoms.length, 1);
   assert.equal((await call('DELETE', `/v1/fair/kingdoms/${made.id}`, { as })).status, 204);
   assert.equal((await call('GET', `/v1/fair/kingdoms/${made.id}`)).status, 404); assert.equal((await call('GET', made.picture)).status, 404);
-  assert.equal((await server.db.prepare('SELECT count(*) n FROM contents WHERE kingdom = ?').bind(made.id).first()).n, 0);
+  assert.equal((await server.db.first('SELECT count(*) n FROM contents WHERE kingdom = ?', made.id)).n, 0);
 });
 
 test('people and islands are counted like in the game, whatever the sender says', async () => {
@@ -54,7 +54,7 @@ test('bouquets: one for each kingdom and device', async () => {
 });
 
 test('lists: order, filters and pages without gaps', async () => {
-  const now = Date.now(), rows = Array.from({ length: 60 }, (_, i) => server.db.prepare(`INSERT INTO kingdoms (id, device, name, day, people, islands, start, theme, flowers, created, changed) VALUES (?, 'x', 'n', 1, 1, 0, 'winter', '2020-W01', ?, ?, 1)`).bind(`list${String(i).padStart(18, '0')}`, i % 7 + 10, now - Math.floor(i / 3)));
+  const now = Date.now(), rows = Array.from({ length: 60 }, (_, i) => [`INSERT INTO kingdoms (id, device, name, day, people, islands, start, theme, flowers, created, changed) VALUES (?, 'x', 'n', 1, 1, 0, 'winter', '2020-W01', ?, ?, 1)`, `list${String(i).padStart(18, '0')}`, i % 7 + 10, now - Math.floor(i / 3)]);
   await server.db.batch(rows);
   for (const sort of ['new', 'flowers']) {
     const seen = [];
@@ -69,7 +69,7 @@ test('lists: order, filters and pages without gaps', async () => {
   assert.equal((await call('GET', '/v1/fair/kingdoms?start=great')).body.kingdoms.length, 0);
   for (const wrong of ['sort=people', 'sort=toString', 'after=abc', 'after=WzEsMl0', 'start=nowhere', "start=' OR 1=1 --"]) assert.equal((await call('GET', `/v1/fair/kingdoms?${wrong}`)).status, 400, wrong);
   assert.equal((await call('GET', "/v1/fair/kingdoms?theme=' OR 1=1 --")).body.kingdoms.length, 0);
-  await server.db.prepare("DELETE FROM kingdoms WHERE device = 'x'").run();
+  await server.db.all("DELETE FROM kingdoms WHERE device = 'x'");
 });
 
 test('themes and the map of the month: from the calendar or from the owner', async () => {

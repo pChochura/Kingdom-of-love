@@ -2,7 +2,7 @@
 
 The World Fair, where players show their kingdoms, and accounts that keep kingdoms online. The game plays without it. How to call it is in [API.md](API.md).
 
-It is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a [D1](https://developers.cloudflare.com/d1/) database, which is SQLite. It uses no libraries; the two tools in `package.json` are only for building and testing. Nothing has been deployed yet.
+It is one [Edge Function](https://supabase.com/docs/guides/functions) of Supabase, called `kingdom`, with a Postgres database. It uses one library, [postgres.js](https://github.com/porsager/postgres), to talk to it. Of Supabase it uses nothing else: not its sign-in, which would store e-mail addresses, nor its Data API. Nothing has been deployed yet.
 
 ## Trying it out
 
@@ -13,57 +13,60 @@ npm ci
 npm test
 ```
 
-`npm test` builds the server and runs it on this computer, in the same program that Cloudflare uses. Keys made for the tests stand in for those of Google and Apple, and nothing uses the network.
+`npm test` builds the server and runs it on this computer, in Deno and with a real Postgres, which come with `npm ci` (about 390 MB). Docker is not needed. Keys made for the tests stand in for those of Google and Apple. The network is used only once, when Deno fetches postgres.js.
 
 | Command | |
 |---|---|
 | `npm run try` | A server for building the game's pages: `http://localhost:8797`, empty every time, with made-up players to sign in. The game has to run at `http://localhost:8000` |
-| `npm run dev` | The server with its real settings. Keeps its database in `.wrangler/`. Copy `.dev.vars.example` to `.dev.vars` first |
 
 ## Files
 
 | | |
 |---|---|
-| `src/index.js`, `wrangler.jsonc` | Everything that belongs to Cloudflare |
+| `src/index.js`, `supabase/config.toml` | Everything that belongs to Supabase |
+| `src/database.js` | How the other files ask the database |
+| `settings.env` | Settings that are not secret |
 | `src/routes.js`, `src/http.js` | All calls, and what is checked around each |
 | `src/limits.js`, `src/who.js`, `src/secrets.js` | How often, who, and hashes |
 | `src/fair.js`, `src/calendar.js`, `src/admin.js` | The World Fair, its themes, and looking after it |
 | `src/accounts.js`, `src/identity.js`, `src/apple.js` | Signing in and deleting an account |
 | `src/online.js` | Kingdoms saved online |
 | `src/saves.js`, `src/pictures.js` | Checking what is sent |
-| `migrations/` | The tables. Never change a file that was used already; add the next number |
+| `supabase/migrations/` | The tables. Never change a file that was used already; add another one with a later number |
 
-**Moving to another provider** means a new `src/index.js`: a database that runs SQLite, a count of calls in a minute, the caller's address, and something that runs once an hour. All other files stay.
+**Moving to another provider** means a new `src/index.js`: a Postgres database, the caller's address, and something that runs `game.tidy()` once an hour. All other files stay.
 
-**Why pictures are in the database** and not in R2, Cloudflare's store for files: this way a kingdom and its picture appear, change and disappear in one step, and deleting an account cannot leave a picture behind. At 200 KB at most, that costs next to nothing. If the database ever comes near 10 GB, which is the most D1 allows, the pictures are the first thing to move.
+**Why pictures are in the database** and not in Supabase's store for files: this way a kingdom and its picture appear, change and disappear in one step, and deleting an account cannot leave a picture behind. When the fair gets busy, they are the first thing to move, see below.
 
 **The server uses the game's own files** `kingdom.js` and `lands.js` to count people and to know the maps. So after a change to buildings or maps, **deploy the server before the game**; otherwise it refuses saves with a new map, or counts too few people.
 
 ## What it costs
 
-Prices from 28 December 2026, in US dollars without tax.
+Prices from 29 December 2026, in US dollars without tax.
 
-| | Free plan | Workers Paid |
+| | Free plan | Pro plan |
 |---|---|---|
-| A month | $0 | **$5** |
-| Calls | 100,000 a day | 10 million a month, then $0.30 a million |
-| Computing | 10 ms a call | 30 million ms a month, then $0.02 a million |
-| Database, read | 5 million rows a day | 25 billion rows a month |
-| Database, written | 100,000 rows a day | 50 million rows a month |
-| Database, size | 500 MB | 5 GB, then $0.75 a GB, 10 GB at most |
+| A month | $0 | **$25** |
+| Calls | 500,000 a month | 2 million a month, then $2 a million |
+| Sent out | 5 GB a month | 250 GB a month, then $0.09 a GB |
+| Database, size | 500 MB | 8 GB, then $0.125 a GB |
+| Backups | none | every day, kept for 7 days |
+| Without visitors | **pauses after a week** | keeps running |
 
-An estimate, not a measurement. It assumes about 100 calls for a visit to the fair (most of them pictures), 3 ms of computing a call, and 160 KB for a shared kingdom:
+An estimate, not a measurement. It assumes about 100 calls for a visit to the fair, most of them pictures of 150 KB:
 
-| Visits a day | Shared / saved online | Calls a month | A month |
+| Visits a day | Calls a month | Sent out a month | A month |
 |---|---|---|---|
-| up to about 1,000 | 5,000 / 10,000 | 3 million | **$5** |
-| 10,000 | 30,000 / 60,000 | 30 million | about **$16** ($5, calls $6, computing $1.20, size $3.20) |
+| 10 | 30,000 | 4 GB | **$0**, on the free plan |
+| up to about 500 | 1.5 million | 200 GB | **$25** |
+| 1,000 | 3 million | 400 GB | about **$41** |
+| 10,000 | 30 million | 4,000 GB | about **$420** |
 
-At the larger size the database comes near its limit, and the pictures should move to R2.
+**Begin with the free plan and take Pro before the game is released with this server.** A paused project would mean no fair, and no way to open kingdoms saved online, until somebody wakes it up by hand; and without backups a mistake could cost players their kingdoms.
 
-**The $5 plan is the one to take.** The free one is enough for trying things out, but sharing a large kingdom took about 7 ms on a fast computer, too close to its 10 ms. In the dashboard, set a [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/) too: it stops calls and computing from costing more than you want, but not the database.
+Nearly all of the cost at the larger sizes is pictures. Long before 1,000 visits a day, send small ones to the lists and serve them from Supabase's store for files, where they are cached: that takes most of the calls and the amount away. On Pro, leave the [spend cap](https://supabase.com/docs/guides/platform/cost-control) on: then Supabase stops at what the plan includes instead of charging more.
 
-Sources: [Workers prices](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 prices](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), [R2 prices](https://developers.cloudflare.com/r2/pricing/).
+Sources: [prices](https://supabase.com/pricing), [limits of functions](https://supabase.com/docs/guides/functions/limits), [backups](https://supabase.com/docs/guides/platform/backups).
 
 ## What is stored
 
@@ -79,14 +82,14 @@ This is the complete list, for the privacy policy.
 | **Sessions:** a hash of each session, and when it ends | To stay signed in | Until signing out, or 180 days after it was last renewed |
 | **Kingdoms saved online:** save, journal, name, day, people, islands, map, times | To play on another device | Until the player removes them or deletes the account |
 | **Beginning to sign in:** a random number | So that a sign-in cannot be used twice | Ten minutes, then removed within the hour |
-| **A keyed hash of the internet address**, with how often it shared, gave flowers, reported or began to sign in that day | Against abuse | Until midnight UTC, then removed within about an hour |
+| **A keyed hash of the internet address**, with how often it called that minute, and how often it shared, gave flowers, reported or began to sign in that day | Against abuse | Until the minute or, at midnight UTC, the day is over, then removed within about an hour |
 
-**Not stored:** names, e-mail addresses, internet addresses, the kind of device or browser, cookies, or who visited which kingdom. The identity token of Google and Apple may contain an e-mail address; it is checked and forgotten.
+**Not stored in the database:** names, e-mail addresses, internet addresses, the kind of device or browser, cookies, or who visited which kingdom. For a few days the log of Supabase knows more, see below. The identity token of Google and Apple may contain an e-mail address; it is checked and forgotten.
 
 What else the policy has to say:
 
-- **Cloudflare** carries every call and so sees the internet address, like any host. It also counts calls for one minute by address, in memory. Its log of calls is turned off in `wrangler.jsonc`; keep it so. The server itself writes only the kind of an unexpected error, never an address or anything that was sent.
-- **Backups.** Cloudflare can bring the database back to any minute of the [last 30 days](https://developers.cloudflare.com/d1/reference/time-travel/) (7 on the free plan). Until then, something deleted is still in there, though nobody can reach it through the game.
+- **Supabase** carries every call. Its own log keeps the internet address, the kind of device or browser and what was called, for [7 days](https://supabase.com/docs/guides/observability/log-field-reference) on Pro and one day on the free plan. This cannot be turned off. The server itself writes only the kind of an unexpected error, never an address or anything that was sent.
+- **Backups.** On Pro, Supabase keeps a [copy of every day for 7 days](https://supabase.com/docs/guides/platform/backups). Until then, something deleted is still in there, though nobody can reach it through the game. The counts by address are in no backup.
 - **Google or Apple** learn that the player signs in to this game. On signing in, the server fetches their public keys, without saying for whom. When somebody deletes an account made with Apple, it sends Apple the code from signing in once more.
 - **Names are free text.** A save can also hold the name of an old kingdom. Players could write personal things there, and everybody would see them.
 - The present policy says that the game collects nothing and has no accounts. That stops being true with the first version that uses this server, and so do the answers in the forms of Google Play and the App Store.
@@ -95,18 +98,41 @@ What else the policy has to say:
 
 Nothing of this has been done. Only the owner can do it, because it needs accounts and money.
 
-### 1. Cloudflare ($5 a month)
+### 1. Supabase
 
-1. Make an account at [dash.cloudflare.com](https://dash.cloudflare.com), choose *Workers Paid*, and set a spending limit.
-2. In this folder: `npx wrangler login`, then `npx wrangler d1 create kingdom-of-love --jurisdiction=eu`. This keeps the data in the EU and [cannot be changed later](https://developers.cloudflare.com/d1/configuration/data-location/). Put the id it prints into `wrangler.jsonc`; the id is not a secret.
+1. Make a project at [supabase.com/dashboard](https://supabase.com/dashboard). Choose a **region in the EU**, such as Frankfurt; it cannot be changed later. Let it make the database password and keep that in a password manager.
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). Then, in this folder, with the reference of the project (the letters in the address of its dashboard):
+
+   ```sh
+   npm ci
+   supabase login
+   supabase link --project-ref REFERENCE
+   ```
+
 3. Make two secrets. The server refuses to work without the first, and the owner's calls without the second. Keep the second in a password manager.
 
    ```sh
-   openssl rand -hex 32 | npx wrangler secret put ADDRESS_KEY
-   openssl rand -hex 32 | tee /dev/tty | npx wrangler secret put ADMIN_SECRET
+   supabase secrets set ADDRESS_KEY=$(openssl rand -hex 32)
+   ADMIN_SECRET=$(openssl rand -hex 32); echo "$ADMIN_SECRET"
+   supabase secrets set ADMIN_SECRET=$ADMIN_SECRET
+   supabase secrets set --env-file settings.env
    ```
 
-4. `npx wrangler d1 migrations apply kingdom-of-love --remote`, then `npx wrangler deploy`. It prints the address of the server, which the game needs. An own domain is not necessary, but with one the address could stay the same with another provider, also for apps that are installed already.
+4. Make the tables, then put the server online:
+
+   ```sh
+   supabase db push --remote
+   npm run build
+   supabase functions deploy kingdom --use-api
+   ```
+
+5. The address for the game is `https://REFERENCE.supabase.co/functions/v1/kingdom`. This should answer with the theme of the week:
+
+   ```sh
+   curl https://REFERENCE.supabase.co/functions/v1/kingdom/v1/fair/calendar
+   ```
+
+After a change to the server, do step 4 again. The keys that Supabase shows in the dashboard (`anon`, `service_role` and so on) are not needed anywhere. Never put them into the game.
 
 ### 2. Google (free)
 
@@ -116,7 +142,7 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients): ma
 - **Android**, with the package name and the SHA-1 of the signing key. With Google Play's own signing, that is the one shown in the Play Console.
 - **iOS**, with the bundle id.
 
-Put the ids that can stand in a token as `aud`, the web and the iOS one, into `GOOGLE_CLIENT_IDS` in `wrangler.jsonc`, with a comma between them. They are not secret.
+Put the ids that can stand in a token as `aud`, the web and the iOS one, into `GOOGLE_CLIENT_IDS` in `settings.env`, with a comma between them. They are not secret. Then `supabase secrets set --env-file settings.env`.
 
 ### 3. Apple (needs the Apple Developer Program, $99 a year)
 
@@ -129,8 +155,8 @@ The App Store asks for it anyway. In [Certificates, Identifiers & Profiles](http
 Put the App ID and the Services ID into `APPLE_CLIENT_IDS`, and the team and key ids into `APPLE_TEAM_ID` and `APPLE_KEY_ID`. Then:
 
 ```sh
-npx wrangler secret put APPLE_KEY < AuthKey_XXXXXXXXXX.p8
-npx wrangler deploy
+supabase secrets set --env-file settings.env
+supabase secrets set APPLE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
 ```
 
 Without the key everything works, but deleting an account does not take back the permission at Apple, which [the App Store asks for](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/).
@@ -140,7 +166,7 @@ Without the key everything works, but deleting an account does not take back the
 Somebody has to look at the reports, best every day: the server sends no message when one comes in.
 
 ```sh
-SERVER=https://…            # the address that wrangler printed
+SERVER=https://REFERENCE.supabase.co/functions/v1/kingdom
 read -rs SECRET             # then paste ADMIN_SECRET: this way it does not end up in the history of the terminal
 ask() { curl -s -H @<(echo "Authorization: Admin $SECRET") -H 'Content-Type: application/json' "$@"; }
 
@@ -157,8 +183,8 @@ If a secret gets known, set a new one in the same way: the old one stops working
 
 ## Good to know
 
-- GitHub Pages publishes the whole repository, so everybody can read this folder, as on GitHub. There is nothing secret in it: secrets are set on the server, and `.gitignore` keeps `.dev.vars` and `.p8` files out.
+- GitHub Pages publishes the whole repository, so everybody can read this folder, as on GitHub. There is nothing secret in it: secrets are set on the server, and `.gitignore` keeps `.env` and `.p8` files out.
 - **A bouquet counts for a device, not for a person.** Whoever makes up new keys can give many, held back only by the limits for an address. Without accounts there is no better way, so do not hang prizes on flowers.
-- The minute limits are counted apart in each of Cloudflare's places, and not exactly. The daily ones are exact.
+- All limits are counted in the database, so they are exact.
 - A shared kingdom is checked only from outside here. Whether it keeps the rules is up to the visitor's game.
 - Apple can also [tell a server](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/) when somebody takes back the permission or deletes their Apple Account. This is not built. The session goes on until the player signs out or deletes the account in the game.

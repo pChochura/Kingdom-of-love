@@ -1,0 +1,5 @@
+project_id = "kingdom-of-love"
+
+[functions.kingdom]
+entrypoint = "./functions/kingdom/index.js" # made by npm run build
+verify_jwt = false # players have no key of Supabase: src/who.js checks who is calling

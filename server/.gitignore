@@ -1,6 +1,6 @@
 node_modules/
-.wrangler/
-.dev.vars*
-!.dev.vars.example
+supabase/functions/
+supabase/.temp/
+supabase/.branches/
 .env*
 *.p8

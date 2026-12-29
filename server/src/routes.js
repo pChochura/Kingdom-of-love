@@ -50,11 +50,11 @@ const ROUTES = [
 ].map(([method, path, run, most, status]) => ({ method, at: new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>[\\w-]{1,40})')}$`), run, most, status }));
 
 async function run(request, server) {
-  const url = new URL(request.url), here = ROUTES.filter(r => r.at.test(url.pathname)), route = here.find(r => r.method === request.method);
+  const { url } = server, here = ROUTES.filter(r => r.at.test(url.pathname)), route = here.find(r => r.method === request.method);
   if (!here.length) throw missing();
   if (!route) throw new Problem(405, 'bad_method', 'This cannot be done here.', {}, { Allow: here.map(r => r.method).join(', ') });
   if (!(server.env.ADDRESS_KEY?.length >= 32)) throw new Problem(503, 'not_set_up', 'The server is not set up yet.');
-  const call = { ...server, request, url, params: { ...route.at.exec(url.pathname).groups }, now: Date.now() };
+  const call = { ...server, request, params: { ...route.at.exec(url.pathname).groups }, now: Date.now() };
   await slowDown(call);
   if (call.params.id !== undefined && !isId(call.params.id)) throw missing();
   const result = await route.run(call, route.most && await readJson(request, route.most));
@@ -62,7 +62,7 @@ async function run(request, server) {
   return result instanceof Response ? result : result === undefined || Array.isArray(result) ? done() : json(result, route.status);
 }
 
-/** server: { env, db, address, allowed(kind, key) }, see index.js. */
+/** server: { env, db, url, address }, see index.js. url: of the call, with the path as it stands in ROUTES. */
 export async function answer(request, server) {
   const cors = corsFor(request, server.env);
   let response;
