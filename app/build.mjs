@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url)), game = join(here, '../kingdom-of-love-3d'), www = join(here, 'www'), modules = join(here, 'node_modules');
 rmSync(www, { recursive: true, force: true });
 // Only browsers need these: the pictures for iPhones that open the page from the home screen, the service worker, the manifest, the page that Apple returns to and the rules.
-const NOT = ['icons/start', 'sw.js', 'manifest.webmanifest', 'apple.html', 'RULES.md', '.DS_Store'];
+const NOT = ['icons/start', 'sw.js', 'manifest.webmanifest', 'apple.html', 'RULES.md', 'sim', '.DS_Store'];
 cpSync(game, www, { recursive: true, filter: from => !NOT.some(n => from.endsWith('/' + n)) });
 
 let page = readFileSync(join(game, 'index.html'), 'utf8');
