@@ -4,6 +4,7 @@ import { Climate, EFFECTS, FAIR, WEATHER, earnsWith } from './weather.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
 import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
+import { lendsOf } from './bank.js';
 export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
 import { megaTypes, noiseLeft, calmOf, GREENERY, strengthOf, goodSite, STAGE_DAYS } from './mega.js';
 /** The home of the classic map. Tiles and the centre of the world are counted from it on every map; how large a home really is stands in LANDS[0]. */
@@ -72,7 +73,7 @@ export const RANKS = [
   { name: 'Hamlet', population: 0, reward: 0, unlocks: ['House', 'Tree', 'Road', 'Well', 'Sawmill'] },
   { name: 'Village', population: 8, reward: 60, unlocks: ['Wheat', 'Mill', 'Conifer', 'Fishery', 'Nursery'] },
   { name: 'Town', population: 20, reward: 200, unlocks: ['Station', 'Pond', 'Canal', 'Sprinkler', 'PavedRoad', 'Granary', 'Farm', 'Pasture', 'Apiary', 'Clover', 'Wildflowers', 'Cherry', 'Harbour'] },
-  { name: 'City', population: 40, reward: 600, unlocks: ['Church', 'Library', 'Market', 'Inn', 'CartRoad', 'Stable', 'Walnut', 'Heather', 'Carpenter', 'Weaver', 'ShepherdHut', 'Lighthouse', 'Plaza', 'Barracks', 'Watchtower', 'Wall'] },
+  { name: 'City', population: 40, reward: 600, unlocks: ['Church', 'Library', 'Market', 'Bank', 'Inn', 'CartRoad', 'Stable', 'Walnut', 'Heather', 'Carpenter', 'Weaver', 'ShepherdHut', 'Lighthouse', 'Plaza', 'Barracks', 'Watchtower', 'Wall'] },
   { name: 'Kingdom of Love', population: 80, love: 80, steady: true, win: true, reward: 1000, unlocks: ['GreatOak', 'Guildhall'] },
   { name: 'Isles of Love', population: 140, love: 85, steady: true, islands: 3, win: true, reward: 3000, unlocks: [] },
   { name: 'Crown of Hearts', population: 280, love: 85, steady: true, islands: 3, rivals: 2, wedding: true, win: true, reward: 0, unlocks: [] },
@@ -195,6 +196,7 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 // reach: how many tiles around it count. via: how it reaches further ('road', 'land', 'canal'; else by reach). perks: what levels unlock.
 // jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
 // sows: grows plants there by itself. shore: only at the edge of the land. land: only on islands of this kind. unique: one per land. love: one-off love on building.
+// single: one in the whole kingdom.
 // paths: at level 4 a building becomes one of two things, for good; see took().
 // size: [w, h], the tiles of a building that needs more than one, up to 5 by 5. The player can turn it, but never move it. It needs free ground, without a sprinkler, and all of it on one land;
 //   what is `shore` needs one tile there. stages: in how many it is built, see mega.js. Until then the figure carries `stage`, from 0, `days`, spent on that stage, and `paused` when goods were short last night.
@@ -440,6 +442,11 @@ export const TYPES = {
     describe: f => tx`Where settlers came ashore.${f.level < 4 ? ' One of your ships keeps the island supplied.' : ''}`,
   },
   // ---- trade
+  Bank: {
+    category: 'Structure', love: 4, road: true, single: true, cost: [900, 700, 1000, 1800], jobs: [1, 2, 3, 4],
+    paths: [{ id: 'fair', name: 'Fair lender', text: 'Loans cost only half the interest.' }, { id: 'vault', name: 'Big vault', text: 'It lends 16 days of income, over 50 nights.' }],
+    describe: f => { const { days, nights, rate } = lendsOf(f); return tx`Lends you up to ${days} days of income at once. You pay it back over ${nights} nights, with ${percent(rate)} interest. Your kingdom can have one bank and one loan at a time.`; },
+  },
   Market: {
     category: 'Structure', love: 6, road: true, via: 'road', cost: [500, 500, 700, 1200], jobs: [2, 4, 6, 8],
     perks: { 3: 'Something for everyone: every home it reaches adds 0.3% love a day.' },
@@ -952,6 +959,7 @@ export class Kingdom {
     if (!suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
     if (t.mega && this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === land)) return tx`${land.name} already has a mega structure.`;
     if (t.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === land)) return tx`${land.name} already has one.`;
+    if (t.single && this.figures.some(f => f.type === type)) return 'Your kingdom already has one.';
     return '';
   }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */

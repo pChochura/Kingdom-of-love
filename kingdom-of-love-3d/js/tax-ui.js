@@ -24,6 +24,7 @@ export function createTaxes({ row, thumb, pageLink, orderButton, onProject }) {
       h('p', { class: 'describe' }, 'Every New Year your kingdom pays taxes on what it earned. What you spend makes no difference.'),
       h('dl', { class: 'facts' },
         row('coin', tx`Due on day ${t.due}`, tx`Around ${cash(t.bill)}`),
+        row('sheaf', 'An average day', cash(Math.max(0, t.income)), 'With ships, deals and gifts'),
         t.last && row('check', 'Paid last time', cash(t.last.bill), tx`For ${days(t.last.days)} with ${cash(t.last.average)} a day`)),
       h('p', { class: 'hint' }, tx`The next bill is what it comes to if you go on earning ${cash(Math.max(0, game.moneyProduction))} a day.`),
       t.back !== 0 && h('p', { class: 'royal-said' }, recovery(t.back)),

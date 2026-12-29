@@ -2,6 +2,7 @@
 import { TILES } from './lands.js';
 import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, suits, MOST_FIGURES, Kingdom } from './kingdom.js';
 import { lackOf } from './mega.js';
+import { PORTS, Port } from './ports.js';
 import { tx } from './lang.js';
 
 // brings: goods their merchants bring from far away once they have a market or a harbour.
@@ -65,7 +66,7 @@ const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const CITY = RANKS.find(r => r.name === 'City').population;
 /** What only the player's people know how to make. */
-const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut', 'Station']); // Station: rivals have no weather
+const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut', 'Station', 'Bank']); // Station: rivals have no weather
 const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const goods = (g, n) => ({ good: g, n });
 /** One side of an offer: null, { good, n }, or undefined when it is neither. */
@@ -279,6 +280,7 @@ export class Rival extends Kingdom {
 
 export class Rivals {
   #game;
+  #ports = [];
   #supply = {}; // what each rival has to give, by id; it only changes at night and in battles
   constructor(game, saved) {
     this.#game = game;
@@ -288,11 +290,16 @@ export class Rivals {
     this.armies = [];     // { id, rival, own, kind, land, soldiers, leave, until, back }; back is set once they fought or turned around
     this.visits = [];     // { id, rival, leave, until }
     this.nextId = 1;
+    this.#ports = []; // trading towns, once they have come, see ports.js
     this.list = RIVALS.map((info, i) => new Rival(info, (game.seed + 7919 * (i + 1)) % 2147483646 + 1));
     if (saved !== undefined && saved !== null) this.#load(saved);
     this.hold();
   }
-  get(id) { return this.list.find(r => r.id === id); }
+  /** A rival or a trading town. */
+  get(id) { return this.list.find(r => r.id === id) ?? this.#ports.find(r => r.id === id); }
+  get ports() { return this.#ports; }
+  /** Whether nobody is left to trade with: both rivals belong to the player. */
+  get #alone() { return this.awake && !this.homeLost && this.list.every(r => !r.independent); }
   get figures() { return this.kingdoms.flatMap(r => r.figures); }
   /** Rivals that still have a kingdom of their own, for the world to draw. */
   get kingdoms() { return this.awake ? this.list.filter(r => r.independent) : []; }
@@ -329,10 +336,11 @@ export class Rivals {
       r.dealFlows = () => this.#flowsOf(r);
       this.#supply[r.id] = r.batch(() => r.supply);
     }
+    for (const p of this.#ports) { p.deals = this.deals.filter(d => d.rival === p.id); this.#supply[p.id] = p.supply; }
   }
   #say(kind, r, text, more) { this.#game.emit({ kind, rival: r?.id, text, ...more }); }
-  #like(r, n) { r.relation = clamp(r.relation + n, -100, 100); if (n > 0) r.lastKind = this.#game.day; }
-  #admire(r, n) { r.admiration = clamp(r.admiration + n, 0, Math.max(r.admiration, this.#game.rank >= ISLES ? 100 : CHARMED)); }
+  #like(r, n) { if (r instanceof Port) return; r.relation = clamp(r.relation + n, -100, 100); if (n > 0) r.lastKind = this.#game.day; }
+  #admire(r, n) { if (r instanceof Port) return; r.admiration = clamp(r.admiration + n, 0, Math.max(r.admiration, this.#game.rank >= ISLES ? 100 : CHARMED)); }
   /** War makes people sad, but never so sad that a single battle ends the game. */
   grieve(n) { const g = this.#game, less = Math.round(Math.min(n, Math.max(0, g.love - 15)) * 10) / 10; g.addLove(-less); return less; }
   /** Why nothing can be arranged with this rival at all. */
@@ -491,7 +499,7 @@ export class Rivals {
     for (const { d, out, in: into, money } of this.#carried().sort((a, b) => b.money - a.money)) { // what comes in can pay for the rest
       const r = this.get(d.rival), less = out < (d.out?.n ?? 0) || into < (d.in?.n ?? 0), pay = money > 0 ? Math.min(money, Math.floor(r.money)) : money;
       if (g.money + pay < g.lowest) { broke.push(d); continue; }
-      g.earn(pay); r.money -= pay; sum += pay;
+      g.earn(pay); if (!(r instanceof Port)) r.money -= pay; sum += pay;
       if ((less || pay < money) && !d.told) {
         const good = (d.out && out < d.out.n ? d.out : d.in ?? d.out).good.toLowerCase();
         d.told = true;
@@ -500,7 +508,7 @@ export class Rivals {
       if (out || into) this.#admire(r, 0.1);
       if (d.until <= g.day) over.push({ d, r, kept: out || into });
     }
-    if (sum) lines.push({ kind: 'trade', text: sum > 0 ? 'Rivals paid for your goods' : 'You paid for goods from abroad', tone: 'plain', weight: 1, money: sum });
+    if (sum) lines.push({ kind: 'trade', text: sum > 0 ? 'Other towns paid for your goods' : 'You paid for goods from abroad', tone: 'plain', weight: 1, money: sum });
     this.deals = this.deals.filter(d => !over.some(o => o.d === d) && !broke.includes(d));
     const nameOf = d => (d.out ?? d.in).good.toLowerCase();
     for (const { d, r, kept } of over) {
@@ -805,17 +813,22 @@ export class Rivals {
     this.#march(lines);
     if (this.homeLost) return lines;
     for (const r of this.kingdoms) { this.#feel(r, lines); if (r.independent) this.#plot(r, lines); }
+    if (this.#alone && !this.#ports.length) {
+      this.#ports = PORTS.map(p => new Port(p));
+      this.#say('portsOpen', this.#ports[0], tx`Two trading towns from far away want to do business: ${list(PORTS.map(p => p.name))}. You find them under “Neighbours”.`);
+    }
     this.hold();
     return lines;
   }
 
   /** Ships for the world to draw. */
   get traffic() {
-    const { day } = this.#game, out = [], color = id => this.get(id).info.color, land = id => this.get(id).info.land;
+    const { day } = this.#game, out = [], color = id => this.get(id).info.color, land = id => this.get(id).info.land ?? 'far away'; // ships from a trading town come over the horizon
     for (const d of this.deals) {
       // Back and forth, two days each way.
       const trip = Math.floor((day - d.since) / 2), leave = d.since + trip * 2, there = trip % 2 === 0;
-      out.push({ id: `deal-${d.id}`, kind: 'trade', from: there ? land(d.rival) : 'Home', to: there ? 'Home' : land(d.rival), color: color(d.rival), leave, until: leave + 2 });
+      const far = this.get(d.rival) instanceof Port;
+      out.push({ id: `deal-${d.id}`, kind: 'trade', from: there || far ? land(d.rival) : 'Home', to: there || far ? 'Home' : land(d.rival), color: color(d.rival), leave, until: leave + 2 });
     }
     for (const a of this.armies) {
       const base = a.own ? 'Home' : land(a.rival);
@@ -827,7 +840,7 @@ export class Rivals {
 
   toJSON() {
     const { awake, wokeDay, homeLost, deals, armies, visits, nextId, list } = this;
-    return { awake, wokeDay, homeLost, deals, armies, visits, nextId, list };
+    return { awake, wokeDay, homeLost, deals, armies, visits, nextId, list, ...(this.#ports.length && { ports: true }) };
   }
   // Nothing in a save is trusted: whatever does not fit together makes it unreadable.
   #load(s) {
@@ -840,9 +853,11 @@ export class Rivals {
     const terms = o => { const c = offerOf(o); return c && (!c.out || !FOREIGN[c.out.good]) && (!c.in || (FOREIGN[c.in.good] ?? o.rival) === o.rival) && c.out?.good !== c.in?.good; };
     const single = (a, id) => new Set(a.map(id)).size === a.length;
     if (!s || typeof s !== 'object' || !flag(s.awake) || !int(s.wokeDay, 0, 1e9) || !(s.homeLost === null || known(s.homeLost)) || !int(s.nextId, 1, 1e9) || !Array.isArray(s.list) || s.list.length !== RIVALS.length) bad();
-    if (!all(s.deals, d => known(d.rival) && int(d.since, 1, today) && int(d.until, today + 1, d.since + 20) && (old(d) ? ['sell', 'buy'].includes(d.kind) && GOODS.includes(d.good) && num(d.money, 0, 1e9)
+    if (s.ports !== undefined && s.ports !== true) bad();
+    const trades = id => known(id) || s.ports === true && PORTS.some(p => p.id === id);
+    if (!all(s.deals, d => trades(d.rival) && int(d.since, 1, today) && int(d.until, today + 1, d.since + 20) && (old(d) ? ['sell', 'buy'].includes(d.kind) && GOODS.includes(d.good) && num(d.money, 0, 1e9)
         : terms({ ...d, days: TERMS[0] }) && int(d.id, 1, 1e9) && [d.told, d.old].every(b => b === undefined || b === true))) ||
-      !single(s.deals.filter(d => !old(d)), d => d.id) || RIVALS.some(r => s.deals.filter(d => d.rival === r.id).length > DEALS_EACH) ||
+      !single(s.deals.filter(d => !old(d)), d => d.id) || [...RIVALS, ...PORTS].some(r => s.deals.filter(d => d.rival === r.id).length > DEALS_EACH) ||
       !all(s.armies, a => known(a.rival) && flag(a.own) && Object.hasOwn(MARCH, a.kind) && named(a.land) && int(a.soldiers, 1, 1e4) && int(a.id, 1, 1e9) && day(a.leave) && day(a.until) && int(a.back, 0, 1e9)) ||
       !all(s.visits, v => known(v.rival) && int(v.id, 1, 1e9) && day(v.leave) && day(v.until))) bad();
     const spots = f => tilesOf(f).map(([x, y]) => key(x, y) + (TYPES[f.type].onTop ? ' top' : '')), taken = new Set(this.#game.figures.flatMap(spots)), held = new Set();
@@ -869,7 +884,8 @@ export class Rivals {
     });
     this.awake = s.awake; this.wokeDay = s.wokeDay; this.homeLost = s.homeLost; this.nextId = s.nextId;
     const alive = id => this.awake && this.get(id).independent;
-    this.deals = s.deals.filter(d => alive(d.rival)).map(d => {
+    if (s.ports) { if (!this.#alone) bad(); this.#ports = PORTS.map(p => new Port(p)); }
+    this.deals = s.deals.filter(d => this.#ports.some(p => p.id === d.rival) || alive(d.rival)).map(d => {
       const { rival, since, until } = d;
       if (old(d)) return { id: this.nextId++, rival, ...(d.kind === 'sell' ? { out: null, in: goods(d.good, 2), money: 0 - Math.round(d.money) } : { out: goods(d.good, 1), in: null, money: Math.round(d.money) }), since, until, old: true };
       return { id: d.id, rival, out: sideOf(d.out), in: sideOf(d.in), money: d.money, since, until, ...(d.told && { told: true }), ...(d.old && { old: true }) };

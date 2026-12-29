@@ -2,6 +2,7 @@
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
 import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf } from './kingdom.js';
 import { RIVALS, CREW } from './rivals.js';
+import { PORTS } from './ports.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
 import { WEATHER, SEVERITY_NAMES, EFFECTS } from './weather.js';
 import { createWatch } from './watch.js';
@@ -17,6 +18,8 @@ import { onOnline } from './online.js';
 import { STARTS, startNow, codeOf } from './lands.js';
 import { createReign } from './reign-ui.js';
 import { createTaxes } from './tax-ui.js';
+import { createBank } from './bank-ui.js';
+import { lendsOf } from './bank.js';
 import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createStorm } from './storm-ui.js';
@@ -28,7 +31,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onRetire, onGuide }) {
+export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -124,7 +127,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function refresh(game) {
     lastGame = game;
     const next = RANKS[game.rank + 1], final = next && next.love !== undefined, tonight = game.loveTonight, pop = game.population, love = lovePercent(game.love), mood = game.mood, season = game.season;
-    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.moneyProduction), pop: num(pop), love: love + '%', loveDay: signedLove(tonight), mood: mood.name, day: tx`Day ${game.day}`, rank: RANKS[game.rank].name };
+    const values = { money: game.money < 1e7 ? cash(game.money) : '$' + (Math.floor(game.money / 1e4) / 100).toFixed(2) + 'M', moneyDay: signedCash(game.comingIn), pop: num(pop), love: love + '%', loveDay: signedLove(tonight), mood: mood.name, day: tx`Day ${game.day}`, rank: RANKS[game.rank].name };
     for (const [key, value] of Object.entries(values)) {
       setText(el[key], value);
       if (seen && seen[key] !== value && key !== 'day') bump(el[key]);
@@ -135,7 +138,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     seasonButton.title = tx`Day ${game.seasonDay} of ${season.days} of ${season.name.toLowerCase()}. ${season.text}`;
     seasonButton.setAttribute('aria-label', tx`Day ${game.day}. ${seasonButton.title}`);
     showWeather(game);
-    el.moneyDay.className = `delta ${tone(game.moneyProduction)}`;
+    el.moneyDay.className = `delta ${tone(game.comingIn)}`;
     el.money.classList.toggle('loss', game.money < 0);
     const debt = taxes.owed(game); owed.hidden = !debt; if (debt) setText(owed, debt);
     el.loveDay.className = `delta ${tone(tonight)}`;
@@ -389,6 +392,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     }
     if (type === 'DigSite') add('search', 'Finds', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length < FINDS.length ? tx`The chance for tonight is ${percent(game.findChance(f) * game.staffing)}.` : 'Everything is found.');
     if (type === 'Museum') add('star', 'On show', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length ? game.finds.length < FINDS.length ? 'Every new find raises more love.' : 'Everything is found.' : 'A dig site has to find something first.');
+    if (type === 'Bank' && game.debt) add('coin', 'Loan', cash(game.debt.owed), tx`The bank takes ${cash(game.debt.night)} a night. It has to stay until the loan is paid back.`);
     if (type === 'IceCellar') { const { larder, larderRoom } = game; add('crate', 'In the ice', tx`${larder} of ${larderRoom}`, larder >= larderRoom ? 'It is full.' : 'Every night the food goes in that homes and deals leave.'); }
     if (type === 'House' && (game.isCosy(f) || game.coldHomes.has(f) && game.ownSeason(landAt(f.x, f.y)))) { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
     if (type === 'Wheat') { const why = fieldWords(game, f); if (why) add('up', 'What holds it back', '', why, 'field'); }
@@ -584,6 +588,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
 
   // ---------- your kingdom: goals, people, goods, army ----------
   const taxes = createTaxes({ row, thumb, pageLink, orderButton, onProject: () => onProject?.() });
+  const bank = createBank({ row, entry, pageLink, orderButton, onBorrow: sum => onBorrow?.(sum), onPayOff: () => onPayOff?.() });
   const reign = createReign({ thumb, meter, pageLink, orderButton, project: taxes.project, onWish: id => onRoyal?.(id), onPlace: type => { panel?.dialog.shut(); onQuick?.(type); } });
   const fair = createFair({ openDialog, game: () => lastGame, onPhoto, onVisitFair }), account = createAccount({ openDialog, onOpen: onOpenOnline, onShelf: onOpen });
   onOnline(() => menuButton.classList.toggle('calls', account.calls()));
@@ -600,6 +605,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       people: { title: 'People', back: 'home', render: peoplePage },
       goods: { title: 'Goods', back: 'home', render: commerce.goodsPage },
       taxes: { title: 'Taxes', back: 'home', render: taxes.page },
+      bank: { title: 'Bank', back: 'home', render: bank.page },
       army: { title: 'Army', back: 'home', render: armyPage },
     } });
   }
@@ -614,6 +620,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       link('people', 'People', 'people', game.staffing < 1 ? tx`Too few workers: ${percent(game.staffing)} of ${game.jobs} jobs filled` : tx`${people(game.population)}, all jobs filled`, { bad: game.staffing < 1 }),
       link('goods', 'Goods', 'crate', commerce.goodsFact(game)),
       taxes.link(game, nav),
+      bank.link(game, nav),
       mayFight(game) && link('army', 'Army', 'shield', threats.length ? comingText(threats) : game.soldierRoom ? tx`${num(game.soldiers)} of ${num(game.soldierRoom)} soldiers` : 'No barracks yet', { bad: threats.length > 0, calls: threats.length > 0 }),
       old.canRetire(game) && pageLink({ go: () => { panel?.dialog.shut(); retire(game, () => showKingdom(game)); } }, 'retire', undefined, { mark: icon('home'), name: 'Retire', fact: 'Begin another kingdom, with this one as a neighbour' }));
   }
@@ -674,7 +681,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   }
 
   const inDays = n => (n <= 0 ? 'tonight' : n === 1 ? 'tomorrow' : tx`in ${n} days`);
-  const rivalName = id => RIVALS.find(r => r.id === id)?.name ?? id;
+  const rivalName = id => [...RIVALS, ...PORTS].find(r => r.id === id)?.name ?? id;
   const oddsWord = p => (p >= 0.9 ? 'Almost certain' : p >= 0.7 ? 'Very likely' : p >= 0.55 ? 'Likely' : p >= 0.45 ? 'Could go either way' : p >= 0.25 ? 'Risky' : 'Almost hopeless');
   /** The next attack in a few words. */
   const comingText = threats => { const t = [...threats].sort((a, b) => a.until - b.until)[0]; return tx`${rivalName(t.rival)} attacks ${inDays(t.until - lastGame.day)}`; };
@@ -767,6 +774,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       home: { title: 'Neighbours', render: rivalsPage },
       kingdom: { title: rivalName, back: 'home', render: of(rivalPage) },
       trade: { title: id => tx`Trade with ${rivalName(id)}`, back: 'kingdom', render: commerce.tradePage },
+      port: { title: id => tx`Trade with ${rivalName(id)}`, back: 'home', render: (game, nav, id) => [text(game.rivals.get(id).info.text), commerce.tradePage(game, nav, id)] },
       war: { title: 'War', back: 'kingdom', render: of(warPage) },
     } });
   }
@@ -779,7 +787,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     const all = game.rivals;
     if (!all.awake) return [h('p', { class: 'describe' }, 'Two other kingdoms live far across the sea. They will notice you once you are a City.'),
       h('ul', { class: 'sea-list' }, RIVALS.map(r => entry(tx`${r.ruler} of ${r.name}`, text(r.text), dot(r.color))))];
-    return h('ul', { class: 'page-links kingdoms' }, all.list.map(r => {
+    const port = p => { const mark = icon('ship'); mark.style.background = p.info.color; return pageLink(nav, 'port', p.id, { mark, name: p.info.name, fact: [h('span', {}, p.info.ruler), h('span', {}, dealsText(dealsWith(game, p.id)))] }); };
+    return h('ul', { class: 'page-links kingdoms' }, all.ports.map(port), all.list.map(r => {
       const threats = all.threats.filter(t => t.rival === r.id), mark = icon('crown'); mark.style.background = r.info.color;
       return pageLink(nav, 'kingdom', r.id, { mark, name: r.info.name, calls: threats.length > 0, fact: [h('span', {}, r.info.ruler), h('span', { class: r.atWar ? 'loss' : '' }, standing(r)),
         independent(r) && !r.atWar && h('span', {}, dealsText(dealsWith(game, r.id))), threats.length > 0 && h('span', { class: 'loss' }, comingText(threats))] });
@@ -1062,7 +1071,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     Well: 'water', Pond: 'water', Canal: 'water irrigation', Sprinkler: 'water irrigation sprinkle', Pasture: 'sheep pigs animals grass meadow', Weaver: 'sheep wool cloth', ShepherdHut: 'sheep milk cheese animals',
     Bathhouse: 'hot springs water bath', TeaGarden: 'hot springs tea', BotanicalGarden: 'hot springs flowers plants glass', Treehouse: 'old forest home house', InstrumentMaker: 'old forest music violin festival', GreatTreehouse: 'old forest home house',
     Glassworks: 'glass sand volcano timber', Forge: 'iron smith volcano', DigSite: 'finds ruins museum old', Museum: 'finds ruins old',
-    IceCellar: 'food snow winter store stock', SledgeRun: 'snow winter love', IcePalace: 'snow winter ball dance glass',
+    Bank: 'money loan borrow credit interest', IceCellar: 'food snow winter store stock', SledgeRun: 'snow winter love', IcePalace: 'snow winter ball dance glass',
     StormPalace: 'queen castle festival ball games plaza pearls glass',
   };
   /** land: where the player wants to build, when a tile says so. What cannot stand there says why on its card. */
@@ -1234,7 +1243,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
     const back = step(-1, tx`The one before, of your ${many}`, 'back'), on = step(1, tx`The next one, of your ${many}`, '');
     const box = h('section', { class: 'figure-menu board', 'aria-label': nameOf(figure) },
       h('div', { class: 'menu-head' }, h('div', { class: 'menu-title' }, name, level), back, on, iconButton('menu-close', 'Close', 'close', dismiss)), life, limit, said, facts, hint,
-      visited ? h('div', { class: 'menu-rows' }, h('div', { class: 'menu-row' }, action('', 'Info', 'info', onInfo))) : h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, special?.list, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), action('', 'Info', 'info', onInfo)),
+      visited ? h('div', { class: 'menu-rows' }, h('div', { class: 'menu-row' }, action('', 'Info', 'info', onInfo))) : h('div', { class: 'menu-rows' }, choose, h('div', { class: 'menu-row' }, special?.list, up, better, onRaise && action('', 'Raise trees', 'leaf', onRaise), onShips && action('', 'Ships', 'ship', onShips), figure.type === 'Plaza' && action('', 'Festival', 'flags', () => showFestival(lastGame)), figure.type === 'Barracks' && action('', 'Army', 'shield', () => showArmy(lastGame)), figure.type === 'Bank' && action('', 'Loan', 'coin', () => showKingdom(lastGame, 'bank')), action('', 'Info', 'info', onInfo)),
         h('div', { class: 'menu-row menu-more' }, sprinkler, onMove && action('', 'Move', 'move', onMove), destroy)));
     const update = g => {
       const info = g.upgradeInfo(figure), held = limitOf(g, figure, info), made = g.production(figure), open = g.choosing && t.paths && figure.level > 3 && !figure.path, way = figure.path && tr(t.paths.find(p => p.id === figure.path).name);
@@ -1244,7 +1253,7 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
       setText(name, nameOf(figure)); setText(level, [t.mega ? mega.stateOf(figure) : t.noLevels ? '' : tx`Level ${figure.level}`, of > 1 && tx`${at} of ${of}`, way].filter(Boolean).join(' · '));
       const now = gainText(made.money * g.incomeFactor, made.love), more = info.cost !== undefined && gainText(info.gain.money, info.gain.love), room = info.gain?.people;
       setText(brings, now ? tx`Brings ${now} a day` : ''); brings.hidden = !now;
-      setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths && g.choosing ? 'Level 4: you choose what it becomes' : tx`Level ${figure.level + 1}: ${[more && tx`${more} a day`, room > 0 && tx`room for ${room} more`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? tx`, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${tr(info.perk)}` : ''}`);
+      setText(next, info.cost === undefined ? t.noLevels || t.selfGrows ? '' : 'Highest level' : figure.level === 3 && t.paths && g.choosing ? 'Level 4: you choose what it becomes' : tx`Level ${figure.level + 1}: ${[more && tx`${more} a day`, room > 0 && tx`room for ${room} more`, figure.type === 'Bank' && tx`it lends ${days(lendsOf({ level: figure.level + 1 }).days)} of income`].filter(Boolean).join(', ') || 'no more income here'}${info.payback ? tx`, paid back in ${days(info.payback)}` : ''}.${info.perk ? ` ${tr(info.perk)}` : ''}`);
       // A road is not raised but built over, one tile or a whole row at a time.
       const road = figure.type === 'Road' ? BETTER_ROADS.find(b => TYPES[b].lays === figure.level + 1 && g.unlocked(b)) : null;
       better.hidden = !road;
@@ -1287,8 +1296,8 @@ export function createUI({ thumbnails = new Map(), viewOf, landHere = () => null
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { tax: 'coin', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', weather: 'w-fair', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
-  const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal'];
+  const LINE_ICONS = { tax: 'coin', loan: 'coin', portsOpen: 'ship', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', weather: 'w-fair', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal', 'portsOpen'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {
     const w = e.wish, base = { kind: e.kind, tone: BAD.includes(e.kind) ? 'bad' : GOOD_NEWS.includes(e.kind) ? 'good' : 'plain', weight: BAD.includes(e.kind) ? 3 : 2 };

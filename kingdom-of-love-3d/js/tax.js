@@ -4,7 +4,7 @@
 import { TYPES } from './kingdom.js';
 
 /** Of what a day brings, the part above `from` is taxed at `rate`, up to the next line. */
-export const RATES = [{ from: 0, rate: 0 }, { from: 5000, rate: 0.1 }, { from: 20000, rate: 0.3 }, { from: 50000, rate: 0.5 }];
+export const RATES = [{ from: 0, rate: 0 }, { from: 10000, rate: 0.05 }, { from: 30000, rate: 0.15 }, { from: 60000, rate: 0.3 }];
 const taxOn = income => RATES.reduce((sum, { from, rate }, i) => sum + rate * Math.max(0, Math.min(income, RATES[i + 1]?.from ?? Infinity) - from), 0);
 /** What is due for so many days in which so much was earned. */
 export const billOf = (earned, days) => days > 0 ? Math.round(taxOn(earned / days) * days) : 0;

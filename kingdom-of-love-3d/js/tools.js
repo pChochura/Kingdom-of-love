@@ -142,7 +142,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (looking) return;
     mode = { ...next, tiles: [], note: '', best: null };
     const { type } = mode, moving = mode.kind === 'move';
-    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && TYPES[type].unique ? undefined : showSpots, onTurn: moving || !canTurn(type) ? undefined : turn });
+    ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && (TYPES[type].unique || TYPES[type].single) ? undefined : showSpots, onTurn: moving || !canTurn(type) ? undefined : turn });
     if (tile) tile = fit(tile);
     if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y, ...(tile.turned && { turned: true }) }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
     play('select'); draw();
@@ -234,7 +234,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (TYPES[type].mega && !sure) return offer(tiles).count ? ui.askStage(game(), planned(tiles[0]), () => confirm(false, true)) : play('error');
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
     stop(); play('build'); changed();
-    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].keepsake && !TYPES[type].mega) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
+    if (kind === 'place' && !TYPES[type].unique && !TYPES[type].single && !TYPES[type].keepsake && !TYPES[type].mega) ui.showAgain(type, () => { if (!busy()) startPlacing(type); });
   }
   /** Marks the three best places, or takes the marks away again. */
   function showSpots() {

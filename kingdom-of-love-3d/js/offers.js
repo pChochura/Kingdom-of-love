@@ -3,7 +3,7 @@ import { LANDS, STANDS, freeNames, goodStands, goodName, placeIsland, shoreTiles
 import { OUTLINES, makeShape, readShape, rngOf } from './shapes.js';
 
 /** How many islands of the open sea one kingdom can have, and how many are for sale at a time. */
-export const SEA_MOST = 12, SEA_OFFERS = 3;
+export const SEA_MOST = 30, SEA_OFFERS = 3;
 /** The kinds for sale: least and most tiles. room: the building that must always fit, [w, h], either way round. */
 const SIZES = { plain: { tiles: [20, 80] }, volcano: { tiles: [40, 80], room: [4, 4] }, ruins: { tiles: [25, 60], room: [1, 4] },
   springs: { tiles: [21, 35], room: [3, 3] },
@@ -121,11 +121,11 @@ export function fillOffers(offers, owned, seed) {
 }
 
 // Prices. FIRST: the first special island of 49 tiles on a map with the goals of the classic one.
-const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.35 }, CLASSIC = 280;
+const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.35 }, STEEP = 12, LATER = 1.1, CLASSIC = 280; // STEEP: how many islands raise the price that much, every one after them only by LATER
 /** What an island costs a kingdom that owns these already. people: how many the last rank asks for on this map: where the goals are low, so are the prices. */
 export function priceOf(offer, owned, people) {
-  const special = owned.filter(o => isSpecial(o.kind)).length, tiles = readShape(offer.shape).tiles.length;
-  const price = FIRST * tiles / USUAL * AFTER.special ** special * AFTER.plain ** (owned.length - special) * (isSpecial(offer.kind) ? 1 : PLAIN) * Math.min(1, people / CLASSIC);
+  const steep = owned.slice(0, STEEP), special = steep.filter(o => isSpecial(o.kind)).length, tiles = readShape(offer.shape).tiles.length;
+  const price = FIRST * tiles / USUAL * AFTER.special ** special * AFTER.plain ** (steep.length - special) * LATER ** (owned.length - steep.length) * (isSpecial(offer.kind) ? 1 : PLAIN) * Math.min(1, people / CLASSIC);
   return Math.round(price / 500) * 500;
 }
 

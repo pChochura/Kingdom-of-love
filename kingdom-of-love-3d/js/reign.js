@@ -31,7 +31,7 @@ export const WISHES = [
   { id: 'festivals', name: 'Music and lanterns', days: g => 25 + atMost(g.nextFestivalDay - g.day, 0, 11), target: () => 3, hears: kind => kind === 'festival' ? 1 : 0, text: () => 'Hold 3 festivals on your plaza.' },
   { id: 'peace', name: 'Quiet shores', days: () => 20, target: nightsLeft, fits: g => g.rules.raids && g.rivals.kingdoms.some(r => r.status !== 'ally'), hurdle: g => g.rivals.threats.length || g.rivals.armies?.some(a => !a.back) ? 'Soldiers are on their way already.' : '',
     nights: true, night: () => 1, hears: kind => FIGHTS.includes(kind) ? LOST : 0, text: () => 'Get through the rest of the year without a single battle. Gifts and alliances help.' },
-  { id: 'deals', name: 'Good neighbours', days: () => 14, target: () => 3, fits: g => g.rivals.kingdoms.some(r => !r.atWar), hears: (kind, e) => kind === 'dealEnded' && e.kept ? 1 : 0, text: () => 'Bring 3 deals with other kingdoms to a good end.' },
+  { id: 'deals', name: 'Good neighbours', days: () => 14, target: () => 3, fits: g => g.rivals.ports.length > 0 || g.rivals.kingdoms.some(r => !r.atWar), hears: (kind, e) => kind === 'dealEnded' && e.kept ? 1 : 0, text: () => 'Bring 3 deals with other kingdoms to a good end.' },
   { id: 'voyages', name: 'White sails', days: () => 24, target: g => atMost(5 * (g.ships - g.ferries), 6, 25), size: g => g.voyagesDone, have: (g, w) => g.voyagesDone - w.size, text: w => tx`Bring ${w.target} voyages home.` },
   { id: 'plants', name: 'A green year', days: () => 22, target: () => 20, size: g => Math.max(20, Math.floor(plants(g) * 0.8)), nights: true, night: (g, w, { died }) => !died && plants(g) >= w.size ? 1 : AGAIN,
     text: w => tx`Have ${w.size} plants or more, and let none wither for 20 nights in a row.` },
