@@ -6,6 +6,7 @@ import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } fro
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
+import { completeStyles } from './styles.js';
 import { createFigures } from './figures.js';
 import { createInfluence } from './influence.js';
 import { createPeople } from './people.js';
@@ -899,3 +900,4 @@ function frame(now) {
   if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
 }
 renderer.setAnimationLoop(frame);
+completeStyles().catch(() => {}); // without a connection the page is as old as the rest

@@ -46,6 +46,6 @@ export function createOld({ openDialog, thumb, onPlace, onSea, onVisit }) {
 
   /** Its entry among the islands on the page of the sea. */
   const entryFor = (game, entry) => game.old && entry(nameOfOld(game.old), h('p', {}, 'Where your people came from.'),
-    h('div', { class: 'sea-buttons' }, button('btn-small btn-wood', 'About it', () => showOld(game), null, { 'data-k': 'old' }), button('btn-small btn-plain', 'Look', onVisit)));
+    h('div', { class: 'sea-buttons' }, button('btn-small btn-wood', 'About it', () => showOld(game), null, { 'data-k': 'old' }), button('btn-small btn-plain', 'Look', onVisit)), 'old-land');
   return { canRetire, showRetire, showOld, entryFor };
 }
