@@ -246,7 +246,7 @@ function quarter(model) {
 const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
 const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
 const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z); };
-const showPlans = figures => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })));
+const showPlans = (figures, blocked) => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })), blocked);
 /** Everyone who builds: the player first, then the rivals once they are awake. */
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }

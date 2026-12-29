@@ -42,6 +42,8 @@ export const spanOf = f => { const s = TYPES[f.type]?.size; return !s ? ONE : f.
 export const canTurn = type => { const s = TYPES[type]?.size; return Boolean(s) && s[0] !== s[1]; };
 /** Every tile a figure stands on, as [x, y]. */
 export const tilesOf = f => { const [w, h] = spanOf(f); return w * h === 1 ? [[f.x, f.y]] : Array.from({ length: w * h }, (_, i) => [f.x + i % w, f.y + Math.floor(i / w)]); };
+/** The land that any of these tiles is on, the first one that is not water. */
+const landUnder = tiles => { const at = tiles.find(([x, y]) => landAt(x, y)); return at && landAt(...at); };
 /** The middle of a figure: { x, y }, between two tiles when it covers an even number. */
 export const middleOf = f => { const [w, h] = spanOf(f); return { x: f.x + (w - 1) / 2, y: f.y + (h - 1) / 2 }; };
 const around = new Map([[1001, SIDES]]);
@@ -964,27 +966,38 @@ export class Kingdom {
   }
   /** Why a figure cannot go here; '' when it can. What a nursery or farm grew makes way. turned: a large building the other way round; x, y is its first tile either way. */
   obstacle(type, x, y, turned) {
-    const l = landAt(x, y), t = TYPES[type], there = this.#under(type, x, y);
+    const t = TYPES[type], tiles = tilesOf({ type, x, y, turned }), l = landUnder(tiles), there = this.#under(type, x, y);
     if (!l) return 'There is only water here.';
-    if (l.old) return 'This is the old kingdom. Nobody builds here.';
-    if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
-    if (l.landing && !this.isSettled(l)) return tx`Nobody lives on ${l.name} yet.`;
+    if (this.#closed(l)) return this.#closed(l);
     if (this.shut(x, y)) return this.shut(x, y);
     const unfit = t ? this.unfit(type, l) : '';
     if (unfit) return unfit; // first of all: no other tile of this land would do
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown && there.type !== t?.on) return 'Something already stands here.';
-    if (t?.size) for (const [i, j] of tilesOf({ type, x, y, turned })) {
-      const o = this.figureAt(i, j);
-      if (landAt(i, j) !== l) return 'Part of it would stand in the water.';
-      if (this.shut(i, j)) return this.shut(i, j);
-      if (o && !o.grown || this.sprinklerAt(i, j)) return 'Something stands on one of its tiles.';
-    }
+    if (t?.size) for (const at of tiles) { const taken = this.#taken(at, l); if (taken) return taken; }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
     if (t?.onTop && !this.#nearWater(x, y)) return tx`No water within ${HOSE} tiles. Start nearer to the sea, a well, a pond or another sprinkler.`;
     if (t?.on && there?.type !== t.on) return 'This only stands on an ancient tree.';
     if (t?.shore && !atShore({ type, x, y, turned })) return 'This needs a tile at the edge of the land.';
     return '';
+  }
+  /** Why nobody can build anywhere on a land; '' when they can. */
+  #closed(l) {
+    if (l.old) return 'This is the old kingdom. Nobody builds here.';
+    if (!this.lands.includes(l.name)) return tx`${l.name} belongs to someone else.`;
+    return l.landing && !this.isSettled(l) ? tx`Nobody lives on ${l.name} yet.` : '';
+  }
+  /** Why a large building on land l cannot have this tile; '' when it can. */
+  #taken([x, y], l) {
+    const o = this.figureAt(x, y);
+    if (landAt(x, y) !== l) return 'Part of it would stand in the water.';
+    return this.shut(x, y) || (o && !o.grown || this.sprinklerAt(x, y) ? 'Something stands on one of its tiles.' : '');
+  }
+  /** The tiles that keep a large building from standing here, [[x, y]]: none when it can, all of them when it cannot stand on this land at all. */
+  inTheWay({ type, x, y, turned }) {
+    if (this.canPlace(x, y, type, turned)) return [];
+    const tiles = tilesOf({ type, x, y, turned }), l = landUnder(tiles);
+    return !l || this.#closed(l) || this.unfit(type, l) ? tiles : tiles.filter(at => this.#taken(at, l));
   }
   canPlace(x, y, type, turned) { return !this.obstacle(type, x, y, turned); }
   get population() { return this.once('population', () => this.figures.reduce((s, f) => s + this.capacity(f), 0)); }

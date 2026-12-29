@@ -34,7 +34,7 @@ function walkTo(walk, to) {
 /**
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
- * showPlans(figures): draws figures that do not stand yet. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
+ * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
  * looking: figures can only be selected, nothing can be planned or changed.
  * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
@@ -144,7 +144,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const { type } = mode, moving = mode.kind === 'move';
     ui.showPlacing(moving ? kindOf(mode.figure) : type, { mode: moving ? 'move' : 'build', rows: inRows(), onConfirm: () => confirm(), onClear: clear, onDone: stop, onSpots: JOINS.includes(type) || moving && (TYPES[type].unique || TYPES[type].single) ? undefined : showSpots, onTurn: moving || !canTurn(type) ? undefined : turn });
     if (tile) tile = fit(tile);
-    if (tile && !why(tile)) { mode.tiles = [{ x: tile.x, y: tile.y, ...(tile.turned && { turned: true }) }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
+    if (tile && (shows(tile) || !why(tile))) { mode.tiles = [{ x: tile.x, y: tile.y, ...(tile.turned && { turned: true }) }]; if (!inView(tile)) flyTo(tile.x - HALF, tile.y - HALF); }
     play('select'); draw();
   }
   const startPlacing = (type, tile) => take({ kind: 'place', type, level: 1 }, tile);
@@ -165,12 +165,15 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     const all = Array.from({ length: w * h }, (_, n) => [n % w, Math.floor(n / w)]).sort((a, b) => Math.hypot(a[0] - (w - 1) / 2, a[1] - (h - 1) / 2) - Math.hypot(b[0] - (w - 1) / 2, b[1] - (h - 1) / 2)).map(([i, j]) => corner(i, j));
     return all.find(o => !why(o)) ?? all[0];
   }
+  const large = () => mode.kind === 'place' && Boolean(TYPES[mode.type].size);
+  /** Whether a plan is shown here though it may not fit: a large building wherever it touches land, so that the player sees how big it is. */
+  const shows = t => large() && tilesOf(planned(t)).some(([x, y]) => landAt(x, y));
   /** Turns the large building in hand by a quarter, about its middle. false: there is nothing to turn. */
   function turn() {
     if (mode?.kind !== 'place' || !canTurn(mode.type)) return false;
     const [t] = mode.tiles, middle = t && tilesOf(planned(t))[Math.floor(TYPES[mode.type].size[0] * TYPES[mode.type].size[1] / 2)];
     mode.turned = !(t ? t.turned : mode.turned); mode.best = null; ground.spots();
-    if (middle) { const to = fit({ x: middle[0], y: middle[1] }, mode.turned); mode.note = why(to); mode.tiles = [to]; }
+    if (middle) { const to = fit({ x: middle[0], y: middle[1] }, mode.turned); mode.note = ''; mode.tiles = [to]; }
     play('select'); draw();
     return true;
   }
@@ -191,16 +194,17 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (raising()) return drawRaise();
     const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), { swap } = plan, news = tiles.map(planned), all = news.flatMap(f => tilesOf(f).map(([x, y]) => ({ x, y }))), at = new Set(all.map(keyOf));
     if (swap) news.push({ ...swap, x: figure.x, y: figure.y });
+    const block = large() && tiles.length ? game().inTheWay(news[0]).map(String) : [], blocked = block.length > 0;
     const over = Boolean(TYPES[mode.type].onTop), others = game().figures.filter(o => o !== figure && !(at.has(keyOf(o)) && Boolean(TYPES[o.type].onTop) === over));
-    pretend([...others, ...news], () => showPlans(news)); // they look as they will when built: roads joined to each other
-    veil(swap ? [figure, swap] : over ? [] : all.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== figure)); showLand(true, all);
+    pretend([...others, ...news], () => showPlans(news, blocked)); // they look as they will when built: roads joined to each other
+    veil(swap ? [figure, swap] : over ? [] : all.map(t => game().figureAt(t.x, t.y)).filter(f => f && f !== figure && (!blocked || f.grown))); showLand(true, all);
     const wets = WATER.includes(mode.type) || swap && WATER.includes(swap.type), dry = wets ? pretend([...others, ...news], () => game().thirsty) : [];
-    ground.tiles([...dry.map(({ x, y }) => ({ x, y, look: 'dry' })), ...plan.tiles.flatMap(t => tilesOf(planned(t)).map(([x, y]) => ({ x, y, look: t.ok ? 'plan' : 'bad' }))), ...(figure ? [{ x: figure.x, y: figure.y, look: swap ? plan.tiles[0].ok ? 'plan' : 'bad' : 'gold' }] : [])]);
-    if (tiles.length === 1 && !stroke) {
+    ground.tiles([...dry.map(({ x, y }) => ({ x, y, look: 'dry' })), ...plan.tiles.flatMap(t => tilesOf(planned(t)).map(([x, y]) => ({ x, y, look: t.ok || blocked && !block.includes(`${x},${y}`) ? 'plan' : 'bad' }))), ...(figure ? [{ x: figure.x, y: figure.y, look: swap ? plan.tiles[0].ok ? 'plan' : 'bad' : 'gold' }] : [])]);
+    if (tiles.length === 1 && !stroke && !blocked) {
       const coverage = pretend(swap ? [...others, news[1]] : game().figures.filter(o => o !== figure), () => game().coverage({ ...news[0], type: mode.type, level: mode.level }));
       ground.ways(pretend([...others, ...news], () => waysOf(news[0], coverage))); influence.show(coverage, { ...tiles[0], span: spanOf(news[0]), ok: true });
     } else { ground.ways(); influence.hide(); }
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap, place: TYPES[mode.type].mega && tiles.length ? placeWords(game(), news[0]) : '' });
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: large() && !plan.count ? plan.tiles[0]?.price : plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap, place: TYPES[mode.type].mega && tiles.length ? placeWords(game(), news[0]) : '' });
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {
@@ -215,10 +219,11 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     mode.done = null;
     if (!raising()) t = fit(t);
     const at = inRows() ? mode.tiles.findIndex(o => same(o, t)) : -1;
-    mode.note = at < 0 ? why(t) : '';
+    const no = at < 0 ? why(t) : '';
+    mode.note = shows(t) ? '' : no; // a plan that is shown says itself why it does not fit
     if (mode.note) { play('error'); ground.pulse([t]); return draw(); }
     if (at >= 0) mode.tiles.splice(at, 1); else if (inRows()) mode.tiles.push(t); else mode.tiles = [t];
-    play('plan'); draw();
+    play(no ? 'error' : 'plan'); draw();
   }
   function clear() { mode.tiles = []; mode.done = null; mode.note = ''; play('cancel'); draw(); }
   /** top: chosen trees go up as far as they can, not only one level. sure: the player has read what a mega structure takes. */
@@ -357,12 +362,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);
       mine();
       const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return (raising() ? trees() : game().places(mode.type).map(([x, y, turned]) => ({ x, y, ...(turned && { turned }) }))).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
-      // Over what stands in the way, to the next tile where it fits.
+      // Over what stands in the way, to the next tile where it fits. A large building goes tile by tile.
       const step = o => ({ x: o.x + dx, y: o.y + dy, ...(last.turned && { turned: true }) });
-      let t = last ? step(last) : middle();
+      const centre = () => { const t = fit({ x: Math.round(controls.target.x + HALF), y: Math.round(controls.target.z + HALF) }); return shows(t) ? t : undefined; }; // it fits nowhere
+      let t = last ? step(last) : middle() ?? centre();
       const rest = last && !(e.shiftKey && inRows()) ? mode.tiles.slice(0, -1) : mode.tiles;
-      while (last && t && landAt(t.x, t.y) && (rest.some(o => same(o, t)) || why(t, rest))) t = step(t);
-      if (!t || !landAt(t.x, t.y)) return;
+      while (last && t && !shows(t) && landAt(t.x, t.y) && (rest.some(o => same(o, t)) || why(t, rest))) t = step(t);
+      if (!t || !shows(t) && !landAt(t.x, t.y)) return;
       mode.tiles = [...rest, { x: t.x, y: t.y, ...(t.turned && { turned: true }) }]; mode.note = ''; draw();
       if (!inView(t)) flyTo(t.x - HALF, t.y - HALF);
     }
@@ -374,7 +380,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (!holding()) return;
     if (!(raising() ? trees().length : mode.kind === 'move' ? own(mode.figure) : game().unlocked(mode.type))) return stop();
     const { tiles } = mode; mode.tiles = [];
-    for (const t of tiles) if (!why(t)) mode.tiles.push(t);
+    for (const t of tiles) if (shows(t) || !why(t)) mode.tiles.push(t);
     if (mode.best) { findBest(); markBest(); }
     draw();
   }
