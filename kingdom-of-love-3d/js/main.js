@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, RANKS, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
+import { Game, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -427,9 +427,9 @@ function changed({ report } = {}) {
   if (numbers) countNumbers();
   const events = game.takeEvents();
   if (report) ui.showReport(report, events); else events.forEach(e => ui.toast(e));
-  const news = newsSound(events), won = events.some(e => e.kind === 'won');
-  if (news && !won && !game.over) play(news, report ? 0 : 0.4);
-  if (won) end(true);
+  const news = newsSound(events), won = events.some(e => e.kind === 'won'), wonders = events.some(e => e.kind === 'wonders');
+  if (news && !won && !wonders && !game.over) play(news, report ? 0 : 0.4);
+  if (won) end(true, wonders ? finale : undefined); else if (wonders && !game.over) finale();
   if (game.over) end(false);
 }
 function countNumbers() {
@@ -437,11 +437,13 @@ function countNumbers() {
     Math.round(money * game.incomeFactor) && { figure: f, kind: 'money', text: signedCash(money * game.incomeFactor) },
     Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signedLove(love) }].filter(Boolean));
 }
-function end(won) {
+function end(won, then = () => {}) {
   tools.stop();
   play(won ? 'won' : 'lost', 0.3);
-  ui.showEnd({ won, game, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }), onContinue: () => {} });
+  ui.showEnd({ won, game, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }), onContinue: then });
 }
+/** All seven wonders stand. */
+function finale() { tools.stop(); play('won', 0.3); ui.showFinale(game); }
 /** Whether this browser really holds the kingdom as it is now. */
 const isKept = () => JSON.stringify(store.get('kingdom-of-love')) === JSON.stringify(game);
 /** Takes in the kingdom of a link. Nothing is replaced before the player says so. */
@@ -558,7 +560,7 @@ function largeView(use) {
 /** What others get to see: { image, link }. */
 function toShow() {
   const { name } = shelf.playing(), link = visitLinkFor(game, name);
-  return { image: largeView(view => drawCard(view, name || tr(RANKS[game.rank].name), factsOf(game))), link };
+  return { image: largeView(view => drawCard(view, name || tr(game.title), factsOf(game))), link };
 }
 
 const views = new Map(); // start -> its picture
