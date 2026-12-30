@@ -627,6 +627,8 @@ export const goodRoom = ({ type, room }) => room === undefined || Object.hasOwn(
 export const BUILDABLE = Object.keys(TYPES).filter(t => !TYPES[t].fixed && !TYPES[t].keepsake).sort((a, b) => TYPES[a].cost[0] - TYPES[b].cost[0]);
 /** How many people live there. lodgers: those who moved in when homes and workplaces were told apart, on top of what its level has room for. */
 export const roomIn = f => (TYPES[f.type].cap?.[f.level - 1] ?? 0) + (f.lodgers ?? 0);
+/** Whether people go in and out of a figure. */
+export const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
 /** The islands where a type can stand that needs a special one. */
 export const placesFor = type => ISLANDS.filter(l => l.kind === TYPES[type].land).map(l => l.name);
 /** Whether a type only stands on a kind of island that the open sea has and no map. */
