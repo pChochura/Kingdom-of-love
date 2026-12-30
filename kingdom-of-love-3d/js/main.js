@@ -46,6 +46,7 @@ import { models as bank } from './models/bank.js';
 import { models as opensea } from './models/opensea.js';
 import { models as snowy } from './models/snowy.js';
 import { sightsOf } from './models/storm.js';
+import { createSites } from './land-works.js';
 import { models as palace, queenModel, wayOf } from './models/palace.js';
 import { queenAt } from './mega.js';
 import { models as springs } from './models/springs.js';
@@ -323,8 +324,10 @@ function syncQueen() {
   const at = f && spotOf(f); queen = f && { key, body: figures3D.add(`queen ${wayOf(f)}`, () => queenModel(f), at.x, at.z) };
 }
 
+const sites = createSites(figures3D, HALF, world.heightOf, reducedMotion); // where land comes tomorrow
 function sync(animate = true) {
-  if (world.syncLands()) REACH = reachOf(); // an island of the open sea
+  if (world.syncLands(animate)) REACH = reachOf(); // an island of the open sea
+  sites.sync(game.works, (x, y) => Boolean(landAt(x, y)), animate);
   syncTown();
   const seen = syncSights();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
@@ -374,6 +377,7 @@ function animateFigures(t, dt) {
     figures3D.set(body, { scale: body.scale * Math.max(0, 1 - dt * 9) });
     if (body.scale < 0.03) discard(body);
   }
+  sites.update(dt);
   figures3D.update(t, dt); across.update(t, dt);
 }
 
@@ -752,6 +756,8 @@ async function nextDay() {
   game.batch(sync);
   if (scene) try { battles.prepare(first); } catch (e) { console.warn('No scene of the battle.', e); scene = false; battles.drop(); sync(); } // the day goes on without it
   await night;
+  const rises = world.raiseLand(); sites.release(); // new land climbs out of the sea at dawn
+  if (rises) { play('rise'); if (scene) await wait(rises * 1000); }
   if (scene) { save(); await battles.run(); } // a page closed meanwhile has had its battle
   for (const facts of scene ? others : []) { const line = report.lines.find(l => l.text === facts.text); if (line) line.watch = () => watchBattle(facts); }
   if (first && battlesShown && reducedMotion) try { report.scene = { src: battles.still(first).toDataURL('image/jpeg', 0.8), text: tx`Battle: ${first.land}` }; } catch { /* the news tells it all the same */ }
@@ -983,7 +989,7 @@ for (const e of ['pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if 
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
   if (resting) return RATE.looking;
-  if (busy || flight || sunk % 1 || growing.size || leaving.size || now < awake) return RATE.moving;
+  if (busy || flight || sunk % 1 || growing.size || leaving.size || sites.moving || world.rising || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 

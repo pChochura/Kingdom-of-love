@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HANDHELD, PALETTE as C, rngFrom, matte, glow, box, cyl, cone, prism, group, bake, setNight } from './kit.js';
+import { createRise } from './land-works.js';
 import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
@@ -492,6 +493,7 @@ function scatter(scene, parts, places, material, castShadow) {
   places.forEach(p => {
     p.matrix = new THREE.Matrix4(); p.nr = -1;
     p.grow = k => {
+      p.k = k;
       if (p.size * k > 1e-3) { p.matrix.compose(p.pos, turn.setFromAxisAngle(up, p.turn), size.setScalar(p.size * k)); put(p, p.nr < 0 ? drawn.length : p.nr); }
       else if (p.nr >= 0) { const last = drawn.pop(); if (last !== p) put(last, p.nr); p.nr = -1; } // the last one fills the gap
       for (const m of meshes) m.count = drawn.length;
@@ -944,7 +946,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     });
     for (const g of guests.values()) if (!here.has(g.id)) g.gone = true;
   }
-  let madeKey = LANDS.map(() => '').join('|');
+  let madeKey = LANDS.map(() => '').join('|'), madeBefore = new Set();
+  const rise = createRise(scene, HOME);
   const touched = l => Boolean(MADE) && MADE.tiles.some(([x, y]) => Math.abs(x - HOME - l.cx) < l.hx + 9 && Math.abs(y - HOME - l.cz) < l.hz + 9);
   function takeAway(gone) {
     for (const { l, ground, tiles, plants, coast: own } of gone) {
@@ -955,17 +958,17 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   /**
    * Brings the scene up to the land in use when islands of the open sea came or went, without building the rest anew: call it before setTiles(). Tells whether anything changed.
-   * The land of the map itself cannot change: another map needs another page.
+   * The land of the map itself cannot change: another map needs another page. animate: created ground that is new stays under water until raiseLand().
    */
-  function syncLands() {
+  function syncLands(animate = false) {
     const same = LANDS.length === GEO.length && LANDS.every((l, i) => GEO[i].land === l), made = LANDS.map(l => TILES.get(l).slice(l.tiles.length).join(' ')).join('|'), grown = made !== madeKey;
     if (same && !grown) return false;
-    if (grown) { madeKey = made; takeAway(boards.filter(b => b.l.made)); }
+    if (grown) { madeKey = made; rise.finish(); takeAway(boards.filter(b => b.l.made)); }
     const fresh = LANDS.filter(l => !GEO.some(g => g.land === l)), gone = boards.filter(b => !b.l.made && !LANDS.includes(b.l.land)), own = boards.filter(b => b.l.made);
     takeAway(gone);
-    const old = new Map(boards.map(b => [b.l.land, b])), kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => fresh.includes(g.land)), { texture } = chart;
+    const old = new Map(boards.map(b => [b.l.land, b])), kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => fresh.includes(g.land));
     GEO.splice(0, GEO.length, ...geo);
-    if (grown) MADE = madeGeo();
+    const before = MADE; if (grown) MADE = madeGeo();
     const lay = l => {
       const b = layBoard(l), { byLand: [byTile], coast: own, meshes } = plant(scene, leafy, { geo: [l], seed: 1 + (l.x + 128) * 256 + l.y + 128, models: flora });
       coast.push(...own); return Object.assign(b, { byTile, coast: own, plants: meshes });
@@ -978,12 +981,23 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const madeCoast = new Set(boards.find(b => b.l.made)?.coast);
     for (const p of coast) { const built = Boolean(MADE) && (madeCoast.has(p) ? besideMade(p.pos.x, p.pos.z) < 0 : besideMade(p.pos.x, p.pos.z) < 0.6 || heightAt(p.land, p.pos.x, p.pos.z) < p.pos.y - 0.08); if (built !== Boolean(p.built)) { p.built = built; p.grow(built ? 0 : p.hidden || p.trodden ? wild : 1); } }
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
-    chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, gone.length || grown ? null : chart, added); texture.dispose();
-    Object.entries(chartOf(chart)).forEach(([k, { value }]) => { charted[k].value = value; });
+    chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, gone.length || grown ? null : chart, added);
+    const showShore = c => { const old = charted.uShore.value; Object.entries(chartOf(c)).forEach(([k, { value }]) => { charted[k].value = value; }); if (old !== c.texture) old.dispose(); };
     if (gone.length || (grown && MADE ? [...added, MADE] : added).some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);
+    if (grown) {
+      const now = new Set(MADE?.tiles.map(String)), fresh = MADE?.tiles.filter(t => !madeBefore.has(String(t))) ?? [], was = madeBefore; madeBefore = now;
+      if (animate && !reducedMotion && MADE) { const b = boards.find(b => b.l.made); rise.prepare(b.ground.geometry, fresh, (x, y) => Boolean(landAt(x, y)), (x, y) => was.has(`${x},${y}`), [...b.byTile.flat(), ...b.coast], () => showShore(chart));
+        // Until it is up the sea has no shore there yet: it would show as white water.
+        if (rise.waiting) {
+          const isNew = (x, y) => isMade(x, y) && !was.has(`${x},${y}`), bare = r => [-1, 0, 1].some(dx => [-1, 0, 1].some(dy => isNew(r.x + HOME + dx, r.z + HOME + dy))) ? { ...r, wide: 0.1 } : r; // no beach where the new ground is still below
+          showShore(drawChart(before ? [...GEO, { ...before, has: (x, y) => Boolean(landAt(x, y)) && !isNew(x, y), blocks: before.blocks.map(b => ({ ...b, rim: b.rim.map(bare) })) }] : GEO, 2));
+        }
+      }
+    }
+    if (!rise.waiting) showShore(chart);
     jettyKey = ''; renderer.shadowMap.needsUpdate = true;
     return true;
   }
@@ -1230,6 +1244,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const f = fx.flash; fill.intensity = now.fill + f * 2.4; renderer.toneMappingExposure = now.exposure * (1 + 0.3 * f); scene.environmentIntensity = now.env + 0.6 * f;
       skyUniforms.uHorizon.value.copy(now.horizon).lerp(WHITE, 0.5 * f);
     }
+    if (rise.update(dt)) renderer.shadowMap.needsUpdate = true;
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
     for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
     if (changing) {
@@ -1379,5 +1394,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const islandAt = (x, z) => { const own = landAt(Math.round(x + HOME), Math.round(z + HOME)); if (own) return own === LANDS[0] ? null : own; const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
   const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
-  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
+  return { get night() { return now.night; }, get rising() { return rise.moving; }, raiseLand: rise.start, heightOf: (x, z) => Math.max(-9, ...(MADE ? [...GEO, MADE] : GEO).filter(l => Math.abs(x - l.cx) < l.hx + 5 && Math.abs(z - l.cz) < l.hz + 5).map(l => heightAt(l, x, z))), islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
 }
