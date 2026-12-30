@@ -1,13 +1,16 @@
 // The sounds of the game, played by a tiny band of wood, bells and air instead of from files. All notes come from one scale of five, so whatever meets sounds well together.
+// The voices of the town and of nature are written in voices.js and chosen in ambience.js; here they are recorded and played.
+import { VOICES, BEDS } from './voices.js';
+
 const D4 = 293.66, STEPS = [0, 2, 4, 7, 9]; // the five notes of the scale
 /** The nth note of the scale; 0 is the middle D, 5 the next one up. */
 const note = n => D4 * 2 ** (Math.floor(n / 5) + STEPS[(n % 5 + 5) % 5] / 12);
 
-/** The instruments for one audio context. at: seconds from now, loud: 0..1. */
-function createBand(ctx) {
+/** The instruments for one audio context. at: seconds from now, loud: 0..1. hiss: seconds until noise repeats itself, which must not be heard in a long bed. */
+function createBand(ctx, hiss = 1) {
   const out = ctx.createDynamicsCompressor(), room = ctx.createConvolver(), wet = ctx.createGain();
   out.threshold.value = -14; out.ratio.value = 4; out.connect(ctx.destination);
-  const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), grain = noise.getChannelData(0);
+  const noise = ctx.createBuffer(1, ctx.sampleRate * hiss, ctx.sampleRate), grain = noise.getChannelData(0);
   for (let i = 0; i < grain.length; i++) grain[i] = Math.random() * 2 - 1;
   // A small wooden room: noise that dies away and loses its brightness first.
   const echo = ctx.createBuffer(2, ctx.sampleRate * 0.9, ctx.sampleRate);
@@ -32,12 +35,26 @@ function createBand(ctx) {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), t = start + at;
     s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = sharp;
     f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + attack + long);
-    s.connect(f).connect(fade(at, loud, long, attack)); s.start(t, Math.random() * 0.5); s.stop(t + attack + long + 0.1);
+    s.connect(f).connect(fade(at, loud, long, attack)); s.start(t, Math.random() * hiss / 2); s.stop(t + attack + long + 0.1);
   }
   return {
     /** From here on "now" is this second of the context. */
     from(at) { start = at; return this; },
-    air,
+    air, note, tone: sine,
+    /** Noise that goes on evenly until the end of the recording. */
+    steady(pitch, loud, sharp = 0.7) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = sharp; g.gain.value = loud;
+      s.connect(f).connect(g).connect(out); s.start();
+    },
+    /** A throat, a reed or a string: a rough tone that gets its vowel from a filter. form, sharp: the filter; wobble: how far the pitch trembles, as a part of it, rate times a second. */
+    reed(at, from, to, loud, long, { form = 900, sharp = 2, wobble = 0, rate = 6, attack = 0.02 } = {}) {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), t = start + at, end = t + attack + long + 0.1;
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(from, t); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + attack + long);
+      if (wobble) { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = rate; g.gain.value = from * wobble; l.connect(g).connect(o.frequency); l.start(t); l.stop(end); }
+      f.type = 'bandpass'; f.frequency.value = form; f.Q.value = sharp;
+      o.connect(f).connect(fade(at, loud, long, attack)); o.start(t); o.stop(end);
+    },
     /** A wooden bar under a soft mallet. */
     bar(at, n, loud = 0.3, long = 0.5) { const f = note(n); sine(at, f, f, loud, long); sine(at, f * 3.98, f * 3.98, loud * 0.22, long * 0.22); air(at, 1400, 900, loud * 0.35, 0.02); },
     /** A small bell. */
@@ -93,33 +110,94 @@ async function record() {
   return { strip: await ctx.startRendering(), at };
 }
 
-const IDLE = 60, LATE = 700; // seconds without a sound until the audio rests, milliseconds after which a sound no longer belongs to what is seen
-export function createSound(on) {
-  let ctx = null, recorded = null, ready = null, rest = 0, turn = 0;
-  const last = {};
+const SOFT = 24000, ROUND = 10, SEAM = 1.5; // samples a second for voices and beds, seconds a bed takes to come round, and that its end and its beginning share
+/** How loud a recording is: the strongest twentieth of a second of a voice, or all of a bed. */
+function strengthOf(data, part) {
+  let most = 0;
+  for (let i = 0; i + part <= data.length; i += part) { let sum = 0; for (let j = i; j < i + part; j++) sum += data[j] ** 2; most = Math.max(most, sum / part); }
+  return Math.sqrt(most) || 1;
+}
+/** One voice as { buffer, level }; level: what brings it to the loudness all voices share, times its own. */
+export async function recordVoice(name) {
+  const { play, long, loud = 1 } = VOICES[name], ctx = new OfflineAudioContext(1, long * SOFT, SOFT);
+  play(createBand(ctx).from(0));
+  const buffer = await ctx.startRendering();
+  return { buffer, level: 0.11 * loud / strengthOf(buffer.getChannelData(0), SOFT / 20) };
+}
+/** One bed, the same way, that can be played round and round. */
+export async function recordBed(name) {
+  const { play, loud } = BEDS[name], long = ROUND + SEAM, ctx = new OfflineAudioContext(1, long * SOFT, SOFT);
+  play(createBand(ctx, 5).from(0), long);
+  const whole = (await ctx.startRendering()).getChannelData(0), n = ROUND * SOFT, seam = SEAM * SOFT, buffer = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: SOFT }), data = buffer.getChannelData(0);
+  data.set(whole.subarray(seam, seam + n));
+  for (let i = 0; i < seam; i++) { const k = i / seam * Math.PI / 2; data[n - seam + i] = whole[n + i] * Math.cos(k) + whole[i] * Math.sin(k); }
+  return { buffer, level: 0.035 * loud / strengthOf(data, n) };
+}
+
+const IDLE = 60, LINGER = 180, LATE = 700; // seconds without a sound until the audio rests, the same while the town can be heard and nobody touches anything, milliseconds after which a sound no longer belongs to what is seen
+/** on: all sound. ambient: also the town and nature. */
+export function createSound(on, ambient = true) {
+  let ctx = null, recorded = null, ready = null, rest = 0, turn = 0, woken = -1e9;
+  let around = null, going = {}, queue = Promise.resolve(); // around: what voices and beds go through; going: bed -> { source, gain, level }
+  const last = {}, takes = new Map(); // takes: recording -> { buffer, level }, or null while it is made
   const prepare = () => recorded ??= record().then(r => { ready = r; }, () => {}); // no sound here: the game goes on without
   /** Opening the audio of a phone can halt the page, so it stays open while somebody plays; but it costs power, also in silence. */
   function open() {
-    try { ctx ??= new AudioContext({ latencyHint: 'balanced' }); } catch { return; }
+    try {
+      if (!ctx) {
+        if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // birdsong must not stop the music somebody listens to
+        ctx = new AudioContext({ latencyHint: 'balanced' }); around = ctx.createGain(); around.connect(ctx.destination);
+      }
+    } catch { return; }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
-    clearTimeout(rest); rest = setTimeout(hush, IDLE * 1000);
+    swell(1, 0.4);
+    clearTimeout(rest); rest = setTimeout(() => hush(2), (ambient ? LINGER : IDLE) * 1000);
   }
-  function hush() { clearTimeout(rest); if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
+  /** Brings the town and nature to a loudness within about three times `slow` seconds. */
+  function swell(to, slow) { around.gain.cancelScheduledValues(ctx.currentTime); around.gain.setTargetAtTime(to, ctx.currentTime, slow); }
+  /** fade: seconds in which the town falls silent first. */
+  function hush(fade = 0) {
+    clearTimeout(rest);
+    if (ctx?.state !== 'running') return;
+    if (fade) { swell(0, fade / 4); rest = setTimeout(hush, fade * 1000); return; }
+    around.gain.cancelScheduledValues(0); around.gain.value = 0; ctx.suspend().catch(() => {});
+  }
   function start(name) {
     open();
     if (!ctx || !ready) return;
     const s = ctx.createBufferSource();
     s.buffer = ready.strip; s.connect(ctx.destination); s.start(0, ...ready.at[name]);
   }
+  const heard = () => on && ambient && ctx?.state === 'running';
+  /** A recording, or undefined until it is made: one after another, each when it is first asked for, so that nobody waits for sounds of buildings they do not have. */
+  function take(key, make) {
+    if (!takes.has(key)) { takes.set(key, null); queue = queue.then(make).then(t => takes.set(key, t), () => {}); }
+    return takes.get(key) ?? undefined;
+  }
+  function voice(name, key, loud, side) {
+    const t = take(key, () => recordVoice(name));
+    if (!t) return false;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    s.buffer = t.buffer; if (!VOICES[name].tuned) s.playbackRate.value = 0.94 + Math.random() * 0.12;
+    g.gain.value = t.level * loud; p.pan.value = side; s.connect(g).connect(p).connect(around); s.start();
+    return true;
+  }
   /** Work that may halt the page waits until the answer to a tap is on the screen. A timer and not a frame: Safari still counts it as part of the tap. */
   const afterwards = work => setTimeout(work, 50);
   return {
     get on() { return on; },
     set on(value) { on = value; if (!on) hush(); },
-    /** Quiet at once, until the next sound. */
+    /** Whether the town and nature can be heard at all. */
+    get ambient() { return on && ambient; },
+    set ambient(value) { if (!value) this.beds({}); ambient = value; if (around) swell(value ? 1 : 0, 0.3); },
+    /** Quiet at once, or within some seconds, until the next sound. */
     hush,
-    /** Gets everything ready before the first sound; to be called in a tap, or the browser may keep the audio shut. */
-    wake() { afterwards(() => { if (on) { open(); prepare(); } }); },
+    /** Gets everything ready before the first sound, and keeps the audio open while somebody plays; to be called in a tap, or the browser may keep the audio shut. */
+    wake() {
+      const now = performance.now();
+      if (ctx?.state === 'running' && now - woken < 1000) return;
+      woken = now; afterwards(() => { if (on && !document.hidden) { open(); prepare(); } });
+    },
     /** wait: seconds, for what should be heard after something else. */
     play(name, wait = 0) {
       if (wait) return void setTimeout(() => this.play(name), wait * 1000);
@@ -129,6 +207,32 @@ export function createSound(on) {
       const piece = name === 'select' ? name + turn++ % SELECTS.length : name;
       if (ready && ctx?.state === 'running') return start(piece);
       afterwards(() => { if (on) { open(); prepare().then(() => { if (on && performance.now() - now < LATE) start(piece); }); } });
+    },
+    /** A voice of the town or of nature, see voices.js. loud: 0..1. side: -1 left to 1 right. wait: seconds. */
+    say(name, loud, side = 0, wait = 0) {
+      if (wait) return void setTimeout(() => this.say(name, loud, side), wait * 1000);
+      const key = `${name} ${Math.floor(Math.random() * (VOICES[name].takes ?? 1))}`, now = performance.now();
+      if (!heard() || voice(name, key, loud, side)) return;
+      queue.then(() => { if (heard() && performance.now() - now < LATE) voice(name, key, loud, side); });
+    },
+    /** What lies under it all: bed -> 0..1. What is missing falls silent. */
+    beds(levels) {
+      if (!heard()) return;
+      const now = ctx.currentTime;
+      for (const name in BEDS) {
+        const level = levels[name] ?? 0, bed = going[name];
+        if (bed ? Math.abs(bed.level - level) < 0.004 : level < 0.01) continue;
+        const t = take(`bed ${name}`, () => recordBed(name));
+        if (!t) continue;
+        if (!bed) {
+          const source = ctx.createBufferSource(), gain = ctx.createGain();
+          source.buffer = t.buffer; source.loop = true; gain.gain.value = 0; source.connect(gain).connect(around); source.start(0, Math.random() * ROUND);
+          going[name] = { source, gain };
+        }
+        const { source, gain } = going[name];
+        gain.gain.cancelScheduledValues(now); gain.gain.setTargetAtTime(level * t.level, now, name === 'crickets' ? 0.35 : 0.8); going[name].level = level;
+        if (level < 0.01) { source.stop(now + 5); delete going[name]; }
+      }
     },
   };
 }

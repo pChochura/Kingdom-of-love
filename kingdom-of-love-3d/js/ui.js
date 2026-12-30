@@ -40,7 +40,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -133,7 +133,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const pops = h('div', { class: 'pops', 'aria-hidden': 'true', hidden: true }); // see pops.js; the bell and the list of buildings say the same to those who cannot see it
   root.append(mapNames, pops, tips, hud, side, actions, toasts);
 
-  let lastGame = null, seen = null, soundOn = true;
+  let lastGame = null, seen = null, soundOn = true, ambienceOn = true;
   new ResizeObserver(() => root.style.setProperty('--hud-bottom', hud.offsetHeight + hud.offsetTop + 'px')).observe(hud);
   let actionsTop = 92; // how much of the bottom the buttons take: the figure menu stays above them
   new ResizeObserver(() => { if (actions.offsetHeight) root.style.setProperty('--actions', (actionsTop = actions.offsetHeight + 34) + 'px'); }).observe(actions);
@@ -286,7 +286,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     chips.replaceChildren(...list.map(c => h('button', { type: 'button', class: `chip ${c.cls ?? ''}`, 'aria-label': `${tr(c.text)}. ${tr(c.sub)}`, onclick: c.run }, icon(c.icon), h('b', { class: 'chip-short' }, c.short), h('span', { class: 'chip-long' }, h('b', {}, c.text), h('small', {}, c.sub)))));
   }
   const setBusy = busy => { nextButton.disabled = undoButton.disabled = busy; nextButton.classList.toggle('busy', busy); if (busy) { foldNote(); closeToast(); hideAgain(); } };
-  const setSound = on => { soundOn = !!on; panel?.update(); };
+  const setSound = (on, ambience) => { soundOn = !!on; ambienceOn = !!ambience; panel?.update(); };
   let saverOn = false;
   const setSaver = on => { saverOn = on; panel?.update(); };
   let popsShown = 'all';
@@ -993,7 +993,8 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       const next = RANKS[game.rank + 1], from = RANKS[game.rank].population, way = meter('meter-plum', 'People until the next rank');
       if (next) way.set((game.population - from) / (next.population - from));
       const switches = h('div', { class: 'menu-switches', role: 'group', 'aria-label': 'Settings' },
-        toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
+        toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }),
+        toggle('ambience', 'Town and nature', 'leaf', soundOn && ambienceOn, () => onToggleAmbience?.()), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
         toggle('pops', [h('span', {}, 'Signs and bubbles'), h('b', {}, POPS[popsShown])], 'alert', popsShown !== 'off', () => onTogglePops?.()),
         onToggleBattles && toggle('battles', [h('span', {}, 'Battles'), h('b', {}, battlesShown ? 'Show' : 'Only the news')], 'flag', battlesShown, onToggleBattles),
         KEYBOARD && h('button', { type: 'button', class: 'menu-switch', 'data-k': 'go-keys-', onclick: e => { e.currentTarget.focus(); nav.go('keys'); } }, h('span', { class: 'switch-mark' }, icon('keys')), h('span', {}, 'Keyboard shortcuts')),

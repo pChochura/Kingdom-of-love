@@ -19,6 +19,7 @@ import { residentsOf } from './residents.js';
 import { feelingsOf, lineOf } from './feelings.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
+import { createAmbience, earshot } from './ambience.js';
 import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
 import { ALWAYS, STANDS, apart as aside, landOf, landsFor, sameStart, startNow } from './lands.js';
@@ -89,7 +90,7 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
-const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', POPS = 'kingdom-of-love-pops', WAVED = 'kingdom-of-love-waved', // which signs to show, and those waved away
+const SOUND = 'kingdom-of-love-sound', AMBIENCE = 'kingdom-of-love-ambience', SAVER = 'kingdom-of-love-saver', POPS = 'kingdom-of-love-pops', WAVED = 'kingdom-of-love-waved', // which signs to show, and those waved away
   BATTLES = 'kingdom-of-love-battles', // whether they are shown or only told
   GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
   RESUME = 'kingdom-of-love-resume';
@@ -102,7 +103,7 @@ function loadGame() {
 }
 
 // ---- Sound
-const sound = createSound(store.get(SOUND) ?? true), play = (name, wait) => sound.play(name, wait);
+const sound = createSound(store.get(SOUND) ?? true, store.get(AMBIENCE) ?? true), play = (name, wait) => sound.play(name, wait);
 // What news sounds like; one sound is enough for all of it.
 const CHEERS = new Set(['granted', 'deed', 'settled', 'cruise', 'defended', 'peace', 'allied', 'joined', 'conquered', 'keepsake', 'journey']), GROANS = new Set(['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared']);
 const newsSound = events => ['rank', 'bad', 'good'].find(s => events.some(e => s === 'rank' ? e.kind === 'rank' : (s === 'bad' ? GROANS : CHEERS).has(e.kind)));
@@ -684,7 +685,7 @@ let light = null; // on its way: { from, to, age, time }
 let resting = null; // { age }, frozen: nothing is drawn any more
 function rest() {
   if (busy || game.over) return;
-  tools.stop(); ui.closeBuild(); save(); sound.hush();
+  tools.stop(); ui.closeBuild(); save(); sound.hush(TWILIGHT);
   if (!playing) return; // another tab has gone on, and this page loads anew
   playing = false; left = Date.now();
   controls.enabled = false;
@@ -875,6 +876,7 @@ showPlans([]);
 /** After an order from a dialog: shows what came of it. */
 function act(worked) { if (!worked) return play('error'); play('upgrade'); changed(); }
 
+const tellSound = () => ui.setSound(sound.on, sound.ambient);
 const orders = {
   thumbnails, viewOf, islandView,
   onNextDay: nextDay,
@@ -889,7 +891,8 @@ const orders = {
   onGoal: () => { const { saving, goal } = game; if (busy || !saving) return; if (saving.figure) return tools.visit(saving.figure); const land = LANDS.find(l => l.name === goal.land); if (land) orders.onVisit(land); tools.startPlacing(saving.type); },
   onAdvice: ({ kind, type, figure, x, y }) => { if (busy) return; kind === 'build' ? tools.startPlacing(type, { x, y }) : tools.visit(figure); },
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
-  onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
+  onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); tellSound(); play('select'); },
+  onToggleAmbience: () => { const on = !sound.ambient; if (on) sound.on = true; sound.ambient = on; store.set(AMBIENCE, on); store.set(SOUND, sound.on); tellSound(); play('select'); },
   onLink: () => linkFor(game), onShare: toShow, onPhoto: () => largeView(photoOf), onVisitFair: visitFair, onOpenOnline: openOnline, onBring: bring, isKept,
   onTogglePops: () => { const all = ['all', 'problems', 'off']; popsShown = all[(all.indexOf(popsShown) + 1) % 3]; store.set(POPS, popsShown); ui.setPops(popsShown); hangSigns(); play('select'); },
   onToggleBattles: () => { battlesShown = !battlesShown; store.set(BATTLES, battlesShown); ui.setBattles(battlesShown); play('select'); },
@@ -931,7 +934,7 @@ const orders = {
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
 ui.setPops(popsShown); ui.setBattles(battlesShown);
@@ -966,7 +969,7 @@ function showTitle(hasSave) {
   ui.showTitle({ hasSave, onContinue: startPlay, onNew: (difficulty, start, old) => startNew({ difficulty, start, old }) });
 }
 
-ui.setSound(sound.on);
+tellSound();
 const cameHome = !visited && !daily && game.passTime(Date.now()); // while nobody played
 game.batch(() => sync(false));
 ui.refresh(game);
@@ -978,6 +981,21 @@ if (daily) save(); else if (cameHome) changed(); else if (shelf.read() !== null 
 resume || visited || daily ? startPlay() : showTitle(worthKeeping());
 if (daily) { /* nothing else to open */ } else if (!visited) openLink(); else if (!loaded) visited.card || visited.missing ? ui.showMissing(leaveVisit) : ui.showBadLink(leaveVisit);
 startOnline(game, worthKeeping);
+
+// ---- What can be heard, see ambience.js
+const ambience = createAmbience(sound, (x, z) => { const p = toScreen(x, 0, z); return p.x / innerWidth * 2 - 1; });
+/** How much of what lies around a spot is water, 0 to 1. */
+function seaAround(x, z) {
+  const r = Math.min(9, earshot(distance()) * 0.8), at = [-1, -0.6, -0.2, 0.2, 0.6, 1];
+  return at.reduce((n, i) => n + at.filter(j => !landAt(Math.round(x + i * r + HALF), Math.round(z + j * r + HALF))).length, 0) / 36;
+}
+function surroundings() {
+  if (!playing || game.over) return null;
+  const { x, z } = controls.target, figures = [];
+  for (const [f, { still }] of shown) figures.push({ f, idle: still, ...spotOf(f) });
+  return { x, z, far: distance(), mapped, town: !busy, dim: ui.isModal() ? 0.4 : 1, night: world.night, sea: seaAround(x, z), figures, air: world.air, strikes: world.strikes };
+}
+for (const e of ['pointerup', 'keydown', 'wheel']) addEventListener(e, () => { if (playing) sound.wake(); }, { passive: true });
 
 // ---- How often to draw. Every picture costs battery and heat, so the full rate is only for when something big moves.
 const SAVER_RATE = { moving: 30, looking: 20, behind: 10 }, FULL_RATE = HANDHELD ? { moving: 60, looking: 30, behind: 15 } : { moving: Infinity, looking: 60, behind: 30 }; // pictures a second
@@ -1015,6 +1033,7 @@ function frame(now) {
   animateFigures(t, dt);
   tools.frame(dt);
   const { selected, planned } = tools;
+  ambience.frame(now, selected, surroundings);
   if (selected) {
     const { x, z } = spotOf(selected), p = toScreen(x, 1.25, z);
     ui.moveFigureMenu(p.x, p.y);

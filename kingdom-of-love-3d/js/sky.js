@@ -149,7 +149,7 @@ export function createSky({ scene, time, night, scale, reducedMotion = false }) 
   scene.add(...all, bolt);
 
   /** Light that lightning adds for a moment, 0 when there is none. */
-  let flash = 0, lastFlash = 0;
+  let flash = 0, lastFlash = 0, strikes = 0;
   /** Sets what the weather should look like; animate: let it come over a second or two. */
   function set(weather, animate = true) {
     const id = LOOKS[weather?.id] ? weather.id : 'fair', look = LOOKS[id], s = SCALE[weather?.severity ?? 2] ?? 1;
@@ -178,7 +178,7 @@ export function createSky({ scene, time, night, scale, reducedMotion = false }) 
       const period = 6.5, slot = Math.floor(t / period), start = slot * period + hash(slot) * 4, since = t - start;
       if (hash(slot * 1.7) < 0.8 * cur.bolts && since > 0 && since < 0.9) {
         flash = Math.exp(-since * 7) * (0.55 + 0.45 * Math.abs(Math.sin(since * 38))) + (since > 0.28 ? 0.35 * Math.exp(-(since - 0.28) * 14) : 0);
-        if (slot !== boltSlot) { boltSlot = slot; strike(slot); }
+        if (slot !== boltSlot) { boltSlot = slot; strikes++; strike(slot); }
       }
     }
     bolt.visible = flash > 0.02; bolt.material.opacity = clamp(flash, 0, 1);
@@ -203,5 +203,5 @@ export function createSky({ scene, time, night, scale, reducedMotion = false }) 
   /** How much faster the clouds go. */
   const hurry = () => 1 + cur.gust * 2.2 + cur.dim * 0.6;
   set(null, false);
-  return { set, update, grade, fogOf, hurry, get look() { return cur; }, get flash() { return flash; } };
+  return { set, update, grade, fogOf, hurry, get look() { return cur; }, get flash() { return flash; }, /** How many flashes there were so far. */ get strikes() { return strikes; } };
 }

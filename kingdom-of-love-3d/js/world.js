@@ -1457,7 +1457,10 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const islandAt = (x, z) => { const own = landAt(Math.round(x + HOME), Math.round(z + HOME)); if (own) return own === LANDS[0] ? null : own; const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
   const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
-  return { get night() { return now.night; }, /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
+  return { get night() { return now.night; },
+    /** What is in the air at the spot the player looks at, each about 0 to 1: the season there, and the weather. */
+    get air() { const { rain, gust, ice, rise } = weather.look; return { spring: inAir[0], autumn: inAir[1], snow: inAir[2], rain, gust, ice, rise }; }, get strikes() { return weather.strikes; },
+    /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
     /** The night begins, and these tiles will be land: what takes long about it is done bit by bit before every picture, so that syncLands() need not stop the game. */
     readyLand(works) { ready = works.length && !reducedMotion ? { tiles: new Map(works.map(({ x, y, land }) => [numberOf(x, y), [x, y, land]])), work: null } : null; },
     get landReady() { return !ready || Boolean(ready.work); },
