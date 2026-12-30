@@ -7,6 +7,7 @@ import { tx, tr, language, LANGUAGES } from './lang.js';
 import { WEATHER, SEVERITY_NAMES, EFFECTS } from './weather.js';
 import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
+import { createBattleUI } from './battle-ui.js';
 import { createRest } from './rest.js';
 import { list as shelved, keeps, playing, nameFrom } from './shelf.js';
 import { visited } from './visit.js';
@@ -36,7 +37,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -281,6 +282,8 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const setSaver = on => { saverOn = on; panel?.update(); };
   let popsShown = 'all';
   const setPops = what => { popsShown = what; panel?.update(); };
+  let battlesShown = true;
+  const setBattles = on => { battlesShown = on; panel?.update(); };
   const POPS = { all: 'All', problems: 'Only problems', off: 'None' };
   /** Removes a panel; if focus was inside it, focus moves to the Build button instead of getting lost. */
   const buildButton = onBuild ? actions.children[2] : null;
@@ -354,7 +357,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   });
   keepBack();
 
-  const rest = createRest({ root, openDialog, onRest, onWake, onOpen });
+  const rest = createRest({ root, openDialog, onRest, onWake, onOpen }), battle = createBattleUI({ root, openDialog });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
   const mega = createMega({ openDialog, row, figureHead, onStage, onGames, onBall });
@@ -978,6 +981,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       const switches = h('div', { class: 'menu-switches', role: 'group', 'aria-label': 'Settings' },
         toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
         toggle('pops', [h('span', {}, 'Signs and bubbles'), h('b', {}, POPS[popsShown])], 'alert', popsShown !== 'off', () => onTogglePops?.()),
+        onToggleBattles && toggle('battles', [h('span', {}, 'Battles'), h('b', {}, battlesShown ? 'Show' : 'Only the news')], 'flag', battlesShown, onToggleBattles),
         Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => h('button', { type: 'button', class: 'menu-switch', lang: id, onclick: () => onLanguage?.(id) }, h('span', { class: 'switch-mark' }, icon('globe')), h('span', {}, name))));
       if (visited) return [h('div', { class: 'menu-tiles' }, tile('Map of all islands', 'map', 'sea', () => onMap()), tile('All buildings', 'list', 'brick', () => watch.listButton.click()), fair.served && tile('World Fair', 'flags', 'plum', fair.showFair)),
         switches, foot(visited.card && button('btn-plain', 'Report this kingdom', leave(() => fair.report(visited.card)), 'info'))];
@@ -1387,7 +1391,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   // Amounts already named in the words are not said twice.
   const amounts = l => [l.money && !/\$/.test(l.text) ? h('span', { class: `reward ${tone(l.money)}` }, signedCash(l.money)) : null, l.love && !/%/.test(l.text) ? h('span', { class: `reward ${tone(l.love)}` }, icon(l.love < 0 ? 'broken' : 'heart'), signedLove(l.love)) : null];
   const goThere = l => { const land = LANDS.find(o => o.name === (l.land?.name ?? l.land)); return land && land !== LANDS[0] && h('button', { type: 'button', class: 'link', onclick: () => { closeToast(); foldNote(); panel?.dialog.shut(); onVisit?.(land); } }, 'Look'); };
-  const lineItem = (l, more) => h('li', { class: `line line-${l.tone ?? 'plain'}` }, lineIcon(l), h('span', {}, l.text, more && l.detail && `: ${tr(l.detail).toLowerCase()}`, amounts(l), more && goThere(l)));
+  const lineItem = (l, more) => h('li', { class: `line line-${l.tone ?? 'plain'}` }, lineIcon(l), h('span', {}, l.text, more && l.detail && `: ${tr(l.detail).toLowerCase()}`, amounts(l), l.watch && h('button', { type: 'button', class: 'link', onclick: () => { closeToast(); foldNote(); panel?.dialog.shut(); l.watch(); } }, 'Watch'), more && goThere(l)));
   const dayLine = r => h('p', { class: 'day-line' }, icon('coin'), h('b', { class: tone(r.money) }, signedCash(r.money)), icon('heart'), h('b', { class: tone(r.love) }, signedLove(r.love)));
 
   // The journal is a convenience like the sound setting, so it lives in browser storage beside the save, not in it.
@@ -1404,7 +1408,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   function showReport(report, events = []) {
     const told = report.lines ?? [], lines = [...told, ...events.filter(e => !['won', 'wonders', 'lost', 'left'].includes(e.kind) && !told.some(l => l.kind === (TOLD[e.kind] ?? e.kind) || l.text === e.text)).map(lineOf).filter(Boolean)].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
     foldNote(); closeToast();
-    journal = [{ day: report.day, season: report.season?.name ?? report.season, money: report.money, love: report.love, population: report.population, lines: lines.map(({ kind, text, tone, weight, money, love, land, detail }) => ({ kind, text, tone, weight, money, love, land: land?.name ?? land, detail })) },
+    journal = [{ day: report.day, season: report.season?.name ?? report.season, money: report.money, love: report.love, population: report.population, lines: lines.map(({ kind, text, tone, weight, money, love, land, detail, watch }) => ({ kind, text, tone, weight, money, love, land: land?.name ?? land, detail, watch })) }, // to watch a battle again is not kept with the journal
       ...journal.filter(r => r.day < report.day)].slice(0, KEPT);
     keepJournal();
     if (lines.some(l => l.tone === 'bad' && (l.weight ?? 1) >= 2)) journalButton.classList.add('calls');
@@ -1418,7 +1422,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     const left = news.length - 3, hint = guide.hint(lastGame, ['love', 'workers', 'autumn', 'bonus']);
     note = h('section', { class: `note ${report.newSeason ? 'note-season' : ''}`, 'aria-label': tx`Morning of day ${dayNo(report.day)}` },
       h('div', { class: 'note-head' }, h('b', {}, report.newSeason && lastGame?.season ? tx`${lastGame.season.name} begins` : 'Good morning'), iconButton('note-close', 'Put it in the journal', 'close', () => foldNote(true))),
-      dayLine(report), news.length > 0 && h('ul', { class: 'lines' }, news.slice(0, 3).map(l => lineItem(l))),
+      report.scene && h('img', { class: 'battle-still', src: report.scene.src, alt: report.scene.text }), dayLine(report), news.length > 0 && h('ul', { class: 'lines' }, news.slice(0, 3).map(l => lineItem(l))),
       left > 0 && h('button', { type: 'button', class: 'link', onclick: () => showJournal() }, tx`${left} more in the journal`), hint);
     noteSpot.append(note);
     waitThen(note, 6500 + Math.min(3, news.length) * 1500 + (hint ? 6000 : 0), () => foldNote());
@@ -1446,7 +1450,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     foldNote(true); journalButton.classList.remove('calls');
     openPanel({ title: 'Journal', cls: 'dialog-journal', render: () => journal.length ? h('ol', { class: 'journal' }, journal.map(r => h('li', {},
       h('div', { class: 'journal-head' }, h('b', {}, tx`Day ${dayNo(r.day)}`), dayLine(r), r.population ? h('span', { class: 'reward' }, icon('people'), `${sign(r.population)}${num(r.population)}`) : null),
-      r.lines.length ? h('ul', { class: 'lines' }, r.lines.map(l => lineItem(l, true))) : h('p', { class: 'hint' }, 'A quiet day.')))) : h('p', { class: 'describe' }, 'Nothing written yet. Every morning adds a page.') });
+      r.lines.length ? h('ul', { class: 'lines' }, r.lines.map(l => lineItem(r === journal[0] ? l : { ...l, watch: null }, true))) : h('p', { class: 'hint' }, 'A quiet day.')))) : h('p', { class: 'describe' }, 'Nothing written yet. Every morning adds a page.') });
   }
 
   // Toasts answer what the player just did. What happens at once becomes one card, and a newer card takes the place of an older one.
@@ -1549,6 +1553,6 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, pops, setPops, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
+  return { ...rest, ...battle, pops, setPops, setBattles, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, setLabels, setNames, nameAt, setMap, toast, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

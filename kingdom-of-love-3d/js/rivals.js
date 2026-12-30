@@ -281,6 +281,7 @@ export class Rival extends Kingdom {
 export class Rivals {
   #game;
   #ports = [];
+  #fought = []; // last night's battles, see takeBattles()
   #supply = {}; // what each rival has to give, by id; it only changes at night and in battles
   constructor(game, saved) {
     this.#game = game;
@@ -707,21 +708,26 @@ export class Rivals {
     g.soldiers = Math.max(g.soldiers, Math.min(g.soldiers + joining, g.soldierRoom));
     this.#recall(r);
   }
+  /** Decides a battle, and notes in #fought what a scene needs to show it: see takeBattles(). */
   #battle(a, lines) {
     const g = this.#game, r = this.get(a.rival), raid = a.kind === 'raid';
+    const helpers = a.own ? [] : this.kingdoms.filter(k => k.status === 'ally').map(k => ({ color: k.info.color, soldiers: Math.floor((k.soldiers - k.away) / 3) })).filter(h => h.soldiers > 0); // as in guardOf()
     const attack = strength(a.own ? g : r, a.soldiers), defence = a.own ? this.#wallOf(r, a.land) : this.guardOf(a.land), odds = oddsOf(attack, defence), won = r.random() < odds;
     const defender = a.own ? r : g, home = defender.soldiers - (defender.away ?? 0);
     const lost = this.#losses(r, a.soldiers, won, won ? odds : 1 - odds), theirs = this.#losses(r, home, !won, won ? 1 - odds : odds);
     const attacker = a.own ? g : r;
     attacker.soldiers = Math.max(0, attacker.soldiers - lost); a.soldiers -= lost; defender.soldiers = Math.max(0, defender.soldiers - theirs);
     a.back = g.day + MARCH[a.kind];
-    let loot = 0;
-    const line = (text, tone, more) => lines.push({ kind: 'battle', text, tone, weight: 3, land: a.land, ...more });
+    let loot = 0, hit = [];
+    const line = (text, tone, more) => {
+      lines.push({ kind: 'battle', text, tone, weight: 3, land: a.land, ...more });
+      this.#fought.push({ army: a.id, own: a.own, raid, land: a.land, rival: r.info.name, color: r.info.color, won, attackers: a.soldiers + lost, attackersLost: lost, defenders: home, defendersLost: theirs, helpers, loot, hit, text });
+    };
     if (a.own) {
       let text = '';
       if (won && raid) {
         loot = this.#loot(r, a.soldiers + lost); g.earn(loot); r.money = Math.max(0, r.money - loot);
-        const hit = this.#damage(r, r, a.land, 2);
+        hit = this.#damage(r, r, a.land, 2);
         text = tx`Your raid on ${a.land} won $${loot}.${hit.length ? ' Some of their buildings were damaged.' : ''}`;
       } else text = won ? tx`Your soldiers took ${a.land}.` : tx`Your attack on ${a.land} was beaten back.`;
       text += lost ? tx` You lost ${people(lost)}.` : ' Everyone came through.';
@@ -739,7 +745,7 @@ export class Rivals {
     } else if (raid) {
       loot = Math.round(Math.min(Math.max(0, g.money) * 0.25, Math.max(80, 1.5 * g.moneyProduction)));
       g.money -= loot; r.money += loot;
-      const hit = this.rules.invasions ? this.#damage(r, g, a.land, 1 + Math.floor(r.random() * 2)) : []; // on easy they only want money
+      hit = this.rules.invasions ? this.#damage(r, g, a.land, 1 + Math.floor(r.random() * 2)) : []; // on easy they only want money
       const love = this.grieve(4), text = tx`${r.info.name} raided ${a.land} and took $${loot}.${hit.length ? tx` ${hit.length === 1 ? 'One building' : hit.length + ' buildings'} lost a level.` : ''}`;
       this.#say('raided', r, text, { land: a.land, money: -loot, losses: theirs, figures: hit }); line(text, 'bad', { money: -loot, love: -love });
       r.wins++;
@@ -753,8 +759,13 @@ export class Rivals {
     // They have what they came for: a lost war ends instead of grinding the player down.
     if (!a.own && r.wins >= 2 && r.atWar && !this.homeLost) { this.#peace(r, tx`${r.info.ruler} is satisfied and offers peace.`); r.wins = 0; }
   }
+  /**
+   * The battles of last night, each told once and never saved: { army, own, raid, land, rival, color, won, attackers, attackersLost, defenders, defendersLost, helpers, loot, hit, text }.
+   * won: by the attackers. defenders: soldiers at home, without the helpers of allies: { color, soldiers }. hit: the figures that lost a level. text: the news about it.
+   */
+  takeBattles() { return this.#fought.splice(0); }
   #march(lines) {
-    const g = this.#game;
+    const g = this.#game; this.#fought = [];
     for (const a of [...this.armies]) {
       if (!this.armies.includes(a) || a.back || a.until > g.day || this.homeLost) continue;
       const holder = a.own ? this.get(a.rival) : g;

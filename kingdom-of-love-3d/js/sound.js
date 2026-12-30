@@ -68,6 +68,11 @@ const SOUNDS = {
     [9, 7, 5, 3].forEach((n, i) => b.bar(i * 0.2, n, 0.16 - i * 0.015, 0.7)); b.hum(0.5, 0, 0.09, 1.3); b.air(0.4, 260, 520, 0.05, 1, 0.6, 0.8);
     b.chirp(1.95); b.chirp(2.2, 3300, 0.035); b.bar(2.2, 5, 0.1, 0.4); b.bar(2.36, 8, 0.12, 0.7);
   },
+  // Battles: the bell of the town, a horn from the ships, wood on wood, and everybody at once.
+  alarm: b => { for (let i = 0; i < 5; i++) { b.bell(i * 0.42, i % 2 ? 0 : 2, 0.2, 0.9); b.knock(i * 0.42, 520, 0.08); } },
+  horn: b => { for (const [t, n, long] of [[0, -5, 0.5], [0.42, -2, 1.3]]) { b.hum(t, n, 0.2, long); b.hum(t, n + 5, 0.09, long); b.air(t, 300, 260, 0.05, long, 0.1, 2); } },
+  clash: b => { [[0, 420], [0.17, 300], [0.31, 470], [0.55, 350], [0.74, 280], [0.88, 430]].forEach(([t, p], i) => { b.knock(t, p, 0.16 + i % 3 * 0.05); if (i % 3 === 0) b.bell(t, 14, 0.025, 0.2); }); for (const t of [0.08, 0.4, 0.66]) b.air(t, 220, 140, 0.09, 0.06, 0.01, 0.8); },
+  cheer: b => { for (const [t, f, g, l] of [[0, 620, 940, 0.16], [0.12, 760, 1150, 0.13], [0.5, 640, 1000, 0.15], [0.66, 820, 1240, 0.1]]) b.air(t, f, g, l, 0.55, 0.12, 2.2); [5, 7, 9, 12].forEach((n, i) => b.bell(0.1 + i * 0.13, n, 0.09, 0.9)); },
   rank: b => { [0, 2, 5, 7].forEach((n, i) => { b.bar(i * 0.12, n, 0.22, 0.6); b.bell(i * 0.12, n + 5, 0.06, 0.8); }); [5, 7, 10].forEach(n => b.bell(0.52, n, 0.12, 1.6)); b.hum(0.5, 0, 0.12, 1.4); },
   won: b => {
     [0, 2, 3, 5, 7, 8, 10].forEach((n, i) => { b.bar(i * 0.13, n, 0.22, 0.6); b.bell(i * 0.13, n + 5, 0.05, 0.9); });
@@ -76,7 +81,7 @@ const SOUNDS = {
   lost: b => { [7, 6, 4, 1, -1].forEach((n, i) => b.bar(i * 0.26, n, 0.2 - i * 0.015, 0.9)); b.hum(1, -4, 0.14, 1.8); },
 };
 
-const LONG = { sail: 2.4, good: 2.4, night: 4, rank: 3.2, won: 4.6, lost: 3.8 }, SHORT = 2; // seconds until the last echo is gone
+const LONG = { sail: 2.4, good: 2.4, night: 4, alarm: 3.2, horn: 2.8, rank: 3.2, won: 4.6, lost: 3.8 }, SHORT = 2; // seconds until the last echo is gone
 /** All sounds one after another on one strip: { strip: AudioBuffer, at: name -> [second, seconds] }. It is worked out once and away from the game, so that a note costs the game nothing later. */
 async function record() {
   const at = {}, rate = 32000;

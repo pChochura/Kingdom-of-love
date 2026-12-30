@@ -502,11 +502,15 @@ function jettyOf(x, y) {
     return { l, x: from[0], z: from[1], dx, dz, length: d, end: new THREE.Vector3(from[0] + dx * d, 0, from[1] + dz * d) };
   }).sort((a, b) => a.length - b.length)[0];
 }
+/** How high the planks of a jetty lie at distance d from the middle of its tile. */
+function planksAt(j, d) {
+  const level = d => Math.max(heightAt(j.l, j.x + j.dx * d, j.z + j.dz * d) + 0.05, SEA + 0.27);
+  return Math.max(level(d - 0.2), level(d), level(d + 0.2));
+}
 function jettyModel(j, boat) {
   const g = new THREE.Group(), turn = Math.atan2(j.dx, j.dz), STEP = 0.125;
-  const level = d => Math.max(heightAt(j.l, j.x + j.dx * d, j.z + j.dz * d) + 0.05, SEA + 0.27);
   for (let d = 0.52, i = 0; d < j.length; d += STEP, i++) {
-    const px = j.x + j.dx * d, pz = j.z + j.dz * d, y = Math.max(level(d - 0.2), level(d), level(d + 0.2));
+    const px = j.x + j.dx * d, pz = j.z + j.dz * d, y = planksAt(j, d);
     g.add(box(0.46 - (i % 3) * 0.015, 0.03, STEP - 0.012, i % 2 ? C.wood : C.woodLight, [px, y, pz], { rot: [0, turn, 0] }));
     if (i % 5 === 4 || d + STEP >= j.length) for (const s of [-1, 1]) g.add(cyl(0.026, 0.03, y - SEA + 0.62, C.woodDark, [px + s * j.dz * 0.21, SEA - 0.5, pz - s * j.dx * 0.21], { sides: 6 }));
   }
@@ -818,13 +822,39 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     }
     fleet = next;
   }
+  const quayOf = name => { const l = LANDS.find(l => l.name === name); return quays.get(name) ?? l.landing ?? { x: l.x + l.size - 1, y: l.y + l.size - 4 }; };
   /** Where the nth foreign ship lies off a land. An army stays further out. */
   function mooring(name, n, army) {
-    const l = LANDS.find(l => l.name === name), f = quays.get(name) ?? l.landing ?? { x: l.x + l.size - 1, y: l.y + l.size - 4 }, j = jettyOf(f.x, f.y);
+    const f = quayOf(name); return offshore(jettyOf(f.x, f.y), n, army);
+  }
+  function offshore(j, n, army) {
     const out = army ? 2.6 : 0.9, along = (n % 2 ? -1 : 1) * (1.9 + 1.1 * Math.floor(n / 2));
     const p = j.end.clone(); p.x += j.dx * out + j.dz * along; p.z += j.dz * out - j.dx * along;
     for (let i = 0; i < 200 && chart.inland(p.x, p.z) > -1.1; i++) { p.x += j.dx * 0.25; p.z += j.dz * 0.25; }
     return p;
+  }
+  /** Where the ships of an army put in at a land: the tile of the quay, or without one the shore closest to the town, and the way out to sea from there (dx, dz). inland: how far a spot is from the water, negative at sea; height: of the ground or the planks there; decks: the jetties, { x, z, dx, dz, length }. */
+  function shoreOf(name, figures) {
+    let j = null;
+    if (!quays.has(name)) {
+      const l = LANDS.find(l => l.name === name), middle = k => figures.reduce((n, f) => n + f[k], 0) / figures.length - HOME, mx = middle('x'), mz = middle('y'), taken = new Set(figures.filter(f => JETTY.has(f.type)).map(f => f.x + ',' + f.y)); let best = Infinity;
+      for (let y = l.y; y < l.y + l.h; y++) for (let x = l.x; x < l.x + l.w; x++) if (shoreSides(x, y).length && landAt(x, y) === l) {
+        const to = jettyOf(x, y), score = Math.hypot(x - HOME - mx, y - HOME - mz) + (to.dz < 0 ? 5 : 0) + (taken.has(x + ',' + y) ? 3 : 0); // not behind the town, as the player looks at it
+        if (score < best) { best = score; j = to; }
+      }
+    }
+    if (!j) { const f = quayOf(name); j = jettyOf(f.x, f.y); }
+    const decks = figures.filter(f => JETTY.has(f.type)).map(f => jettyOf(f.x, f.y));
+    return { x: j.x, z: j.z, dx: j.dx, dz: j.dz, decks, mooring: offshore(j, 0, true), inland: (x, z) => survey(j.l, x, z).inland, height(x, z) {
+      for (const k of decks) { const d = (x - k.x) * k.dx + (z - k.z) * k.dz; if (d > 0.46 && d < k.length && Math.abs((x - k.x) * k.dz - (z - k.z) * k.dx) < 0.23) return planksAt(k, d) + 0.03; }
+      return Math.max(heightAt(j.l, x, z), SEA - 0.05);
+    } };
+  }
+  /** During a battle: { army, ships, clear }. army: the id of the one that is on land and not at sea now, see setTraffic(); ships: [{ x, z, yaw, color, size }] on the beach; clear(x, z): where no wild plants may stand. null: it is over. */
+  let landing = null;
+  function setLanding(next) {
+    landing = next;
+    for (const p of coast) { const trodden = Boolean(next?.clear(p.pos.x, p.pos.z)); if (trodden !== Boolean(p.trodden)) { p.trodden = trodden; p.grow(trodden || p.hidden ? wild : 1); } }
   }
   /** Ships of the rivals and of visitors: [{ id, kind: 'trade'|'army'|'visitor', from, to, color, leave, until }]. Traders come and go,
    *  an army is as far along as its days, a visitor sails in, stays, and leaves once it is no longer on the list. */
@@ -898,7 +928,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       }
       float(t, seaAt.x, seaAt.z, yaw, size, s.bob, CREAM, false);
     }
+    for (const s of landing?.ships ?? []) float(t, s.x, s.z, s.yaw, s.size, s.x, s.color, true);
     for (const g of guests.values()) {
+      if (landing && g.id === landing.army) { if (g.gone) guests.delete(g.id); continue; }
       g.age += dt; g.size = clamp(g.size + (g.gone && (g.kind !== 'visitor' || g.at < 0.02) ? -dt : dt), 0, 1);
       if (g.gone && g.size === 0) { guests.delete(g.id); continue; }
       let yaw;
@@ -1258,5 +1290,5 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const islandAt = (x, z) => { const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
   const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
-  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
+  return { get night() { return now.night; }, islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
 }
