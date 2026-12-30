@@ -892,7 +892,7 @@ const orders = {
     again(playing); // every word is made anew; the kingdom is saved after each change
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
-  landHere, onBuyIsland: name => act(game.buyIsland(name)),
+  landHere, onBuyIsland: name => act(game.buyIsland(name)), onMakeLand: () => tools.startFilling(),
   onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return changed(); } act(how && storm[how](...args)); },
   onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },

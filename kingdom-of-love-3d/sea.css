@@ -7,3 +7,4 @@
 .sea-list .island-fits, .island-fits { display: flex; align-items: center; gap: 5px; color: #2c5a1b; } .sea-list .island-fits.not, .island-fits.not { color: var(--ink-soft); } .island-fits .icon { width: 18px; height: 18px; flex: none; }
 @media (max-width: 520px) { .sea-list li > .island-view { width: 104px; } .sea-list.islands li { display: grid; grid-template: auto 1fr / 104px minmax(0, 1fr); gap: 8px 12px; } .sea-list.islands li > div { grid-area: 1 / 2 / 3; } .sea-list.islands .btn { width: 100%; min-width: 0; align-self: start; } }
 .island-life { font-weight: 700; }
+.make-land { display: grid; gap: 6px; justify-items: start; margin-bottom: 12px; }

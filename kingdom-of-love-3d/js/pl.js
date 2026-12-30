@@ -1425,4 +1425,16 @@ export const TEXTS = {
   'Ships from {0} reach {1}. Aboard: {2}.': 'Statki z {0:gen} dopływają do {1:gen}. Na pokładzie: {2}.', 'Your ships reach {0}. Aboard: {1}.': 'Twoje statki dopływają do {0:gen}. Na pokładzie: {1}.',
   'Waiting for you: {0}.': 'Czeka na ciebie: {0}.', 'Waiting for you: {0}. Villagers help them.': 'Czeka na ciebie: {0}. Pomagają mieszkańcy.', 'On your side: {0}.': 'Po twojej stronie: {0}.', 'On your side: {0}, allies among them.': 'Po twojej stronie: {0}, w tym sojusznicy.', 'On your side: {0}. Villagers help them.': 'Po twojej stronie: {0}. Pomagają mieszkańcy.',
   'There are no soldiers here. The villagers take up brooms and pitchforks.': 'Nie ma tu żołnierzy. Mieszkańcy chwytają za miotły i widły.', 'Nobody is here to stop them.': 'Nikt ich tu nie powstrzyma.', 'Nobody is here to stop you.': 'Nikt cię tu nie powstrzyma.',
+  // ---- land out of the sea
+  'Land out of the sea': 'Ląd z morza', 'Make land': 'Usyp ląd', 'The next tile: {0}': 'Następne pole: {0}', 'Tomorrow morning: {0}.': 'Jutro rano: {0}.',
+  'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together.': 'Każ usypać ląd w morzu przy swoich brzegach. To zwykła ziemia z porami roku jak w domu, a wyspy mogą się ze sobą połączyć.',
+  '{0} the water beside your land, or hold and drag over it. The next tile costs {1}.': 'Wskaż wodę przy swoim brzegu albo przytrzymaj i przeciągnij. Następne pole kosztuje {1}.',
+  'Let go when you have them all. Nothing is made yet.': 'Puść, gdy wybierzesz wszystkie. Nic jeszcze nie powstaje.', '{0} of {1} can be made. {2}': 'Da się usypać {0} z {1}. {2}',
+  'It is there in the morning. Every tile makes the next one dearer.': 'Ląd będzie gotowy rano. Każde pole podnosi cenę następnego.', 'Make {0} for {1}': 'Usyp {0} za {1}', 'Make for {0}': 'Usyp za {0}',
+  'There is land here already.': 'Tu już jest ląd.', 'This is too far out at sea.': 'To za daleko na morzu.', 'New ground has to touch your land.': 'Nowy ląd musi się stykać z twoim.', 'This begins with the open sea.': 'Zacznie się razem z otwartym morzem.',
+  'Too close to {0}, which is not yours.': 'Za blisko cudzej ziemi: {0}.', '{0} will lie here tomorrow.': 'Jutro będzie tu {0}.',
+  'The landing of {0} needs the sea.': 'Przystań musi mieć dostęp do morza: {0}.', '{0} on {1} needs the sea. Move it first.': '{0} ({1}) potrzebuje morza. Najpierw przenieś.',
+  'Ordered {0} {1} of new land': 'Zamówiony nowy ląd: {0} {0#pole|pola|pól}', 'New land has risen from the sea: {0} {1}.': 'Z morza wyłonił się nowy ląd: {0} {0#pole|pola|pól}.',
+  '{0} {1} of new land could not be made. You have your money back.': 'Nie udało się usypać lądu: {0} {0#pole|pola|pól}. Pieniądze wróciły do ciebie.',
+  'This only works on the ground the island always had.': 'To działa tylko na pierwotnej ziemi wyspy.',
 };

@@ -43,7 +43,10 @@ function cutOff(g, tiles) {
  */
 export function planGround(g, tiles) {
   const plan = new Map(g.works.map(w => [`${w.x},${w.y}`, w.land])), out = []; let cost = 0, count = 0;
-  for (const { x, y } of tiles) {
+  // In whatever order they were drawn: a tile may wait for another that joins it to the land.
+  const waiting = [...new Map(tiles.map(t => [`${t.x},${t.y}`, t])).values()], sorted = [], known = new Map(plan);
+  for (let left = waiting, before = -1; left.length && left.length !== before;) { before = left.length; left = left.filter(t => { const { land } = ownerOf(g, t.x, t.y, known); if (land) { known.set(`${t.x},${t.y}`, land); sorted.push(t); } return !land; }); if (left.length === before) sorted.push(...left); }
+  for (const { x, y } of sorted) {
     const { land, reason: no } = ownerOf(g, x, y, plan), price = tilePrice(g.madeTiles + count), left = g.money - cost, reason = no || (left < price ? tx`You need $${Math.ceil(price - left)} more.` : '');
     if (!no) plan.set(`${x},${y}`, land);
     if (!reason) { cost += price; count++; }
