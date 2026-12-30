@@ -747,11 +747,12 @@ async function nextDay() {
   light = null;
   const picture = !daily && game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
-  const night = world.playNight();
+  const night = world.playNight(); world.readyLand(game.works);
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay(), [first, ...others] = visited || daily ? [] : byWeight(game.rivals.takeBattles()); let scene = first && battlesShown && !reducedMotion && !document.hidden;
   if (scene) battles.hold(first.hit);
   await wait(20); // new rules, new land and new models in separate frames
+  for (let i = 0; i < 40 && !world.landReady; i++) await wait(16); // on a slow device
   syncGround(true); await wait(20);
   game.batch(sync);
   if (scene) try { battles.prepare(first); } catch (e) { console.warn('No scene of the battle.', e); scene = false; battles.drop(); sync(); } // the day goes on without it

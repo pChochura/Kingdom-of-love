@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HANDHELD, PALETTE as C, rngFrom, matte, glow, box, cyl, cone, prism, group, bake, setNight } from './kit.js';
 import { createRise, createSunken, SUNK, SUNK_AT } from './land-works.js';
-import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
+import { LANDS, SIZE, shoreSides, landAt as landNow, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
 import { createPicture } from './picture.js';
@@ -11,7 +11,7 @@ import { models as buildings } from './models/buildings.js';
 import { models as opensea } from './models/opensea.js';
 import { models as springs } from './models/springs.js';
 import { models as forest } from './models/forest.js';
-import { STANDS, TILES, isMade } from './lands.js';
+import { STANDS, TILES, isMade as madeNow } from './lands.js';
 import { wildOn, LOOK, NOISE, NOWHERE, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
 import { createSky } from './sky.js';
 
@@ -65,9 +65,18 @@ function openGeo(l) {
  * All ground that was created, as one more piece of land without a name: it has a shore of its own towards the open sea, and lies flat against the lands it touches. null while there is none.
  * blocks: its rim in small squares, so that nobody has to ask all of it.
  */
+// The land as it is, or as it will be tomorrow while that is worked out ahead, see readyLand(). ahead: the ordered tiles, number of the tile -> [x, y, name of the land].
+let ahead = null;
+const numberOf = (x, y) => (x + 128) * 256 + y + 128;
+const landAt = (x, y) => { const o = ahead && ahead.get(numberOf(x, y)); return o ? LANDS.find(l => l.name === o[2]) : landNow(x, y); };
+const isMade = (x, y) => ahead !== null && ahead.has(numberOf(x, y)) || madeNow(x, y);
+const madeOf = l => { const now = TILES.get(l).slice(l.tiles.length); return ahead ? [...now, ...[...ahead.values()].filter(o => o[2] === l.name).map(([x, y]) => [x, y])] : now; };
+const madeNames = () => LANDS.map(l => madeOf(l).join(' ')).join('|');
+/** Does all steps of something that can also be done bit by bit. */
+const atOnce = steps => { for (;;) { const { done, value } = steps.next(); if (done) return value; } };
 let MADE = null; const SHORE = 1.7; // SHORE: no shore of its own is wider
 function madeGeo() {
-  const tiles = LANDS.flatMap(l => TILES.get(l).slice(l.tiles.length)); if (!tiles.length) return null;
+  const tiles = LANDS.flatMap(madeOf); if (!tiles.length) return null;
   const xs = tiles.map(t => t[0]), ys = tiles.map(t => t[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x + 1, h = Math.max(...ys) - y + 1, around = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
   const has = (i, j) => Boolean(landAt(i, j)), blocks = new Map(), rim = [];
   for (const [i, j] of tiles) {
@@ -180,7 +189,7 @@ function wildHeight(l, x, z, found) {
 }
 
 /** The ground of an island with an outline of its own: a fine net over its shore, and a flat board on every tile. */
-function shapeGeometry(l) {
+function* shapeSteps(l) {
   const PER = 5, PAD = 3, nx = (l.w + 2 * PAD) * PER, nz = (l.h + 2 * PAD) * PER, x0 = l.x - HOME - 0.5 - PAD, z0 = l.y - HOME - 0.5 - PAD, pos = [], index = [], flat = [], at = new Int32Array((nx + 1) * (nz + 1)).fill(-1), wet = new Uint8Array(at.length);
   const vertex = (i, j) => {
     const k = j * (nx + 1) + i;
@@ -192,7 +201,7 @@ function shapeGeometry(l) {
     return at[k];
   };
   const near = l.made && new Set(l.rim.flatMap(r => Array.from({ length: 49 }, (_, k) => `${r.x + HOME + k % 7 - 3},${r.z + HOME + Math.floor(k / 7) - 3}`)));
-  for (let ty = l.y - PAD; ty < l.y + l.h + PAD; ty++) for (let tx = l.x - PAD; tx < l.x + l.w + PAD; tx++) if (l.has(tx, ty) ? !l.made || l.own(tx, ty) : !near || near.has(tx + ',' + ty)) for (let n = 0; n < PER * PER; n++) {
+  for (let ty = l.y - PAD; ty < l.y + l.h + PAD; ty++, yield) for (let tx = l.x - PAD; tx < l.x + l.w + PAD; tx++) if (l.has(tx, ty) ? !l.made || l.own(tx, ty) : !near || near.has(tx + ',' + ty)) for (let n = 0; n < PER * PER; n++) {
     const i = (tx - l.x + PAD) * PER + n % PER, j = (ty - l.y + PAD) * PER + Math.floor(n / PER);
     if (l.has(tx, ty)) {
       if (i % PER || j % PER) continue;
@@ -208,7 +217,7 @@ function shapeGeometry(l) {
   return g;
 }
 function groundGeometry(l, many) {
-  if (l.shape) return shapeGeometry(l);
+  if (l.shape) return atOnce(shapeSteps(l));
   // Many islands share the triangles that a few would have.
   const bend = many && l.size < 9 ? 8 : 14, side = many ? clamp(l.size * 4, 12, 44) : 44;
   const rim = [], corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
@@ -240,10 +249,11 @@ function groundGeometry(l, many) {
  * How far inland every spot of the sea chart is (negative = out at sea): for foam and shallows, and for ships to keep off the land.
  * was: a chart that shows all of this land but the `fresh`, so that only what these change is drawn again, and what is near(x, z) ground that came or went.
  */
-function drawChart(geo, per = 4, was = null, fresh = geo, near = () => false) {
+const drawChart = (...how) => atOnce(chartSteps(...how));
+function* chartSteps(geo, per = 4, was = null, fresh = geo, near = () => false) {
   const open = geo.filter(l => l.shape), x = Math.min(-56, ...open.map(l => Math.floor(l.cx - l.hx) - 8)), z = Math.min(-42, Math.floor(Math.min(...geo.map(l => l.cz - l.hz)) - 5)), w = Math.max(56, ...open.map(l => Math.ceil(l.cx + l.hx) + 8)) - x;
   const d = Math.max(22, Math.ceil(Math.max(...geo.map(l => l.cz + l.hz)) + 5)) - z, n = w * per, m = d * per, field = new Float32Array(n * m);
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+  for (let j = 0; j < m; j++, j % 4 || (yield)) for (let i = 0; i < n; i++) {
     const px = x + (i + 0.5) / per, pz = z + (j + 0.5) / per, known = was && px > was.x && pz > was.z && px < was.x + was.w && pz < was.z + was.d && !near(px, pz);
     let best = known ? was.field[Math.floor((pz - was.z) * per) * was.w * per + Math.floor((px - was.x) * per)] : -99;
     for (const l of known ? fresh : geo) {
@@ -373,12 +383,14 @@ function homesteadModel() { const house = buildings.House(3, 7); house.traverse(
 /** The colour the grass leans to, times how much of it, and how much (a). It is one for a land; created ground takes on that of the lands it meets, so that no line shows where they join. */
 function meadowMap(l) {
   const PER = 4, WIDE = 1.6, kinds = l.made ? new Map(GEO.map(g => [g.land, g.meadow])) : null, w = l.made ? l.w * PER : 1, h = l.made ? l.h * PER : 1, data = new Uint16Array(w * h * 4);
-  const lean = ([hex, much]) => [...new THREE.Color(hex).toArray().map(v => v * much), much], own = lean(l.meadow);
+  const lean = ([hex, much]) => [...new THREE.Color(hex).toArray().map(v => v * much), much], own = lean(l.meadow), older = new Map();
+  /** The tiles around one that islands always had: [x, y, land]. */
+  const olderBy = (x, y) => { const k = numberOf(x, y); let list = older.get(k); if (!list) { older.set(k, list = []); for (let b = y - 2; b <= y + 2; b++) for (let a = x - 2; a <= x + 2; a++) { const o = landAt(a, b); if (o && !isMade(a, b)) list.push([a, b, o]); } } return list; };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     let mix = own;
     if (l.made) {
       const x = l.x - 0.5 + (i + 0.5) / PER, y = l.y - 0.5 + (j + 0.5) / PER, cx = Math.round(x), cy = Math.round(y); let near = WIDE, land = null;
-      for (let b = cy - 2; b <= cy + 2; b++) for (let a = cx - 2; a <= cx + 2; a++) { const o = landAt(a, b); if (!o || isMade(a, b)) continue; const far = Math.hypot(Math.max(Math.abs(x - a) - 0.5, 0), Math.max(Math.abs(y - b) - 0.5, 0)); if (far < near) { near = far; land = o; } }
+      for (const [a, b, o] of olderBy(cx, cy)) { const far = Math.hypot(Math.max(Math.abs(x - a) - 0.5, 0), Math.max(Math.abs(y - b) - 0.5, 0)); if (far < near) { near = far; land = o; } }
       if (land) { const t = 1 - smooth(0, WIDE, near), other = lean(kinds.get(land)); mix = own.map((v, k) => v + (other[k] - v) * t); }
     }
     mix.forEach((v, k) => { data[(j * w + i) * 4 + k] = THREE.DataUtils.toHalfFloat(v); });
@@ -386,8 +398,9 @@ function meadowMap(l) {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const SEASON_SEA = { value: new THREE.Vector4() }; // the colour a season gives the sea, and how much of it
-const groundOf = (l, many, tiles, uniforms) => {
-  const meadow = meadowMap(l), m = new THREE.Mesh(groundGeometry(l, many), groundMaterial({ uSea: SEASON_SEA, uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: meadow }, ...uniforms }));
+/** geometry: where it is there already. */
+const groundOf = (l, many, tiles, uniforms, geometry = groundGeometry(l, many)) => {
+  const meadow = meadowMap(l), m = new THREE.Mesh(geometry, groundMaterial({ uSea: SEASON_SEA, uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: meadow }, ...uniforms }));
   m.receiveShadow = true; m.renderOrder = LAST.ground; m.userData.meadow = meadow;
   return m;
 };
@@ -720,12 +733,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   scene.add(lamp, lamp.target, fill);
 
   // Land and sea.
-  function layBoard(l) {
-    const grid = { value: 0 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid, uTown: town });
-    scene.add(ground);
+  function layBoard(l, into = scene, geometry) {
+    const grid = { value: 0 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid, uTown: town }, geometry);
+    into.add(ground);
     return { l, ground, data, tiles, grid, stands: standsOn(l), shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
   }
-  const boards = GEO.map(layBoard), charted = chartOf(chart);
+  const boards = GEO.map(l => layBoard(l)), charted = chartOf(chart);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ ...charted, uSea, uTime: time }));
   sea.position.y = SEA; sea.receiveShadow = true; sea.renderOrder = LAST.sea;
   const nearby = new THREE.Group(); // what the map leaves out: it is too small there, in the way, or no island to go to
@@ -983,44 +996,72 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
    * The land of the map itself cannot change: another map needs another page. animate: created ground that is new stays under water until raiseLand().
    */
   function syncLands(animate = false) {
-    const same = LANDS.length === GEO.length && LANDS.every((l, i) => GEO[i].land === l), made = LANDS.map(l => TILES.get(l).slice(l.tiles.length).join(' ')).join('|'), grown = made !== madeKey;
+    const same = LANDS.length === GEO.length && LANDS.every((l, i) => GEO[i].land === l), key = madeNames(), grown = key !== madeKey;
     if (same && !grown) return false;
-    if (grown) { madeKey = made; rise.finish(); takeAway(boards.filter(b => b.l.made)); }
-    const fresh = LANDS.filter(l => !GEO.some(g => g.land === l)), gone = boards.filter(b => !b.l.made && !LANDS.includes(b.l.land)), own = boards.filter(b => b.l.made);
-    takeAway(gone);
-    const old = new Map(boards.map(b => [b.l.land, b])), kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => fresh.includes(g.land));
-    GEO.splice(0, GEO.length, ...geo);
-    const before = MADE, was = madeBefore; if (grown) { MADE = madeGeo(); madeBefore = new Set(MADE?.tiles.map(String)); }
-    const fromSea = MADE?.tiles.filter(t => !was.has(String(t))) ?? [], changed = [...fromSea, ...before?.tiles.filter(t => !madeBefore.has(String(t))) ?? []];
-    // No shore depends on created ground more than eight tiles away.
-    const blockOf = (x, y) => ((x >> 3) + 64) * 256 + (y >> 3) + 64, blocks = new Set(changed.flatMap(([x, y]) => [-8, 0, 8].flatMap(i => [-8, 0, 8].map(j => blockOf(x + i, y + j))))), near = (x, z) => blocks.has(blockOf(Math.round(x + HOME), Math.round(z + HOME)));
-    const lay = l => {
-      const b = layBoard(l), { byLand: [byTile], coast: own, meshes } = plant(scene, leafy, { geo: [l], seed: 1 + (l.x + 128) * 256 + l.y + 128, models: flora });
-      coast.push(...own); return Object.assign(b, { byTile, coast: own, plants: meshes });
-    };
-    boards.splice(0, boards.length, ...GEO.map(l => old.get(l.land) ?? lay(l)), ...(grown ? MADE ? [lay(MADE)] : [] : own));
+    let work = null;
+    if (ready) { if (same && animate && ready.key === key) { workAhead(Infinity); work = ready.work; } ready = null; } // else the night brought something else than was ordered
+    if (grown) rise.finish();
+    const gone = boards.filter(b => !b.l.made && !LANDS.includes(b.l.land));
+    if (!work) {
+      const kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => !GEO.includes(g)), old = new Map(boards.map(b => [b.l.land, b])), before = MADE;
+      takeAway(gone); GEO.splice(0, GEO.length, ...geo); if (grown) MADE = madeGeo();
+      boards.splice(0, boards.length, ...GEO.map(l => { if (old.has(l.land)) return old.get(l.land); const b = lay(l); coast.push(...b.coast); return b; }), ...boards.filter(b => b.l.made));
+      work = atOnce(workOut({ before, added, grown, animate, afresh: gone.length > 0 }));
+    }
+    const { board, into, shores, changed, added, rises, calm } = work;
     if (grown) {
-      for (const b of boards) if (!b.l.made && touched(b.l, changed)) { b.ground.geometry.dispose(); b.ground.geometry = groundGeometry(b.l, GEO.length > 6); } // their wild shores make way, or come back
+      takeAway(boards.filter(b => b.l.made)); madeKey = key; MADE = work.made; madeBefore = new Set(MADE?.tiles.map(String));
+      if (board) { scene.add(...into.children.slice()); boards.push(board); coast.push(...board.coast); }
+      for (const [b, geometry] of shores) { b.ground.geometry.dispose(); b.ground.geometry = geometry; } // their wild shores make way, or come back
       for (const [l, { model }] of jetties) if (touched(l, changed)) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
     }
     const madeCoast = new Set(boards.find(b => b.l.made)?.coast);
     for (const p of coast) { const built = Boolean(MADE) && (madeCoast.has(p) ? besideMade(p.pos.x, p.pos.z) < 0 : besideMade(p.pos.x, p.pos.z) < 0.6 || heightAt(p.land, p.pos.x, p.pos.z) < p.pos.y - 0.08); if (built !== Boolean(p.built)) { p.built = built; growCoast(p); } }
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
-    const known = gone.length || changed.length > fromSea.length ? null : chart; if (grown && MADE) added.push(MADE); chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, known, added, near);
+    chart = work.chart;
     const showShore = c => { const old = charted.uShore.value; Object.entries(chartOf(c)).forEach(([k, { value }]) => { charted[k].value = value; }); if (old !== c.texture) old.dispose(); };
     if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);
-    if (animate && !reducedMotion && fromSea.length) {
-      const b = boards.find(b => b.l.made); rise.prepare(b.ground.geometry, fromSea, (x, y) => Boolean(landAt(x, y)), (x, y) => was.has(`${x},${y}`), [...b.byTile.flat(), ...b.coast], () => showShore(chart));
-      // Until it is up the sea has no shore there yet: it would show as white water. Nor has older ground a beach where the new ground is still below.
-      const isNew = (x, y) => isMade(x, y) && !was.has(`${x},${y}`), bare = r => [-1, 0, 1].some(dx => [-1, 0, 1].some(dy => isNew(r.x + HOME + dx, r.z + HOME + dy))) ? { ...r, wide: 0.1 } : r;
-      showShore(drawChart(before ? [...GEO, { ...before, has: (x, y) => Boolean(landAt(x, y)) && !isNew(x, y), blocks: before.blocks.map(b => ({ ...b, rim: b.rim.map(bare) })) }] : GEO, 4, known, added, near));
-    }
-    if (!rise.waiting) showShore(chart);
+    if (rises) rise.hold(rises, () => showShore(chart));
+    showShore(calm ?? chart);
     jettyKey = ''; renderer.shadowMap.needsUpdate = true;
     return true;
+  }
+  function lay(l, into = scene, geometry) {
+    const b = layBoard(l, into, geometry), { byLand: [byTile], coast: own, meshes } = plant(into, leafy, { geo: [l], seed: 1 + (l.x + 128) * 256 + l.y + 128, models: flora });
+    return Object.assign(b, { byTile, coast: own, plants: meshes });
+  }
+  /**
+   * All that takes long about new land, step by step and without a change to the scene. MADE is the new ground already, before the old. added: islands that are new. grown: whether ground came or went. afresh: nothing of the chart can be kept.
+   * board: the new ground, in a group of its own. shores: [board, geometry] of the islands around it. rises: how it climbs, see land-works.js, and calm: the chart until it is up.
+   */
+  function* workOut({ before, added, grown, animate, afresh }) {
+    const was = madeBefore, now = new Set(MADE?.tiles.map(String)), fromSea = grown ? MADE?.tiles.filter(t => !was.has(String(t))) ?? [] : [], changed = grown ? [...fromSea, ...before?.tiles.filter(t => !now.has(String(t))) ?? []] : [];
+    // No shore depends on created ground more than eight tiles away.
+    const blockOf = (x, y) => ((x >> 3) + 64) * 256 + (y >> 3) + 64, blocks = new Set(changed.flatMap(([x, y]) => [-8, 0, 8].flatMap(i => [-8, 0, 8].map(j => blockOf(x + i, y + j))))), near = (x, z) => blocks.has(blockOf(Math.round(x + HOME), Math.round(z + HOME)));
+    const into = new THREE.Group(), shores = [], known = afresh || changed.length > fromSea.length ? null : chart; let board = null, rises = null, calm = null;
+    if (grown && MADE) { added = [...added, MADE]; const geometry = yield* shapeSteps(MADE); yield; board = lay(MADE, into, geometry); yield; }
+    for (const b of boards) if (!b.l.made && touched(b.l, changed)) { shores.push([b, groundGeometry(b.l, GEO.length > 6)]); yield; }
+    const next = yield* chartSteps(MADE ? [...GEO, MADE] : GEO, 4, known, added, near);
+    if (animate && !reducedMotion && fromSea.length) {
+      rises = yield* rise.steps(board.ground.geometry, fromSea, (x, y) => Boolean(landAt(x, y)), (x, y) => was.has(`${x},${y}`), [...board.byTile.flat(), ...board.coast]);
+      // Until it is up the sea has no shore there yet: it would show as white water. Nor has older ground a beach where the new ground is still below.
+      const isNew = (x, y) => isMade(x, y) && !was.has(`${x},${y}`), bare = r => [-1, 0, 1].some(dx => [-1, 0, 1].some(dy => isNew(r.x + HOME + dx, r.z + HOME + dy))) ? { ...r, wide: 0.1 } : r;
+      calm = yield* chartSteps(before ? [...GEO, { ...before, has: (x, y) => Boolean(landAt(x, y)) && !isNew(x, y), blocks: before.blocks.map(b => ({ ...b, rim: b.rim.map(bare) })) }] : GEO, 4, known, added, near);
+    }
+    return { made: MADE, board, into, shores, changed, added, chart: next, rises, calm };
+  }
+  let ready = null; // { tiles, key, steps, made, work }
+  /** Works out the land of tomorrow for so many milliseconds. To the rest of the world nothing has changed meanwhile. */
+  function workAhead(ms) {
+    const until = performance.now() + ms, today = MADE; ahead = ready.tiles;
+    try {
+      if (!ready.steps) { ready.key = madeNames(); MADE = ready.made = madeGeo(); ready.steps = workOut({ before: today, added: [], grown: true, animate: true }); }
+      MADE = ready.made;
+      while (!ready.work && performance.now() < until) { const { done, value } = ready.steps.next(); if (done) ready.work = value; }
+    } finally { MADE = today; ahead = null; }
   }
   const seaAt = new THREE.Vector3(), heading = new THREE.Vector3();
   let afloat = 0;
@@ -1265,6 +1306,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const f = fx.flash; fill.intensity = now.fill + f * 2.4; renderer.toneMappingExposure = now.exposure * (1 + 0.3 * f); scene.environmentIntensity = now.env + 0.6 * f;
       skyUniforms.uHorizon.value.copy(now.horizon).lerp(WHITE, 0.5 * f);
     }
+    if (ready && !ready.work) workAhead(8);
     sunken.update(dt); if (rise.update(dt)) renderer.shadowMap.needsUpdate = true;
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
     for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
@@ -1416,6 +1458,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
   const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
   return { get night() { return now.night; }, /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
+    /** The night begins, and these tiles will be land: what takes long about it is done bit by bit before every picture, so that syncLands() need not stop the game. */
+    readyLand(works) { ready = works.length && !reducedMotion ? { tiles: new Map(works.map(({ x, y, land }) => [numberOf(x, y), [x, y, land]])), work: null } : null; },
+    get landReady() { return !ready || Boolean(ready.work); },
     /** Lets the ground that syncLands() left under water climb out. Tells for how many seconds; 0: there is none. */
     raiseLand() { if (rise.waiting) sunken.release(); return rise.start(); },
     /** Where land comes tomorrow: it lies just under water. */

@@ -62,25 +62,27 @@ export function createRise(scene, home) {
   function finish() { if (now) { put(Infinity); now = null; drops.visible = false; done?.(); done = null; } }
   return {
     finish,
-    /** Sinks the tiles that are new: [[x, y]]. isOld(x, y): created ground that was there before. geometry: of all created ground; places: its plants. It waits for start(). then: called when all of it is up. */
-    prepare(geometry, fresh, isLand, isOld, places, then) {
-      finish(); if (!fresh.length) return; done = then;
+    /** Works out bit by bit how the tiles that are new climb: [[x, y]]. isOld(x, y): created ground that was there before. geometry: of all created ground; places: its plants. For hold(). */
+    *steps(geometry, fresh, isLand, isOld, places) {
       const steps = new Map(), isNew = new Set(fresh.map(([x, y]) => keyOf(x, y)));
       let edge = fresh.filter(([x, y]) => SIDES.some(([dx, dy]) => isLand(x + dx, y + dy) && !isNew.has(keyOf(x + dx, y + dy)))), far = 0; edge.forEach(([x, y]) => steps.set(keyOf(x, y), 0));
       while (edge.length) { const next = []; far++; for (const [x, y] of edge) for (const [dx, dy] of SIDES) { const k = keyOf(x + dx, y + dy); if (isNew.has(k) && !steps.has(k)) { steps.set(k, far); next.push([x + dx, y + dy]); } } edge = next; }
       const step = Math.min(0.24, LONGEST / Math.max(1, far)), delayOf = (x, y) => (steps.get(keyOf(x, y)) ?? 0) * step + Math.abs(x * 5 + y * 3) % 4 * 0.03;
       /** When a spot sets out: with the closest new tile; null when it belongs to ground that was there. */
+      const x0 = Math.min(...fresh.map(t => t[0])) - 4, x1 = Math.max(...fresh.map(t => t[0])) + 4, y0 = Math.min(...fresh.map(t => t[1])) - 4, y1 = Math.max(...fresh.map(t => t[1])) + 4;
       const delayAt = (px, pz) => {
-        const a = px + home, b = pz + home, i = Math.round(a), j = Math.round(b); let near = 9, old = 9, delay = null;
+        const a = px + home, b = pz + home; if (a < x0 || a > x1 || b < y0 || b > y1) return null;
+        const i = Math.round(a), j = Math.round(b); let near = 9, old = 9, delay = null;
         for (let y = j - 3; y <= j + 3; y++) for (let x = i - 3; x <= i + 3; x++) { const mine = isNew.has(keyOf(x, y)); if (!mine && !isOld(x, y)) continue; const d = Math.hypot(Math.max(Math.abs(a - x) - 0.5, 0), Math.max(Math.abs(b - y) - 0.5, 0)); if (!mine) old = Math.min(old, d); else if (d < near - 1e-6) { near = d; delay = delayOf(x, y); } }
         return old <= near + 1e-6 ? null : delay;
       };
       const { position } = geometry.attributes, moved = []; geometry.computeBoundingSphere();
-      for (let i = 0; i < position.count; i++) { const delay = delayAt(position.getX(i), position.getZ(i)); if (delay !== null) moved.push({ i, y: position.getY(i), delay }); }
+      for (let i = 0; i < position.count; i++) { if (i % 200 === 199) yield; const delay = delayAt(position.getX(i), position.getZ(i)); if (delay !== null) moved.push({ i, y: position.getY(i), delay }); }
       const every = Math.ceil(fresh.length / SPLASHES);
-      now = { position, moved, age: 0, started: false, end: far * step + TAKES + 0.2, places: places.map(p => ({ p, k: p.k, put: p.k, y: p.pos.y, delay: delayAt(p.pos.x, p.pos.z) })).filter(o => o.delay !== null), tiles: fresh.filter((_, i) => i % every === 0).map(([x, y], nr) => ({ x: x - home, z: y - home, delay: delayOf(x, y), nr })) };
-      put(0);
+      return { position, moved, age: 0, started: false, end: far * step + TAKES + 0.2, places: places.map(p => ({ p, k: p.k, put: p.k, y: p.pos.y, delay: delayAt(p.pos.x, p.pos.z) })).filter(o => o.delay !== null), tiles: fresh.filter((_, i) => i % every === 0).map(([x, y], nr) => ({ x: x - home, z: y - home, delay: delayOf(x, y), nr })) };
     },
+    /** All that is new lies under water until start(). then: called when it is up. */
+    hold(steps, then) { finish(); now = steps; done = then; put(0); },
     /** Seconds until all of it is up; 0 when nothing waits. */
     start() { if (!now) return 0; now.started = true; return now.end; },
     get waiting() { return now !== null; },
