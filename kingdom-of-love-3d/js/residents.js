@@ -1,12 +1,13 @@
 // Who lives in a kingdom and what everybody does: worked out from the rules, never kept in a save. The same bed in the same house is always the same person.
 // Pure rules: people.js draws them.
-import { TYPES, landAt } from './kingdom.js';
+import { TYPES } from './kingdom.js';
+import { massAt } from './lands.js';
 import { rngOf } from './shapes.js';
 
 // Names that sound right in every language of the game.
 const WOMEN = ['Anna', 'Maria', 'Julia', 'Emma', 'Laura', 'Klara', 'Nina', 'Olga', 'Rosa', 'Vera', 'Ida', 'Lena', 'Marta', 'Nora', 'Eva', 'Flora', 'Greta', 'Hanna', 'Irena', 'Sara', 'Teresa', 'Wanda', 'Zofia', 'Alma'];
 const MEN = ['Adam', 'Jan', 'Leon', 'Oskar', 'Viktor', 'Emil', 'Hugo', 'Igor', 'Karol', 'Marek', 'Oliver', 'Piotr', 'Robert', 'Simon', 'Tomas', 'Albert', 'Bruno', 'Daniel', 'Filip', 'Gustav', 'Henryk', 'Anton', 'Max', 'Teodor'];
-const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) + (landAt(a.x, a.y) === landAt(b.x, b.y) ? 0 : 1000);
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) + (massAt(a.x, a.y) === massAt(b.x, b.y) ? 0 : 1000);
 
 /** One bed: { id, home, nr, woman, name }. */
 function personIn(home, nr) {

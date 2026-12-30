@@ -319,8 +319,17 @@ export function shoresWith(more = []) {
 }
 /** Lands that have grown together: land -> the first of them, for every land that touches another. */
 const MASS = new Map();
+/** The box around all tiles of a land, created ground too: { x, y, w, h }. */
+export function boxOf(l) {
+  const { x, y, w, h } = l; if (TILES.get(l).length === l.tiles.length) return { x, y, w, h };
+  let x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+  for (const [i, j] of TILES.get(l)) { x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i + 1); y1 = Math.max(y1, j + 1); }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 /** The first land of all that hang together with this one: itself, as long as it is an island. */
 export const massOf = l => MASS.get(l) ?? l;
+/** The same for a tile. */
+export const massAt = (x, y) => { const l = landAt(x, y); return l && massOf(l); };
 function findMasses() {
   MASS.clear(); if (!madeOn.size) return;
   for (const l of LANDS) {

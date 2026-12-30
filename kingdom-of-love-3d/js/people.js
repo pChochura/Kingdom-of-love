@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HANDHELD, PALETTE as P, matte, rngFrom, box, cyl, ball, group } from './kit.js';
 import { LANDS, TYPES, SIZE, hasDoor, landAt, roomIn, spanOf, tilesOf } from './kingdom.js';
+import { boxOf, massOf } from './lands.js';
 import { buildCart, CART_LOAD } from './models/crafts.js';
 import { STEEL, CUT, bead, aLog, aSack, aBasket } from './models/piles.js';
 import { ACCENTS, BOTTOMS, CLOTHES, HAIRS, HAIR_COLORS, HATS, M, SKINS, T, TOPS, createCrowd, ink, newBody, pose } from './person.js';
@@ -282,19 +283,19 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
 
   // ---- towns: which tiles people can walk on, and what stands beside them
   function survey(town, residents, errands) {
-    const { land, size: n, deep, figures, walk, mask, near } = town, tiles = n * deep;
+    const { lands, size: n, deep, figures, walk, mask, near } = town, tiles = n * deep, mine = (x, y) => lands.includes(landAt(x, y)), whole = lands.length === 1 && !lands[0].shape && n * deep === lands[0].size ** 2;
     figures.fill(null); near.fill(0); mask.fill(0);
     Object.assign(town, { homes: [], posts: [], sights: [], visits: [], plaza: null, population: 0, open: 0 });
     for (const f of town.kingdom.figures) {
       if (TYPES[f.type].onTop) continue; // it stands on something else
-      const x = f.x - land.x, y = f.y - land.y, [w, h] = spanOf(f);
-      if (landAt(f.x, f.y) !== land) continue;
-      for (const [i, j] of tilesOf(f)) figures[(j - land.y) * n + i - land.x] = f;
+      const x = f.x - town.x, y = f.y - town.y, [w, h] = spanOf(f);
+      if (!mine(f.x, f.y)) continue;
+      for (const [i, j] of tilesOf(f)) figures[(j - town.y) * n + i - town.x] = f;
       for (let j = Math.max(0, y - 1); j <= Math.min(deep - 1, y + h); j++) for (let i = Math.max(0, x - 1); i <= Math.min(n - 1, x + w); i++) near[j * n + i] = 1;
     }
     for (let i = 0; i < tiles; i++) {
       const f = figures[i];
-      if (land.shape && landAt(land.x + i % n, land.y + Math.floor(i / n)) !== land) { walk[i] = 0; continue; }
+      if (!whole && !mine(town.x + i % n, town.y + Math.floor(i / n))) { walk[i] = 0; continue; }
       // Wild land has trees and rocks of its own: people stay on the ground the town has cleared.
       walk[i] = !f ? near[i] && OPEN : f.type === 'Road' ? ROAD : 0;
       if (walk[i]) town.open++;
@@ -331,7 +332,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     const inTown = f => tileOfFigure(town, f) >= 0 && fronts(town, f).length > 0, seen = new Map(), rows = [[], [], [], [], []];
     for (const r of residents) {
       const goal = r.work ?? r.chore?.figure, there = goal && landAt(goal.x, goal.y);
-      if (there ? there !== town.land : landAt(r.home.x, r.home.y) !== town.land) continue;
+      if (!town.lands.includes(there || landAt(r.home.x, r.home.y))) continue;
       const works = r.work && inTown(r.work), door = inTown(r.home) ? r.home : works ? r.work : closest(town.homes, r.home);
       if (!door) continue;
       const n = works ? seen.get(r.work) ?? 0 : 0; if (works) seen.set(r.work, n + 1);
@@ -352,19 +353,19 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   function fronts(town, f) {
     const [w, h] = spanOf(f), out = [];
     for (let s = 0; s < 4; s++) for (let k = 0; k < (DX[s] ? h : w); k++) {
-      const x = f.x + (DX[s] ? DX[s] > 0 ? w - 1 : 0 : k), y = f.y + (DY[s] ? DY[s] > 0 ? h - 1 : 0 : k), t = beside(town, (y - town.land.y) * town.size + x - town.land.x, s);
+      const x = f.x + (DX[s] ? DX[s] > 0 ? w - 1 : 0 : k), y = f.y + (DY[s] ? DY[s] > 0 ? h - 1 : 0 : k), t = beside(town, (y - town.y) * town.size + x - town.x, s);
       if (t >= 0 && town.walk[t]) out.push({ t, s, x: x - HALF, z: y - HALF });
     }
     return out;
   }
-  const tileAt = ({ land, size, deep }, x, z) => { const i = Math.round(x + HALF) - land.x, j = Math.round(z + HALF) - land.y; return i < 0 || j < 0 || i >= size || j >= deep ? -1 : j * size + i; };
+  const tileAt = ({ x: left, y: top, size, deep }, x, z) => { const i = Math.round(x + HALF) - left, j = Math.round(z + HALF) - top; return i < 0 || j < 0 || i >= size || j >= deep ? -1 : j * size + i; };
   const tileOfFigure = (town, f) => { const i = f ? tileAt(town, f.x - HALF, f.y - HALF) : -1; return i >= 0 && town.figures[i] === f ? i : -1; };
-  const midX = (town, i) => town.land.x + i % town.size - HALF, midZ = (town, i) => town.land.y + Math.floor(i / town.size) - HALF;
+  const midX = (town, i) => town.x + i % town.size - HALF, midZ = (town, i) => town.y + Math.floor(i / town.size) - HALF;
 
   /** The biggest open spot near the middle of the houses, up to 2 by 2 tiles: children play tag there. */
   function playground(town) {
     const { size: n, deep, walk } = town; let best = null, bestScore = -Infinity, cx = 0, cy = 0;
-    for (const f of town.homes) { cx += (f.x - town.land.x) / town.homes.length; cy += (f.y - town.land.y) / town.homes.length; }
+    for (const f of town.homes) { cx += (f.x - town.x) / town.homes.length; cy += (f.y - town.y) / town.homes.length; }
     for (let y = 0; y < deep; y++) for (let x = 0; x < n; x++) for (const [w, h] of [[2, 2], [2, 1], [1, 2], [1, 1]]) {
       if (x + w > n || y + h > deep) continue;
       let ok = true; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = walk[(y + j) * n + x + i]; ok &&= k === OPEN; }
@@ -376,20 +377,20 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   }
 
   // ---- finding the way: from the goals outwards, every tile learns which one comes next (itself at a goal, -1 when cut off)
-  const queue = new Uint16Array(4096); let cost = new Float32Array(400), next = new Int16Array(400); // as many as the largest town has tiles
+  const queue = new Uint16Array(16384); let cost = new Float32Array(400), next = new Int32Array(400); // as many as the largest town has tiles
   function flood(town, goals, next) {
     const { walk } = town; let head = 0, tail = 0;
     cost.fill(Infinity); next.fill(-1);
     for (const g of goals) { cost[g] = 0; next[g] = g; queue[tail++] = g; }
     while (head !== tail) {
-      const a = queue[head]; head = (head + 1) & 4095;
+      const a = queue[head]; head = (head + 1) & 16383;
       for (let s = 0; s < 8; s++) {
         const b = beside(town, a, s);
         if (b < 0 || !walk[b]) continue;
         // Corners are cut only across open ground.
         if (s > 3 && (walk[a] !== OPEN || walk[b] !== OPEN || walk[a + DX[s]] !== OPEN || walk[b - DX[s]] !== OPEN)) continue;
         const c = cost[a] + (walk[a] === ROAD ? 0.5 : 1.2) * (s > 3 ? 1.42 : 1) + (walk[b] === ROAD ? 0.5 : 1.2) * (s > 3 ? 1.42 : 1);
-        if (c < cost[b] - 1e-4) { cost[b] = c; next[b] = a; queue[tail] = b; tail = (tail + 1) & 4095; }
+        if (c < cost[b] - 1e-4) { cost[b] = c; next[b] = a; queue[tail] = b; tail = (tail + 1) & 16383; }
       }
     }
   }
@@ -575,10 +576,10 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     const list = [...towns.values()].sort((a, b) => a.away - b.away), wants = []; let left = MOST;
     // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
-      const rival = Boolean(town.kingdom.info), guards = town.posts.length && town.land !== absent ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
+      const rival = Boolean(town.kingdom.info), guards = town.posts.length && !town.lands.includes(absent) ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
       let quota = Math.min(Math.max(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), town.staffed), Math.ceil(town.open * 1.1), left);
       if (rival) quota = Math.min(quota, RIVAL_CROWD);
-      if (town.land === absent) quota = 0;
+      if (town.lands.includes(absent)) quota = 0;
       const soldiers = Math.min(guards, left); quota = Math.min(quota, left - soldiers, town.cast.length);
       left -= quota + soldiers;
       const missing = new Map(town.cast.slice(0, quota).map(one => [one.id, one])); let have = 0;
@@ -604,7 +605,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   /** While there is a battle on a land nobody else is about there, see fighters.js; null: everybody is back. */
   function clear(land) {
     absent = land;
-    for (const p of people) if (p.used && p.town.land === land) p.used = false;
+    for (const p of people) if (p.used && p.town.lands.includes(land)) p.used = false;
     measure(); recruit(!land);
   }
   const crowdAt = home => people.reduce((n, p) => n + (p.used && p.home === home), 0);
@@ -618,7 +619,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   function measure() {
     nearest = null;
     for (const town of towns.values()) {
-      const cx = (town.size - 1) / 2, cy = (town.deep - 1) / 2; town.away = Math.hypot(town.land.x + cx - HALF - view.x, town.land.y + cy - HALF - view.z) - Math.max(cx, cy);
+      const cx = (town.size - 1) / 2, cy = (town.deep - 1) / 2; town.away = Math.hypot(town.x + cx - HALF - view.x, town.y + cy - HALF - view.z) - Math.max(cx, cy);
       if (!nearest || town.away < nearest.away) nearest = town;
     }
   }
@@ -631,11 +632,13 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     const folk = new Map(kingdoms.map(k => [k, { residents: residentsOf(k), errands: errandsOf(k) }]));
     for (const land of LANDS) {
       const kingdom = kingdoms.find(k => k.lands.includes(land.name)), any = kingdom?.figures.some(f => landAt(f.x, f.y) === land);
-      if (!any) { if (towns.delete(land)) for (const p of people) if (p.town?.land === land) p.used = false; continue; }
-      const n = land.w * land.h;
-      if (n > cost.length) { cost = new Float32Array(n); next = new Int16Array(n); }
-      if (!towns.has(land)) towns.set(land, { land, size: land.w, deep: land.h, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int16Array(n), evening: new Int16Array(n), far: new Float32Array(n), lights: new Map(), doors: [], away: 0 });
-      const town = towns.get(land), was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
+      const lands = any && massOf(land) !== land && kingdom.lands.includes(massOf(land).name) ? [] : LANDS.filter(l => l === land || massOf(l) === land && kingdom?.lands.includes(l.name)); // islands that have grown together are one town
+      if (!any || !lands.length) { if (towns.delete(land)) for (const p of people) if (p.town?.land === land) p.used = false; continue; }
+      const boxes = lands.map(boxOf), x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y)), size = Math.max(...boxes.map(b => b.x + b.w)) - x, deep = Math.max(...boxes.map(b => b.y + b.h)) - y, n = size * deep, had = towns.get(land);
+      if (had && (had.x !== x || had.y !== y || had.size !== size || had.deep !== deep)) { towns.delete(land); for (const p of people) if (p.town?.land === land) p.used = false; }
+      if (n > cost.length) { cost = new Float32Array(n); next = new Int32Array(n); }
+      if (!towns.has(land)) towns.set(land, { land, x, y, size, deep, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int32Array(n), evening: new Int32Array(n), far: new Float32Array(n), lights: new Map(), doors: [], away: 0 });
+      const town = towns.get(land); town.lands = lands; const was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
       if (town.kingdom && town.kingdom !== kingdom) for (const p of people) if (p.town === town) p.used = false; // new masters
       town.kingdom = kingdom; survey(town, folk.get(kingdom).residents, folk.get(kingdom).errands);
       if (town.party + town.own !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
