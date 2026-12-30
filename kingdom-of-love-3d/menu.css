@@ -55,3 +55,11 @@
 .visit-sign { display: grid; align-content: center; max-width: 340px; padding: 6px 16px 8px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge); font-size: 14px; line-height: 1.2; }
 .visit-sign b { font: 600 20px/1.2 var(--display); overflow-wrap: anywhere; }
 .list.looking { --columns: minmax(180px, 1.7fr) 90px 120px 110px; }
+
+/* Shortcuts, see js/keys.js: every button shows its key while a modifier is held, and the page of the menu where they are changed. */
+.dialog-menu.paged { height: fit-content; } .menu-switches:has(> :nth-child(6)) .menu-switch { flex-basis: 30%; }
+:where(#ui [data-hotkey]) { position: relative; }
+.show-keys [data-hotkey]::before { content: attr(data-hotkey); position: absolute; z-index: 3; top: -9px; left: -7px; min-width: 24px; height: 24px; padding: 0 6px; } .quick { margin: -12px -5px -5px -9px; padding: 12px 5px 5px 9px; } /* it cuts off what sticks out further */
+.show-keys [data-hotkey]::before, .key-cap { border-radius: 7px; background: #fffaf0; color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 0 3px 0 1px var(--ink); font: 700 14px/24px var(--text); text-align: center; text-shadow: none; }
+.key-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 22px; } .key-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; line-height: 1.2; }
+.key-cap { flex: none; min-width: 40px; height: 34px; padding: 0 8px; border: 0; font-size: 17px; line-height: 34px; cursor: pointer; } .key-cap:hover { background: #fff; } .key-cap.listening { background: var(--ink); color: #ffe7b0; } .key-cap:focus-visible { outline: 3px solid var(--rose); outline-offset: 4px; }

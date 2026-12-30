@@ -387,7 +387,6 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { mine(); return undo(); }
     if (!holding() || stroke || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Enter' && e.target === document.body && !e.repeat) { mine(); confirm(); }
-    if (e.key.toLowerCase() === 'r' && !e.repeat && turn()) return mine();
     if (e.key in ARROWS) {
       // The arrows move the plan as the player sees the map, however it is turned; with Shift they add to a row.
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);

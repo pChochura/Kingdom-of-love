@@ -89,6 +89,7 @@ The layout also adapts to phones:
 | Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |
 | Undo | Ctrl+Z or Cmd+Z | Undo button |
 | Cancel | Escape | Cancel button |
+| Press a button of the game | Its letter: hold Shift or Alt (Option on a Mac) to see the letters, and change them in the menu under *Keyboard shortcuts* | Tap it |
 
 All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
 
@@ -99,7 +100,7 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothi
 - **Rules:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals)
 - **World:** `world.js`, `figures.js`, `people.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
 - **Models:** `models/`, built from the primitives in `kit.js`
-- **Interface:** `ui.js`, `watch.js`, `tools.js`, `dom.js`
+- **Interface:** `ui.js`, `watch.js`, `keys.js` (shortcuts), `tools.js`, `dom.js`
 - **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)
 - **Language:** `lang.js` translates, `pl.js` holds the Polish texts
 - **Sound:** `sound.js` makes every sound in code, without audio files
