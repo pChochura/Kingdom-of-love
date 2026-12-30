@@ -986,10 +986,10 @@ export class Kingdom {
     if (this.shut(x, y)) return this.shut(x, y);
     const unfit = t ? this.unfit(type, l) : '';
     if (unfit) return unfit; // first of all: no other tile of this land would do
+    if (t?.size) for (const at of tiles) { const taken = this.#taken(at, l); if (taken) return taken; } // before the soil: water has none
     if (t && !soilSuits({ type, x, y, turned })) return t.land ? 'This only works on the ground the island always had.' : FROZEN(l);
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown && there.type !== t?.on) return 'Something already stands here.';
-    if (t?.size) for (const at of tiles) { const taken = this.#taken(at, l); if (taken) return taken; }
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
     if (t?.onTop && !this.#nearWater(x, y)) return tx`No water within ${HOSE} tiles. Start nearer to the sea, a well, a pond or another sprinkler.`;
     if (t?.on && there?.type !== t.on) return 'This only stands on an ancient tree.';
@@ -1964,6 +1964,21 @@ export class Kingdom {
   places(type) {
     if (TYPES[type].fixed || !this.unlocked(type)) return [];
     return this.batch(() => LANDS.filter(l => this.lands.includes(l.name)).flatMap(l => TILES.get(l)).flatMap(([x, y]) => [false, ...canTurn(type) ? [true] : []].filter(turned => this.canPlace(x, y, type, turned)).map(turned => [x, y, turned])));
+  }
+  /**
+   * Where a large building goes when the player points at a tile: { x, y, turned? }, or null when the island there has no room for it. Over the tile if it can, with its middle as close as possible, else in the free place nearest to it.
+   * turned: how it should lie. It only lies the other way round when that brings it closer to the tile, and never when strict. From the water it goes to an island it would touch.
+   */
+  placeNear(type, { x, y }, turned = false, strict = false) {
+    const [w, h] = spanOf({ type, turned }), touched = tilesOf({ type, turned, x: x - Math.floor((w - 1) / 2), y: y - Math.floor((h - 1) / 2) });
+    const lands = new Set((landAt(x, y) ? [[x, y]] : touched).map(at => landAt(...at)).filter(Boolean)), beyond = (from, n, at) => Math.max(from - at, 0, at - (from + n - 1));
+    let best = null, least = null;
+    for (const [i, j, round = false] of lands.size ? this.places(type) : []) {
+      if (strict && round !== turned || !lands.has(landAt(i, j))) continue;
+      const f = { type, x: i, y: j, turned: round }, [fw, fh] = spanOf(f), middle = middleOf(f), rank = [Math.hypot(beyond(i, fw, x), beyond(j, fh, y)), Number(round !== turned), Math.hypot(middle.x - x, middle.y - y)], at = least ? rank.findIndex((n, k) => n !== least[k]) : 0;
+      if (at >= 0 && (!least || rank[at] < least[at])) { least = rank; best = { x: i, y: j, ...(round && { turned: true }) }; }
+    }
+    return best;
   }
   /** As spots(), but with a lot of free land only what is on the two lands that look best at a glance. */
   goodSpots(type) {

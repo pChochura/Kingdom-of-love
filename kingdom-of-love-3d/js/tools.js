@@ -1,7 +1,7 @@
 // What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, planning to move a figure, or choosing trees to raise.
 // Nothing is planned until the player taps a tile, and nothing is built until the plan is confirmed.
 import { TYPES, SIZE, landAt } from './game.js';
-import { laid, kindOf, isTree, noMoney, WATER, spanOf, tilesOf, canTurn, canMove } from './kingdom.js';
+import { laid, kindOf, isTree, noMoney, WATER, spanOf, tilesOf, middleOf, canTurn, canMove } from './kingdom.js';
 import { COLOURS } from './ground.js';
 import { raiseWords } from './raise.js';
 import { BETTER_ROADS } from './dom.js';
@@ -171,13 +171,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
   const planned = t => ({ ...(mode.figure ?? laid(mode.type, mode.level)), x: t.x, y: t.y, ...(t.turned && { turned: true }) });
-  /** Where a large building goes when the player points at a tile: on a good spot that is shown there, else with its middle there, or as close as it can to that. Of anything else the tile itself. */
-  function fit(t, turned = Boolean(t.turned ?? mode.turned)) {
+  /** Where a large building goes when the player points at a tile: on a good spot that is shown there, else where there is room, see placeNear(). Without any room on that island its middle goes to the tile, to show why not. Of anything else the tile itself. */
+  function fit(t, turned = Boolean(mode.turned), strict = false) {
     if (!TYPES[mode.type].size) return t;
-    const [w, h] = spanOf({ type: mode.type, turned }), corner = (i, j) => ({ x: t.x - i, y: t.y - j, ...(turned && { turned }) }), good = mode.best?.find(s => tilesOf(planned(s)).some(([x, y]) => x === t.x && y === t.y));
+    const [w, h] = spanOf({ type: mode.type, turned }), off = s => { const m = middleOf(planned(s)); return Math.hypot(m.x - t.x, m.y - t.y); };
+    const good = mode.best?.filter(s => tilesOf(planned(s)).some(([x, y]) => x === t.x && y === t.y)).sort((a, b) => off(a) - off(b))[0];
     if (good) return { x: good.x, y: good.y, ...(good.turned && { turned: true }) };
-    const all = Array.from({ length: w * h }, (_, n) => [n % w, Math.floor(n / w)]).sort((a, b) => Math.hypot(a[0] - (w - 1) / 2, a[1] - (h - 1) / 2) - Math.hypot(b[0] - (w - 1) / 2, b[1] - (h - 1) / 2)).map(([i, j]) => corner(i, j));
-    return all.find(o => !why(o)) ?? all[0];
+    return game().placeNear(mode.type, t, turned, strict) ?? { x: t.x - Math.floor((w - 1) / 2), y: t.y - Math.floor((h - 1) / 2), ...(turned && { turned }) };
   }
   const large = () => mode.kind === 'place' && Boolean(TYPES[mode.type].size);
   /** Whether a plan is shown here though it may not fit: a large building wherever it touches land, so that the player sees how big it is. */
@@ -187,7 +187,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (mode?.kind !== 'place' || !canTurn(mode.type)) return false;
     const [t] = mode.tiles, middle = t && tilesOf(planned(t))[Math.floor(TYPES[mode.type].size[0] * TYPES[mode.type].size[1] / 2)];
     mode.turned = !(t ? t.turned : mode.turned); mode.best = null; ground.spots();
-    if (middle) { const to = fit({ x: middle[0], y: middle[1] }, mode.turned); mode.note = ''; mode.tiles = [to]; }
+    if (middle) { const to = fit({ x: middle[0], y: middle[1] }, mode.turned, true); mode.note = ''; mode.tiles = [to]; if (!inView(to)) flyTo(to.x - HALF, to.y - HALF); }
     play('select'); draw();
     return true;
   }
@@ -244,6 +244,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     mode.note = shows(t) ? '' : no; // a plan that is shown says itself why it does not fit
     if (mode.note) { play('error'); ground.pulse([t]); return draw(); }
     if (at >= 0) mode.tiles.splice(at, 1); else if (inRows()) mode.tiles.push(t); else mode.tiles = [t];
+    if (large()) { ground.pulse([planned(t)]); if (!inView(t)) flyTo(t.x - HALF, t.y - HALF); } // it may go beside the tile, or stay where it is
     play(no ? 'error' : 'plan'); draw();
   }
   function clear() { mode.tiles = []; mode.done = null; mode.note = ''; play('cancel'); draw(); }
