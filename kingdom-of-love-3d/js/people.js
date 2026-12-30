@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { HANDHELD, PALETTE as P, matte, rngFrom, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
 import { LANDS, TYPES, SIZE, landAt, roomIn, spanOf, tilesOf } from './kingdom.js';
 import { buildCart, CART_LOAD } from './models/crafts.js';
+import { residentsOf } from './residents.js';
+import { errandsOf } from './errands.js';
 
 const MOST = 90, FLOATS = 24, HALF = (SIZE - 1) / 2, TAU = Math.PI * 2;
 /** Share of the inhabitants that is outside. */
@@ -174,15 +176,17 @@ const WORK = {
   Apiary: [['tend', 'none'], ['sell', 'basket']], Fishery: [['sell', 'basket'], ['tend', 'none']], Harbour: [['bend', 'none'], ['hammer', 'hammer']],
   Lighthouse: [['sweep', 'broom']], Station: [['read', 'book']], Bank: [['read', 'book'], ['sell', 'none']], Landing: [['hammer', 'hammer'], ['bend', 'none']], Market: [['sell', 'none'], ['sell', 'basket']], Inn: [['drink', 'mug'], ['sweep', 'broom']],
   Vineyard: [['reap', 'sickle'], ['tend', 'none']], Quarry: [['mine', 'pick']], Pearlery: [['tend', 'none'], ['sell', 'basket']], Guildhall: [['read', 'book'], ['hammer', 'hammer']], Monument: [['sweep', 'broom']],
+  Carpenter: [['hammer', 'hammer'], ['bend', 'none']], Weaver: [['tend', 'none'], ['sell', 'basket']], ShepherdHut: [['tend', 'none'], ['bend', 'none']], Stable: [['tend', 'none'], ['sweep', 'broom']],
+  Glassworks: [['bend', 'none'], ['hammer', 'hammer']], Forge: [['hammer', 'hammer']], DigSite: [['hoe', 'hoe'], ['mine', 'pick']], Museum: [['read', 'book'], ['sweep', 'broom']], IceCellar: [['bend', 'none']], SledgeRun: [['bend', 'none'], ['sweep', 'broom']],
 };
+const workOf = f => WORK[f.type] ?? [['sweep', 'broom']];
 const CHORE = { water: ['water', 'pour'], harvest: ['reap', 'sickle'], tend: ['tend', 'none'], haul: ['bend', 'none'], repair: ['hammer', 'hammer'] };
 /** What a tool turns into while its owner walks. */
 const ON_THE_WAY = { [T.pour]: T.can, [T.book]: T.none, [T.rod]: T.rodUp };
-const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate, Tea: T.basket, Instruments: T.crate };
+const LOAD = { Timber: T.log, Flour: T.sack, Honey: T.basket, Fish: T.basket, Wine: T.crate, Stone: T.crate, Pearls: T.basket, Glass: T.crate, Iron: T.crate, Tea: T.basket, Instruments: T.crate, Wool: T.sack, Milk: T.can, Cloth: T.sack, Cheese: T.basket, Furniture: T.crate, Truffles: T.basket };
 /** Worth a walk: what there is to do for someone without work. */
 const SIGHTS = { Monument: ['admire', 'flowers'], Well: ['bend', 'can'], Pond: ['fish', 'rod'], Canal: ['fish', 'rod'], Market: ['idle', 'basket'], Inn: ['drink', 'mug'], Church: ['admire', 'none'], Library: ['read', 'book'], Plaza: ['idle', 'none'], GreatOak: ['read', 'book'], Guildhall: ['idle', 'none'], Tree: ['admire', 'none'], HotSpring: ['bend', 'none'], AncientTree: ['admire', 'none'] };
 const POSTS = new Set(['Barracks', 'Watchtower']);
-const HANDS = f => TYPES[f.type].jobs?.[f.level - 1] ?? (WORK[f.type] && roomIn(f) ? 2 : 0);
 const hasDoor = f => Boolean(roomIn(f) || TYPES[f.type].jobs && f.type !== 'Market' || f.type === 'Barracks');
 
 const HIDDEN = 0, OUT = 1, IN = 2, THINK = 3, WALK = 4, DO = 5, TALK = 6, PLAY = 7, DODGE = 8, RUSH = 9, JUMP = 10; // states
@@ -436,7 +440,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
 
   // ---- the crowd: a fixed set of people, used again and again
   const people = Array.from({ length: MOST }, (_, i) => ({
-    i, used: false, state: HIDDEN, timer: 0, town: null, home: null, work: null, chore: null, soldier: false, child: false, leaving: false, idleNow: false,
+    i, used: false, state: HIDDEN, timer: 0, town: null, home: null, work: null, chore: null, id: '', name: '', woman: false, bed: null, soldier: false, child: false, leaving: false, idleNow: false,
     x: 0, y: 0, z: 0, yaw: 0, scale: 0, size: 1, pace: 0.36, lane: 0.1, phase: random() * TAU, clock: random() * 50, speed: 0,
     path: new Uint16Array(100), steps: 0, step: 0, wx: 0, wz: 0, gx: 0, gz: 0, target: null, faceX: 0, faceZ: 0,
     motion: 0, hold: 0, tool: 0, stay: 0, load: 0, sink: null, partner: null, back: 0, nr: 0, shy: 0, vx: 0, vz: 0, jumped: 0,
@@ -448,10 +452,10 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   let current = null, season = 'spring', view = { x: 0, z: 0 }, nearest = null, dark = 'day', dawn = false, peak = 0, wait = 0, budget = 0;
 
   // ---- towns: which tiles people can walk on, and what stands beside them
-  function survey(town, chores) {
+  function survey(town, residents, errands) {
     const { land, size: n, deep, figures, walk, mask, near } = town, tiles = n * deep;
     figures.fill(null); near.fill(0); mask.fill(0);
-    Object.assign(town, { homes: [], works: [], posts: [], sights: [], plaza: null, market: null, population: 0, open: 0 });
+    Object.assign(town, { homes: [], posts: [], sights: [], plaza: null, population: 0, open: 0 });
     for (const f of town.kingdom.figures) {
       if (TYPES[f.type].onTop) continue; // it stands on something else
       const x = f.x - land.x, y = f.y - land.y, [w, h] = spanOf(f);
@@ -475,18 +479,36 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       const cap = roomIn(f); town.population += cap;
       if (!reachable) continue;
       if (cap && !TYPES[f.type].military) town.homes.push(f);
-      if (WORK[f.type] && HANDS(f)) town.works.push(f);
       if (POSTS.has(f.type)) town.posts.push(f);
       if (SIGHTS[f.type]) town.sights.push(f);
       if (f.type === 'Plaza') town.plaza = f;
-      if (f.type === 'Market' || f.type === 'Harbour' && !town.market) town.market = f;
     }
     town.doors.length = 0; for (let i = 0; i < tiles; i++) if (town.door[i] >= 0) town.doors.push(i);
     flood(town, town.doors, town.homeward);
     town.ground = playground(town);
-    town.chores = chores.filter(c => tileOfFigure(town, c.figure) >= 0);
+    town.errands = errands;
+    castOf(town, residents);
     town.party = Boolean(town.kingdom.festival && town.plaza);
   }
+  /**
+   * Who can be seen in a town, those first who matter most: one worker for every workplace, then those with a chore, the others at work and who is free, with a child after each of them.
+   * Whoever works on another island than the own one is seen there, and goes in and out where they work.
+   */
+  function castOf(town, residents) {
+    const inTown = f => tileOfFigure(town, f) >= 0 && fronts(town, f).length > 0, seen = new Map(), rows = [[], [], [], [], []];
+    for (const r of residents) {
+      const goal = r.work ?? r.chore?.figure, there = goal && landAt(goal.x, goal.y);
+      if (there ? there !== town.land : landAt(r.home.x, r.home.y) !== town.land) continue;
+      const works = r.work && inTown(r.work), door = inTown(r.home) ? r.home : works ? r.work : null;
+      if (!door) continue;
+      const n = works ? seen.get(r.work) ?? 0 : 0; if (works) seen.set(r.work, n + 1);
+      rows[works ? n ? 2 : 0 : r.child ? 4 : r.chore ? 1 : 3].push({ ...r, work: works ? r.work : null, door });
+    }
+    town.cast = [...rows[0], ...weave([...rows[1], ...rows[2], ...rows[3]], rows[4])]; town.staffed = rows[0].length;
+    town.byId = new Map(town.cast.map(r => [r.id, r]));
+  }
+  /** Two lists as one, by turns. */
+  const weave = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
   /** The tile at a side of tile i, or -1 (also outside the land: typed arrays answer undefined there). */
   function beside({ size, deep }, i, s) {
     const x = i % size + DX[s], y = Math.floor(i / size) + DY[s];
@@ -614,12 +636,11 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     } else {
       if (p.chore && random() < 0.85) {
         const { kind, figure } = p.chore;
-        if (kind === 'haul' && !reducedMotion ? haul(p, figure, LOAD[TYPES[figure.type].good] ?? T.sack) : go(p, figure, ...(CHORE[kind] ?? CHORE.tend), stay, { near: true })) return;
+        if (kind === 'haul' && !reducedMotion && haul(p, figure) || kind !== 'haul' && go(p, figure, ...(CHORE[kind] ?? CHORE.tend), stay, { near: true })) return;
       }
       if (p.work && random() < 0.85) {
-        const load = LOAD[TYPES[p.work.type].good];
-        if (load && !reducedMotion && random() < 0.4 && haul(p, p.work, load)) return;
-        if (go(p, p.work, ...oneOf(WORK[p.work.type]), stay)) return;
+        if (!reducedMotion && random() < 0.4 && haul(p, p.work)) return;
+        if (go(p, p.work, ...oneOf(workOf(p.work)), stay)) return;
       }
       if (random() < 0.6 && sightsee(p, stay)) return;
       if (random() < 0.25 && go(p, p.home, 'sweep', 'broom', stay)) return;
@@ -628,11 +649,11 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     // Nowhere to go: stay a while.
     Object.assign(p, { state: DO, motion: M.idle, tool: 0, hold: p.soldier ? T.spear : 0, timer: 3, target: null, idleNow: true, gx: p.x, gz: p.z, faceX: p.x + Math.sin(p.yaw), faceZ: p.z + Math.cos(p.yaw) });
   }
-  /** Goods go from where they are made to the market, or to the ships. */
-  function haul(p, from, load) {
-    const to = p.town.market && p.town.market !== from ? p.town.market : p.town.figures.find(f => f?.type === 'Granary' && f !== from) ?? p.home;
-    if (to === from || !go(p, from, 'bend', 'none', 1.1)) return false;
-    p.load = load; p.sink = to;
+  /** Goods go from where they are made to where they are used, see errands.js. */
+  function haul(p, from) {
+    const list = p.town.errands.get(from)?.filter(e => tileOfFigure(p.town, e.to) >= 0);
+    if (!list?.length || !go(p, from, 'bend', 'none', 1.1)) return false;
+    const { to, good } = oneOf(list); p.load = LOAD[good] ?? T.sack; p.sink = to;
     return true;
   }
   function sightsee(p, stay) {
@@ -665,9 +686,9 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
 
   // ---- who is outside
   function dressUp(p) {
-    const r = rngFrom((p.home.x + 41) * 7919 + (p.home.y + 41) * 104729 + p.nr * 31 + 1), pick = a => a[Math.floor(r() * a.length)];
+    const r = rngFrom((p.bed.x + 41) * 7919 + (p.bed.y + 41) * 104729 + p.nr * 31 + 1), pick = a => a[Math.floor(r() * a.length)];
     r();
-    const woman = r() < 0.5;
+    const coin = r() < 0.5, woman = p.soldier ? coin : p.woman;
     p.skin = pick(SKINS); p.hairColor = pick(HAIR_COLORS); p.top = pick(TOPS); p.bottom = pick(BOTTOMS); p.accent = pick(ACCENTS);
     if (p.accent === p.top) p.accent = ACCENTS[0];
     p.size = p.child ? 0.74 + r() * 0.12 : 1.08 + r() * 0.12;
@@ -685,9 +706,11 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     const season = seasonIn(p.town);
     p.hat = season === 'winter' ? HATS.wool : p.town.party && p.nr % 2 ? HATS.party : season === 'summer' && p.ownHat === HATS.none && p.nr % 3 ? HATS.straw : p.ownHat;
   }
-  function settle(p, town, home, soldier, atOnce) {
-    let nr = 0; while (people.some(o => o.used && o.home === home && o.nr === nr)) nr++;
-    Object.assign(p, { used: true, town, home, nr, soldier, child: !soldier && home.type === 'House' && nr % 3 === 2, work: null, chore: null, leaving: false, state: HIDDEN, scale: 0, timer: dark === 'day' ? between(0.1, 2.5) : 1e9, target: null, partner: null, hold: 0, shy: between(0, 6) });
+  /** one: somebody of the town, see castOf(); a soldier has only a post. */
+  function settle(p, town, one, atOnce) {
+    const soldier = !one.id, home = one.door; let { nr } = one;
+    if (soldier) { nr = 0; while (people.some(o => o !== p && o.used && o.home === home && o.nr === nr)) nr++; }
+    Object.assign(p, { used: true, town, home, nr, soldier, id: one.id ?? '', name: one.name ?? '', woman: one.woman, bed: one.home ?? home, child: Boolean(one.child), work: one.work ?? null, chore: one.chore ?? null, leaving: false, state: HIDDEN, scale: 0, timer: dark === 'day' ? between(0.1, 2.5) : 1e9, target: null, partner: null, hold: 0, shy: between(0, 6) });
     dressUp(p);
     if (atOnce && atDoor(p)) {
       // The town is already busy when it comes into view: some are at work, others on their way.
@@ -711,63 +734,38 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     // Who is too many goes everywhere before anybody new comes: the closest town must not wait for people from the farthest.
     for (const town of list) {
       const rival = Boolean(town.kingdom.info), guards = town.posts.length ? Math.min((town.kingdom.soldiers ?? 0) - (town.kingdom.away ?? 0), town.posts.length * 3, 12) : 0;
-      let quota = Math.min(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), Math.ceil(town.open * 1.1), left);
+      let quota = Math.min(Math.max(Math.ceil(town.population * (OUTSIDE[seasonIn(town)] ?? 0.7)), town.staffed), Math.ceil(town.open * 1.1), left);
       if (rival) quota = Math.min(quota, RIVAL_CROWD);
-      const soldiers = Math.min(guards, left); quota = town.homes.length ? Math.min(quota, left - soldiers) : 0;
+      const soldiers = Math.min(guards, left); quota = Math.min(quota, left - soldiers, town.cast.length);
       left -= quota + soldiers;
-      for (const soldier of [true, false]) {
-        const want = soldier ? soldiers : quota; let have = 0;
-        for (const p of people) if (p.used && p.town === town && p.soldier === soldier) {
-          p.leaving = ++have > want;
-          if (p.leaving && (town !== nearest || p.state === HIDDEN)) p.used = false; // nobody is looking
-        }
-        wants.push({ town, soldier, want, have });
+      const missing = new Map(town.cast.slice(0, quota).map(one => [one.id, one])); let have = 0;
+      for (const p of people) if (p.used && p.town === town) {
+        const one = !p.soldier && missing.get(p.id);
+        p.leaving = p.soldier ? ++have > soldiers : !one;
+        if (one) { missing.delete(p.id); follow(p, one); }
+        if (p.leaving && (town !== nearest || p.state === HIDDEN)) p.used = false; // nobody is looking
       }
+      wants.push({ town, folk: [...missing.values()], soldiers: soldiers - have });
     }
-    for (const { town, soldier, want, have } of wants) {
-      const homes = soldier ? town.posts : town.homes;
-      for (let k = have; k < want; k++) {
+    for (const { town, folk, soldiers } of wants) {
+      for (let k = 0; k < soldiers; k++) folk.push({ door: town.posts.reduce((a, b) => crowdAt(b) < crowdAt(a) ? b : a) });
+      for (const one of folk) {
         const p = people.find(o => !o.used);
         if (!p) return;
-        // The house with the most room left.
-        let home = null, room = -Infinity;
-        for (const h of homes) {
-          let n = 0; for (const o of people) if (o.used && o.home === h) n++;
-          const cap = roomIn(h) || 1, r = soldier ? -n : (cap - n) / cap;
-          if (r > room) { room = r; home = h; }
-        }
-        settle(p, town, home, soldier, atOnce || town !== nearest);
+        settle(p, town, one, atOnce || town !== nearest);
       }
-      if (!soldier) employ(town);
+      // Guards spread over the posts.
+      let k = 0; if (town.posts.length) for (const p of people) if (p.used && p.town === town && p.soldier) p.work = town.posts[k++ % town.posts.length];
     }
   }
-  /** Jobs and chores go to people of the town; who has either keeps it. */
-  function employ(town) {
-    const mine = people.filter(p => p.used && p.town === town && !p.child && !p.soldier && !p.leaving);
-    for (const p of mine) {
-      if (p.work && !town.works.includes(p.work)) p.work = null;
-      if (p.chore) p.chore = town.chores.find(c => c.figure === p.chore.figure && c.kind === p.chore.kind) ?? null;
-    }
-    const far = (p, f) => Math.hypot(p.home.x - f.x, p.home.y - f.y);
-    for (const c of town.chores) {
-      if (mine.some(p => p.chore === c)) continue;
-      const p = mine.filter(p => !p.chore).sort((a, b) => Boolean(a.work) - Boolean(b.work) || far(a, c.figure) - far(b, c.figure))[0];
-      if (!p) break;
-      p.chore = c; p.work = null;
-      if (p.state === WALK && p.idleNow || p.state === DO && p.idleNow) p.state = THINK;
-    }
-    for (const f of town.works) {
-      let room = Math.min(3, HANDS(f)); for (const p of mine) if (p.work === f) room--;
-      while (room-- > 0) {
-        const p = mine.filter(p => !p.chore && !p.work).sort((a, b) => far(a, f) - far(b, f))[0];
-        if (!p) return;
-        p.work = f;
-      }
-    }
-    // Guards spread over the posts.
-    let k = 0; if (town.posts.length) for (const p of people) if (p.used && p.town === town && p.soldier) p.work = town.posts[k++ % town.posts.length];
+  const crowdAt = home => people.reduce((n, p) => n + (p.used && p.home === home), 0);
+  /** After a change somebody may have other work, or none, and lives through another door. */
+  function follow(p, one) {
+    const same = p.work === one.work && p.chore?.figure === one.chore?.figure && p.chore?.kind === one.chore?.kind, grown = p.child !== one.child;
+    Object.assign(p, { home: one.door, bed: one.home, work: one.work, chore: one.chore, child: one.child });
+    if (grown) dressUp(p);
+    if (!same && (p.state === DO || p.state === WALK && p.idleNow)) { p.state = THINK; p.sink = null; }
   }
-
   function measure() {
     nearest = null;
     for (const town of towns.values()) {
@@ -780,7 +778,8 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   function sync(game, kingdoms = [game]) {
     const fresh = game !== current; current = game;
     if (fresh) { towns.clear(); for (const p of people) { p.used = false; p.state = HIDDEN; } }
-    const id = game.season?.id, chores = game.plannedChores?.() ?? []; if (id) season = id;
+    const id = game.season?.id; if (id) season = id;
+    const folk = new Map(kingdoms.map(k => [k, { residents: residentsOf(k), errands: errandsOf(k) }]));
     for (const land of LANDS) {
       const kingdom = kingdoms.find(k => k.lands.includes(land.name)), any = kingdom?.figures.some(f => landAt(f.x, f.y) === land);
       if (!any) { if (towns.delete(land)) for (const p of people) if (p.town?.land === land) p.used = false; continue; }
@@ -789,7 +788,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       if (!towns.has(land)) towns.set(land, { land, size: land.w, deep: land.h, figures: Array(n).fill(null), walk: new Uint8Array(n), near: new Uint8Array(n), mask: new Uint8Array(n), door: new Int8Array(n), homeward: new Int16Array(n), doors: [], away: 0 });
       const town = towns.get(land), was = town.party + town.own; town.own = kingdom.ownSeason?.(land) ?? null;
       if (town.kingdom && town.kingdom !== kingdom) for (const p of people) if (p.town === town) p.used = false; // new masters
-      town.kingdom = kingdom; survey(town, kingdom === game ? chores : []);
+      town.kingdom = kingdom; survey(town, folk.get(kingdom).residents, folk.get(kingdom).errands);
       if (town.party + town.own !== was) for (const p of people) if (p.used && p.town === town) changeHat(p);
     }
     for (const p of people) if (p.used) check(p);
@@ -798,11 +797,9 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   }
   /** Makes sure p still has a home and a floor under its feet after a change. */
   function check(p) {
-    const { town } = p, homeless = !(p.soldier ? town.posts : town.homes).includes(p.home);
-    if (homeless) {
-      const home = p.soldier ? town.posts[0] : town.homes.find(h => people.filter(o => o.used && o.home === h).length < roomIn(h));
-      if (home) { p.home = home; p.nr = 90 + p.i; } else if (p.state === HIDDEN) { p.used = false; return; } else { p.leaving = true; }
-    }
+    const { town } = p, one = p.soldier ? town.posts.includes(p.home) && p : town.byId.get(p.id), homeless = !one;
+    if (one && !p.soldier) p.home = one.door;
+    if (homeless) { if (p.state === HIDDEN) { p.used = false; return; } p.leaving = true; }
     if (p.state === HIDDEN) return;
     const i = tileAt(town, p.x, p.z);
     if ((p.state === OUT || p.state === IN) && !homeless) { if (p.state === OUT && !town.walk[tileAt(town, p.gx, p.gz)]) p.state = IN; return; }
