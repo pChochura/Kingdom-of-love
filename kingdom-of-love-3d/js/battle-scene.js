@@ -3,6 +3,7 @@
 // Every place is a matter of the time alone: at() tells where somebody is at any second, so a scene can be skipped, hurried or stopped anywhere.
 import { SIZE, TYPES, hasDoor, landAt, middleOf, roomIn, tilesOf } from './kingdom.js';
 import { rngOf } from './shapes.js';
+import { boxOf } from './lands.js';
 
 const HALF = (SIZE - 1) / 2;
 /** Most fighters of a side that are drawn. Above that one stands for several. */
@@ -46,13 +47,13 @@ export function at({ steps }, t) {
 }
 
 /** The tiles of a land with a strip of beach around them, and the ways over what is open there. */
-function netOf(land, figures) {
-  const w = land.w + 2, h = land.h + 2, open = new Uint8Array(w * h), what = Array(w * h).fill(null); // open: 1 ground, 2 road
+function netOf(own, figures) {
+  const land = boxOf(own), w = land.w + 2, h = land.h + 2, open = new Uint8Array(w * h), what = Array(w * h).fill(null); // open: 1 ground, 2 road
   const cell = (x, z) => { const i = Math.round(x + HALF) - land.x + 1, j = Math.round(z + HALF) - land.y + 1; return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
   const middle = c => ({ x: land.x + c % w - 1 - HALF, z: land.y + Math.floor(c / w) - 1 - HALF });
   for (const f of figures) if (!TYPES[f.type].onTop) for (const [x, y] of tilesOf(f)) { const c = cell(x - HALF, y - HALF); if (c >= 0) what[c] = f; }
-  const rim = c => c % w === 0 || c % w === w - 1 || c < w || c >= w * (h - 1);
   const around = c => { const x = c % w, y = Math.floor(c / w), out = []; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if ((i || j) && x + i >= 0 && x + i < w && y + j >= 0 && y + j < h) out.push([c + j * w + i, i && j]); return out; };
+  const mine = (c, i = 0, j = 0) => landAt(land.x + c % w - 1 + i, land.y + Math.floor(c / w) - 1 + j) === own, rim = c => !mine(c) && [-1, 0, 1].some(j => [-1, 0, 1].some(i => mine(c, i, j)));
   // Wild land has trees and rocks: people stay on the ground the town has cleared, as in people.js, and on the beach.
   for (let c = 0; c < open.length; c++) open[c] = rim(c) ? 1 : what[c] ? what[c].type === 'Road' ? 2 : 0 : around(c).some(([o]) => what[o]) ? 1 : 0;
   const beside = c => around(c).filter(([o, corner]) => !corner && open[o]).map(([o]) => o);

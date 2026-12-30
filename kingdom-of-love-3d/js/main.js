@@ -323,8 +323,11 @@ function syncQueen() {
   const at = f && spotOf(f); queen = f && { key, body: figures3D.add(`queen ${wayOf(f)}`, () => queenModel(f), at.x, at.z) };
 }
 
+/** The land itself: an island of the open sea, or ground that was made. */
+function syncGround(animate) { if (world.syncLands(animate)) REACH = reachOf(); }
 function sync(animate = true) {
-  if (world.syncLands()) REACH = reachOf(); // an island of the open sea
+  syncGround(animate);
+  world.setWorks(game.works, animate);
   syncTown();
   const seen = syncSights();
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
@@ -744,14 +747,19 @@ async function nextDay() {
   light = null;
   const picture = !daily && game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
-  const night = world.playNight();
+  const night = world.playNight(); world.readyLand(game.works);
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay(), [first, ...others] = visited || daily ? [] : byWeight(game.rivals.takeBattles()); let scene = first && battlesShown && !reducedMotion && !document.hidden;
   if (scene) battles.hold(first.hit);
-  await wait(20); // new rules and new models in separate frames
+  await wait(20); // new rules, new land and new models in separate frames
+  for (let i = 0; i < 40 && !world.landReady; i++) await wait(16); // on a slow device
+  syncGround(true); await wait(20);
   game.batch(sync);
   if (scene) try { battles.prepare(first); } catch (e) { console.warn('No scene of the battle.', e); scene = false; battles.drop(); sync(); } // the day goes on without it
-  await night;
+  await wait(20);
+  const rises = world.raiseLand(), risen = wait(rises * 1000); // new land climbs out of the sea as it gets light
+  if (rises) play('rise');
+  await night; if (scene) await risen;
   if (scene) { save(); await battles.run(); } // a page closed meanwhile has had its battle
   for (const facts of scene ? others : []) { const line = report.lines.find(l => l.text === facts.text); if (line) line.watch = () => watchBattle(facts); }
   if (first && battlesShown && reducedMotion) try { report.scene = { src: battles.still(first).toDataURL('image/jpeg', 0.8), text: tx`Battle: ${first.land}` }; } catch { /* the news tells it all the same */ }
@@ -892,7 +900,7 @@ const orders = {
     again(playing); // every word is made anew; the kingdom is saved after each change
   },
   onSail: (kind, land) => { if (busy || !game.sail(kind, land)) return play('error'); play('sail'); passTime(); changed(); },
-  landHere, onBuyIsland: name => act(game.buyIsland(name)),
+  landHere, onBuyIsland: name => act(game.buyIsland(name)), onMakeLand: () => tools.startFilling(),
   onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return changed(); } act(how && storm[how](...args)); },
   onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
@@ -983,7 +991,7 @@ for (const e of ['pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if 
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
   if (resting) return RATE.looking;
-  if (busy || flight || sunk % 1 || growing.size || leaving.size || now < awake) return RATE.moving;
+  if (busy || flight || sunk % 1 || growing.size || leaving.size || world.rising || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 

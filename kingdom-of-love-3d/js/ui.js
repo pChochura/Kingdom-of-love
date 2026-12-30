@@ -37,7 +37,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -771,7 +771,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       storm: { title: 'Stormwatch', back: 'home', tabs: storm.tabs },
     } });
   }
-  const sea = createSea({ openDialog, islandView, order, entry, why: reason => why(reason), onBuy: onBuyIsland });
+  const sea = createSea({ openDialog, islandView, order, entry, why: reason => why(reason), onBuy: onBuyIsland, onMake: () => { panel?.dialog.shut(); menu?.dismiss(); onMakeLand?.(); } });
   const visit = (land, name = land.name) => iconButton('look', tx`Look at ${name}`, 'search', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
   const storm = createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, held, oddsWord, inDays, visit, pageLink, onStorm, onClock });
   const shipsText = game => game.ships ? tx`${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every settled island keeps one busy.`
@@ -1234,13 +1234,13 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
    */
   function showPlacing(type, { onConfirm, onTop, onClear, onDone, onSpots, onTurn, words, onBack, rows = false, mode = 'build' } = {}) {
     closeBuild(); hidePlacing(); hideFigureMenu(); hideAgain(); foldNote();
-    const slim = compact.matches, moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
+    const slim = compact.matches, inBar = slim || mode === 'fill', moving = mode === 'move', noun = nounOf(type), your = noun.replace(/^an? /, '');
     const name = h('span'), price = h('span'), cost = h('span', { class: 'cost' }, icon('coin'), price), status = h('p', { class: 'placing-status', role: 'status' }), hint = mode === 'build' && guide.hint(lastGame, [type]);
     const spots = onSpots && !TYPES[type].keepsake && button('btn-plain spots-btn', 'Show good spots', () => onSpots(), 'star', { 'aria-pressed': 'false' });
     const turn = onTurn && button('btn-plain spots-btn turn-btn', 'Turn', () => onTurn(), 'turn', { title: 'Turn it the other way round (R)', 'aria-keyshortcuts': 'r' });
     const back = onBack && button('btn-plain spots-btn', 'Undo', () => onBack(), 'undo');
     const go = button('btn-rose plan-go', '', () => onConfirm?.(), 'check'), top = onTop && button('btn-wood plan-top', '', () => onTop(), 'up'), no = iconButton('plan-no', 'Take the plan away', 'close', () => onClear?.());
-    const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !slim && no, top, go);
+    const buttons = h('div', { class: 'plan-buttons', role: 'group', 'aria-label': 'This plan', hidden: true }, !inBar && no, top, go), leave = !slim && button('btn-wood', words ? 'Done' : 'Cancel', () => dismiss());
     const dismiss = () => { hidePlacing(); onDone?.(); };
     const draw = () => {
       const { planned = 0, count = 0, cost: sum, reason, note, drawing, spots: marked, dry = null, swap, place } = placing.state, own = words?.(placing.state, { tap: TAP, slim }), many = planned > 1, amount = planned && (count || !own) ? sum : moving || own ? undefined : priceAt(lastGame, type).price;
@@ -1258,23 +1258,24 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       if (spots) { spots.hidden = slim && planned > 0; spots.setAttribute('aria-pressed', String(!!marked)); setText(spots.lastElementChild, marked ? 'Hide good spots' : 'Show good spots'); }
       const hide = !planned || !!drawing;
       if (buttons.hidden !== hide) buttons.hidden = hide;
+      if (leave && inBar) setText(leave.lastElementChild ?? leave, planned ? 'Cancel' : 'Done');
       const label = own ? own.go : swap ? sum ? tx`Swap for ${cash(sum)}` : 'Swap places' : TYPES[type].keepsake ? moving ? 'Move it here' : 'Place it here'  : TYPES[type].mega ? tx`Begin for ${cash(sum ?? 0)}` : tx`${moving ? 'Move' : 'Build'}${many && count ? ` ${count}` : ''} for ${cash(sum ?? 0)}`;
       setText(go.lastElementChild, label); go.disabled = !count;
       if (top) { top.hidden = !own.top; setText(top.lastElementChild, own.top); }
       placing.w = 0; // measured again when it is moved
     };
     buttons.classList.toggle('raising', Boolean(onTop));
-    placing = { slim, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': words ? 'Raise trees' : moving ? tx`Move ${noun}` : tx`Place ${noun}` },
-      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status, hint), h('div', { class: 'placing-actions' }, turn, spots, back, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : button('btn-wood', words ? 'Done' : 'Cancel', dismiss)))) };
-    if (!slim) root.append(buttons);
+    placing = { inBar, draw, back: () => (placing.state.planned ? onClear?.() : dismiss()), dismiss, buttons, state: {}, at: '', w: 0, el: h('section', { class: 'placing board', 'aria-label': words ? mode === 'fill' ? 'New land' : 'Raise trees' : moving ? tx`Move ${noun}` : tx`Place ${noun}` },
+      h('div', { class: 'paper placing-paper' }, thumb(type), h('div', { class: 'placing-text' }, h('b', {}, name, cost), status, hint), h('div', { class: 'placing-actions' }, turn, spots, back, slim ? [buttons, iconButton('plan-cancel', 'Cancel', 'close', () => placing.back())] : [inBar && buttons, leave]))) };
+    if (!inBar) root.append(buttons);
     root.append(placing.el); layout(); draw();
     placing.top = placing.el.offsetTop;
   }
   function setPlacing(state) { if (placing) { placing.state = state; placing.draw(); } }
-  /** With room to spare the buttons stand under the plan, where they never hide it. Called before every picture; it only measures after a change. */
+  /** With room to spare the buttons stand under the plan, where they never hide it. Those for new land stay in the bar: the next tile to point at is often right there. Called before every picture; it only measures after a change. */
   function movePlacing(x, y) {
     const p = placing;
-    if (!p || p.slim || p.buttons.hidden || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!p || p.inBar || p.buttons.hidden || !Number.isFinite(x) || !Number.isFinite(y)) return;
     if (!p.w) { p.w = p.buttons.offsetWidth; p.h = p.buttons.offsetHeight; p.top = p.el.offsetTop; }
     const left = clamp(x - p.w / 2, 8, Math.max(8, innerWidth - p.w - 8)), top = clamp(y + 22, 8, p.top - p.h - 12), at = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
     if (at !== p.at) p.buttons.style.transform = p.at = at;

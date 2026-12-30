@@ -6,6 +6,7 @@ import { COLOURS } from './ground.js';
 import { raiseWords } from './raise.js';
 import { BETTER_ROADS } from './dom.js';
 import { placeWords } from './mega-ui.js';
+import { landWords } from './land-words.js';
 
 const HALF = (SIZE - 1) / 2, HOLD = 350, SLOW = 600, SLACK = 8; // ms until a press is long, ms until it is no tap any more, pixels it may tremble
 const JOINS = ['Road', ...BETTER_ROADS, 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
@@ -45,12 +46,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure?, turned? }: tiles: the plan, best: the good spots while they are shown;
   // for a large building a tile is { x, y, turned? }, its first one, and turned which way round the next one goes
   // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
+  // | { kind: 'fill', type, tiles, note }: tiles: water that is to become land; type: only for the size of a tile
   let mode = null;
   let looked = null; // a house whose menu is open: a new player learns to read the map with it
   let stroke = null; // { id, to, walk, moved, dirty }: a row that is being drawn
-  const raising = () => mode?.kind === 'raise', trees = () => game().figures.filter(isTree);
-  const holding = () => mode?.kind === 'place' || mode?.kind === 'move' || raising();
-  const inRows = () => raising() || mode?.kind === 'place' && ROWS.includes(mode.type);
+  const filling = () => mode?.kind === 'fill', raising = () => mode?.kind === 'raise', trees = () => game().figures.filter(isTree);
+  const holding = () => mode?.kind === 'place' || mode?.kind === 'move' || raising() || filling();
+  const inRows = () => raising() || filling() || mode?.kind === 'place' && ROWS.includes(mode.type);
   const own = f => Boolean(f) && game().figures.includes(f);
 
   /** Ends whatever goes on. */
@@ -158,6 +160,15 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     ui.showPlacing(f.type, { mode: 'raise', rows: true, words: raiseWords, onConfirm: () => confirm(), onTop: () => confirm(true), onClear: clear, onDone: stop, onBack: () => { if (!busy()) undo(); } });
     play('select'); draw();
   }
+  /** Water beside the land of the player that is to become land, see filling.js. */
+  /** first: a tile that was pointed at, { x, y }. Then it is over with the order, or once no tile is left. ordered: only tells that a tile is on its way. */
+  function startFilling(first = null, ordered = false) {
+    stop();
+    if (looking || busy() || !game().canMakeGround) return;
+    mode = { kind: 'fill', type: 'Road', tiles: first ? [first] : [], note: '', quick: Boolean(first) || ordered, ordered };
+    ui.showPlacing('Landing', { mode: 'fill', rows: true, words: landWords, onConfirm: () => confirm(), onClear: () => mode.quick ? stop() : clear(), onDone: stop });
+    play('select'); draw();
+  }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
   const planned = t => ({ ...(mode.figure ?? laid(mode.type, mode.level)), x: t.x, y: t.y, ...(t.turned && { turned: true }) });
   /** Where a large building goes when the player points at a tile: on a good spot that is shown there, else with its middle there, or as close as it can to that. Of anything else the tile itself. */
@@ -182,6 +193,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   /** Why this tile cannot be part of the plan; '' when it can. Being short of money is no reason to forbid planning. */
   function why(t, tiles = mode.tiles) {
+    if (filling()) return game().whyNoGround(t.x, t.y, tiles);
     if (raising()) { const f = game().figureAt(t.x, t.y); return f && isTree(f) ? '' : 'There is no tree of yours here.'; }
     if (mode.kind === 'move') { const { reason } = game().moveOffer(mode.figure, t.x, t.y); return noMoney(reason) ? '' : reason; }
     return pretend(inRows() ? [...game().figures, ...tiles.map(planned)] : game().figures, () => game().obstacle(mode.type, t.x, t.y, t.turned));
@@ -195,6 +207,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** Shows the plan as it is now. */
   function draw() {
     if (raising()) return drawRaise();
+    if (filling()) return drawFill();
     const { figure } = mode, tiles = stroke ? drawn() : mode.tiles, plan = offer(tiles), { swap } = plan, news = tiles.map(planned), all = news.flatMap(f => tilesOf(f).map(([x, y]) => ({ x, y }))), at = new Set(all.map(keyOf));
     if (swap) news.push({ ...swap, x: figure.x, y: figure.y });
     const block = large() && tiles.length ? game().inTheWay(news[0]).map(String) : [], blocked = block.length > 0;
@@ -209,6 +222,11 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     } else { ground.ways(); influence.hide(); }
     ui.setPlacing({ planned: tiles.length, count: plan.count, cost: large() && !plan.count ? plan.tiles[0]?.price : plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap, place: TYPES[mode.type].mega && tiles.length ? placeWords(game(), news[0]) : '' });
   }
+  function drawFill() {
+    const tiles = stroke ? drawn() : mode.tiles, plan = game().planGround(tiles);
+    ground.tiles(plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }))); showLand(true);
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, next: game().tilePrice, note: mode.note, quick: mode.quick, ordered: mode.ordered && !tiles.length, drawing: Boolean(stroke) });
+  }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {
     const { note, done } = mode, tiles = stroke ? drawn() : mode.tiles, chosen = tiles.map(t => game().figureAt(t.x, t.y)), plan = game().planRaise(chosen), top = stroke ? null : game().planTop(chosen);
@@ -220,7 +238,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   /** Adds a tile to the plan, or moves the plan there. */
   function point(t) {
     mode.done = null;
-    if (!raising()) t = fit(t);
+    if (!raising() && !filling()) t = fit(t);
     const at = inRows() ? mode.tiles.findIndex(o => same(o, t)) : -1;
     const no = at < 0 ? why(t) : '';
     mode.note = shows(t) ? '' : no; // a plan that is shown says itself why it does not fit
@@ -238,6 +256,10 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       if (!raised.length) return play('error');
       Object.assign(mode, { note: '', done: { count: raised.length, left, top } }); // they stay chosen: often the next level comes right after
       play('upgrade'); return changed();
+    }
+    if (filling()) {
+      if (!game().makeGround(tiles).count) { draw(); return play('error'); }
+      play('build'); if (mode.quick) stop(); else { mode.tiles = []; mode.note = ''; } changed(); return;
     }
     if (TYPES[type].mega && !sure) return offer(tiles).count ? ui.askStage(game(), planned(tiles[0]), () => confirm(false, true)) : play('error');
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
@@ -305,13 +327,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function aim(x, y) { const f = raising() && pick(x, y).figure; return f && isTree(f) && own(f) ? { x: f.x, y: f.y } : tileAt(x, y); }
   function longPress(e) {
     const tile = aim(e.clientX, e.clientY);
-    if (onMap() || !inRows() || !tile || !landAt(tile.x, tile.y)) return;
+    if (onMap() || !inRows() || !tile || !landAt(tile.x, tile.y) && !filling()) return;
     letGo();
     startStroke(e.pointerId, tile);
   }
   function tap(x, y) {
     if (onMap()) return toLand(x, y);
-    if (holding()) { const tile = aim(x, y); if (tile) point(tile); return; }
+    if (holding()) { const tile = aim(x, y); if (mode.quick && !mode.tiles.length && !(tile && !why(tile))) return stop(); if (tile) point(tile); if (mode.quick && !mode.tiles.length) stop(); return; }
     if (onPop(x, y)) return;
     const { figure, tile, island } = pick(x, y);
     if ((!figure || figure.type === 'Road') && onPerson(x, y)) return;
@@ -323,7 +345,11 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     ui.closeBuild();
     if (island?.old) { play('select'); return ui.showOld(game()); }
     const castle = island?.kind === 'storm' && (!tile || landAt(tile.x, tile.y) !== island || game().shut(tile.x, tile.y)); // or a part that is not won yet
-    if (island && !looking && (castle || !game().isSettled(island))) { play('select'); ui.showSea(game(), castle || island.kind === 'storm' ? 'storm' : 'land'); }
+    if (island && !looking && (castle || !game().isSettled(island))) { play('select'); return ui.showSea(game(), castle || island.kind === 'storm' ? 'storm' : 'land'); }
+    // Water beside the land of the player: one more tile there, without the way through the menu.
+    const spot = !figure && !tile && tileAt(x, y);
+    if (!spot || looking || busy() || !game().canMakeGround) return;
+    if (game().works.some(w => same(w, spot))) startFilling(null, true); else if (!game().whyNoGround(spot.x, spot.y)) startFilling(spot);
   }
   // On the window and before the map's own controls, which must find themselves switched on or off already.
   const early = { capture: true };
@@ -366,6 +392,14 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       // The arrows move the plan as the player sees the map, however it is turned; with Shift they add to a row.
       const [dx, dy] = STEPS[(ARROWS[e.key] + 4 - Math.round(controls.getAzimuthalAngle() / (Math.PI / 2))) % 4], last = mode.tiles.at(-1);
       mine();
+      if (filling()) {
+        const cx = controls.target.x + HALF, cy = controls.target.z + HALF, rest = e.shiftKey ? mode.tiles : mode.tiles.slice(0, -1), free = t => !why(t, rest);
+        let t = null;
+        if (last) for (let k = 1; k < 40 && !t; k++) { const o = { x: last.x + dx * k, y: last.y + dy * k }; if (!rest.some(r => same(r, o)) && free(o)) t = o; }
+        else for (let r = 0; r < 24 && !t; r++) for (let j = -r; j <= r && !t; j++) for (let i = -r; i <= r && !t; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const o = { x: Math.round(cx) + i, y: Math.round(cy) + j }; if (free(o)) t = o; }
+        if (!t) return;
+        mode.tiles = [...rest, t]; mode.note = ''; draw(); if (!inView(t)) flyTo(t.x - HALF, t.y - HALF); return;
+      }
       const middle = () => { const cx = controls.target.x + HALF, cy = controls.target.z + HALF; return (raising() ? trees() : game().places(mode.type).map(([x, y, turned]) => ({ x, y, ...(turned && { turned }) }))).filter(s => !why(s)).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; };
       // Over what stands in the way, to the next tile where it fits. A large building goes tile by tile.
       const step = o => ({ x: o.x + dx, y: o.y + dy, ...(last.turned && { turned: true }) });
@@ -383,6 +417,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function refresh() {
     if (mode?.kind === 'figure') own(mode.figure) ? showInfluence(mode.figure) : stop();
     if (!holding()) return;
+    if (filling()) { if (!game().canMakeGround) return stop(); mode.tiles = mode.tiles.filter(t => !landAt(t.x, t.y)); return draw(); }
     if (!(raising() ? trees().length : mode.kind === 'move' ? own(mode.figure) : game().unlocked(mode.type))) return stop();
     const { tiles } = mode; mode.tiles = [];
     for (const t of tiles) if (shows(t) || !why(t)) mode.tiles.push(t);
@@ -395,7 +430,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (stroke?.dirty) { stroke.dirty = false; draw(); }
   }
   return {
-    stop, select, visit, upgrade, turn, startPlacing, openBuild, undo, refresh, frame,
+    stop, select, visit, upgrade, turn, startPlacing, startFilling, openBuild, undo, refresh, frame,
     /** Nothing is selected, planned or chosen. */
     get idle() { return !mode; },
     get selected() { return mode?.kind === 'figure' ? mode.figure : null; },

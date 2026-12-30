@@ -5,6 +5,7 @@ import { FINDS } from './finds.js';
 import { TYPES, BUILDABLE } from './game.js';
 import { h, icon, button, cash, tiles, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
+import { landPart } from './land-words.js';
 
 const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',
   snowy: 'Snowy island',
@@ -29,8 +30,8 @@ function facts(o) {
     o.large.map(({ type, fits }) => h('p', { class: `island-fits ${fits ? '' : 'not'}` }, icon(fits ? 'check' : 'close'), h('span', {}, fits ? tx`Room for: ${nameOf(type)}` : tx`No room for: ${nameOf(type)}`)))];
 }
 
-/** islandView(offer): the island from the air, as a canvas; it takes a moment. order, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. */
-export function createSea({ openDialog, islandView, order, entry, why, onBuy }) {
+/** islandView(offer): the island from the air, as a canvas; it takes a moment. order, entry, why, openDialog: from ui.js. onBuy(name): pays for an island. onMake(): goes on to plan new land. */
+export function createSea({ openDialog, islandView, order, entry, why, onBuy, onMake }) {
   const views = new Map(), waiting = []; let timer = 0; // views: what an island is made of -> its picture; the page of the ships is drawn anew after every change
   const KEPT = 40; // more than can be for sale and on their way at once
   /** One picture at a time, with room to breathe between them; the page opens first. */
@@ -68,6 +69,7 @@ export function createSea({ openDialog, islandView, order, entry, why, onBuy }) 
     if (!sea) return null;
     const free = sea.most - sea.owned;
     return [
+      landPart(game, onMake),
       sea.coming.length > 0 && h('section', {}, h('h3', {}, 'Tomorrow morning'), h('ul', { class: 'sea-list' }, sea.coming.map(o => entry(o.name, h('p', {}, tr(KIND[o.kind]), ', ', tiles(readShape(o.shape).tiles.length)), picture(o))))),
       h('section', {}, h('h3', {}, 'Islands for sale'),
         free <= 0 ? h('p', { class: 'describe' }, tx`You have ${sea.most} islands in the open sea. Your captains cannot look after more.`)

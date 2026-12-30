@@ -120,8 +120,10 @@ export function fillOffers(offers, owned, seed) {
   return out;
 }
 
+/** How many people the last rank asks for on the classic map: where it is fewer, prices are lower. */
+export const CLASSIC = 280;
 // Prices. FIRST: the first special island of 49 tiles on a map with the goals of the classic one.
-const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.35 }, STEEP = 12, LATER = 1.1, CLASSIC = 280; // STEEP: how many islands raise the price that much, every one after them only by LATER
+const FIRST = 50000, USUAL = 49, PLAIN = 0.5, AFTER = { special: 1.5, plain: 1.35 }, STEEP = 12, LATER = 1.1; // STEEP: how many islands raise the price that much, every one after them only by LATER
 /** What an island costs a kingdom that owns these already. people: how many the last rank asks for on this map: where the goals are low, so are the prices. */
 export function priceOf(offer, owned, people) {
   const steep = owned.slice(0, STEEP), special = steep.filter(o => isSpecial(o.kind)).length, tiles = readShape(offer.shape).tiles.length;

@@ -58,6 +58,7 @@ const SOUNDS = {
   cancel: b => { b.bar(0, 6, 0.28, 0.2); b.bar(0.08, 4, 0.25, 0.25); },
   error: b => { b.knock(0, 330, 0.4); b.knock(0.11, 262, 0.36); },
   build: b => { b.knock(0, 250, 0.42); b.knock(0.12, 290, 0.38); b.bar(0.24, 2, 0.2, 0.6); b.bar(0.26, 5, 0.2, 0.7); b.bar(0.3, 8, 0.18, 0.7); },
+  rise: b => { b.air(0, 140, 420, 0.3, 1.5, 0.35, 0.5); b.air(0.35, 1500, 500, 0.12, 0.9, 0.08, 0.6); b.hum(0.1, -3, 0.12, 1.4); [2, 5, 7, 10].forEach((n, i) => b.bar(0.7 + i * 0.16, n, 0.16, 0.7)); },
   upgrade: b => { [3, 5, 7, 10].forEach((n, i) => b.bar(i * 0.075, n, 0.2, 0.5)); b.bell(0.3, 12, 0.08, 0.9); },
   destroy: b => { b.knock(0, 190, 0.55); b.air(0.02, 900, 160, 0.4, 0.45, 0.01, 0.6); [0.09, 0.17, 0.28].forEach((t, i) => b.knock(t, 300 - i * 40, 0.24 - i * 0.05)); },
   sail: b => { b.bell(0, 5, 0.24, 1); b.bell(0.28, 5, 0.18, 1); b.air(0.1, 320, 900, 0.16, 0.9, 0.5, 0.7); },
@@ -81,7 +82,7 @@ const SOUNDS = {
   lost: b => { [7, 6, 4, 1, -1].forEach((n, i) => b.bar(i * 0.26, n, 0.2 - i * 0.015, 0.9)); b.hum(1, -4, 0.14, 1.8); },
 };
 
-const LONG = { sail: 2.4, good: 2.4, night: 4, alarm: 3.2, horn: 2.8, rank: 3.2, won: 4.6, lost: 3.8 }, SHORT = 2; // seconds until the last echo is gone
+const LONG = { sail: 2.4, rise: 3, good: 2.4, night: 4, alarm: 3.2, horn: 2.8, rank: 3.2, won: 4.6, lost: 3.8 }, SHORT = 2; // seconds until the last echo is gone
 /** All sounds one after another on one strip: { strip: AudioBuffer, at: name -> [second, seconds] }. It is worked out once and away from the game, so that a note costs the game nothing later. */
 async function record() {
   const at = {}, rate = 32000;

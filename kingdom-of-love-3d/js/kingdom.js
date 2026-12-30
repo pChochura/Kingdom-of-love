@@ -2,7 +2,7 @@
 import { tx, tr } from './lang.js';
 import { Climate, EFFECTS, FAIR, WEATHER, earnsWith } from './weather.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
-import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, shoreSides, onStart } from './lands.js';
+import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, isMade, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
 import { lendsOf } from './bank.js';
 export { LANDS, ISLANDS, landAt, shoreSides } from './lands.js';
@@ -649,6 +649,16 @@ export const goodBuild = f => {
 };
 /** Whether this kind of land is right for a type: some need a special island, mega structures one of the open sea. */
 export const suits = (type, land) => { const t = TYPES[type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)) && !freezes(type, land); };
+/** What ground is like that was created: ordinary, with the seasons and the weather of home. Whichever land it counts to, nothing of what is special there is in it. */
+const COMMON = { home: true };
+/** What decides season, weather and soil of a tile: the land it is on, or COMMON. */
+export const soilAt = (x, y) => isMade(x, y) ? COMMON : landAt(x, y);
+/** Whether the ground under a figure is right for it; the land it counts to has to be, too. */
+export const soilSuits = f => { const t = TYPES[f.type], tiles = tilesOf(f); return !tiles.some(([x, y]) => freezes(f.type, soilAt(x, y))) && !(t.land && tiles.some(([x, y]) => isMade(x, y))); };
+/** For a figure that stands already: whether its land and the ground under it are right. */
+export const goodGround = (f, land) => { const t = TYPES[f.type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)) && soilSuits(f); };
+const FROZEN = land => tx`It is always winter on ${land.name}. Nothing grows here.`;
+const hasMade = land => TILES.get(land).length > land.tiles.length;
 export const labelOf = type => TYPES[type].label ?? type;
 /** What really stands on the tile once this is built: a better road is laid as a Road of a higher level, over the old one too. */
 export const laid = (type, level = 1) => TYPES[type].lays ? { type: 'Road', level: TYPES[type].lays } : { type, level };
@@ -879,7 +889,7 @@ export class Kingdom {
   }
   /** The weather as it is where a figure stands: the same as at home, or stronger or milder on an island with a climate of its own. */
   weatherHere(f) {
-    const w = this.weather, land = w.k && landAt(f.x, f.y), k = land && !land.home && land !== LANDS[0] ? this.climate.landFactor(land.name, land.kind, w.id) : 1;
+    const w = this.weather, land = w.k && soilAt(f.x, f.y), k = land && !land.home && land !== LANDS[0] ? this.climate.landFactor(land.name, land.kind, w.id) : 1;
     return k === 1 ? w : { ...w, k: w.k * k };
   }
   /** The islands with a climate of their own: [{ land, worse: [weather ids], better: [weather ids] }]. */
@@ -894,10 +904,10 @@ export class Kingdom {
   /** The season of a land, one of SEASONS. */
   seasonAt(land) { const own = this.ownSeason(land); return own ? this.seasonsOf().find(s => s.id === own) : this.season; }
   /** The season where a figure stands, or anything with x and y. */
-  seasonOf(f) { return this.seasonAt(landAt(f.x, f.y)); }
+  seasonOf(f) { return this.seasonAt(soilAt(f.x, f.y)); }
   /** What a season does for the money of a figure. One that the Season Clock holds brings little more than a year with all four: there is no hurry to buy what is always there. */
   #inSeason(f) {
-    const land = landAt(f.x, f.y), more = (TYPES[f.type].season?.[this.seasonAt(land).id] ?? 1) - 1;
+    const land = soilAt(f.x, f.y), more = (TYPES[f.type].season?.[this.seasonAt(land).id] ?? 1) - 1;
     return 1 + (more && this.heldSeason(land) ? more * LASTING : more);
   }
 
@@ -961,8 +971,8 @@ export class Kingdom {
   /** Why nothing of this type can be built on a land, whichever tile it is; '' when some tile may do. */
   unfit(type, land) {
     const t = TYPES[type];
-    if (freezes(type, land)) return tx`It is always winter on ${land.name}. Nothing grows here.`;
-    if (!suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
+    if (freezes(type, land) && !hasMade(land)) return FROZEN(land);
+    if (!freezes(type, land) && !suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
     if (t.mega && this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === land)) return tx`${land.name} already has a mega structure.`;
     if (t.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === land)) return tx`${land.name} already has one.`;
     if (t.single && this.figures.some(f => f.type === type)) return 'Your kingdom already has one.';
@@ -976,6 +986,7 @@ export class Kingdom {
     if (this.shut(x, y)) return this.shut(x, y);
     const unfit = t ? this.unfit(type, l) : '';
     if (unfit) return unfit; // first of all: no other tile of this land would do
+    if (t && !soilSuits({ type, x, y, turned })) return t.land ? 'This only works on the ground the island always had.' : FROZEN(l);
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown && there.type !== t?.on) return 'Something already stands here.';
     if (t?.size) for (const at of tiles) { const taken = this.#taken(at, l); if (taken) return taken; }
@@ -1390,7 +1401,7 @@ export class Kingdom {
   }
   /** Plants that are cared for do not age: flowers that rest and come back, wheat beside clover, everything near water, around a nursery or farm of their kind, under a great oak, and on rich soil. */
   watered(f) {
-    if (this.rains || TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || landAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
+    if (this.rains || TYPES[f.type].perennial || this.waterAt(f) || f.type === 'Wheat' && this.around(f, 1).some(o => o.type === 'Clover') || isTree(f) && f.level > 3 || soilAt(f.x, f.y)?.kind === 'rich' || this.landmark('GreatOak', f)) return true;
     return this.once('growers', () => this.figures.filter(o => TYPES[o.type].sows)).some(o => within(o, f, TYPES[o.type].reach(o)) && TYPES[o.type].sows.tends(f));
   }
   lightBonus(f) {
@@ -1514,7 +1525,7 @@ export class Kingdom {
     return cold;
   }
   /** Whether a home is cosy: where winter never ends, a warm stove is worth as much as a tree beside the house. */
-  isCosy(f) { return ALWAYS[landAt(f.x, f.y)?.kind] === 'winter' && !this.coldHomes.has(f); }
+  isCosy(f) { return ALWAYS[soilAt(f.x, f.y)?.kind] === 'winter' && !this.coldHomes.has(f); }
   /** What they would cost without any comforts. Winter is hard on homes without timber. Around a great treehouse nobody feels crowded: calm counts them, by its strength. */
   get burden() {
     // The town of a rival that joined stays a town of its own: its people do not crowd the player's.
@@ -1847,7 +1858,7 @@ export class Kingdom {
       for (const f of this.figures) kinds.get(f.type)?.push(f) ?? kinds.set(f.type, [f]);
       const { goods, made, burden, relief, staffing, crews, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
       const networks = new Map(this.figures.map(f => [f, this.connected(f)]));
-      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, crews, upkeep, incomeFactor, population, jobs, cold: this.coldHomes, snug: this.winterHomes.filter(f => this.ownSeason(landAt(f.x, f.y))), known: this.#memo };
+      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, crews, upkeep, incomeFactor, population, jobs, cold: this.coldHomes, snug: this.winterHomes.filter(f => this.ownSeason(soilAt(f.x, f.y))), known: this.#memo };
     });
   }
   /** The road network of a figure that was just built, put together from the ones it touches, instead of walking over all roads again. */
@@ -2025,8 +2036,10 @@ export class Kingdom {
     return true;
   }
   /** Soldiers at home, towers and walls. */
-  defenceOf(landName) {
-    let sum = Math.max(0, this.soldiers - this.away) * (this.figures.some(f => f.type === 'Barracks' && f.level > 2) ? 1.5 : 1);
+  defenceOf(landName) { return Math.max(0, this.soldiers - this.away) * (this.figures.some(f => f.type === 'Barracks' && f.level > 2) ? 1.5 : 1) + this.wallsOf(landName); }
+  /** Towers and walls of a land. */
+  wallsOf(landName) {
+    let sum = 0;
     for (const f of this.figures) if (TYPES[f.type].defence && landAt(f.x, f.y).name === landName) TYPES[f.type].defence(this, f, (o, n) => { sum += n; });
     return sum;
   }

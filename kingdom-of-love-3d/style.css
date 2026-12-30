@@ -432,7 +432,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 @media (max-height: 640px) and (min-width: 900px) { .toast-unlocks { display: none; } }
 
 /* ---------- plans ---------- */
-.plan-buttons { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 12px; will-change: transform; } .plan-buttons[hidden] { display: none; }
+.plan-buttons { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 12px; will-change: transform; } .plan-buttons[hidden] { display: none; } .placing .plan-buttons { position: static; }
 .plan-go { min-height: 48px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plan-no { width: 48px; height: 48px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-dark); } .plan-no:hover { background: #fffaf0; }
 .spots-btn[aria-pressed=true] { background: #d5ecc0; } .spots-btn { white-space: nowrap; }
@@ -493,7 +493,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .placing { width: min(520px, calc(100% - 16px)); bottom: calc(8px + var(--safe-b)); padding: 4px; border-radius: 17px; }
   .placing-paper { flex-wrap: wrap; gap: 0 8px; padding: 4px 4px 5px 12px; border-radius: 13px; } .placing .thumb { display: none; }
   .placing-text { display: contents; } .placing-text b { flex: 1; min-width: 0; align-content: center; font-size: 17px; line-height: 1.15; } .placing-status { order: 3; width: 100%; padding: 0 8px 3px 0; font-size: 14px; } .placing-status:empty { display: none; }
-  .placing-actions { gap: 4px; align-items: center; } .placing .plan-buttons { position: static; } .plan-go { min-height: 44px; padding: 3px 14px 5px; font-size: 16px; }
+  .placing-actions { gap: 4px; align-items: center; } .plan-go { min-height: 44px; padding: 3px 14px 5px; font-size: 16px; }
   .placing-status { padding-top: 6px; } /* clear of the edge of the button above it */
   .spots-btn { min-height: 44px; padding: 0 11px; background: none; box-shadow: none; } .spots-btn > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
