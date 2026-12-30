@@ -1431,6 +1431,7 @@ export const TEXTS = {
   '{0} the water beside your land, or hold and drag over it. The next tile costs {1}.': 'Wskaż wodę przy swoim brzegu albo przytrzymaj i przeciągnij. Następne pole kosztuje {1}.',
   'Let go when you have them all. Nothing is made yet.': 'Puść, gdy wybierzesz wszystkie. Nic jeszcze nie powstaje.', '{0} of {1} can be made. {2}': 'Da się usypać {0} z {1}. {2}',
   'It is there in the morning. Every tile makes the next one dearer.': 'Ląd będzie gotowy rano. Każde pole podnosi cenę następnego.', 'Make {0} for {1}': 'Usyp {0} za {1}', 'Make for {0}': 'Usyp za {0}',
+  'New land is being made here. It is there in the morning.': 'Tu powstaje nowy ląd. Będzie gotowy rano.', '{0} more water to add to it. It is there in the morning.': 'Wskaż więcej wody, żeby dodać kolejne pola. Ląd będzie gotowy rano.',
   'There is land here already.': 'Tu już jest ląd.', 'This is too far out at sea.': 'To za daleko na morzu.', 'New ground has to touch your land.': 'Nowy ląd musi się stykać z twoim.', 'This begins with the open sea.': 'Zacznie się razem z otwartym morzem.',
   'Too close to {0}, which is not yours.': 'Za blisko cudzej ziemi: {0}.', '{0} will lie here tomorrow.': 'Jutro będzie tu {0}.',
   'The landing of {0} needs the sea.': 'Przystań musi mieć dostęp do morza: {0}.', '{0} on {1} needs the sea. Move it first.': '{0} ({1}) potrzebuje morza. Najpierw przenieś.',

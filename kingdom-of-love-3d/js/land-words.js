@@ -2,11 +2,12 @@
 import { tx, tr } from './lang.js';
 import { h, icon, button, cash, tiles } from './dom.js';
 
-/** state: what planGround() found, with planned: how many tiles were drawn, next: what the first tile costs, note and drawing. tap: what the player does to a tile, in one word. slim: a small screen. */
-export function landWords({ planned = 0, count = 0, cost = 0, next = 0, reason = '', note, drawing }, { tap, slim }) {
+/** state: what planGround() found, with planned: how many tiles were drawn, next: what the first tile costs, note and drawing; quick: it began with a tap on the map, ordered: on a tile that is on its way. tap: what the player does to a tile, in one word. slim: a small screen. */
+export function landWords({ planned = 0, count = 0, cost = 0, next = 0, reason = '', note, drawing, quick, ordered }, { tap, slim }) {
   const status = note || (drawing ? 'Let go when you have them all. Nothing is made yet.'
+    : ordered ? 'New land is being made here. It is there in the morning.'
     : !planned ? tx`${tap} the water beside your land, or hold and drag over it. The next tile costs ${cash(next)}.`
-    : reason ? count ? tx`${count} of ${planned} can be made. ${reason}` : reason : slim ? '' : 'It is there in the morning. Every tile makes the next one dearer.');
+    : reason ? count ? tx`${count} of ${planned} can be made. ${reason}` : reason : slim ? '' : quick && planned === 1 ? tx`${tap} more water to add to it. It is there in the morning.` : 'It is there in the morning. Every tile makes the next one dearer.');
   return { name: planned ? tiles(planned) : 'New land', status, bad: !drawing && (Boolean(note) || Boolean(reason)), go: count ? slim ? tx`Make for ${cash(cost)}` : tx`Make ${tiles(count)} for ${cash(cost)}` : tr('Make land'), top: '', undo: false };
 }
 /** On the page of the ships, once the open sea has begun. onMake(): goes to the map to plan it. */

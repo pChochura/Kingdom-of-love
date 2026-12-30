@@ -161,11 +161,12 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     play('select'); draw();
   }
   /** Water beside the land of the player that is to become land, see filling.js. */
-  function startFilling() {
+  /** first: a tile that was pointed at, { x, y }. Then it is only about that one: anywhere else ends it, and so does the order. ordered: only tells that a tile is on its way. */
+  function startFilling(first = null, ordered = false) {
     stop();
     if (looking || busy() || !game().canMakeGround) return;
-    mode = { kind: 'fill', type: 'Road', tiles: [], note: '' };
-    ui.showPlacing('Landing', { mode: 'fill', rows: true, words: landWords, onConfirm: () => confirm(), onClear: clear, onDone: stop });
+    mode = { kind: 'fill', type: 'Road', tiles: first ? [first] : [], note: '', quick: Boolean(first) || ordered, ordered };
+    ui.showPlacing('Landing', { mode: 'fill', rows: true, words: landWords, onConfirm: () => confirm(), onClear: () => mode.quick ? stop() : clear(), onDone: stop });
     play('select'); draw();
   }
   /** What would stand on a tile of the plan: a better road is laid as a Road, so that it joins its neighbours. */
@@ -222,9 +223,9 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     ui.setPlacing({ planned: tiles.length, count: plan.count, cost: large() && !plan.count ? plan.tiles[0]?.price : plan.cost, reason: plan.reason, note: mode.note, drawing: Boolean(stroke), spots: Boolean(mode.best), dry: wets ? dry.length : null, swap, place: TYPES[mode.type].mega && tiles.length ? placeWords(game(), news[0]) : '' });
   }
   function drawFill() {
-    const tiles = stroke ? drawn() : mode.tiles, plan = game().planGround(tiles), ordered = game().works.map(({ x, y }) => ({ x, y, look: 'good' }));
-    ground.tiles([...ordered, ...plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }))]); showLand(true);
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, next: game().tilePrice, note: mode.note, drawing: Boolean(stroke) });
+    const tiles = stroke ? drawn() : mode.tiles, plan = game().planGround(tiles);
+    ground.tiles(plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }))); showLand(true);
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, next: game().tilePrice, note: mode.note, quick: mode.quick, ordered: mode.ordered && !tiles.length, drawing: Boolean(stroke) });
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {
@@ -258,7 +259,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     }
     if (filling()) {
       if (!game().makeGround(tiles).count) { draw(); return play('error'); }
-      mode.tiles = []; mode.note = ''; play('build'); changed(); return;
+      play('build'); if (mode.quick) stop(); else { mode.tiles = []; mode.note = ''; } changed(); return;
     }
     if (TYPES[type].mega && !sure) return offer(tiles).count ? ui.askStage(game(), planned(tiles[0]), () => confirm(false, true)) : play('error');
     if (!(kind === 'move' ? game().move(figure, tiles[0].x, tiles[0].y) : game().placeMany(type, tiles).placed.length)) { draw(); return play('error'); }
@@ -332,7 +333,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   function tap(x, y) {
     if (onMap()) return toLand(x, y);
-    if (holding()) { const tile = aim(x, y); if (tile) point(tile); return; }
+    if (holding()) { const tile = aim(x, y); if (mode.quick && !(tile && (mode.tiles.some(t => same(t, tile)) || !why(tile)))) return stop(); if (tile) point(tile); if (mode.quick && !mode.tiles.length) stop(); return; }
     if (onPop(x, y)) return;
     const { figure, tile, island } = pick(x, y);
     if ((!figure || figure.type === 'Road') && onPerson(x, y)) return;
@@ -344,7 +345,11 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     ui.closeBuild();
     if (island?.old) { play('select'); return ui.showOld(game()); }
     const castle = island?.kind === 'storm' && (!tile || landAt(tile.x, tile.y) !== island || game().shut(tile.x, tile.y)); // or a part that is not won yet
-    if (island && !looking && (castle || !game().isSettled(island))) { play('select'); ui.showSea(game(), castle || island.kind === 'storm' ? 'storm' : 'land'); }
+    if (island && !looking && (castle || !game().isSettled(island))) { play('select'); return ui.showSea(game(), castle || island.kind === 'storm' ? 'storm' : 'land'); }
+    // Water beside the land of the player: one more tile there, without the way through the menu.
+    const spot = !figure && !tile && tileAt(x, y);
+    if (!spot || looking || busy() || !game().canMakeGround) return;
+    if (game().works.some(w => same(w, spot))) startFilling(null, true); else if (!game().whyNoGround(spot.x, spot.y)) startFilling(spot);
   }
   // On the window and before the map's own controls, which must find themselves switched on or off already.
   const early = { capture: true };
