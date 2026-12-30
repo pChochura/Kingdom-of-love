@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HANDHELD, PALETTE as C, rngFrom, matte, glow, box, cyl, cone, prism, group, bake, setNight } from './kit.js';
-import { createRise } from './land-works.js';
+import { createRise, createSunken, SUNK, SUNK_AT } from './land-works.js';
 import { LANDS, SIZE, shoreSides, landAt, spanOf } from './kingdom.js';
 import { scenery } from './models/nature.js';
 import { ship, rowboat } from './models/isles.js';
@@ -238,13 +238,13 @@ function groundGeometry(l, many) {
 
 /**
  * How far inland every spot of the sea chart is (negative = out at sea): for foam and shallows, and for ships to keep off the land.
- * was: a chart that shows all of this land but the `fresh`, so that only what these change is drawn again.
+ * was: a chart that shows all of this land but the `fresh`, so that only what these change is drawn again, and what is near(x, z) ground that came or went.
  */
-function drawChart(geo, per = 4, was = null, fresh = geo) {
+function drawChart(geo, per = 4, was = null, fresh = geo, near = () => false) {
   const open = geo.filter(l => l.shape), x = Math.min(-56, ...open.map(l => Math.floor(l.cx - l.hx) - 8)), z = Math.min(-42, Math.floor(Math.min(...geo.map(l => l.cz - l.hz)) - 5)), w = Math.max(56, ...open.map(l => Math.ceil(l.cx + l.hx) + 8)) - x;
   const d = Math.max(22, Math.ceil(Math.max(...geo.map(l => l.cz + l.hz)) + 5)) - z, n = w * per, m = d * per, field = new Float32Array(n * m);
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const px = x + (i + 0.5) / per, pz = z + (j + 0.5) / per, known = was && px > was.x && pz > was.z && px < was.x + was.w && pz < was.z + was.d;
+    const px = x + (i + 0.5) / per, pz = z + (j + 0.5) / per, known = was && px > was.x && pz > was.z && px < was.x + was.w && pz < was.z + was.d && !near(px, pz);
     let best = known ? was.field[Math.floor((pz - was.z) * per) * was.w * per + Math.floor((px - was.x) * per)] : -99;
     for (const l of known ? fresh : geo) {
       // No shore is wider than four units, so most lands are out of the question before any trigonometry.
@@ -268,10 +268,10 @@ const chartOf = c => ({ uShore: { value: c.texture }, uChart: { value: new THREE
 function painted(options, uniforms, { head = '', color, normal = '', shine = '', sheen = '' }) {
   const m = new THREE.MeshStandardMaterial(options);
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, LOOK, uniforms);
+    Object.assign(s.uniforms, LOOK, SUNK, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld, vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vUp;\n${NOISE}\n${head}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vUp;\n${NOISE}\n${SUNK_AT}\n${head}`)
       .replace('#include <color_fragment>', color).replace('#include <normal_fragment_maps>', normal).replace('#include <emissivemap_fragment>', shine)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${sheen}`);
   };
@@ -279,8 +279,29 @@ function painted(options, uniforms, { head = '', color, normal = '', shine = '',
   return m;
 }
 
+/** The skin of the sea, and land that comes tomorrow just under it. */
+const WATER_LOOK = /* glsl */`uniform vec4 uSea;
+    // Rolling swell plus small ripples, as a slope.
+    vec2 slope( vec2 p, float t ) {
+      vec2 g = vec2( 0.0 ), d; float a, k;
+      d = vec2( 0.8, 0.6 );   k = 1.3; a = dot( p, d ) * k + t * 0.9; g += d * k * 0.030 * cos( a );
+      d = vec2( -0.5, 0.86 ); k = 2.3; a = dot( p, d ) * k + t * 1.3; g += d * k * 0.016 * cos( a );
+      d = vec2( 0.95, -0.3 ); k = 4.1; a = dot( p, d ) * k + t * 1.7; g += d * k * 0.008 * cos( a );
+      vec2 q = p * 1.7 + vec2( t * 0.25, -t * 0.18 ); float e = 0.08, n = fbm( q );
+      return g + vec2( fbm( q + vec2( e, 0 ) ) - n, fbm( q + vec2( 0, e ) ) - n ) / e * 0.16;
+    }
+    // One sandbank with a slope around it, seen through the ripples: its colour, and how much of it shows.
+    vec4 sunken( vec2 p, float t ) {
+      if ( uSunkOn == 0.0 || sunkAt( p ) < -0.99 ) return vec4( 0.0 );
+      vec3 eye = normalize( cameraPosition - vWorld ); vec2 q = p - eye.xz / max( eye.y, 0.3 ) * 0.1 + slope( p, t ) * 0.45;
+      float s = sunkAt( q ) + ( fbm( q * 1.6 ) - 0.5 ) * 0.22, bank = smoothstep( -0.62, -0.36, s ), top = smoothstep( -0.3, -0.14, s );
+      vec3 bed = mix( ${rgb('#a5ead2')}, mix( ${rgb('#dcd99a')}, ${rgb('#a3c978')}, smoothstep( 0.35, 0.65, fbm( q * 0.9 + 5.0 ) ) ), top ) * ( 0.9 + 0.2 * noise( q * 6.0 ) );
+      bed = mix( bed, mix( ${rgb('#52c3bd')}, uSea.rgb, uSea.a ), 0.3 + 0.12 * fbm( p * 1.3 + t * 0.06 ) ); // the water over it
+      return vec4( bed, bank * uSunkOn );
+    }`;
+
 const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
-  head: YEAR_AT + 'uniform sampler2D uTiles; uniform float uTime, uNight, uGrid, uTown; uniform vec2 uCentre, uHalf; uniform sampler2D uMeadow;',
+  head: YEAR_AT + WATER_LOOK + 'uniform sampler2D uTiles; uniform float uTime, uNight, uGrid, uTown; uniform vec2 uCentre, uHalf; uniform sampler2D uMeadow;',
   color: /* glsl */`
     vec2 p = vWorld.xz, local = p - uCentre, tile = local + uHalf; vec3 year = yearAt( p );
     float broad = fbm( p * 0.55 ), fine = noise( p * 9.0 ), blades = noise( vec2( p.x * 26.0, p.y * 11.0 ) );
@@ -307,8 +328,9 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     vec3 wild = mix( sand, grass, smoothstep( -0.17, -0.09, low ) );
     wild = mix( wild, rock, steep * ( 1.0 - smoothstep( 0.0, 0.25, low ) ) );
     wild = mix( wild, snow, year.z * smoothstep( -0.34, -0.16, low ) * mix( 0.25, 1.0, smoothstep( 0.35, 0.6, normalize( vUp ).y ) ) );
-    // Kingdom: each tile raked in its own tone, soft lines between, a grassy lip around the whole.
     vec2 inside = step( abs( local ), uHalf );
+    float mine = inside.x * inside.y * texture2D( uTiles, ( floor( tile ) + 0.5 ) / ( uHalf * 2.0 ) ).b;
+    // Kingdom: each tile raked in its own tone, soft lines between, a grassy lip around the whole.
     float field = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).r * inside.x * inside.y;
     float edge = field + ( fbm( p * 2.6 ) - 0.5 ) * 0.42 * ( 1.0 - abs( field * 2.0 - 1.0 ) );
     vec2 cell = floor( tile ), at = fract( tile ), side = min( at, 1.0 - at );
@@ -321,14 +343,17 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), year.z * ( 0.16 + 0.5 * smoothstep( 0.5, 0.72, broad ) + 0.06 * checker ) );
     float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
     earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
-    float faint = line * inside.x * inside.y * texture2D( uTiles, ( cell + 0.5 ) / ( uHalf * 2.0 ) ).b; // no lines where an island has no tile
+    float faint = line * mine; // no lines where an island has no tile
     wild *= 1.0 - ( 0.09 + 0.25 * uGrid ) * faint; // clear lines while the player builds: every tile is free
     wild *= 1.0 - 0.3 * smoothstep( 0.24, 0.47, edge );
     earth *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.5, 0.66, edge ) );
     vec3 ground = mix( wild, earth, smoothstep( 0.47, 0.51, edge ) ) * cloudShade( p, uTime );
     float puddle = smoothstep( 0.56, 0.64, fbm( p * 1.1 + 40.0 ) ) * uWet; // rain: darker ground, bluish pools
     ground *= 1.0 - 0.26 * uWet; ground = mix( ground, ground * vec3( 0.7, 0.8, 0.95 ), puddle );
-    diffuseColor.rgb = ground;`,
+    // A wild shore where land comes tomorrow: the water lies over it already. A tile that is there keeps its look.
+    vec4 sunk = sunken( p, uTime ) * ( 1.0 - mine );
+    diffuseColor.rgb = mix( ground, sunk.rgb * cloudShade( p, uTime ), sunk.a );`,
+  normal: /* glsl */`if ( sunk.a > 0.0 ) { vec2 tilt = slope( vWorld.xz, uTime ); normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( -tilt.x, 1.0, -tilt.y, 0.0 ) ).xyz ), sunk.a ) ); roughnessFactor = mix( roughnessFactor, 0.2, sunk.a ); }`,
   // Lamplight from the windows pools on the ground around every building at night.
   shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uTown * uNight * uNight * 0.6;`,
 });
@@ -360,23 +385,15 @@ function meadowMap(l) {
   }
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
+const SEASON_SEA = { value: new THREE.Vector4() }; // the colour a season gives the sea, and how much of it
 const groundOf = (l, many, tiles, uniforms) => {
-  const meadow = meadowMap(l), m = new THREE.Mesh(groundGeometry(l, many), groundMaterial({ uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: meadow }, ...uniforms }));
+  const meadow = meadowMap(l), m = new THREE.Mesh(groundGeometry(l, many), groundMaterial({ uSea: SEASON_SEA, uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: meadow }, ...uniforms }));
   m.receiveShadow = true; m.renderOrder = LAST.ground; m.userData.meadow = meadow;
   return m;
 };
 
 const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, uniforms, {
-  head: /* glsl */`${YEAR_AT} uniform sampler2D uShore; uniform float uTime; uniform vec4 uSea, uChart; // where the chart begins, and how large it is
-    // Rolling swell plus small ripples, as a slope.
-    vec2 slope( vec2 p, float t ) {
-      vec2 g = vec2( 0.0 ), d; float a, k;
-      d = vec2( 0.8, 0.6 );   k = 1.3; a = dot( p, d ) * k + t * 0.9; g += d * k * 0.030 * cos( a );
-      d = vec2( -0.5, 0.86 ); k = 2.3; a = dot( p, d ) * k + t * 1.3; g += d * k * 0.016 * cos( a );
-      d = vec2( 0.95, -0.3 ); k = 4.1; a = dot( p, d ) * k + t * 1.7; g += d * k * 0.008 * cos( a );
-      vec2 q = p * 1.7 + vec2( t * 0.25, -t * 0.18 ); float e = 0.08, n = fbm( q );
-      return g + vec2( fbm( q + vec2( e, 0 ) ) - n, fbm( q + vec2( 0, e ) ) - n ) / e * 0.16;
-    }`,
+  head: /* glsl */`${YEAR_AT} ${WATER_LOOK} uniform sampler2D uShore; uniform float uTime; uniform vec4 uChart; // where the chart begins, and how large it is`,
   color: /* glsl */`
     vec2 p = vWorld.xz; float away = length( vWorld - cameraPosition );
     // Beyond the chart it only gets deeper.
@@ -394,11 +411,14 @@ const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, unifor
       ice = smoothstep( 0.60, 0.63, noise( p * 2.9 + 0.12 * sin( uTime * 0.2 ) ) ) * smoothstep( 0.03, 0.07, abs( noise( p * 1.9 + 9.0 ) - 0.5 ) ) * smoothstep( 0.25, 0.8, frost ) * smoothstep( 0.1, 0.3, off );
       tint = mix( tint, ${rgb('#eaf3f9')}, 0.9 * ice );
     }
+    vec4 sunk = sunken( p, uTime ); // land that comes tomorrow
+    tint = mix( tint, sunk.rgb, sunk.a );
     // Waves roll in, break into lace and fade; a constant thin line hugs the land.
     float lace = noise( p * 5.0 + uTime * 0.12 ), roll = fract( off * 0.62 + uTime * 0.11 + wob * 0.9 );
     float crest = smoothstep( 0.80, 0.97, roll ) * ( 1.0 - smoothstep( 0.97, 1.0, roll ) );
     float foam = crest * ( 1.0 - smoothstep( 0.5, 2.3, off ) ) * smoothstep( 0.25, 0.6, lace );
     foam = max( foam, 1.0 - smoothstep( 0.10, 0.24, off + ( lace - 0.5 ) * 0.22 + 0.05 * sin( uTime * 0.9 + wob * 9.0 ) ) );
+    foam *= 1.0 - sunk.a; // no beach there any more
     diffuseColor.rgb = mix( tint, vec3( 0.93, 0.97, 0.95 ), foam * 0.88 ) * cloudShade( p, uTime );`,
   normal: /* glsl */`
     vec2 tilt = slope( vWorld.xz, uTime ) * ( 1.0 - foam * 0.7 ) / ( 1.0 + away * away * 0.0009 );
@@ -680,7 +700,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   camera.near = Math.max(camera.near, 0.5); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
 
-  const time = { value: 0 }, town = { value: 1 }, nightAmount = LOOK.uNight, uSea = { value: new THREE.Vector4() };
+  const time = { value: 0 }, town = { value: 1 }, nightAmount = LOOK.uNight, uSea = SEASON_SEA;
   let chart = drawChart(GEO);
   scene.fog = new THREE.Fog('#aee0f6', 48, 150);
   scene.environment = environmentMap(renderer);
@@ -870,7 +890,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       quays = new Map(all.filter(f => shoreSides(f.x, f.y).length).filter(f => f.type === 'Landing' || f.type === 'Harbour' && !landAt(f.x, f.y).shape).map(f => [landAt(f.x, f.y).name, f]));
       for (const p of coast) {
         const hidden = runs.some(({ j }) => { const ax = p.pos.x - j.x, az = p.pos.z - j.z, along = ax * j.dx + az * j.dz; return along > 0 && along < j.length && Math.abs(ax * j.dz - az * j.dx) < 0.5; });
-        if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; p.grow(p.built ? 0 : hidden || p.trodden ? wild : 1); }
+        if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; growCoast(p); }
       }
     }
     const berths = built.filter(f => f.type === 'Harbour').flatMap(f => { const j = jettyOf(f.x, f.y); let n = 0; return Array.from({ length: game.ships ? f.level : 0 }, (_, i) => {
@@ -926,9 +946,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   /** During a battle: { army, ships, clear }. army: the id of the one that is on land and not at sea now, see setTraffic(); ships: [{ x, z, yaw, color, size }] on the beach; clear(x, z): where no wild plants may stand. null: it is over. */
   let landing = null;
+  /** A plant of the wild shore: not where ground was made or comes tomorrow, nor in the way of a battle or the map. */
+  const growCoast = p => p.grow(p.built || p.wet ? 0 : p.hidden || p.trodden ? wild : 1);
   function setLanding(next) {
     landing = next;
-    for (const p of coast) { const trodden = Boolean(next?.clear(p.pos.x, p.pos.z)); if (trodden !== Boolean(p.trodden)) { p.trodden = trodden; p.grow(p.built ? 0 : trodden || p.hidden ? wild : 1); } }
+    for (const p of coast) { const trodden = Boolean(next?.clear(p.pos.x, p.pos.z)); if (trodden !== Boolean(p.trodden)) { p.trodden = trodden; growCoast(p); } }
   }
   /** Ships of the rivals and of visitors: [{ id, kind: 'trade'|'army'|'visitor', from, to, color, leave, until }]. Traders come and go,
    *  an army is as far along as its days, a visitor sails in, stays, and leaves once it is no longer on the list. */
@@ -948,7 +970,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   let madeKey = LANDS.map(() => '').join('|'), madeBefore = new Set();
   const rise = createRise(scene, HOME);
-  const touched = l => Boolean(MADE) && MADE.tiles.some(([x, y]) => Math.abs(x - HOME - l.cx) < l.hx + 9 && Math.abs(y - HOME - l.cz) < l.hz + 9);
+  const sunken = createSunken(HOME, reducedMotion), touched = (l, tiles) => tiles.some(([x, y]) => Math.abs(x - HOME - l.cx) < l.hx + 9 && Math.abs(y - HOME - l.cz) < l.hz + 9);
   function takeAway(gone) {
     for (const { l, ground, tiles, plants, coast: own } of gone) {
       scene.remove(ground, ...plants); ground.geometry.dispose(); ground.material.dispose(); ground.userData.meadow.dispose(); tiles.dispose(); plants.forEach(m => m.dispose()); // the models are shared
@@ -968,34 +990,33 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     takeAway(gone);
     const old = new Map(boards.map(b => [b.l.land, b])), kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => fresh.includes(g.land));
     GEO.splice(0, GEO.length, ...geo);
-    const before = MADE; if (grown) MADE = madeGeo();
+    const before = MADE, was = madeBefore; if (grown) { MADE = madeGeo(); madeBefore = new Set(MADE?.tiles.map(String)); }
+    const fromSea = MADE?.tiles.filter(t => !was.has(String(t))) ?? [], changed = [...fromSea, ...before?.tiles.filter(t => !madeBefore.has(String(t))) ?? []];
+    // No shore depends on created ground more than eight tiles away.
+    const blockOf = (x, y) => ((x >> 3) + 64) * 256 + (y >> 3) + 64, blocks = new Set(changed.flatMap(([x, y]) => [-8, 0, 8].flatMap(i => [-8, 0, 8].map(j => blockOf(x + i, y + j))))), near = (x, z) => blocks.has(blockOf(Math.round(x + HOME), Math.round(z + HOME)));
     const lay = l => {
       const b = layBoard(l), { byLand: [byTile], coast: own, meshes } = plant(scene, leafy, { geo: [l], seed: 1 + (l.x + 128) * 256 + l.y + 128, models: flora });
       coast.push(...own); return Object.assign(b, { byTile, coast: own, plants: meshes });
     };
     boards.splice(0, boards.length, ...GEO.map(l => old.get(l.land) ?? lay(l)), ...(grown ? MADE ? [lay(MADE)] : [] : own));
     if (grown) {
-      for (const b of boards) { const beside = !b.l.made && touched(b.l); if (beside || b.beside) { b.ground.geometry.dispose(); b.ground.geometry = groundGeometry(b.l, GEO.length > 6); } b.beside = beside; } // their wild shores make way, or come back
-      for (const { model } of jetties.values()) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); } jetties.clear();
+      for (const b of boards) if (!b.l.made && touched(b.l, changed)) { b.ground.geometry.dispose(); b.ground.geometry = groundGeometry(b.l, GEO.length > 6); } // their wild shores make way, or come back
+      for (const [l, { model }] of jetties) if (touched(l, changed)) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
     }
     const madeCoast = new Set(boards.find(b => b.l.made)?.coast);
-    for (const p of coast) { const built = Boolean(MADE) && (madeCoast.has(p) ? besideMade(p.pos.x, p.pos.z) < 0 : besideMade(p.pos.x, p.pos.z) < 0.6 || heightAt(p.land, p.pos.x, p.pos.z) < p.pos.y - 0.08); if (built !== Boolean(p.built)) { p.built = built; p.grow(built ? 0 : p.hidden || p.trodden ? wild : 1); } }
+    for (const p of coast) { const built = Boolean(MADE) && (madeCoast.has(p) ? besideMade(p.pos.x, p.pos.z) < 0 : besideMade(p.pos.x, p.pos.z) < 0.6 || heightAt(p.land, p.pos.x, p.pos.z) < p.pos.y - 0.08); if (built !== Boolean(p.built)) { p.built = built; growCoast(p); } }
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
-    chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, gone.length || grown ? null : chart, added);
+    const known = gone.length || changed.length > fromSea.length ? null : chart; if (grown && MADE) added.push(MADE); chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, known, added, near);
     const showShore = c => { const old = charted.uShore.value; Object.entries(chartOf(c)).forEach(([k, { value }]) => { charted[k].value = value; }); if (old !== c.texture) old.dispose(); };
-    if (gone.length || (grown && MADE ? [...added, MADE] : added).some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
+    if (gone.length || added.some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
     EXITS = exits(); lanes.clear();
     for (const s of [...fleet, ...guests.values()]) if (s.lane?.curve.points.some((p, i) => i > 3 && i < s.lane.curve.points.length - 4 && chart.inland(p.x, p.z) > -0.9)) s.lane = lane(...s.lane.ends);
-    if (grown) {
-      const now = new Set(MADE?.tiles.map(String)), fresh = MADE?.tiles.filter(t => !madeBefore.has(String(t))) ?? [], was = madeBefore; madeBefore = now;
-      if (animate && !reducedMotion && MADE) { const b = boards.find(b => b.l.made); rise.prepare(b.ground.geometry, fresh, (x, y) => Boolean(landAt(x, y)), (x, y) => was.has(`${x},${y}`), [...b.byTile.flat(), ...b.coast], () => showShore(chart));
-        // Until it is up the sea has no shore there yet: it would show as white water.
-        if (rise.waiting) {
-          const isNew = (x, y) => isMade(x, y) && !was.has(`${x},${y}`), bare = r => [-1, 0, 1].some(dx => [-1, 0, 1].some(dy => isNew(r.x + HOME + dx, r.z + HOME + dy))) ? { ...r, wide: 0.1 } : r; // no beach where the new ground is still below
-          showShore(drawChart(before ? [...GEO, { ...before, has: (x, y) => Boolean(landAt(x, y)) && !isNew(x, y), blocks: before.blocks.map(b => ({ ...b, rim: b.rim.map(bare) })) }] : GEO, 2));
-        }
-      }
+    if (animate && !reducedMotion && fromSea.length) {
+      const b = boards.find(b => b.l.made); rise.prepare(b.ground.geometry, fromSea, (x, y) => Boolean(landAt(x, y)), (x, y) => was.has(`${x},${y}`), [...b.byTile.flat(), ...b.coast], () => showShore(chart));
+      // Until it is up the sea has no shore there yet: it would show as white water. Nor has older ground a beach where the new ground is still below.
+      const isNew = (x, y) => isMade(x, y) && !was.has(`${x},${y}`), bare = r => [-1, 0, 1].some(dx => [-1, 0, 1].some(dy => isNew(r.x + HOME + dx, r.z + HOME + dy))) ? { ...r, wide: 0.1 } : r;
+      showShore(drawChart(before ? [...GEO, { ...before, has: (x, y) => Boolean(landAt(x, y)) && !isNew(x, y), blocks: before.blocks.map(b => ({ ...b, rim: b.rim.map(bare) })) }] : GEO, 4, known, added, near));
     }
     if (!rise.waiting) showShore(chart);
     jettyKey = ''; renderer.shadowMap.needsUpdate = true;
@@ -1244,7 +1265,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const f = fx.flash; fill.intensity = now.fill + f * 2.4; renderer.toneMappingExposure = now.exposure * (1 + 0.3 * f); scene.environmentIntensity = now.env + 0.6 * f;
       skyUniforms.uHorizon.value.copy(now.horizon).lerp(WHITE, 0.5 * f);
     }
-    if (rise.update(dt)) renderer.shadowMap.needsUpdate = true;
+    sunken.update(dt); if (rise.update(dt)) renderer.shadowMap.needsUpdate = true;
     for (const b of boards) if (b.grid.value !== b.lined) b.grid.value = b.lined > b.grid.value ? Math.min(1, b.grid.value + dt * 5) : Math.max(0, b.grid.value - dt * 5);
     for (const [key, { b, i, kept }] of cleared) if (!kept && b.shown[i] === b.wanted[i]) { cleared.delete(key); showTile(b, i); }
     if (changing) {
@@ -1311,7 +1332,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     if (k === wild) return;
     wild = k; town.value = 1 - smooth(0, 0.5, k);
     for (const b of boards) for (let i = 0; i < b.shown.length; i++) if (b.shown[i] > 0) showTile(b, i);
-    for (const p of coast) if (p.hidden && !p.built) p.grow(k);
+    for (const p of coast) if (p.hidden && !p.built && !p.wet) p.grow(k);
     const rise = smooth(0.5, 1, k); houses.forEach(p => p.grow(rise)); marks.forEach(m => { m.visible = rise > 0; });
     piers.position.y = -1.6 * smooth(0, 0.6, k); piers.visible = k < 0.6; hills.position.y = -7 * smooth(0, 1, k); aloft.visible = k < 0.2; nearby.visible = k < 1;
     // Half way, while everything changes, the shadows go over to all the land around, or back to the town.
@@ -1351,7 +1372,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const made = MADE; MADE = null; // that is ground of the kingdom in play
     const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
     out.width = width; out.height = height;
-    const kept = { yearFrom, yearTo, moment, mildness }, air = ['uDry', 'uWet', 'uGust'].map(k => [LOOK[k], LOOK[k].value]), alone = geo.length === 1;
+    const kept = { yearFrom, yearTo, moment, mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, SUNK.uSunkOn].map(u => [u, u.value]), alone = geo.length === 1;
     posing = true; for (const [u] of air) u.value = 0;
     yearFrom = null; yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; dressWorld(1); setTime(0);
     const sun = lamp.clone(), blanks = [];
@@ -1394,5 +1415,15 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const islandAt = (x, z) => { const own = landAt(Math.round(x + HOME), Math.round(z + HOME)); if (own) return own === LANDS[0] ? null : own; const i = GEO.findIndex((l, k) => k && survey(l, x, z).inland > -0.3); return i < 0 ? null : LANDS[i]; };
   /** Where a land lies; front: its southern edge. null for an island that came in the night and is not in the scene before the morning, see syncLands(). */
   const centreOf = land => { const l = GEO.find(l => l.land === land); return l ? { x: l.cx, z: l.cz, front: l.cz + l.hz } : null; };
-  return { get night() { return now.night; }, get rising() { return rise.moving; }, raiseLand: rise.start, heightOf: (x, z) => Math.max(-9, ...(MADE ? [...GEO, MADE] : GEO).filter(l => Math.abs(x - l.cx) < l.hx + 5 && Math.abs(z - l.cz) < l.hz + 5).map(l => heightAt(l, x, z))), islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
+  return { get night() { return now.night; }, /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
+    /** Lets the ground that syncLands() left under water climb out. Tells for how many seconds; 0: there is none. */
+    raiseLand() { if (rise.waiting) sunken.release(); return rise.start(); },
+    /** Where land comes tomorrow: it lies just under water. */
+    setWorks(works, animate) {
+      if (!works.length && rise.waiting) return;
+      sunken.show(works, animate);
+      const under = p => works.some(w => Math.hypot(Math.max(Math.abs(p.pos.x + HOME - w.x) - 0.5, 0), Math.max(Math.abs(p.pos.z + HOME - w.y) - 0.5, 0)) < 0.5);
+      for (const p of coast) { const wet = works.length > 0 && under(p); if (wet !== Boolean(p.wet)) { p.wet = wet; growCoast(p); } }
+    },
+    islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
 }

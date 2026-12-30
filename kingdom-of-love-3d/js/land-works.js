@@ -1,58 +1,45 @@
-// Land out of the sea, to look at: the building sites that stand in the water until the night, and how the ground climbs out of it in the morning. What is made and when is up to filling.js.
+// Land out of the sea, to look at: how it lies just under water until the night, and how it climbs out in the morning. What is made and when is up to filling.js.
 import * as THREE from 'three';
-import { PALETTE as P, ball, bake, box, cone, cyl, prism, rngFrom } from './kit.js';
 
 const SEA = -0.55, SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v, keyOf = (x, y) => `${x},${y}`;
+const keyOf = (x, y) => `${x},${y}`;
 
-/** A tile that is being filled: earth and rocks that just break the surface, and stakes with a rail wherever open water is beside it. open: a bit for each of SIDES. */
-function site(open, seed) {
-  const r = rngFrom(seed * 131 + 7), g = new THREE.Group(), low = -0.95;
-  g.add(ball(0.36, P.sand, [(r() - 0.5) * 0.16, -0.62, (r() - 0.5) * 0.16], { scale: [1.12, 0.62, 1], rot: [0, r() * 6, 0] }), ball(0.2, P.soil, [(r() - 0.5) * 0.3, -0.42, (r() - 0.5) * 0.3], { scale: [1.1, 0.7, 1], rot: [0, r() * 6, 0] }));
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + r() * 1.2, d = 0.26 + r() * 0.1; g.add(ball(0.07 + r() * 0.05, r() < 0.5 ? P.stone : P.stoneDark, [Math.cos(a) * d, -0.53 + r() * 0.04, Math.sin(a) * d], { detail: 0, rot: [r() * 3, r() * 3, 0] })); }
-  SIDES.forEach(([dx, dz], i) => {
-    if (!(open >> i & 1)) return;
-    const spot = (k, y) => [dx * 0.46 - dz * k, y, dz * 0.46 + dx * k];
-    for (const k of [-0.42, -0.14, 0.14, 0.42]) { const h = 0.72 + r() * 0.12; g.add(cyl(0.032, 0.038, h, r() < 0.5 ? P.wood : P.woodDark, spot(k, low), { sides: 6, rot: [(r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08] })); }
-    g.add(box(dx ? 0.03 : 0.98, 0.045, dx ? 0.98 : 0.03, P.woodLight, spot(0, -0.36)));
-  });
-  if (seed === 0) g.add(cyl(0.018, 0.022, 0.95, P.woodDark, [0.05, -0.5, 0.05], { sides: 6 }), prism([[0, 0], [0.26, 0.08], [0, 0.16]], 0.02, P.roofRed, [0.07, 0.27, 0.05]));
-  if (seed === 1) g.add(box(0.3, 0.05, 0.42, P.woodLight, [-0.12, -0.32, 0.08], { rot: [0, 0.5, 0.06] }), box(0.15, 0.14, 0.15, P.wood, [-0.12, -0.27, 0.06], { rot: [0, 0.2, 0] }));
-  if (seed === 2) g.add(cone(0.2, 0.2, P.sand, [0.1, -0.36, -0.08], { sides: 7 }), cyl(0.012, 0.012, 0.36, P.woodLight, [0.14, -0.3, -0.02], { sides: 5, rot: [0.35, 0, 0.3] }));
-  return bake(g);
-}
-/** The sites in the scene. layer: what draws the buildings, see figures.js. half: from the numbers of tiles to the scene. heightOf(x, z): of the wild shore there, on which a site stands as it does in the water. */
-export function createSites(layer, half, heightOf, reducedMotion) {
-  const stand = new Map(), going = new Set(); // 'x,y' -> { key, body, age }
-  let held = [];
-  const add = (key, build, x, y) => { const body = layer.add(key, build, x - half, y - half); layer.set(body, { y: Math.max(0, heightOf(x - half, y - half) - SEA) }); return body; };
-  const leave = ({ body }) => { if (reducedMotion) layer.remove(body); else going.add(body); };
+/** Ordered land in the water, all of it as one shape. The sea draws it, and so does the ground of a wild shore, so that water seems to lie over that too. uSunk: 0 on its tiles, down to -1 a tile away from them. */
+export const SUNK = { uSunk: { value: null }, uSunkBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uSunkIn: { value: 1 }, uSunkOn: { value: 0 } }; // uSunkIn: from the shape before (r) to the one now (g); uSunkOn: how much of it shows
+export const SUNK_AT = /* glsl */`uniform sampler2D uSunk; uniform vec4 uSunkBox; uniform float uSunkIn, uSunkOn;
+  float sunkAt( vec2 p ) { vec2 at = ( p - uSunkBox.xy ) / uSunkBox.zw, s = texture2D( uSunk, at ).rg; return at == clamp( at, 0.0, 1.0 ) ? mix( s.r, s.g, uSunkIn ) - 1.0 : -1.0; }`;
+/** home: from the numbers of tiles to the scene. */
+export function createSunken(home, reducedMotion) {
+  const PER = 4, PAD = 2, map = (w, h) => { const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  let shown = [], key = '', leaving = false; SUNK.uSunk.value = map(1, 1);
+  function draw(before, now) {
+    const all = [...before, ...now], x0 = Math.min(...all.map(t => t.x)) - PAD, y0 = Math.min(...all.map(t => t.y)) - PAD, w = (Math.max(...all.map(t => t.x)) + PAD + 1 - x0) * PER, h = (Math.max(...all.map(t => t.y)) + PAD + 1 - y0) * PER, t = map(w, h), { data } = t.image;
+    [before, now].forEach((tiles, channel) => { for (const { x, y } of tiles) for (let j = (y - y0 - 1) * PER; j < (y - y0 + 2) * PER; j++) for (let i = (x - x0 - 1) * PER; i < (x - x0 + 2) * PER; i++) {
+      const far = Math.hypot(Math.max(Math.abs((i + 0.5) / PER - 0.5 - x + x0) - 0.5, 0), Math.max(Math.abs((j + 0.5) / PER - 0.5 - y + y0) - 0.5, 0)), k = (j * w + i) * 4 + channel;
+      data[k] = Math.max(data[k], 255 * (1 - far));
+    } });
+    SUNK.uSunk.value.dispose(); SUNK.uSunk.value = t; SUNK.uSunkBox.value.set(x0 - home - 0.5, y0 - home - 0.5, w / PER, h / PER);
+  }
   return {
-    /** works: the tiles that were ordered. isLand(x, y): a site there waits for release(), as its ground is about to rise. animate: new ones grow. */
-    sync(works, isLand, animate) {
-      const here = new Set(works.map(w => keyOf(w.x, w.y)));
-      for (const [at, one] of stand) if (!here.has(at)) { stand.delete(at); const [x, y] = at.split(',').map(Number); if (animate && isLand(x, y)) { held.push(one); layer.set(one.body, { y: 0 }); } else if (animate) leave(one); else layer.remove(one.body); }
-      let n = 0;
-      for (const { x, y } of works) {
-        const at = keyOf(x, y), old = stand.get(at), open = SIDES.reduce((m, [dx, dy], i) => m | (!here.has(keyOf(x + dx, y + dy)) && !isLand(x + dx, y + dy)) << i, 0), seed = Math.abs(x * 7 + y * 13) % 5, key = `land site ${open} ${seed}`;
-        if (old?.key === key) continue;
-        if (old) layer.remove(old.body);
-        const body = add(key, () => site(open, seed), x, y), age = old || !animate || reducedMotion ? 1 : -0.04 * Math.min(n++, 25);
-        if (age < 1) layer.set(body, { scale: 0.01 });
-        stand.set(at, { key, body, age });
-      }
+    /** works: the tiles that were ordered. animate: it grows into its new shape. */
+    show(works, animate) {
+      const next = works.map(w => keyOf(w.x, w.y)).join(' '); if (next === key) return;
+      const before = leaving ? [] : shown; key = next; shown = works.map(({ x, y }) => ({ x, y })); leaving = false;
+      if (!before.length && !shown.length) { SUNK.uSunkOn.value = 0; return; }
+      draw(before, shown); SUNK.uSunkIn.value = animate && !reducedMotion ? 0 : 1; SUNK.uSunkOn.value = shown.length || SUNK.uSunkIn.value < 1 ? 1 : 0;
     },
-    /** The ground rises now: what waited for it goes. */
-    release() { held.forEach(leave); held = []; },
-    get moving() { return going.size > 0 || [...stand.values()].some(s => s.age < 1); },
+    /** The ground comes up through it: it goes. */
+    release() { leaving = true; },
+    get moving() { return SUNK.uSunkIn.value < 1 || leaving; },
     update(dt) {
-      for (const s of stand.values()) if (s.age < 1) { s.age = Math.min(1, s.age + dt / 0.4); const t = s.age - 1; if (s.age > 0) layer.set(s.body, { scale: Math.max(0.01, 1 + 2.7 * t ** 3 + 1.7 * t ** 2) }); }
-      for (const b of going) { layer.set(b, { scale: b.scale * Math.max(0, 1 - dt * 3) }); if (b.scale < 0.05) { going.delete(b); layer.remove(b); } }
+      const { uSunkIn, uSunkOn } = SUNK;
+      if (uSunkIn.value < 1) { uSunkIn.value = Math.min(1, uSunkIn.value + dt / 0.7); if (uSunkIn.value === 1 && !shown.length) uSunkOn.value = 0; }
+      if (leaving) { uSunkOn.value = Math.max(0, uSunkOn.value - dt / 1.2); if (!uSunkOn.value) { leaving = false; shown = []; key = ''; } }
     },
   };
 }
 
-const DEPTH = 1.5, TAKES = 1.5, LONGEST = 2.6, DROPS = 12, SPLASHES = 90; // DEPTH: where it starts from; TAKES: seconds for a tile; LONGEST: until the last one sets out
+const DEPTH = 0.75, TAKES = 1.5, LONGEST = 2.6, DROPS = 12, SPLASHES = 90; // DEPTH: where it starts from, just under water; TAKES: seconds for a tile; LONGEST: until the last one sets out
 const ease = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 + 2.1 * (p - 1) ** 3 + 1.1 * (p - 1) ** 2; // a little too far, and back
 /** Lets new ground climb out of the sea, from the old shore outwards. */
 export function createRise(scene, home) {
@@ -63,10 +50,10 @@ export function createRise(scene, home) {
     const sinkOf = delay => DEPTH * (1 - ease((age - delay) / TAKES)), { position, moved, places, tiles } = now;
     for (const { i, y, delay } of moved) position.setY(i, y - sinkOf(delay));
     position.needsUpdate = true;
-    for (const { p, y, delay } of places) { p.pos.y = y - sinkOf(delay); p.grow(p.k); }
+    for (const o of places) { const { p, y, delay } = o; if (p.k !== o.put) o.k = p.k; p.pos.y = y - sinkOf(delay); p.grow(o.k * Math.min(1, Math.max(0, (age - delay) / TAKES * 1.6 - 0.6))); o.put = p.k; } // they come up last, or trees would stand in the water. Meanwhile a building may have taken their place
     let n = 0;
     for (const { x, z, delay, nr } of tiles) {
-      const t = age - delay - 0.36; if (t < 0 || t > 0.75) continue;
+      const t = age - delay - 0.1; if (t < 0 || t > 0.75) continue;
       for (let i = 0; i < DROPS; i++) { const h = (nr * 37 + i * 101) % 97 / 97, a = i / DROPS * 6.283 + h, d = 0.42 + t * (0.35 + 0.5 * h), s = 0.05 * (0.6 + h) * (1 - t / 0.75); m4.makeScale(s, s, s).setPosition(x + Math.cos(a) * d, SEA + 0.04 + t * (2.1 + h) - t * t * 4.6, z + Math.sin(a) * d); drops.setMatrixAt(n++, m4); }
     }
     drops.count = n; drops.visible = n > 0; drops.instanceMatrix.needsUpdate = true;
@@ -91,7 +78,7 @@ export function createRise(scene, home) {
       const { position } = geometry.attributes, moved = []; geometry.computeBoundingSphere();
       for (let i = 0; i < position.count; i++) { const delay = delayAt(position.getX(i), position.getZ(i)); if (delay !== null) moved.push({ i, y: position.getY(i), delay }); }
       const every = Math.ceil(fresh.length / SPLASHES);
-      now = { position, moved, age: 0, started: false, end: far * step + TAKES + 0.2, places: places.map(p => ({ p, y: p.pos.y, delay: delayAt(p.pos.x, p.pos.z) })).filter(o => o.delay !== null), tiles: fresh.filter((_, i) => i % every === 0).map(([x, y], nr) => ({ x: x - home, z: y - home, delay: delayOf(x, y), nr })) };
+      now = { position, moved, age: 0, started: false, end: far * step + TAKES + 0.2, places: places.map(p => ({ p, k: p.k, put: p.k, y: p.pos.y, delay: delayAt(p.pos.x, p.pos.z) })).filter(o => o.delay !== null), tiles: fresh.filter((_, i) => i % every === 0).map(([x, y], nr) => ({ x: x - home, z: y - home, delay: delayOf(x, y), nr })) };
       put(0);
     },
     /** Seconds until all of it is up; 0 when nothing waits. */
