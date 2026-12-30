@@ -1,14 +1,15 @@
 // Land out of the sea: once the open sea has begun, the player can have ground made beside their land, tile by tile, as far as the money lasts, until islands grow together.
 // It is planned on the map, paid at once and there in the morning. What stands in a save as created ground is up to lands.js, what it is like to soilAt() in kingdom.js.
-import { LANDS, TYPES, landAt, shoreSides, tilesOf, labelOf } from './kingdom.js';
+import { LANDS, RANKS, TYPES, landAt, shoreSides, tilesOf, labelOf } from './kingdom.js';
 import { SIDES, readShape } from './shapes.js';
 import { inReach, shoresWith } from './lands.js';
+import { CLASSIC } from './offers.js';
 import { tx, tr } from './lang.js';
 
 const FIRST = 5000, MORE = 1000; // $: the first tile of a kingdom, and what every one after it costs more than the one before
 const AWAY = 3, COMING = 4; // tiles of water that stay before land that is not the player's, and before an island that is on its way
-/** What the next tile costs once there are so many. */
-export const tilePrice = n => FIRST + MORE * n;
+/** What the next tile costs once there are so many. Where the last rank asks for few people it is less, as for islands in offers.js. */
+export const tilePrice = n => Math.round((FIRST + MORE * n) * Math.min(1, RANKS.at(-1).population / CLASSIC) / 500) * 500;
 
 /** Whether the player can add ground to a land: it has to be theirs to build on, Stormwatch all of it. */
 const isMine = (g, l) => g.isOpen(l) && (l.kind !== 'storm' || Boolean(g.storm?.won));
