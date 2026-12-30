@@ -356,7 +356,7 @@ function swapGame(next) {
   for (const entry of shown.values()) { discard(entry.body); clearPile(entry); }
   shown.clear();
   game = next;
-  sync(false);
+  game.batch(() => sync(false));
   ui.refresh(game);
   findUrgent();
 }
@@ -477,11 +477,10 @@ function again(on, address) {
 /** report: the morning news after a night; without one, the player just did something. */
 function changed({ report } = {}) {
   if (game.guide && !game.taught && !store.get(GUIDED)) store.set(GUIDED, true); // she has shown it all
-  sync();
-  ui.refresh(game);
+  game.batch(() => { sync(); ui.refresh(game); }); // both ask much of the same, and in a large kingdom every answer is dear
   save();
   tools.refresh();
-  findUrgent();
+  game.batch(findUrgent);
   const events = game.takeEvents();
   if (daily && (game.finished || game.over)) return endTown();
   if (events.some(e => e.kind === 'won')) openAlbum();
@@ -737,7 +736,7 @@ async function nextDay() {
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay();
   await wait(20); // new rules and new models in separate frames
-  sync();
+  game.batch(sync);
   await night;
   busy = false;
   ui.setBusy(false);
@@ -935,7 +934,7 @@ function showTitle(hasSave) {
 
 ui.setSound(sound.on);
 const cameHome = !visited && !daily && game.passTime(Date.now()); // while nobody played
-sync(false);
+game.batch(() => sync(false));
 ui.refresh(game);
 findUrgent();
 let resume = false; // back from a change of language: go on where the player was

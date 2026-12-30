@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HANDHELD } from './kit.js';
 
 const LEVELS = 5;
 const target = options => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...options });
@@ -14,7 +15,9 @@ const pass = (uniforms, body, options) => new THREE.ShaderMaterial({
 });
 
 export function createPicture(renderer, scene, camera) {
-  const image = target({ samples: 4, depthBuffer: true, resolveDepthBuffer: false });
+  // On a phone memory is the narrow place: half the samples, each of half the size where the graphics chip can draw to that.
+  const slim = HANDHELD && renderer.extensions.has('EXT_color_buffer_float') && { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat };
+  const image = target({ samples: HANDHELD ? 2 : 4, depthBuffer: true, resolveDepthBuffer: false, ...slim });
   const small = Array.from({ length: LEVELS }, () => target());
   const quad = new FullScreenQuad(), glow = { strength: 0.3, threshold: 1 }, threshold = { value: 1 };
   const uniforms = () => ({ tMap: { value: null }, uTexel: { value: new THREE.Vector2() } });

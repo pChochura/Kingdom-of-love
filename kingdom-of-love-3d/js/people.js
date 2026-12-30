@@ -430,7 +430,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', DECLARE).replace('#include <begin_vertex>', 'vec3 transformed, bent, tint; takePerson( transformed, bent, tint );');
   };
   const mesh = new THREE.Mesh(geometry, cloth);
-  Object.assign(mesh, { customDepthMaterial: shade, castShadow: true, receiveShadow: true, frustumCulled: false });
+  Object.assign(mesh, { customDepthMaterial: shade, castShadow: !HANDHELD, receiveShadow: true, frustumCulled: false });
   scene.add(mesh);
 
   // ---- the crowd: a fixed set of people, used again and again
