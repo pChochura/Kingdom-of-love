@@ -49,7 +49,7 @@
 @media (max-width: 1040px) {
   .list { --columns: minmax(150px, 1.4fr) 52px 78px 72px minmax(88px, 1fr) minmax(196px, 1.3fr); } .list-row { column-gap: 8px; }
 }
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 480px) {
   .watch-btn.urgent, .watch-btn.urgent:hover { background: none; box-shadow: none; color: var(--rose); } .watch-btn.urgent .tool-count { background: var(--rose); color: #fff8ec; box-shadow: 0 0 0 1.5px var(--rose-edge); }
   .dialog.dialog-list { width: 100%; max-width: none; height: 100%; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); border-radius: 0; }
   .dialog-list .dialog-close { top: calc(12px + var(--safe-t)); right: calc(14px + var(--safe-r)); }

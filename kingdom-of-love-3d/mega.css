@@ -2,9 +2,9 @@
 .card-mega { align-items: flex-start; } .card-mega .icon { flex: none; width: 20px; height: 20px; margin-top: 1px; } .card-mega span span { display: block; } .card-mega b { font-size: 14px; }
 .dialog-stage dd { font-variant-numeric: tabular-nums; }
 .menu-note.told { font-weight: 400; }
-@media (min-width: 1440px) { .placing:has(.turn-btn) { width: min(860px, calc(100% - 24px)); } }
+@media (min-width: 1440px) and (min-height: 481px) { .placing:has(.turn-btn) { width: min(860px, calc(100% - 24px)); } }
 /* Beside the board there is no room for a name, a reason and three buttons in one row. */
-@media (min-width: 900px) and (max-width: 1439px) { .placing-paper:has(.turn-btn) { flex-wrap: wrap; gap: 8px 12px; padding-inline: 16px; } .placing-paper:has(.turn-btn) .thumb { display: none; } .placing-paper:has(.turn-btn) .placing-text { flex: 1 0 100%; } .placing-actions:has(.turn-btn) { width: 100%; } .placing-actions:has(.turn-btn) .btn:last-child { margin-left: auto; } }
+@media (min-width: 900px) and (max-width: 1439px) and (min-height: 481px) { .placing-paper:has(.turn-btn) { flex-wrap: wrap; gap: 8px 12px; padding-inline: 16px; } .placing-paper:has(.turn-btn) .thumb { display: none; } .placing-paper:has(.turn-btn) .placing-text { flex: 1 0 100%; } .placing-actions:has(.turn-btn) { width: 100%; } .placing-actions:has(.turn-btn) .btn:last-child { margin-left: auto; } }
 /* On a phone the name has a line of its own, above Turn, the price and the cross. */
 @media (max-width: 520px) {
   .placing-paper:has(.turn-btn) .placing-text b { flex-basis: 100%; padding-top: 4px; } .placing-paper:has(.turn-btn) .placing-status { order: 1; padding-top: 2px; }
