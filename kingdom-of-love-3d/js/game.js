@@ -910,7 +910,7 @@ export class Game extends Kingdom {
       return cost <= this.money - (this.wedding?.today ? this.wedding.price : 0) + Math.min(0, this.moneyProduction);
     });
   }
-  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also, calm }. calm: gardeners see to it, so it is no reason to call the player. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
+  /** What is wrong with a figure: null or { kind: 'dying' | 'dry' | 'worn' | 'idle' | 'workers', text, short, urgent, help, also, calm, passing }. passing: it still earns something, or will again by itself. calm: gardeners see to it, so it is no reason to call the player. dying: gone tomorrow; worn: harvested faster than it grows. help: what to do about it; also: who wears it down from further away. */
   troubleOf(f) {
     return this.batch(() => {
       const t = TYPES[f.type], say = (kind, short, text, urgent = false) => ({ kind, text, short, urgent });
@@ -931,12 +931,12 @@ export class Game extends Kingdom {
       if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond, a canal or a sprinkler.');
       if (t.harvests && !this.production(f).money) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees or a nursery beside it.');
       if (f.type === 'Apiary' && !beside(p => TYPES[p.type].maxLife && p.life > 0)) return idle('No plants', 'Plant something beside it.');
-      if (f.type === 'Apiary' && !this.production(f).money) return idle('Nothing blooms', 'The flowers rest and come back by themselves. Plant something that blooms at another time of the year.');
+      if (f.type === 'Apiary' && !this.production(f).money) return { ...idle('Nothing blooms', 'The flowers rest and come back by themselves. Plant something that blooms at another time of the year.'), passing: true };
       if ((f.type === 'Weaver' || f.type === 'ShepherdHut') && !this.production(f).money) return idle('No sheep', 'Build a farm near it, or lead a paved road to one.');
       if (f.type === 'Carpenter') {
         const { mills } = this.workshop(f);
         if (!mills.length) return this.uses(f).some(o => o.type === 'Sawmill') ? idle('No wood', 'The sawmills near it need trees.') : idle('No sawmill nearby', 'Build a sawmill near it, or lead a paved road to one.');
-        if (!this.nearMarket(f)) return say('idle', 'No market', 'It sells furniture at the door, for half the price. Lead a road from it to a market.');
+        if (!this.nearMarket(f)) return { ...say('idle', 'No market', 'It sells furniture at the door, for half the price. Lead a road from it to a market.'), passing: true };
       }
       if (f.type === 'Glassworks' && !this.kilnWood(f)) return idle('No timber', this.uses(f).some(o => o.type === 'Sawmill') ? 'The sawmills near it need trees.' : 'Build a sawmill near it, or lead a paved road to one.');
       if (f.type === 'Bathhouse' && !this.production(f).love) return say('idle', 'No homes nearby', 'Nobody comes to bathe. Build homes up to 2 tiles away.');
@@ -962,6 +962,28 @@ export class Game extends Kingdom {
   }
   get #wishWaits() { return this.wish && this.wishProgress() < this.wish.target; }
   get #wishText() { const w = this.wish; return w.kind === 'build' ? tx`for ${countOf(Array(w.count).fill(w))}` : w.kind === 'grow' ? tx`for ${w.target} people` : tx`for ${w.target}% love`; }
+  /**
+   * What hangs over buildings and plants, the most urgent first: [{ kind, short, text, urgent, keep, figures }]. Neighbours with the same trouble share a sign.
+   * keep: too important to come and go: it withers tonight, nobody works there, or it does nothing at all.
+   */
+  get signs() {
+    if (this.over || this.finished) return [];
+    return this.batch(() => {
+      const out = [], byKind = new Map();
+      for (const f of this.figures) {
+        const t = this.troubleOf(f);
+        if (!t || t.calm) continue;
+        const keep = t.urgent || (t.kind === 'workers' ? this.deserted(f) : t.kind === 'idle' && !t.passing), key = `${t.kind} ${keep} ${t.kind === 'workers' ? '' : t.short}`;
+        (byKind.get(key) ?? byKind.set(key, new Map()).get(key)).set(f, { ...t, keep });
+      }
+      for (const left of byKind.values()) for (const [f, t] of left) {
+        const figures = [...left.keys()].filter(o => near(o, f)), missing = figures.reduce((n, o) => n + this.jobsOf(o) - this.crewOf(o), 0);
+        for (const o of figures) left.delete(o);
+        out.push({ kind: t.kind, short: t.kind === 'workers' ? tx`Needs ${some(missing, 'person', 'people')}` : t.short, urgent: t.urgent, keep: t.keep, figures });
+      }
+      return out.sort((a, b) => b.urgent - a.urgent || b.keep - a.keep || WORRIES.indexOf(a.kind) - WORRIES.indexOf(b.kind));
+    });
+  }
   /**
    * What the player should look at, the most urgent first: [{ id, kind, text, urgent, figure or figures, also, land, open }]. also: others to show with them. kind: see WORRIES.
    * open: where to see to it when it is not about a figure: 'visitor' | 'wish' | 'army' | 'sea' | 'people'.

@@ -1299,6 +1299,8 @@ export const TEXTS = {
   'Three hearts until day {0}': 'Trzy serca do dnia {0}',
   'Your people held out, but the trouble is still there. Try this town again and look at what stands beside what.': 'Ludzie wytrwali, ale kłopot pozostał. Spróbuj z tym miasteczkiem jeszcze raz i przyjrzyj się, co stoi obok czego.',
   'Within {0} days it would be three hearts.': 'W ciągu {0} dni byłyby trzy serca.',
+  // ---- signs over the town
+  'Signs over the town': 'Znaki nad miastem', 'Only problems': 'Tylko kłopoty',
   // ---- who works where
   'Staff first': 'Najpierw tutaj', 'When there are too few people, this place gets its workers before others.': 'Gdy brakuje ludzi, to miejsce dostaje pracowników przed innymi.',
   '{0} gets workers first': '{0}: pierwszeństwo do pracowników', '{0} waits its turn for workers': '{0}: bez pierwszeństwa do pracowników',

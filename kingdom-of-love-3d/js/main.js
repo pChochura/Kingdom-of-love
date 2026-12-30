@@ -12,6 +12,8 @@ import { createInfluence } from './influence.js';
 import { createPeople } from './people.js';
 import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
+import { createPops } from './pops.js';
+import { iconOf } from './watch.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
@@ -84,8 +86,9 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
-const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
-   RESUME = 'kingdom-of-love-resume';
+const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', POPS = 'kingdom-of-love-pops', WAVED = 'kingdom-of-love-waved', // which signs to show, and those waved away
+  GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
+  RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   if (daily) try { return openTown(daily, keptTown(daily.id)); } catch { return openTown(daily); }
   if (visited) try { const g = visited.save && new Game(visited.save); if (g) g.guide = null; return g; } catch { return null; } // the matchmaker has nothing to teach here
@@ -384,6 +387,17 @@ let urgent = [], arrowsAt = ''; // troubles that cannot wait, and the view they 
 function findUrgent() {
   urgent = visited ? [] : game.troubles.filter(t => t.urgent && (t.figure || t.figures)).map(t => ({ id: t.id, text: t.text, figures: t.figures ?? [t.figure] }));
   arrowsAt = 'new'; // told again, also when there are none left
+  hangSigns();
+}
+/** The signs over the town: after every change. */
+let popsShown = store.get(POPS) ?? 'all'; // 'all' | 'problems' | 'off'
+function hangSigns() {
+  if (popsShown === 'off' || visited) return pops.set([]);
+  pops.set(game.signs.map(({ kind, short, urgent, keep, figures }) => {
+    const middle = k => figures.reduce((n, f) => n + f[k], 0) / figures.length, [f] = figures.toSorted((a, b) => Math.hypot(a.x - middle('x'), a.y - middle('y')) - Math.hypot(b.x - middle('x'), b.y - middle('y'))), { x, z } = spotOf(f), high = TYPES[f.type].maxLife ? 0.75 : 1.15;
+    const keys = figures.map(o => `${kind} ${o.type} ${o.x},${o.y}`);
+    return { id: `${kind} ${short} ${f.x},${f.y}`, keys, look: urgent ? 'urgent' : '', icon: iconOf({ kind }), text: short, count: kind === 'workers' ? 0 : figures.length, keep, at: () => toScreen(x, high, z), open: () => ui.sheet() ? tools.visit(f) : tools.select(f) };
+  }));
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
 const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
@@ -758,6 +772,7 @@ function pick(clientX, clientY) {
 addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same
 canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
 canvas.addEventListener('pointerdown', () => { flight = null; });
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = pops.over(e.clientX, e.clientY) ? 'pointer' : ''; });
 
 // ---- Thumbnails: the real models, photographed once
 function photograph() {
@@ -820,6 +835,7 @@ const orders = {
   onReplant: on => { game.setReplant(on); play('select'); ui.refresh(game); findUrgent(); save(); },
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
   onLink: () => linkFor(game), onShare: toShow, onPhoto: () => largeView(photoOf), onVisitFair: visitFair, onOpenOnline: openOnline, onBring: bring, isKept,
+  onTogglePops: () => { const all = ['all', 'problems', 'off']; popsShown = all[(all.indexOf(popsShown) + 1) % 3]; store.set(POPS, popsShown); ui.setPops(popsShown); hangSigns(); play('select'); },
   onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
@@ -861,6 +877,8 @@ const orders = {
 /** All that a visitor can ask for. */
 const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
+const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
+ui.setPops(popsShown);
 const tools = createTools({
   looking: Boolean(visited),
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
@@ -868,6 +886,7 @@ const tools = createTools({
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
   onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
+  onPop: (x, y) => { const there = pops.tap(x, y); if (there) play('select'); return there; },
   onMap: () => mapped, toLand: (x, y) => { const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
   inView: ({ x, y }) => { if (mapped) return false; const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
@@ -947,6 +966,7 @@ function frame(now) {
   influence.update(t, dt);
   if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   if (numbers && !mapped) onScreen(numbers, 0.9, l => ui.showNumbers(l));
+  pops.frame(dt, { on: playing && !busy && !mapped && !numbers && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
   figures3D.cull(camera); across.cull(camera);

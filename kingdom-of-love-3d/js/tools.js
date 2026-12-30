@@ -36,10 +36,11 @@ function walkTo(walk, to) {
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
+ * onPop(x, y): whether a note over the town was there, which has done what it does.
  * looking: figures can only be selected, nothing can be planned or changed.
  * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
-export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onMap, toLand, onLooked, looking = false }) {
+export function createTools({ canvas, controls, figures3D, influence, ground, ui, game, busy, changed, play, covered, pick, tileAt, showPlans, scaleOf, showLand, inView, flyTo, onMap, toLand, onLooked, onPop, looking = false }) {
   // { kind: 'figure', figure } | { kind: 'place' | 'move', type, level, tiles, note, best, figure?, turned? }: tiles: the plan, best: the good spots while they are shown;
   // for a large building a tile is { x, y, turned? }, its first one, and turned which way round the next one goes
   // | { kind: 'raise', type, tiles, note, done }: tiles: where the chosen trees stand, done: what the last pass came to, { count, left }
@@ -310,6 +311,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function tap(x, y) {
     if (onMap()) return toLand(x, y);
     if (holding()) { const tile = aim(x, y); if (tile) point(tile); return; }
+    if (onPop(x, y)) return;
     const { figure, tile, island } = pick(x, y);
     const { rivals } = game(), rival = rivals.kingdoms.find(k => figure ? k.figures.includes(figure) : island && k.lands.includes(island.name));
     if (rival) { stop(); ui.closeBuild(); play('select'); return ui.showRivals(game(), rival.id); }
@@ -392,6 +394,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   return {
     stop, select, visit, upgrade, turn, startPlacing, openBuild, undo, refresh, frame,
+    /** Nothing is selected, planned or chosen. */
+    get idle() { return !mode; },
     get selected() { return mode?.kind === 'figure' ? mode.figure : null; },
     /** What is planned last: the buttons of the plan stand beside it. */
     get planned() { const t = holding() && !stroke && mode.tiles.at(-1); return t ? { x: t.x, y: t.y, type: mode.type, turned: t.turned } : null; },

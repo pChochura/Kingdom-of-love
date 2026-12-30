@@ -5,7 +5,7 @@
 .dialog-welcome { width: min(390px, calc(100% - 24px)); } .dialog-welcome .dialog-body { gap: 9px; }
 
 /* The town alone. Not drawn at all, so that nothing in it goes on moving. */
-.resting > :is(.top, .actions, .side, .tips, .map-names, .toasts, .title, .watch-arrows) { display: none; }
+.resting > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .title, .watch-arrows) { display: none; }
 .dialog.dialog-rest { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .dialog-rest::backdrop { background: none; }
 .dialog-rest .dialog-paper { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 20px calc(40px + var(--safe-b)); background: linear-gradient(transparent 62%, rgb(10 16 40 / .6)); border-radius: 0; box-shadow: none; color: #fff3dc; text-align: center; }

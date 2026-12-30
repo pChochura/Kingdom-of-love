@@ -1,0 +1,13 @@
+/* Notes over the town: signs over buildings. Fingers and the wheel reach the map below them, see pops.js. */
+.pops { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none; }
+.pops[hidden], .pop[hidden] { display: none; }
+.pop { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 5px; height: 30px; margin-top: -9px; padding: 0 11px 1px 8px; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 3px 6px 1px rgb(64 37 4 / .3); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; will-change: transform; }
+.pop::before { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; box-shadow: 2px 2px 0 var(--wood-dark); rotate: 45deg; }
+.pop > * { position: relative; } .pop .icon { display: flex; width: 19px; height: 19px; }
+.pop.urgent { box-shadow: 0 0 0 2px var(--rose), 0 3px 6px 1px rgb(64 37 4 / .3); color: var(--loss); } .pop.urgent::before { box-shadow: 2px 2px 0 var(--rose); }
+.pop-count { min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--paper-deep); color: var(--ink-soft); font-size: 13px; line-height: 19px; text-align: center; } .pop-count[hidden] { display: none; }
+.pop.keep { padding-right: 6px; } .pop .pop-close { width: 22px; height: 22px; padding: 4px; margin-left: 1px; border-radius: 50%; color: var(--ink-soft); }
+.pop.small { width: 30px; padding: 0; justify-content: center; border-radius: 50%; } .pop.small > :not(.icon:first-child) { display: none; }
+@media (prefers-reduced-motion: no-preference) { .pop > * { animation: pop-in .25s ease-out; } .pop:not(.keep) { animation: pop-up 7s both; } }
+@keyframes pop-in { from { opacity: 0; } }
+@keyframes pop-up { 0%, 100% { opacity: 0; } 5%, 92% { opacity: 1; } }

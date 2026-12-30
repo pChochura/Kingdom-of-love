@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; margin: 0; touch-action: manipulation; -
 
 /* ---------- HUD ---------- */
 .top { position: absolute; top: calc(var(--gap) + var(--safe-t)); left: calc(var(--gap) + var(--safe-l)); width: 276px; }
-.on-title > .top, .on-title > .actions, .on-title > :is(.toasts, .side, .tips, .map-names) { visibility: hidden; }
+.on-title > .top, .on-title > .actions, .on-title > :is(.toasts, .side, .tips, .pops, .map-names) { visibility: hidden; }
 .hud-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 2px; }
 .season { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; margin-bottom: 5px; padding: 0 10px 2px 9px; border: 0; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; text-shadow: 0 1px 0 #ffe3b0; cursor: pointer; }
 .season:hover { background: rgb(255 236 196 / .45); } .season:disabled { cursor: default; background: none; }
