@@ -262,7 +262,7 @@ const tileOf = (x, y) => (y + 128) * WIDE + x + 128;
 const INLAND = [], shores = new Map(); // tile -> its sides
 /** Which sides of a tile face the sea, as [dx, dy]. Water that no boat can get to, such as in the middle of a ring, is no sea. */
 export const shoreSides = (x, y) => shores.get(tileOf(x, y)) ?? INLAND;
-/** The same for every tile at the shore of a land: Map of tileOf() -> sides. A boat needs three tiles of water on every side of it, all the way from outside. */
+/** The same for every tile at the shore of a land: Map of tileOf() -> sides. A boat takes three by three tiles of water, all the way from outside, and has to touch the water beside the tile: straight ahead or half to the side, as on the steps of a stair. */
 function shoresOf(l) {
   const land = new Set(l.tiles.map(([x, y]) => tileOf(x, y))), wet = (x, y) => { for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (land.has(tileOf(i, j))) return false; return true; };
   const way = [[l.x - 3, l.y - 3]], open = new Set([tileOf(l.x - 3, l.y - 3)]);
@@ -272,7 +272,8 @@ function shoresOf(l) {
     open.add(tileOf(i, j)); way.push([i, j]);
   }
   const all = new Map();
-  for (const [x, y] of l.tiles) { const sides = SIDES.filter(([dx, dy]) => !land.has(tileOf(x + dx, y + dy)) && open.has(tileOf(x + 2 * dx, y + 2 * dy))); if (sides.length) all.set(tileOf(x, y), sides); }
+  const boat = (x, y, dx, dy) => [0, 1, -1].some(k => open.has(tileOf(x + 2 * dx + k * dy, y + 2 * dy + k * dx)));
+  for (const [x, y] of l.tiles) { const sides = SIDES.filter(([dx, dy]) => !land.has(tileOf(x + dx, y + dy)) && boat(x, y, dx, dy)); if (sides.length) all.set(tileOf(x, y), sides); }
   return all;
 }
 

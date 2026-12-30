@@ -40,6 +40,13 @@ let cut = g.planGround(strip(15, 17, 5, 9).map(([x, y]) => ({ x, y }))); ok(!cut
 const coral = land('Coral Cay'), at = coral.landing; cut = g.planGround([[at.x, at.y + 1], [at.x - 1, at.y + 1], [at.x + 1, at.y + 1]].map(([x, y]) => ({ x, y }))); ok(!cut.count, 'a landing keeps the sea');
 ok(/not yours/.test(g.whyNoGround(...(l => [l.x - 1, l.y + 4])(land('Rosmere')))), 'nothing beside a rival');
 
+// ---- a coast like a stair
+g = fresh(); const steps = [0, 1, 2, 3]; make(g, steps.flatMap(i => strip(15, 18 - i, 8 + i)));
+ok(steps.every(i => !g.obstacle('Harbour', 18 - i, 8 + i)), 'a harbour on every step'); ok(steps.every(i => shoreSides(18 - i, 8 + i).some(([dx]) => dx === 1)), 'every step faces the sea');
+ok(!shoreSides(16, 9).length && g.obstacle('Harbour', 16, 9), 'not behind the steps');
+g.place('Harbour', 17, 9); ok(again(g).figures.some(f => f.type === 'Harbour' && f.x === 17 && f.y === 9), 'a harbour on a step stands in a save');
+g = fresh(); make(g, [...strip(15, 17, 4), ...strip(15, 17, 7)]); ok(!shoreSides(14, 5).length && !shoreSides(16, 4).some(([, dy]) => dy === 1), 'a gap of two tiles is no sea');
+
 // ---- islands grow together
 g = fresh(8); const rich = land('Greenholm');
 const gap = strip(LANDS[0].x + LANDS[0].w, rich.x - 1, 1, 2); make(g, gap);
