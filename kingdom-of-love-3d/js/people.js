@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HANDHELD, PALETTE as P, matte, rngFrom, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
 import { LANDS, TYPES, SIZE, landAt, roomIn, spanOf, tilesOf } from './kingdom.js';
 import { buildCart, CART_LOAD } from './models/crafts.js';
+import { STEEL, CUT, bead, lying, aLog, aSack, aBasket } from './models/piles.js';
 import { residentsOf } from './residents.js';
 import { errandsOf } from './errands.js';
 
@@ -24,18 +25,9 @@ const HAIRS = { none: 0, short: 1, long: 2, bun: 3, tails: 4, beard: 5 };
 const CLOTHES = { trousers: 0, dress: 1, apron: 2, armour: 3 };
 const T = { none: 0, can: 1, pour: 2, basket: 3, log: 4, sack: 5, axe: 6, rod: 7, spear: 8, hammer: 9, hoe: 10, crate: 11, broom: 12, book: 13, sickle: 14, pick: 15, balloon: 16, mug: 17, flowers: 18, rodUp: 19 };
 const HIP = 0.055, SHOULDER = 0.11, ARM_X = 0.044, HAND_Y = 0.058, NECK = 0.122, FACE = 0.165;
-const STEEL = '#b9c3cc', STRAW = '#ecc766', SACK = '#e3c793', CUT = '#efd09a';
+const STRAW = '#ecc766';
 
 const KINDS = 5, CHOICES = 24, WIDE = 512; // belongings, most different ones of each, width of the texture
-
-/** Eyes, buttons, berries: too small for more than eight triangles, and there are many of them. */
-const bead = (r, color, pos, o) => part(new THREE.OctahedronGeometry(r * 1.15), color, pos, o);
-
-// What people carry, and carts too. pos: the middle, for a basket the middle of its bottom.
-const lying = (r, len, color, pos) => part(new THREE.CylinderGeometry(r, r, len, 7), color, pos, { rot: [Math.PI / 2, 0, 0] });
-const aLog = (pos, len = 0.2) => [lying(0.023, len, P.wood, pos), lying(0.018, len + 0.006, CUT, pos)];
-const aSack = ([x, y, z]) => [ball(0.047, SACK, [x, y, z], { scale: [1, 1.15, 0.85] }), cone(0.022, 0.03, SACK, [x - 0.008, y + 0.047, z + 0.016], { sides: 6 })];
-const aBasket = ([x, y, z]) => [cyl(0.041, 0.03, 0.036, P.woodLight, [x, y, z], { sides: 8 }), cyl(0.044, 0.044, 0.008, P.wood, [x, y + 0.032, z], { sides: 8 }), ...[['#e2563f', 0.016, -0.013], ['#f2b632', -0.018, -0.005], [P.leafLight, 0.002, 0.019], ['#e2563f', -0.012, 0.015]].map(([c, i, k]) => bead(0.017, c, [x + i, y + 0.042, z + k]))];
 
 /** The model as a texture, with three texels per vertex: position and limb, normal and colour slot, colour. */
 function buildPerson() {

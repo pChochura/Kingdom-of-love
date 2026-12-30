@@ -32,6 +32,7 @@ import { models as nature } from './models/nature.js';
 import { models as isles } from './models/isles.js';
 import { models as produce } from './models/produce.js';
 import { models as crafts } from './models/crafts.js';
+import { buildPile } from './models/piles.js';
 import { models as keepsakes } from './models/keepsakes.js';
 import { models as projects } from './models/projects.js';
 import { models as megas } from './models/mega.js';
@@ -236,7 +237,7 @@ function resize() {
 // ---- Figures: one model per figure, rebuilt only when its look changes
 const loaded = loadGame();
 let game = loaded ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
-const shown = new Map(); // figure -> { body, look, level, x, y }
+const shown = new Map(); // figure -> { body, look, still, level, x, y, pile, heap }; pile: the body of its goods, heap: their look
 const leaving = new Set(), growing = new Map(); // body -> seconds
 const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
@@ -254,11 +255,26 @@ function quarter(model) {
 const large = f => { const m = MODELS[f.type](f.level, seedOf(f), f.stage); return f.turned ? quarter(m) : m; };
 const modelOf = (f, kingdom = game) => { const mask = maskOf(f, kingdom); return () => JOINED[f.type] ? JOINED[f.type][1](f, mask, seedOf(f)) : TYPES[f.type].size ? large(f) : MODELS[f.type](f.level, seedOf(f), f.look); };
 const NATIVE = new Set(Object.values(STANDS)); // no building: it belongs to the island, and is on the map too
-const show = (f, kingdom = game) => { const { x, z } = spotOf(f); return figures3D.add(lookOf(f, kingdom), modelOf(f, kingdom), x, z, NATIVE.has(f.type)); };
+/** A workplace where nothing gets done: nobody came, or there is nothing to work with. Its wheels and saws stand still. */
+const isIdle = (f, kingdom) => kingdom.deserted(f) || Boolean(TYPES[f.type].good) && !kingdom.unitsOf(f);
+const STILL = '/still';
+function stilled(model) {
+  model.userData.tick?.(0, 0); delete model.userData.tick;
+  if (model.userData.vents) model.userData.vents = model.userData.vents.filter(v => !v.steam);
+  return model;
+}
+const show = (f, look, kingdom = game) => { const { x, z } = spotOf(f), build = modelOf(f, kingdom); return figures3D.add(look, look.endsWith(STILL) ? () => stilled(build()) : build, x, z, NATIVE.has(f.type)); };
+/** What lies ready beside a workplace, more of it where more is made: its look, or '' for nothing. */
+function heapOf(f, kingdom) {
+  const n = TYPES[f.type].good ? kingdom.unitsOf(f) : 0;
+  return n ? `pile ${f.type} ${n < 2 ? 1 : n < 4 ? 2 : 3}` : '';
+}
+const showPile = (f, heap) => { const { x, z } = spotOf(f); return figures3D.add(heap, () => buildPile(f.type, TYPES[f.type].good, Number(heap.at(-1))), x, z); };
 const showPlans = (figures, blocked) => plans.show(figures.map(f => ({ ...spotOf(f), look: lookOf(f), build: modelOf(f) })), blocked);
 /** Everyone who builds: the player first, then the rivals once they are awake. */
 const kingdoms = () => [game, ...game.rivals.kingdoms];
 function discard(body) { figures3D.remove(body); growing.delete(body); leaving.delete(body); }
+function clearPile(entry) { if (entry?.pile) figures3D.remove(entry.pile); }
 
 // The old kingdom across the sea, see old.js: not one of kingdoms(), so that nobody lives there and nothing counts it.
 let town = null, townOfGame = null, townSeason = ''; // townOfGame: the snapshot it was made from
@@ -307,19 +323,20 @@ function sync(animate = true) {
   const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();
   for (const f of here) if (f.type === 'Road' && !shown.has(f)) roads.add(f.x + ',' + f.y);
   for (const [f, entry] of shown) if (!here.has(f)) {
-    shown.delete(f);
+    shown.delete(f); clearPile(entry);
     // A road laid over another one takes its place at once: shrinking and growing would open a hole in it.
     const same = f.type === 'Road' && roads.delete(f.x + ',' + f.y);
     if (same) relaid.add(f.x + ',' + f.y);
     if (animate && !reducedMotion && !same) { growing.delete(entry.body); leaving.add(entry.body); } else discard(entry.body);
   }
   for (const k of all) for (const f of k.figures) {
-    const look = lookOf(f, k), entry = shown.get(f);
-    if (entry?.look === look && entry.x === f.x && entry.y === f.y) continue;
-    const body = show(f, k);
+    const still = isIdle(f, k), look = lookOf(f, k) + (still ? STILL : ''), heap = heapOf(f, k), entry = shown.get(f), moved = entry?.x !== f.x || entry.y !== f.y;
+    const pile = entry && !moved && entry.heap === heap ? entry.pile : (clearPile(entry), heap && showPile(f, heap));
+    if (entry?.look === look && !moved) { Object.assign(entry, { pile, heap }); continue; }
+    const body = show(f, look, k);
     if (entry) discard(entry.body);
-    if (animate && !reducedMotion && !(entry && f.level === entry.level && JOINED[f.type]) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
-    shown.set(f, { body, look, level: f.level, x: f.x, y: f.y });
+    if (animate && !reducedMotion && !(entry && f.level === entry.level && (JOINED[f.type] || still !== entry.still)) && !(f.type === 'Road' && relaid.has(f.x + ',' + f.y))) growing.set(body, 0);
+    shown.set(f, { body, look, still, level: f.level, x: f.x, y: f.y, pile, heap });
   }
   for (const k of all) { const cold = k.coldHomes; for (const f of k.figures) figures3D.heat(shown.get(f).body, cold.has(f) ? -1 : k.capacity(f) || f.type === 'Crater' || f.type === 'IcePalace' ? 1 : 0); }
   syncQueen();
@@ -331,7 +348,7 @@ function sync(animate = true) {
   people.sync(game, all);
 }
 function swapGame(next) {
-  for (const { body } of shown.values()) discard(body);
+  for (const entry of shown.values()) { discard(entry.body); clearPile(entry); }
   shown.clear();
   game = next;
   sync(false);
@@ -734,7 +751,7 @@ function tileAt(clientX, clientY, height) {
 }
 function pick(clientX, clientY) {
   const p = groundAt(clientX, clientY), tile = tileAt(clientX, clientY), inside = tile && landAt(tile.x, tile.y);
-  const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body)?.[0];
+  const body = figures3D.pick(ray.ray), figure = body && [...shown].find(([, entry]) => entry.body === body || entry.pile === body)?.[0];
   const far = !body && across.pick(ray.ray), island = far ? LANDS.find(l => [...sights.values()].includes(far) ? l.kind === 'storm' : l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
@@ -774,7 +791,7 @@ resetCamera();
 document.documentElement.lang = language; document.title = tr('Kingdom of Love');
 addEventListener('resize', () => { resize(); figures3D.recull(); across.recull(); redraw(); });
 // Draw one of everything, by day and by night, while the loading card is up: nothing is compiled during play.
-const samples = Object.keys(TYPES).map((type, i) => show({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 }));
+const samples = Object.keys(TYPES).map((type, i) => ({ type, x: i % 5 + 5, y: Math.floor(i / 5) + 6, level: 1 })).map(f => show(f, lookOf(f)));
 ground.sample();
 showPlans([{ type: 'House', x: 7, y: 7, level: 1 }]);
 figures3D.update(0, 0);
