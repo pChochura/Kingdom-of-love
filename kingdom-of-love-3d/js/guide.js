@@ -27,7 +27,7 @@ export const TALES = {
 /** about: what the hint is about, a heading or a type of building. when(game): whether it is the moment for it; hints about a type come when it is placed for the first time. */
 export const HINTS = {
   love: { about: 'When love falls', text: 'People cost more love than your town gives. Raise trees, or wait with new homes.', when: g => g.loveTonight < -0.5 },
-  workers: { about: 'Too few workers', text: 'Some jobs are empty, so every workplace earns less. Build homes.', when: g => g.staffing < 1 },
+  workers: { about: 'Too few workers', text: 'Some jobs are empty, and a place without people makes nothing. Build homes.', when: g => g.staffing < 1 },
   autumn: { about: 'Before winter', text: 'Winter is coming. A sawmill keeps homes warm.', when: g => g.season.id === 'autumn' },
   bonus: { about: 'Close to 75% love', text: 'From 75% love, everything earns a quarter more.', when: g => g.love >= 70 && g.love < 75 },
   dry: { about: 'Dry plants', text: 'Dry plants wither. A well or a sprinkler keeps them alive.', when: (g, f) => isPlant(f) && !g.watered(f) },
@@ -53,7 +53,8 @@ export function readGuide(s) {
 export const TOPICS = [
   { id: 'basics', name: 'Money, people and love', fact: 'What keeps a kingdom going', mark: 'heart', lines: [
     ['People', 'Homes bring people. They pay you every day, and they do the work.'],
-    ['Work', 'With fewer people than jobs, every workplace earns less.'],
+    ['Work', 'A place without people makes nothing. When there are too few, the best jobs are filled first, and you can say which places come before others.'],
+    ['Signs and bubbles', 'Important signs stay until you see to them. The cross waves one away, and the menu switches them all off. Tap people to see who they are.'],
     ['Love', 'People use up love, and more of it the more crowded it gets. Trees, ponds and churches bring it back.'],
     ['Income', 'From 75% love everything earns a quarter more, below 40% a quarter less.'],
     ['Falling love', 'At most 6% fades in a night, so there is time to act. At 0% the kingdom is lost.'],

@@ -12,7 +12,7 @@ const POINTER = svg('<path d="M4 3l17 9-17 9z" fill="currentColor"/>');
 const KIND_ICONS = { dry: 'drop', dying: 'leaf', worn: 'tools', workers: 'people', idle: 'coin', love: 'broken', money: 'coin', cold: 'winter', goal: 'coin' };
 const OPEN_ICONS = { visitor: 'guest', wish: 'star', army: 'shield', sea: 'ship', people: 'people' };
 const NATURE = Object.values(STANDS); // was there before anybody came
-const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';
+export const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';
 const figuresOf = t => t.figures ?? (t.figure ? [t.figure] : []);
 const own = (name, cls, label, run) => { const b = iconButton(`tool ${cls}`, label, 'info', run); b.firstElementChild.innerHTML = name; return b; };
 

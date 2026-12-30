@@ -196,7 +196,7 @@ const treePerks = { 4: 'Deep roots: it never ages.', 8: 'A giant: it counts as g
 // work: what a figure makes a day, as add(figure, money, love) for itself and for every figure that gives or takes something. The only place
 //   where that is written down: production() adds it up, coverage() shows it.
 // reach: how many tiles around it count. via: how it reaches further ('road', 'land', 'canal'; else by reach). perks: what levels unlock.
-// jobs: hands it needs per level; with too few people everyone with jobs earns less. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
+// jobs: hands it needs per level; with too few people some jobs stay empty, see crews. cap: inhabitants per level. People live in homes and work everywhere else, so nothing has both. good: what it brings to market.
 // sows: grows plants there by itself. shore: only at the edge of the land. land: only on islands of this kind. unique: one per land. love: one-off love on building.
 // single: one in the whole kingdom.
 // paths: at level 4 a building becomes one of two things, for good; see took().
@@ -210,7 +210,7 @@ export const TYPES = {
     perks: { 4: 'Its garden counts as green for the houses beside it.', 7: 'Thick walls: noise no longer bothers it.' },
     work: (g, f, add) => {
       add(f, at(houseMoney, f) * g.capacity(f), 0);
-      const by = g.around(f, 2), green = by.filter(o => isGreen(o, f)), noise = f.level > 6 || g.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f));
+      const { green, noise } = g.beside(f);
       if (!green.length && g.landmark('GreatOak', f)?.level > 3) add(f, 0, f.level * VIEW);
       if (g.isCosy(f)) add(f, 0, f.level * VIEW);
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
@@ -400,7 +400,7 @@ export const TYPES = {
   Weaver: {
     category: 'Structure', love: 4, road: true, cost: [300, 170, 210, 600], jobs: [1, 2, 3, 4], good: 'Cloth', reach: () => 2, season: { winter: 1.5 },
     paths: [{ id: 'dresses', name: 'Wedding dresses', text: 'White cloth for every bride: 3% love a day.' }, { id: 'coats', name: 'Winter coats', text: 'It earns a quarter more.' }],
-    work: (g, f, add) => { for (const o of g.uses(f)) if (o.type === 'Farm') add(o, clothEarns(f) * g.sheepOf(o) / g.sharers(f.type, o), 0); if (took(f, 'dresses')) add(f, 0, 3); },
+    work: (g, f, add) => { for (const o of g.uses(f)) if (o.type === 'Farm' && !g.deserted(o)) add(o, clothEarns(f) * g.sheepOf(o) / g.sharers(f.type, o), 0); if (took(f, 'dresses')) add(f, 0, 3); },
     describe: f => tx`Makes cloth: earns $${short(clothEarns(f))} a day for every sheep of the farms up to 2 tiles away, half more in winter. Pastures bring more sheep. Weavers share the sheep of a farm.`,
   },
   ShepherdHut: {
@@ -408,7 +408,7 @@ export const TYPES = {
     paths: [{ id: 'songs', name: 'Highland songs', text: 'They sing in the evening: 2% love a day.' }, { id: 'smoked', name: 'Smoked cheese', text: 'It earns a quarter more.' }],
     work: (g, f, add) => {
       const clover = 1 + Math.min(5, g.around(f, 2).filter(o => o.type === 'Clover').length) / 10;
-      for (const o of g.uses(f)) if (o.type === 'Farm') add(o, cheeseEarns(f) * clover * g.sheepOf(o) / g.sharers(f.type, o), 0);
+      for (const o of g.uses(f)) if (o.type === 'Farm' && !g.deserted(o)) add(o, cheeseEarns(f) * clover * g.sheepOf(o) / g.sharers(f.type, o), 0);
       if (took(f, 'songs')) add(f, 0, 2);
     },
     describe: f => tx`Makes cheese: earns $${short(cheeseEarns(f))} a day for every sheep of the farms up to 2 tiles away, and a tenth more for every clover there, up to half more. Shepherd huts share the sheep of a farm.`,
@@ -814,6 +814,8 @@ export class Kingdom {
   get sites() { return []; }
   /** Units of food that lie in the ice cellars. Only the player has some. */
   get larder() { return 0; }
+  /** Whether every workplace has people of its own, see crews. Rivals share the hands they have evenly over all of them. */
+  get hasCrews() { return false; }
   /** People whose homes want comforts. */
   get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
@@ -1024,6 +1026,39 @@ export class Kingdom {
   get jobs() { return this.once('jobs', () => this.figures.reduce((n, f) => n + this.jobsOf(f), 0)); }
   /** Share of the jobs that have someone to do them, 0..1. Soldiers do not work. */
   get staffing() { return this.once('staffing', () => Math.max(0, Math.min(1, (this.population - this.soldiers) / Math.max(this.jobs, 1)))); }
+  /** Who works where while there are too few people: Map of workplace -> how many come. null when every job is filled, or when hands are shared evenly. */
+  get crews() { return this.once('crews', () => this.#shortOfHands ? this.#shareOut() : null); }
+  get #shortOfHands() { return this.hasCrews && this.population - this.soldiers < this.jobs; }
+  /**
+   * First what the player marked, then what earns nothing itself: it keeps a town going with few hands. Then food for the homes and timber for their stoves, then the best paid work.
+   * What a place would bring is asked as if everybody were at work, so that no crew depends on another one.
+   */
+  #shareOut() {
+    const offers = this.#fresh(() => this.figures.filter(f => this.jobsOf(f) > 0).map(f => {
+      const jobs = this.jobsOf(f), { money } = this.#work(f), { good } = TYPES[f.type];
+      return { f, jobs, good, units: good ? this.unitsOf(f, money) : 0, pay: money * this.#busy(f, 1) / jobs, turn: f.first ? 0 : money > 0 ? 3 : 1 };
+    }), [['crews', null]]);
+    offers.sort((a, b) => b.pay - a.pay || byPlace(a.f, b.f));
+    const { need, promised } = this.#fresh(() => ({ need: this.comforts.find(c => c.id === 'food')?.need ?? 0, promised: this.flows.out }), [['crews', null]]), food = COMFORTS[0].goods;
+    let hungry = need + food.reduce((n, g) => n + (promised[g] ?? 0), 0), cold = this.winterHomes.length > 0;
+    for (const o of [...offers.filter(o => o.turn === 0), ...offers.filter(o => o.turn === 3)]) {
+      const feeds = food.includes(o.good) && hungry > 0, heats = o.good === 'Timber' && cold;
+      if (o.turn && (feeds || heats)) o.turn = 2;
+      if (feeds) hungry -= o.units;
+      if (heats) cold = false;
+    }
+    const crews = new Map(); let hands = Math.max(0, this.population - this.soldiers);
+    for (const { f, jobs } of offers.sort((a, b) => a.turn - b.turn)) { const n = Math.min(jobs, hands); crews.set(f, n); hands -= n; }
+    return crews;
+  }
+  /** Asks something as if every job had somebody to do it. */
+  asIfStaffed(ask) { return this.#fresh(ask, [['crews', null]]); }
+  /** How many people work in a figure today. */
+  crewOf(f) { const jobs = this.jobsOf(f); return this.hasCrews ? this.crews?.get(f) ?? jobs : Math.round(jobs * this.staffing); }
+  /** Share of the jobs in a figure that somebody does, 0..1. */
+  filled(f) { const jobs = this.jobsOf(f); return !jobs ? 1 : this.hasCrews ? this.crewOf(f) / jobs : this.staffing; }
+  /** Whether nobody works there: it stands still, makes no goods and is of no use to others. */
+  deserted(f) { return this.crews?.get(f) === 0; }
   /** People with neither a job nor a uniform. */
   get idle() { return Math.max(0, this.population - this.jobs - this.soldiers); }
   /** Kinds of goods the kingdom makes or buys at the moment. */
@@ -1036,10 +1071,12 @@ export class Kingdom {
   }
 
   /** Whether a figure makes its goods now. A farm has truffles only while a pig digs. */
-  makes(f) { return f.type === 'Farm' ? this.digs(f).length > 0 : Boolean(TYPES[f.type].good) && this.#work(f).money > 0; }
+  makes(f) { return this.deserted(f) ? false : f.type === 'Farm' ? this.digs(f).length > 0 : Boolean(TYPES[f.type].good) && this.#work(f).money > 0; }
   /** Units of its goods a figure makes a day: one for every level while it works, and one truffle for every pig that digs. money: what it earns, when that is known. */
   unitsOf(f, money) {
-    const n = f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0;
+    if (this.deserted(f)) return 0;
+    const all = f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0;
+    const n = all && this.crews ? Math.max(1, Math.round(all * this.filled(f))) : all; // as many as hands can make
     // Bad weather makes less of it, but never the last unit of a small building: the early game is spared.
     const less = n > 1 && !this.sheltered ? this.weatherFactor(f.type, f) : 1;
     return less < 1 ? Math.max(1, Math.round(n * less)) : n;
@@ -1255,13 +1292,13 @@ export class Kingdom {
   }
   /** What a carpenter works with: { mills, kinds }, the best working sawmills and how many kinds of wood they have together. */
   workshop(f) {
-    const mills = this.uses(f).filter(o => o.type === 'Sawmill' && this.woodsOf(o).size)
+    const mills = this.uses(f).filter(o => o.type === 'Sawmill' && this.woodsOf(o).size && !this.deserted(o))
       .sort((a, b) => this.sharers(f.type, a) - this.sharers(f.type, b) || this.woodsOf(b).size - this.woodsOf(a).size || byPlace(a, b)).slice(0, MOST_MILLS);
     return { mills, kinds: new Set(mills.flatMap(m => [...this.woodsOf(m)])).size };
   }
   /** The sawmill that keeps the fire of a glassworks burning: the one that fewest share. */
   kilnWood(f) {
-    return this.uses(f).filter(o => o.type === 'Sawmill' && this.woodsOf(o).size).reduce((best, o) => !best || this.sharers(f.type, o) < this.sharers(f.type, best) ? o : best, undefined);
+    return this.uses(f).filter(o => o.type === 'Sawmill' && this.woodsOf(o).size && !this.deserted(o)).reduce((best, o) => !best || this.sharers(f.type, o) < this.sharers(f.type, best) ? o : best, undefined);
   }
   /** The chance that a dig site finds something in a night with all hands at work. */
   findChance(f) { return at(findChance, f) * (1 + Math.min(4, this.around(f, 1).filter(o => o.type === 'OldWall').length) / 4); }
@@ -1358,6 +1395,8 @@ export class Kingdom {
     const lights = this.once('lights', () => this.figures.filter(o => o.type === 'Lighthouse'));
     return lights.reduce((best, o) => within(o, f, at(beamReach, o)) ? Math.max(best, 1 + at(beamMore, o)) : best, 1);
   }
+  /** What people see and hear from a home: { green, noise }, the figures that raise love there and those that take some. */
+  beside(f) { const by = this.around(f, 2); return { green: by.filter(o => isGreen(o, f)), noise: f.level > 6 || this.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f)) }; }
   hearsBells(f) { return this.once('bells', () => this.figures.filter(o => o.type === 'Church' && took(o, 'bells'))).some(o => within(o, f, 3)); }
   oakBonus(f) { const oak = this.landmark('GreatOak', f); return oak ? at(oakLove, oak) : 1; }
 
@@ -1385,12 +1424,12 @@ export class Kingdom {
     return { money, love };
   }
   /** What the money of a figure is multiplied by: hands, season, guild. */
-  #busy(f, hands = this.staffing) {
+  #busy(f, hands = this.filled(f)) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
     return (t.jobs ? hands : 1) * this.#inSeason(f) * this.weatherFactor(f.type, f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
-  slowed(f) { return this.staffing < 1 && this.jobsOf(f) > 0 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
+  slowed(f) { return this.filled(f) < 1 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
   /** What one figure makes per day, before the mood of the people. */
   production(f) {
     return this.batch(() => { const p = this.#work(f); return { money: p.money && p.money * this.#busy(f), love: p.love }; });
@@ -1427,7 +1466,7 @@ export class Kingdom {
           if (d) paths.set(o, d.path);
           if (type === 'Farm' ? this.digs(f).includes(o) : type === 'Walnut' && o.type === 'Farm' && this.digs(o).includes(f)) dug.add(o);
         }
-        staffing.push(['staffing', this.staffing]); // otherwise a new workplace seems to take from every other one
+        staffing.push(['staffing', this.staffing], ['crews', this.crews]); // otherwise a new workplace seems to take from every other one
         return [area, reached, state(reached)];
       });
       this.figures = over ? [...others, there] : others;
@@ -1644,6 +1683,13 @@ export class Kingdom {
   }
 
   /** What destroying gives back; null when it cannot be destroyed. Half of what was really paid for this one, so neither rising prices nor free plants make money. */
+  /** The player's word on who gets workers first when there are too few. */
+  staffFirst(f, on) {
+    if (!this.jobsOf(f)) return false;
+    if (on) f.first = true; else delete f.first;
+    this.settle();
+    return true;
+  }
   destroyInfo(f) {
     const t = TYPES[f.type];
     if (t.fixed && !t.digs) return null;
@@ -1789,13 +1835,17 @@ export class Kingdom {
   }
   /** How things stand, to compare with in #shift. */
   #standing() {
+    const sum = this.hasCrews ? this.#fresh(() => this.#sum()) : null; // only asked for when hands are short, see #shift
+    return { ...this.#parts(), sum };
+  }
+  #parts() {
     return this.#fresh(() => {
       const parts = new Map(this.payers().map(f => [f, this.#part(f)])), kinds = new Map(), sum = { free: 0, hands: 0, love: 0 };
       for (const p of parts.values()) { sum.free += p.free; sum.hands += p.hands; sum.love += p.love; }
       for (const f of this.figures) kinds.get(f.type)?.push(f) ?? kinds.set(f.type, [f]);
-      const { goods, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
+      const { goods, made, burden, relief, staffing, crews, upkeep, incomeFactor, population, jobs } = this, hauls = this.#hauls();
       const networks = new Map(this.figures.map(f => [f, this.connected(f)]));
-      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, upkeep, incomeFactor, population, jobs, cold: this.coldHomes, snug: this.winterHomes.filter(f => this.ownSeason(landAt(f.x, f.y))), known: this.#memo };
+      return { parts, kinds, ...sum, hauls, networks, goods: goods.length, made, burden, relief, staffing, crews, upkeep, incomeFactor, population, jobs, cold: this.coldHomes, snug: this.winterHomes.filter(f => this.ownSeason(landAt(f.x, f.y))), known: this.#memo };
     });
   }
   /** The road network of a figure that was just built, put together from the ones it touches, instead of walking over all roads again. */
@@ -1831,6 +1881,7 @@ export class Kingdom {
     if (traded || moves) for (const k of ['woods', 'flocks', 'digs', 'Carpenter shares', 'Weaver shares', 'ShepherdHut shares', 'Glassworks shares']) known.delete(k);
     if (moves) { known.delete('sources'); for (const t of USERS) known.delete(t + ' near'); }
     if (carts) for (const k of ['good roads', 'ways', 'hauls', 'Sawmill shares', 'Mill shares']) known.delete(k);
+    known.delete('crews');
     if (type === 'Sawmill' || type === 'Nursery' || isTree(f)) known.delete('Sawmill shares');
     if (type === 'Nursery' || isTree(f)) known.delete('Nursery shares');
     if (type === 'Mill' || type === 'Wheat') known.delete('Mill shares');
@@ -1841,6 +1892,12 @@ export class Kingdom {
     if (type === 'Lighthouse') known.delete('lights');
     if (type === 'Church') known.delete('bells');
     if (t.sows) known.delete('growers');
+    // Too few people, before or after: one more job or bed can send others to work elsewhere, so all of it is added up again.
+    if (base.crews || this.#fresh(() => this.#shortOfHands, known)) {
+      for (const k of ['made', 'goods', 'stock', 'standing']) known.delete(k);
+      if (moves) for (const k of [...known.keys()]) if (k === 'hauls' || String(k).endsWith(' shares')) known.delete(k);
+      return this.#fresh(() => { const { money, love } = this.#sum(); return { money: money - base.sum.money, love: love - base.sum.love, more: more?.() ?? 0 }; }, known);
+    }
     return this.#fresh(() => {
       let free = 0, hands = 0, love = 0;
       const units = {}; // how many units more are made of each kind
@@ -1937,7 +1994,7 @@ export class Kingdom {
         f.level++;
         try { const { money, love } = this.#shift(base, f, false, []); upgrade = { cost, reason, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
       }
-      return { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * base.staffing) * factor : 0, love: p?.love ?? 0, upgrade };
+      return { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * this.filled(f)) * factor : 0, love: p?.love ?? 0, upgrade };
     }));
   }
 
@@ -1976,7 +2033,7 @@ export class Kingdom {
   /** A nursery or farm grows one plant within its reach, or tends to one when there is no room. */
   sow(f) {
     const { every, type, tends, tend } = TYPES[f.type].sows, r = TYPES[f.type].reach(f);
-    if ((this.day + f.x + f.y) % every(f) || this.seasonOf(f).id === 'winter' && !took(f, 'glass') || this.random() > this.staffing) return [];
+    if ((this.day + f.x + f.y) % every(f) || this.seasonOf(f).id === 'winter' && !took(f, 'glass') || this.random() > this.filled(f)) return [];
     const out = [], land = landAt(f.x, f.y), [w, h] = spanOf(f);
     for (let n = this.seasonOf(f).id === 'spring' ? 2 : 1; n > 0; n--) {
       const free = [];
@@ -2029,7 +2086,7 @@ export class Kingdom {
           this.wear(f, loss); told.set(f, { loss, by: [], healed: Boolean(water?.heals) });
         }
       }
-      for (const f of this.figures) if (TYPES[f.type].harvests && !took(f, f.type === 'Mill' ? 'sow' : 'care')) {
+      for (const f of this.figures) if (TYPES[f.type].harvests && !this.deserted(f) && !took(f, f.type === 'Mill' ? 'sow' : 'care')) {
         const weakest = this.uses(f).filter(p => TYPES[f.type].harvests(p) && alive(p)).sort((a, b) => a.life - b.life)[0];
         if (weakest) { this.wear(weakest, 1); const w = told.get(weakest); if (w) { w.loss++; w.by.push(f); } }
       }

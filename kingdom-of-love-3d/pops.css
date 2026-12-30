@@ -1,0 +1,24 @@
+/* Notes over the town: signs over buildings. Fingers and the wheel reach the map below them, see pops.js. */
+.pops { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none; }
+.pops[hidden], .pop[hidden] { display: none; }
+.pop { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 5px; height: 30px; margin-top: -9px; padding: 0 11px 1px 8px; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 2px var(--wood-dark), 0 3px 6px 1px rgb(64 37 4 / .3); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; will-change: transform; }
+.pop::before { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; box-shadow: 2px 2px 0 var(--wood-dark); rotate: 45deg; }
+.pop > * { position: relative; } .pop .icon { display: flex; width: 19px; height: 19px; }
+.pop.urgent { box-shadow: 0 0 0 2px var(--rose), 0 3px 6px 1px rgb(64 37 4 / .3); color: var(--loss); } .pop.urgent::before { box-shadow: 2px 2px 0 var(--rose); }
+.pop-count { min-width: 19px; padding: 0 5px; border-radius: 10px; background: var(--paper-deep); color: var(--ink-soft); font-size: 13px; line-height: 19px; text-align: center; } .pop-count[hidden] { display: none; }
+.pop.keep { padding-right: 6px; } .pop .pop-close { width: 22px; height: 22px; padding: 4px; margin-left: 1px; border-radius: 50%; color: var(--ink-soft); }
+.pop.small { width: 30px; padding: 0; justify-content: center; border-radius: 50%; } .pop.small > :not(.icon:first-child) { display: none; }
+@media (prefers-reduced-motion: no-preference) { .pop > * { animation: pop-in .25s ease-out; } .pop:not(.keep) { animation: pop-up 7s both; } }
+@keyframes pop-in { from { opacity: 0; } }
+@keyframes pop-up { 0%, 100% { opacity: 0; } 5%, 92% { opacity: 1; } }
+/* What people say: rounder, and with room for two lines. */
+.pop.says { height: auto; min-height: 30px; width: max-content; max-width: 230px; padding-block: 4px 5px; border-radius: 15px; background: #fffaf0; font-size: 14.5px; font-weight: 400; line-height: 1.25; white-space: normal; box-shadow: 0 0 0 1.5px var(--paper-line), 0 3px 6px 1px rgb(64 37 4 / .3); } .pop.says::before { box-shadow: 1.5px 1.5px 0 var(--paper-line); }
+.pop.says > .icon { flex: none; } .pop.says > .icon:first-child { color: var(--leaf); } .pop.says.need { box-shadow: 0 0 0 1.5px var(--rose-light), 0 3px 6px 1px rgb(64 37 4 / .3); } .pop.says.need::before { box-shadow: 1.5px 1.5px 0 var(--rose-light); } .pop.says.need > .icon:first-child { color: var(--rose); }
+.pop.says.small { width: 30px; height: 30px; padding: 0; }
+
+/* The same words on a page and on the card of a person. */
+.dialog.dialog-person { width: min(420px, calc(100% - 28px)); }
+.saying { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; } .saying > .icon { flex: none; width: 24px; height: 24px; margin-top: 2px; color: var(--leaf); } .saying.need > .icon { color: var(--rose); }
+.saying q { font-size: 17px; font-weight: 700; } .saying small { margin-left: 8px; color: var(--ink-soft); font-size: 14px; } .saying p { font-size: 15px; color: var(--ink-soft); }
+.sayings { margin-top: 14px; } .sayings h3 { font: 600 20px/1.2 var(--display); } .sayings .saying + .saying { border-top: 2px dotted var(--paper-line); }
+.menu-switch b { display: block; color: var(--ink); }
