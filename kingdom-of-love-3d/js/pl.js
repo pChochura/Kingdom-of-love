@@ -1421,4 +1421,8 @@ export const TEXTS = {
   '{0} gets workers first': '{0}: pierwszeństwo do pracowników', '{0} waits its turn for workers': '{0}: bez pierwszeństwa do pracowników',
   'Every workplace now has workers of its own, and makes nothing without them.{0}': 'Każde miejsce pracy ma teraz własnych ludzi i bez nich nic nie wytwarza.{0}',
   ' Workplaces without anybody: {0}. Build homes, or say on the page of a building that it gets workers first.': ' Miejsca bez nikogo: {0}. Buduj domy albo wskaż przy budynku, że ma pierwszeństwo.',
+  'Battles': 'Bitwy', 'Only the news': 'Tylko wieści', 'Double speed': 'Podwójna prędkość', 'Skip': 'Pomiń', 'Watch': 'Obejrzyj', 'Battle: {0}': 'Bitwa: {0}',
+  'Ships from {0} reach {1}. Aboard: {2}.': 'Statki z {0:gen} dopływają do {1:gen}. Na pokładzie: {2}.', 'Your ships reach {0}. Aboard: {1}.': 'Twoje statki dopływają do {0:gen}. Na pokładzie: {1}.',
+  'Waiting for you: {0}.': 'Czeka na ciebie: {0}.', 'Waiting for you: {0}. Villagers help them.': 'Czeka na ciebie: {0}. Pomagają mieszkańcy.', 'On your side: {0}.': 'Po twojej stronie: {0}.', 'On your side: {0}, allies among them.': 'Po twojej stronie: {0}, w tym sojusznicy.', 'On your side: {0}. Villagers help them.': 'Po twojej stronie: {0}. Pomagają mieszkańcy.',
+  'There are no soldiers here. The villagers take up brooms and pitchforks.': 'Nie ma tu żołnierzy. Mieszkańcy chwytają za miotły i widły.', 'Nobody is here to stop them.': 'Nikt ich tu nie powstrzyma.', 'Nobody is here to stop you.': 'Nikt cię tu nie powstrzyma.',
 };

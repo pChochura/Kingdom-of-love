@@ -13,6 +13,7 @@ import { createPeople } from './people.js';
 import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createPops } from './pops.js';
+import { byWeight, createBattles } from './battles.js';
 import { iconOf } from './watch.js';
 import { residentsOf } from './residents.js';
 import { feelingsOf, lineOf } from './feelings.js';
@@ -89,6 +90,7 @@ const store = {
   set(key, value) { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; /* private window */ } },
 };
 const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', POPS = 'kingdom-of-love-pops', WAVED = 'kingdom-of-love-waved', // which signs to show, and those waved away
+  BATTLES = 'kingdom-of-love-battles', // whether they are shown or only told
   GUIDED = 'kingdom-of-love-guided', // whether the first days need no showing any more
   RESUME = 'kingdom-of-love-resume';
 function loadGame() {
@@ -335,6 +337,7 @@ function sync(animate = true) {
     if (animate && !reducedMotion && !same) { growing.delete(entry.body); leaving.add(entry.body); } else discard(entry.body);
   }
   for (const k of all) for (const f of k.figures) {
+    if (battles.holds(f) && shown.has(f)) continue;
     const still = isIdle(f, k), look = lookOf(f, k) + (still ? STILL : ''), heap = heapOf(f, k), entry = shown.get(f), moved = entry?.x !== f.x || entry.y !== f.y;
     const pile = entry && !moved && entry.heap === heap ? entry.pile : (clearPile(entry), heap && showPile(f, heap));
     if (entry?.look === look && !moved) { Object.assign(entry, { pile, heap }); continue; }
@@ -373,6 +376,15 @@ function animateFigures(t, dt) {
   }
   figures3D.update(t, dt); across.update(t, dt);
 }
+
+// ---- Battles: decided at night, acted out in the morning
+let battlesShown = store.get(BATTLES) ?? true;
+const battles = createBattles({
+  scene: crowd, world, people, camera, controls, play, ui: { showBattle: o => ui.showBattle(o) },
+  figures: land => kingdoms().flatMap(k => k.figures).filter(f => landAt(f.x, f.y) === land),
+  release: () => sync(),
+  flash: view => { world.update(last / 1000, 0, view.x, view.z); return townView(640, view); },
+});
 
 let busy = false;
 
@@ -611,13 +623,13 @@ function openKingdom(id, close) {
   close(); again(true);
 }
 /** The town on a canvas of its own, 1.6 times as wide as high. What is on the screen stays: both are drawn before anything is shown. */
-function townView(width, far = 19) {
+function townView(width, { x = 0, z = 0.5, far = 19, yaw = 0 } = {}) {
   const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas'), was = sunk;
   const draw = () => { camera.updateProjectionMatrix(); figures3D.cull(camera); across.cull(camera); world.render(); };
   view.width = width; view.height = width / 1.6;
   try {
     showMapped(0);
-    camera.aspect = 1.6; camera.position.set(0, 0.67, 0.74).multiplyScalar(far).add(v.set(0, 0, 0.5)); camera.lookAt(0, 0, 0.5);
+    camera.aspect = 1.6; camera.position.set(Math.sin(yaw) * 0.74, 0.67, Math.cos(yaw) * 0.74).multiplyScalar(far).add(v.set(x, 0, z)); camera.lookAt(x, 0, z);
     draw();
     view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height);
     return view;
@@ -635,7 +647,7 @@ function largeView(use) {
   try {
     renderer.setPixelRatio(1); renderer.setSize(1200, 750, false); world.resize(1200, 750);
     world.update(last / 1000, 0, 0, 0); // light and shadows over the town, wherever the player looks
-    return use(townView(1200, 19 * clampTo(LANDS[0].size / SIZE, [0.8, 1.3])));
+    return use(townView(1200, { far: 19 * clampTo(LANDS[0].size / SIZE, [0.8, 1.3]) }));
   } catch (e) { console.warn('No picture of the kingdom.', e); return ''; } finally { resize(); world.render(); }
 }
 /** What others get to see: { image, link }. */
@@ -710,7 +722,7 @@ function greet() {
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { sound.hush(); if (playing) shelf.see(); return; }
+  if (document.hidden) { battles.skip(); sound.hush(); if (playing) shelf.see(); return; }
   if (!busy && shelf.overtaken()) return again(playing);
   redraw();
   if (!playing) return;
@@ -734,15 +746,28 @@ async function nextDay() {
   play('night');
   const night = world.playNight();
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
-  const { report } = game.nextDay();
+  const { report } = game.nextDay(), [first, ...others] = visited || daily ? [] : byWeight(game.rivals.takeBattles()); let scene = first && battlesShown && !reducedMotion && !document.hidden;
+  if (scene) battles.hold(first.hit);
   await wait(20); // new rules and new models in separate frames
   game.batch(sync);
+  if (scene) try { battles.prepare(first); } catch (e) { console.warn('No scene of the battle.', e); scene = false; battles.drop(); sync(); } // the day goes on without it
   await night;
+  if (scene) { save(); await battles.run(); } // a page closed meanwhile has had its battle
+  for (const facts of scene ? others : []) { const line = report.lines.find(l => l.text === facts.text); if (line) line.watch = () => watchBattle(facts); }
+  if (first && battlesShown && reducedMotion) try { report.scene = { src: battles.still(first).toDataURL('image/jpeg', 0.8), text: tx`Battle: ${first.land}` }; } catch { /* the news tells it all the same */ }
   busy = false;
   ui.setBusy(false);
   report.picture = picture;
   changed({ report });
   passTime();
+}
+
+/** One of last night's battles that was only told. */
+async function watchBattle(facts) {
+  if (busy || resting || game.over) return;
+  busy = true; tools.stop(); ui.closeBuild(); ui.setBusy(true);
+  battles.prepare(facts); await battles.run();
+  busy = false; ui.setBusy(false);
 }
 
 // ---- Pointing at the map
@@ -833,9 +858,9 @@ const samples = Object.keys(TYPES).map((type, i) => ({ type, x: i % 5 + 5, y: Ma
 ground.sample();
 showPlans([{ type: 'House', x: 7, y: 7, level: 1 }]);
 figures3D.update(0, 0);
-people.warm();
+people.warm(); battles.warm();
 world.warmUp();
-samples.forEach(discard);
+samples.forEach(discard); battles.rest();
 ground.clear();
 showPlans([]);
 
@@ -859,6 +884,7 @@ const orders = {
   onToggleSound: () => { sound.on = !sound.on; store.set(SOUND, sound.on); ui.setSound(sound.on); play('select'); },
   onLink: () => linkFor(game), onShare: toShow, onPhoto: () => largeView(photoOf), onVisitFair: visitFair, onOpenOnline: openOnline, onBring: bring, isKept,
   onTogglePops: () => { const all = ['all', 'problems', 'off']; popsShown = all[(all.indexOf(popsShown) + 1) % 3]; store.set(POPS, popsShown); ui.setPops(popsShown); hangSigns(); play('select'); },
+  onToggleBattles: () => { battlesShown = !battlesShown; store.set(BATTLES, battlesShown); ui.setBattles(battlesShown); play('select'); },
   onToggleSaver: () => { setSaver(!saver); store.set(SAVER, saver); play('select'); },
   onLanguage: id => {
     if (busy) return;
@@ -900,7 +926,7 @@ const orders = {
 const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
-ui.setPops(popsShown);
+ui.setPops(popsShown); ui.setBattles(battlesShown);
 const tools = createTools({
   looking: Boolean(visited),
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
@@ -976,6 +1002,7 @@ function frame(now) {
   const { target } = controls;
   if (flight) moveFlight(dt);
   if (light) moveLight(dt);
+  battles.frame(dt);
   moveMap(dt); // also keeps the board in reach
   animateFigures(t, dt);
   tools.frame(dt);

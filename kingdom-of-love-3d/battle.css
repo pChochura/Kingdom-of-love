@@ -1,0 +1,10 @@
+/* A battle on the map: see js/battle-ui.js. Nothing but the words and two buttons stands in front of it. */
+.battling > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .watch-arrows) { display: none; }
+.dialog.dialog-battle { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.dialog-battle::backdrop { background: none; }
+.dialog-battle .dialog-paper { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; max-height: none; padding: 0 16px calc(18px + var(--safe-b)); border-radius: 0; background: linear-gradient(transparent 70%, rgb(10 16 40 / .5)); box-shadow: none; color: #fff6e2; text-align: center; }
+.dialog.dialog-battle .dialog-paper > h2 { position: static; margin: 0; padding: 0; background: none; color: inherit; font-size: 22px; text-shadow: 0 2px 5px rgb(10 16 40 / .8); }
+.dialog-battle .dialog-body { justify-items: center; gap: 12px; margin-top: 2px; }
+.battle-words { min-height: 2.6em; max-width: 560px; font-size: 18px; font-weight: 700; line-height: 1.3; text-wrap: balance; text-shadow: 0 1px 4px rgb(10 16 40 / .9); }
+.battle-do { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; } .battle-do .btn { color: var(--ink); } .battle-do .btn-rose { color: #fff; } .battle-do [aria-pressed=true] { box-shadow: 0 0 0 3px var(--gold, #f2b632); }
+.note .battle-still { display: block; width: 100%; margin: 2px 0 8px; border-radius: 10px; }
