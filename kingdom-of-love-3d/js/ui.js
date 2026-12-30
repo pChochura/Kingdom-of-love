@@ -133,7 +133,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   new ResizeObserver(() => root.style.setProperty('--hud-bottom', hud.offsetHeight + hud.offsetTop + 'px')).observe(hud);
   let actionsTop = 92; // how much of the bottom the buttons take: the figure menu stays above them
   new ResizeObserver(() => { if (actions.offsetHeight) root.style.setProperty('--actions', (actionsTop = actions.offsetHeight + 34) + 'px'); }).observe(actions);
-  const compact = matchMedia('(max-width: 899px)');
+  const compact = matchMedia('(max-width: 899px), (max-height: 480px)');
 
   /** The number of a day as the player counts: a town of the day begins with 1, whatever its calendar says. */
   const dayNo = day => town && lastGame ? day - lastGame.first + 1 : day;

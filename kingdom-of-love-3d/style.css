@@ -263,7 +263,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 .map-names { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none; }
 .map-name { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 3px; border: 0; border-radius: 13px; background: rgb(255 246 223 / .78); color: var(--ink-soft); font: 700 14px/1.4 var(--text); white-space: nowrap; will-change: transform; } #ui .map-name { pointer-events: none; } .map-name[hidden] { display: none; }
 .map-name:is(.mine, .home) { background: var(--paper); box-shadow: 0 0 0 2px var(--leaf), 0 3px 6px rgb(64 37 4 / .25); color: var(--ink); font-size: 15.5px; } .map-name.home { box-shadow: 0 0 0 2px var(--rose), 0 3px 6px rgb(64 37 4 / .25); } .map-name .icon { width: 17px; height: 17px; }
-@media (max-width: 899px) { .map-name { padding: 1px 7px 2px; font-size: 12px; } .map-name:is(.mine, .home) { font-size: 13px; } }
+@media (max-width: 899px), (max-height: 480px) { .map-name { padding: 1px 7px 2px; font-size: 12px; } .map-name:is(.mine, .home) { font-size: 13px; } }
 .reach-label { position: absolute; top: 0; left: 0; padding: 0 8px 1px; border-radius: 9px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--leaf); color: #2c5a1b; font-size: 15px; font-weight: 700; line-height: 1.4; white-space: nowrap; will-change: transform; } .reach-label.bad { color: var(--loss); box-shadow: 0 0 0 1.5px var(--loss); }
 .toast:not(.toast-rank) > .paper > .icon { width: 30px; height: 30px; color: var(--leaf); }
 .toast-day { width: 100%; margin-top: 7px; padding-top: 7px; border-top: 2px dotted var(--paper-line); font-size: 15px; } .toast-day .day-line { justify-content: center; } .toast .lines { margin-top: 5px; }
@@ -376,16 +376,17 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 .end-facts + .lines { padding-top: 10px; border-top: 2px dotted var(--paper-line); }
 
 /* Between the board on the left and the notices on the right, and below the buttons. */
-@media (min-width: 900px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
+@media (min-width: 900px) and (min-height: 481px) { .toasts { top: calc(var(--gap) + 66px + var(--safe-t)); left: 292px; right: 304px; } }
 /* A smaller window: the bar for placing stands beside the board, the search box leaves room for the money, and the card of a new rank stays above the big buttons. */
-@media (min-width: 900px) and (max-width: 1439px) {
+@media (min-width: 900px) and (max-width: 1439px) and (min-height: 481px) {
   .placing { left: calc(50% + 140px); width: min(700px, calc(100% - 304px)); }
   .dialog-build .dialog-paper { grid-template-columns: minmax(0, 1fr) 320px 58px; }
 }
 @media (min-width: 900px) and (max-height: 800px) { .toast-unlocks .thumb { display: none; } .toast-unlocks ul { gap: 2px 14px; } }
 
 /* ---------- compact ---------- */
-@media (max-width: 899px) {
+/* Narrow, or as low as a phone on its side, however wide that is. The same words are in js/ui.js. */
+@media (max-width: 899px), (max-height: 480px) {
   :root { --gap: 8px; }
   .top { left: calc(8px + var(--safe-l)); width: min(540px, calc(100% - 16px - var(--safe-l) - var(--safe-r))); }
   .hud { padding: 3px 6px 6px; border-radius: 17px; }
@@ -420,7 +421,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
-@media (max-width: 899px) { .tool-count { bottom: 0; padding: 0 5px; font-size: 11px; } .tool .icon { translate: 0 -3px; } .tool.calls::after { top: 5px; right: 4px; } }
+@media (max-width: 899px), (max-height: 480px) { .tool-count { bottom: 0; padding: 0 5px; font-size: 11px; } .tool .icon { translate: 0 -3px; } .tool.calls::after { top: 5px; right: 4px; } }
 @media (max-width: 520px) {
   .tab { padding-inline: 10px; font-size: 16px; } .rank-btn { padding: 0 4px; } .rank-name { font-size: 18px; } .actions .btn-big { padding-inline: 16px; }
   .toast-unlocks .thumb { display: none; } .toast-unlocks ul { gap: 0 13px; } .grip .icon:first-child { display: none; } .grip { padding-right: 6px; } .chore-move .icon-btn { width: 40px; } .chore .badge { margin: 0 0 0 6px; padding-inline: 7px; font-size: 13px; }
@@ -428,8 +429,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .sea-list li { gap: 10px; } .sea-list .btn-small { min-width: 82px; padding-inline: 11px; } .army-order { display: grid; justify-items: end; } .sea-list .army-order .btn-small { min-width: 116px; }
 }
 @media (max-height: 480px) { .toast-unlocks .thumb, .toast-day { display: none; } }
-@media (max-height: 480px) and (max-width: 899px) and (min-width: 700px) { .side { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); bottom: auto; left: auto; width: calc(100% - 572px); justify-items: end; } .note { padding: 3px 12px 8px; } }
-@media (max-height: 640px) and (min-width: 900px) { .toast-unlocks { display: none; } }
+@media (max-height: 640px) and (min-width: 900px) and (min-height: 481px) { .toast-unlocks { display: none; } }
 
 /* ---------- plans ---------- */
 .plan-buttons { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 12px; will-change: transform; } .plan-buttons[hidden] { display: none; } .placing .plan-buttons { position: static; }
@@ -458,13 +458,13 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 .card { display: flex; flex-direction: column; } .card-pick { flex: 1; }
 .card-save { min-height: 44px; margin-top: 7px; border: 0; border-radius: 12px; background: none; box-shadow: inset 0 0 0 2px var(--paper-line); font-size: 15px; font-weight: 700; cursor: pointer; } .card-save[hidden] { display: none; } .card-save:hover { background: #fffaf0; } .card-save[aria-pressed=true] { background: #e4efc9; color: #2c5a1b; }
 .build-locked { display: flex; justify-content: center; margin: 26px 0 18px; }
-@media (max-width: 899px) { .saving { margin: 6px 0 0; padding-left: 9px; } .saving-go { min-height: 40px; } .has-panel .saving { display: none; } }
+@media (max-width: 899px), (max-height: 480px) { .saving { margin: 6px 0 0; padding-left: 9px; } .saving-go { min-height: 40px; } .has-panel .saving { display: none; } }
 @media (max-width: 699px) {
   .ideas li { grid-template-columns: 50px minmax(0, 1fr); } .ideas .thumb { width: 50px; height: 50px; } .idea-do { grid-column: 2; display: flex; }
 }
 
 /* ---------- a small screen belongs to the city ---------- */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 480px) {
   /* The board is a thin strip. A tap opens the rest of it. */
   .hud-stats { position: relative; } .hud-more { display: block; position: absolute; inset: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
   .hud-more::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 26px; height: 3px; margin-left: -13px; border-radius: 2px; background: #cfae76; }
@@ -476,7 +476,8 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   #ui:not(.board-open) .stat { padding: 0 8px; } #ui:not(.board-open) .stat + .stat { border: 0; } #ui:not(.board-open) .stat .sub { padding-left: 24px; font-size: 12.5px; line-height: 1.2; }
   #ui:not(.board-open) .tools { top: 6px; }
   #ui:not(.board-open) .tools:has(.watch-btn [hidden]) { right: 24px; }
-  @media (max-width: 520px) { #ui:not(.board-open) .stat { padding: 0 5px; } #ui:not(.board-open) .per-day { display: none; } #ui:not(.board-open) .value { font-size: 17px; } }
+  .hud { container-type: inline-size; } /* on its side a phone is wide, but its strip is not */
+  @container (max-width: 496px) { #ui:not(.board-open) .stat { padding: 0 5px; } #ui:not(.board-open) .per-day { display: none; } #ui:not(.board-open) .value { font-size: 17px; } }
 
   /* Two buttons, and undo while there is something to undo. */
   .advice-btn, .quick { display: none; }
@@ -504,6 +505,24 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .menu-limit { max-width: none; margin-bottom: 7px; } .menu-rows { display: flex; flex-wrap: wrap; gap: 7px 6px; } .menu-row { display: contents; } .menu-choose { width: 100%; }
   .menu-rows .menu-btn:not(.menu-choose) { flex: 1 1 0; display: grid; gap: 0; min-width: 0; min-height: 50px; padding: 4px 2px; font-size: 13px; } .menu-rows .menu-up { flex-grow: 1.35; } .menu-btn .icon { width: 19px; height: 19px; } .menu-btn small { font-size: 13px; }
 }
+/* A phone on its side: the board has the left, the news a column of its own on the right, down to the buttons. What is longer than the screen scrolls. */
+@media (max-height: 480px) and (min-width: 640px) {
+  :root { --strip: min(540px, calc(100vw - 298px - var(--safe-l) - var(--safe-r))); }
+  .top { width: var(--strip); }
+  .board-open > .top { width: calc(var(--strip) + 6px); max-height: calc(100dvh - 5px - var(--safe-t) - var(--safe-b)); margin: -3px; padding: 3px 3px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; } .board-open .tools { top: 6px; right: 9px; }
+  .side { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); left: auto; display: flex; flex-direction: column; align-items: flex-end; width: calc(100vw - 24px - var(--strip) - var(--safe-l) - var(--safe-r)); }
+  .chips { flex-wrap: wrap; justify-content: flex-end; }
+  .side > :is(.guide-spot, .note-spot):not(:empty) { display: flex; min-height: 0; } .side > :is(.guide-spot, .note-spot) > * { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } .note { padding: 3px 12px 8px; }
+}
+@media (max-height: 480px) {
+  /* Pages use the width, so that what they ask about stands above their buttons without scrolling. */
+  .dialog { width: min(620px, calc(100% - 24px - var(--safe-l) - var(--safe-r))); max-height: calc(100dvh - 18px - var(--safe-t) - var(--safe-b)); }
+  .dialog-paper { --pt: 12px; --pb: 14px; } .dialog h2 { font-size: 24px; } .dialog-close { top: 12px; } .dialog-end .dialog-paper { padding-top: 14px; } .dialog-end .dialog-body { gap: 8px; margin-top: 6px; }
+  .dialog-panel .panel-head { min-height: 56px; padding-top: 6px; } .dialog-actions { margin-top: 0; padding-top: 10px; }
+  .plinth { width: 64px; height: 64px; } .plinth .thumb { width: 54px; height: 54px; }
+  .ways { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .way { align-content: start; }
+  .toast-rank { display: flex; max-height: calc(100dvh - 76px - var(--safe-t) - var(--safe-b)); } .toast-rank > .paper { flex: 1; min-width: 0; overflow-y: auto; } .toast-crown { display: none; } .toast-rank .toast-title { font-size: 28px; }
+}
 /* ---------- goods, flowers and truffles ---------- */
 .menu-notes { display: grid; gap: 3px; } .menu-notes[hidden], .menu-better[hidden] { display: none; } .menu-better { background: var(--rose); color: #fff8ec; } .menu-better:hover { background: #d43f5b; } .menu-rows .menu-better { flex-grow: 1.6; }
 .menu-facts > :not([hidden]) + .menu-notes { margin-top: 5px; padding-top: 5px; border-top: 2px dotted var(--paper-line); }
@@ -513,9 +532,9 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 /* Truffles are easy to miss, so their label is the darkest and the largest. */
 .reach-label.truffles { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 3px 5px; border-radius: 13px; background: #4a2c18; color: #ffeac2; box-shadow: 0 0 0 2px #f2b632, 0 3px 8px rgb(64 37 4 / .45); font-size: 17px; z-index: 1; } .reach-label.truffles .icon { width: 25px; height: 25px; }
 .card-truffles { display: flex; align-items: center; gap: 7px; width: 100%; margin-top: 7px; padding: 4px 7px 5px; border-radius: 9px; background: #f3dcb4; font-size: 13px; line-height: 1.25; text-align: left; } .card-truffles b { display: block; font-size: 14px; } .card-truffles .icon { flex: none; width: 26px; height: 26px; }
-@media (max-width: 899px) { .menu-notes:not([hidden]) { display: flex; flex-wrap: wrap; gap: 1px 16px; } .menu-note.truffles { flex: 1 0 100%; } .menu-hint { display: none; } .menu-note .icon { width: 16px; height: 16px; } }
+@media (max-width: 899px), (max-height: 480px) { .menu-notes:not([hidden]) { display: flex; flex-wrap: wrap; gap: 1px 16px; } .menu-note.truffles { flex: 1 0 100%; } .menu-hint { display: none; } .menu-note .icon { width: 16px; height: 16px; } }
 /* A phone on its side: the two halves of the facts stand beside each other, so that the sheet leaves the city in view. */
-@media (max-height: 480px) and (max-width: 899px) { .menu-facts:has(> .menu-notes:not([hidden])):has(> p:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; } .menu-facts > p { grid-column: 1; } .menu-facts > p + .menu-notes:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; } }
+@media (max-height: 480px) { .menu-facts:has(> .menu-notes:not([hidden])):has(> p:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; } .menu-facts > p { grid-column: 1; } .menu-facts > p + .menu-notes:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; } }
 /* "Miasteczko od 20" is long: on the narrowest phones it starts below the icon, or it would run into the love beside it. */
 @media (max-width: 380px) { #ui:not(.board-open) .stat-people .sub { padding-left: 0; } #ui:not(.board-open) .stat-love .sub { padding-left: 10px; } }
 /* moving a kingdom to another browser */
@@ -545,7 +564,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .panel-head .tab { padding-inline: 5px; font-size: 14.5px; } .stat-people .sub { white-space: normal; }
 }
 /* The bell and the word that something was destroyed share the same corner. */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 480px) {
   #ui:not(.board-open):has(.toasts > .toast) .watch-btn { visibility: hidden; }
   /* What a building does is told by its (i): so a phone shows three times as many at once. */
   .dialog-build .cards { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 9px; } .dialog-build :is(.card-about, .card-truffles) { display: none; }
