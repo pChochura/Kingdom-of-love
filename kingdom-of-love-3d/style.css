@@ -499,6 +499,8 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   #ui:not(.board-open) .tools:has(.watch-btn [hidden]) { right: 24px; }
   .hud { container-type: inline-size; } /* on its side a phone is wide, but its strip is not */
   @container (max-width: 496px) { #ui:not(.board-open) .stat { padding: 0 5px; } #ui:not(.board-open) .per-day { display: none; } #ui:not(.board-open) .value { font-size: 17px; } }
+  @container (max-width: 365px) { #ui:not(.board-open) .stat { grid-template-columns: 16px 1fr; column-gap: 3px; padding: 0 2px; } #ui:not(.board-open) .stat-icon { width: 16px; height: 16px; } #ui:not(.board-open) .value { font-size: 15px; } #ui:not(.board-open) .stat .sub { padding-left: 19px; font-size: 11.5px; } }
+  @container (max-width: 325px) { #ui:not(.board-open) .value { font-size: 13.5px; } #ui:not(.board-open) .needs { gap: 6px; padding: 0 5px; } #ui:not(.board-open) .need { gap: 3px; } }
 
   /* Two buttons, and undo while there is something to undo. */
   .advice-btn, .quick { display: none; }
@@ -526,6 +528,8 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .menu-limit { max-width: none; margin-bottom: 7px; } .menu-rows { display: flex; flex-wrap: wrap; gap: 7px 6px; } .menu-row { display: contents; } .menu-choose { width: 100%; }
   .menu-rows .menu-btn:not(.menu-choose) { flex: 1 1 0; display: grid; gap: 0; min-width: 0; min-height: 50px; padding: 4px 2px; font-size: 13px; } .menu-rows .menu-up { flex-grow: 1.35; } .menu-btn .icon { width: 19px; height: 19px; } .menu-btn small { font-size: 13px; }
 }
+/* Upright, the open board has the whole width: the news waits until it is closed. */
+@media (max-width: 639px), (max-width: 899px) and (min-height: 481px) { .board-open > .side { display: none; } }
 /* A phone on its side: the board has the left, the news a column of its own on the right, down to the buttons. What is longer than the screen scrolls. */
 @media (max-height: 480px) and (min-width: 640px) {
   :root { --strip: min(540px, calc(100vw - 298px - var(--safe-l) - var(--safe-r))); }
@@ -536,7 +540,7 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .side > :is(.guide-spot, .note-spot):not(:empty) { display: flex; min-height: 0; } .side > :is(.guide-spot, .note-spot) > * { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } .note { padding: 3px 12px 8px; }
 }
 /* Where the strip is long enough, the bars stand beside the numbers. */
-@media (max-height: 480px) and (min-width: 780px) {
+@media (max-height: 480px) and (min-width: 840px) {
   #ui:not(.board-open) .hud { display: flex; gap: 5px; padding-right: 98px; } #ui:not(.board-open) .hud-stats { flex: none; gap: 0; margin-right: 0; padding-inline: 0; } #ui:not(.board-open) .hud .stat { padding: 0 5px; }
   #ui:not(.board-open) .needs { flex: 1; min-width: 0; margin-top: 0; padding: 0 6px; gap: 7px; } #ui:not(.board-open) .need { display: grid; grid-template-columns: 15px minmax(0, 1fr); align-content: center; gap: 1px 4px; } #ui:not(.board-open) .need > .icon { width: 15px; height: 15px; }
   #ui:not(.board-open) .need > .need-bar { grid-column: 1 / -1; grid-row: 2; } #ui:not(.board-open) .need-share { text-align: left; }
