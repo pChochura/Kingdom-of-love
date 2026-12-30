@@ -8,6 +8,7 @@ import { WEATHER, SEVERITY_NAMES, EFFECTS } from './weather.js';
 import { createWatch } from './watch.js';
 import { createCommerce } from './commerce.js';
 import { createBattleUI } from './battle-ui.js';
+import { createWarUI } from './war-ui.js';
 import { createRest } from './rest.js';
 import { list as shelved, keeps, playing, nameFrom } from './shelf.js';
 import { visited } from './visit.js';
@@ -357,7 +358,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   });
   keepBack();
 
-  const rest = createRest({ root, openDialog, onRest, onWake, onOpen }), battle = createBattleUI({ root, openDialog });
+  const rest = createRest({ root, openDialog, onRest, onWake, onOpen }), battle = createBattleUI({ root, openDialog }), war = createWarUI({ root, openDialog });
   const row = (iconName, label, value, note, cls = '') => h('div', { class: 'fact' }, icon(iconName), h('dt', {}, label), h('dd', { class: cls }, value, note && h('small', {}, note)));
   const figureHead = (type, sub, extra) => h('div', { class: 'figure-head' }, h('div', { class: 'plinth' }, thumb(type)), h('div', { class: 'figure-sub' }, h('p', { class: 'level' }, sub), extra));
   const mega = createMega({ openDialog, row, figureHead, onStage, onGames, onBall });
@@ -1553,6 +1554,6 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, ...battle, pops, setPops, setBattles, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
+  return { ...rest, ...battle, ...war, pops, setPops, setBattles, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, setLabels, setNames, nameAt, setMap, toast, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

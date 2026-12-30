@@ -14,6 +14,8 @@ import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createPops } from './pops.js';
 import { byWeight, createBattles } from './battles.js';
+import { createWar } from './war.js';
+import { trialSave } from './trial.js';
 import { iconOf } from './watch.js';
 import { residentsOf } from './residents.js';
 import { feelingsOf, lineOf } from './feelings.js';
@@ -25,7 +27,7 @@ import { ALWAYS, STANDS, apart as aside, landOf, landsFor, sameStart, startNow }
 import { middleOf } from './kingdom.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
-import { visited } from './visit.js';
+import { holdsTrial, visited } from './visit.js';
 import { town as daily, album, openAlbum, holdsTown, keepTown, keptTown, dropTown, stamp, claimed, today, townAddress } from './town.js';
 import { openTown } from './rescue.js';
 import { fairAddress, fairIdIn } from './remote.js';
@@ -95,7 +97,7 @@ const SOUND = 'kingdom-of-love-sound', SAVER = 'kingdom-of-love-saver', POPS = '
   RESUME = 'kingdom-of-love-resume';
 function loadGame() {
   if (daily) try { return openTown(daily, keptTown(daily.id)); } catch { return openTown(daily); }
-  if (visited) try { const g = visited.save && new Game(visited.save); if (g) g.guide = null; return g; } catch { return null; } // the matchmaker has nothing to teach here
+  if (visited) try { const save = visited.trial ? trialSave() : visited.save, g = save && new Game(save); if (g) g.guide = null; return g; } catch { return null; } // the matchmaker has nothing to teach here
   const saved = shelf.read();
   if (!saved) return null;
   try { return new Game(saved); } catch { shelf.setAside(); return null; } // a new kingdom would write over it
@@ -386,6 +388,13 @@ const battles = createBattles({
   flash: view => { world.update(last / 1000, 0, view.x, view.z); return townView(640, view); },
 });
 
+/** The test battles of Warlord, see trial.js: only there. */
+const war = visited?.trial ? createWar({
+  scene: crowd, world, people, camera, controls, canvas, play, leave: () => leaveVisit(), ui: { askFoe: (...a) => ui.askFoe(...a), showWar: o => ui.showWar(o) },
+  figures: () => game.figures, ground: (x, y) => { const p = groundAt(x, y); return p && { x: p.x, z: p.z }; }, screen: toScreen,
+  fell: (f, back) => { game.figures = back ? [...game.figures, f] : game.figures.filter(o => o !== f); game.recount(); sync(); },
+}) : null;
+
 let busy = false;
 
 // ---- Where help is needed
@@ -571,7 +580,7 @@ const leaveVisit = () => again(false, '');
 /** A link that was opened. It leaves the address at once: after a refresh it would bring back the old day. */
 function openLink(changedHash) {
   const { href } = location;
-  if (visited || daily || changedHash && holdsTown(href)) return location.reload();
+  if (visited || daily || changedHash && holdsTown(href) || holdsTrial(href)) return location.reload();
   if (holdsTown(href)) return history.replaceState(null, '', location.pathname + location.search); // the town of another day
   if (!holdsKingdom(href) && !holdsVisit(href) && !fairIdIn(href)) return;
   history.replaceState(null, '', location.pathname + location.search);
@@ -858,9 +867,9 @@ const samples = Object.keys(TYPES).map((type, i) => ({ type, x: i % 5 + 5, y: Ma
 ground.sample();
 showPlans([{ type: 'House', x: 7, y: 7, level: 1 }]);
 figures3D.update(0, 0);
-people.warm(); battles.warm();
+people.warm(); battles.warm(); war?.warm();
 world.warmUp();
-samples.forEach(discard); battles.rest();
+samples.forEach(discard); battles.rest(); war?.rest();
 ground.clear();
 showPlans([]);
 
@@ -947,6 +956,7 @@ function startPlay() {
   controls.autoRotate = false; flight = null;
   controls.enabled = true;
   resetCamera();
+  if (war) { busy = true; return war.open(); }
   if (daily) { game.finished || game.over ? endTown() : game.untouched && ui.showTown(daily, true); return; }
   game.guide?.step === 0 ? ui.showStory() : greet();
 }
@@ -1002,7 +1012,7 @@ function frame(now) {
   const { target } = controls;
   if (flight) moveFlight(dt);
   if (light) moveLight(dt);
-  battles.frame(dt);
+  battles.frame(dt); war?.frame(dt);
   moveMap(dt); // also keeps the board in reach
   animateFigures(t, dt);
   tools.frame(dt);

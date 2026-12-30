@@ -1,0 +1,21 @@
+/* A battle of Warlord: see js/war-ui.js. The map stays free to touch between the banners and the buttons. */
+.war { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #fff6e2; }
+.war button { pointer-events: auto; }
+.war kbd { font: 700 11px/1 var(--text); padding: 2px 4px; border-radius: 4px; background: rgb(64 37 4 / .22); }
+.war-kind { display: inline-flex; width: 18px; height: 18px; flex: none; } .war-kind svg { width: 100%; height: 100%; }
+.war-flag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; min-width: 60px; min-height: 40px; padding: 3px 8px 9px; border: 2px solid #fff6e2; border-radius: 9px; background: #d1495b; color: #fff; font-weight: 700; cursor: pointer; box-shadow: 0 3px 8px rgb(10 16 40 / .45); will-change: transform; }
+.war-flag.theirs { min-width: 52px; min-height: 32px; background: var(--side); border-color: rgb(255 246 226 / .55); opacity: .92; cursor: default; } .war-flag.theirs:not(:disabled) { cursor: pointer; border-color: #f2b632; opacity: 1; }
+.war-flag.chosen { border-color: #f2b632; box-shadow: 0 0 0 3px #f2b632, 0 4px 10px rgb(10 16 40 / .5); z-index: 1; } .war-flag.broken { filter: grayscale(.8); opacity: .6; } .war-flag.loaded { outline: 2px dashed #f2b632; }
+.war-heart { position: absolute; left: 6px; right: 6px; bottom: 4px; height: 4px; border-radius: 2px; background: rgb(10 16 40 / .4); overflow: hidden; } .war-heart i { display: block; height: 100%; background: #ffe08a; }
+.war-top { position: absolute; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); width: min(440px, calc(100% - 20px)); padding: 7px 10px; border-radius: 14px; background: rgb(28 24 48 / .72); text-align: center; }
+.war-title { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 0 44px; font-size: 18px; } .war-clock { font-variant-numeric: tabular-nums; } .war-clock.late { color: #ffb0a0; }
+.war-leave { position: absolute; right: 6px; top: 6px; } .war-chance { font-size: 15px; line-height: 1.3; text-wrap: balance; }
+.war-goal { height: 7px; margin-top: 5px; border-radius: 4px; background: rgb(255 255 255 / .25); overflow: hidden; } .war-goal i { display: block; height: 100%; background: #ff8a6b; }
+.war-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 34px 10px calc(12px + var(--safe-b)); background: linear-gradient(transparent, rgb(10 16 40 / .62) 45%); }
+.war-words { min-height: 1.3em; max-width: 600px; font-size: 16px; font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance; text-shadow: 0 1px 4px rgb(10 16 40 / .9); }
+.war-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .war-row .btn { color: var(--ink); } .war-row .btn-rose { color: #fff; } .war-row [aria-pressed=true] { box-shadow: 0 0 0 3px #f2b632; } .war-order { gap: 6px; }
+.war-cards { display: flex; gap: 7px; } .war-card { display: flex; align-items: center; gap: 5px; min-width: 66px; min-height: 44px; padding: 4px 9px; border: 2px solid transparent; border-radius: 11px; background: #fdf1d8; color: #a02c42; font-weight: 700; cursor: pointer; } .war-card[aria-pressed=true] { border-color: #f2b632; background: #fff; box-shadow: 0 0 0 2px #f2b632; } .war-card:disabled { opacity: .45; }
+.war-foes { display: grid; gap: 10px; } .war-foe { display: grid; gap: 3px; padding: 11px 14px; border: 1.500px solid var(--paper-line); border-radius: 12px; background: #fff8e8; text-align: left; cursor: pointer; } .war-foe:hover { border-color: var(--rose); } .war-foe b { font-size: 18px; }
+.war-army { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 3px; color: var(--ink-soft); font-size: 15px; } .war-army > span { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 480px) { .war-row { gap: 6px; } .war-row .btn { padding-inline: 11px; } .war-order kbd, .war-card kbd { display: none; } .war-words { font-size: 15px; } }
+@media (hover: none) { .war-order kbd { display: none; } }
