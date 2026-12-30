@@ -474,7 +474,7 @@ export const TEXTS = {
 
   // ---- the screen
   'People until the next rank': 'Ludzie do następnej rangi', 'Love': 'Miłość', 'Wish': 'Życzenie', ' a day': '/dzień', 'Needed for the next rank': 'Potrzebne do następnej rangi', 'Ranks and moods': 'Rangi i nastroje', 'Wish of the people': 'Życzenie ludzi', 'The people wish': 'Życzenie ludzi', 'Go there': 'Pokaż miejsce', 'Stop saving for this': 'Przestań na to oszczędzać',
-  'Your kingdom': 'Twoje królestwo', 'Money': 'Pieniądze', 'People': 'Ludzie', 'Kingdom: goals, people and army': 'Królestwo: cele, ludzie i armia', 'Sea: ships, islands and rivals': 'Morze: statki, wyspy i rywale', 'Journal': 'Dziennik', 'Show what each building brings': 'Pokaż, co daje każdy budynek', 'Menu': 'Menu', 'Next day': 'Nowy dzień', 'Undo': 'Cofnij', 'Build again': 'Buduj ponownie',
+  'Your kingdom': 'Twoje królestwo', 'Money': 'Pieniądze', 'People': 'Ludzie', 'Kingdom: goals, people and army': 'Królestwo: cele, ludzie i armia', 'Sea: ships, islands and rivals': 'Morze: statki, wyspy i rywale', 'Journal': 'Dziennik', 'Menu': 'Menu', 'Next day': 'Nowy dzień', 'Undo': 'Cofnij', 'Build again': 'Buduj ponownie',
   'Goals, season and wish': 'Cele, pora roku i życzenie', 'What next?': 'Co dalej?', 'What to do next': 'Co robić dalej', 'Build': 'Buduj', 'News': 'Wieści', 'Day {0}': 'Dzień {0}', 'Day {0} of {1} of {2}. {3}': 'Dzień {0} z {1}, pora: {2}. {3}', 'Day {0}. {1}': 'Dzień {0}. {1}', 'Your people miss {0}% love a day. At most {1}% fades a night.': 'Twoim ludziom brakuje {0}% miłości dziennie. W nocy ubywa najwyżej {1}%.', 'Goal is {0}': 'Cel: {0}', '{0} at {1}': '{0} od {1}', 'Highest rank': 'Najwyższa ranga',
   '{0} of {1} people': '{0} z {1} osób', '{0} people': '{0} {0#osoba|osoby|osób}', 'Love not falling': 'Miłość nie spada', '{0} islands': '{0} {0#wyspa|wyspy|wysp}', '{0} rivals won over': 'Zjednani rywale: {0}', 'done': 'zrobione', 'not yet': 'jeszcze nie', 'Too few workers: {0} of {1} jobs filled': 'Za mało pracowników: obsadzono {0} z {1} miejsc pracy',
   'You can pay for it now': 'Już cię na to stać', '{0} of {1}{2}': '{0} z {1}{2}', ', about {0}': ', około {0:gen}', 'Last day': 'Ostatni dzień', '{0} left': 'Zostało: {0}', 'Before you go on: {0}': 'Zanim pójdziesz dalej: {0}', 'Next day. Before you go on: {0}': 'Nowy dzień. Zanim pójdziesz dalej: {0}', 'Undo: {0}': 'Cofnij: {0}', 'Nothing to undo': 'Nie ma czego cofnąć',
@@ -791,7 +791,7 @@ export const TEXTS = {
   'Ask “What next?”. It names what pays off soonest.': 'Zajrzyj do „Co dalej?”. Podpowie, co zwróci się najszybciej.', 'Seasons': 'Pory roku',
 
   // ---- the clearer menu
-  '{0} of {1} people for {2}': '{0} z {1} osób, potem {2}', 'Settings': 'Ustawienia', 'Sound': 'Dźwięk', 'Battery saver': 'Oszczędzanie baterii', 'Building income': 'Dochody budynków',
+  '{0} of {1} people for {2}': '{0} z {1} osób, potem {2}', 'Settings': 'Ustawienia', 'Sound': 'Dźwięk', 'Battery saver': 'Oszczędzanie baterii',
   'To the top for {0}': 'Do maksimum za {0}', 'Raised to the top: {0}.': 'Ulepszono do maksimum: {0}.',
 
   // ---- swapping places

@@ -36,7 +36,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -102,16 +102,10 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const seaButton = iconButton('tool', 'Sea: ships and islands', 'ship', () => lastGame && showSea(lastGame));
   const mapButton = iconButton('tool map-btn', 'Map of all islands', 'map', () => onMap(), { 'aria-pressed': 'false' });
   const journalButton = iconButton('tool journal-btn', 'Journal', 'book', () => showJournal());
-  let numbersOn = false;
-  const numbersButton = iconButton('tool numbers-btn', 'Show what each building brings', 'tag', () => {
-    numbersOn = !numbersOn; numbersButton.setAttribute('aria-pressed', String(numbersOn));
-    if (!numbersOn) showNumbers([]);
-    onNumbers?.(numbersOn);
-  }, { 'aria-pressed': 'false' });
   const watch = createWatch({ root, thumb, openPanel, onFly, onHome, onOpen: openTrouble, onUpgrade });
   watch.listButton.classList.add('list-btn');
   const menuButton = iconButton('tool menu-tool', 'Menu', 'menu', () => showMenu());
-  const tools = h('div', { class: 'tools' }, visited ? [kingdomButton, mapButton, watch.listButton, numbersButton, menuButton] : [watch.button, kingdomButton, journalButton, !town && kingdomsButton, seaButton, mapButton, watch.listButton, numbersButton, menuButton]);
+  const tools = h('div', { class: 'tools' }, visited ? [kingdomButton, mapButton, watch.listButton, menuButton] : [watch.button, kingdomButton, journalButton, !town && kingdomsButton, seaButton, mapButton, watch.listButton, menuButton]);
   const daily = createDaily({ thumb, meter, openDialog, onPlay: () => onTown?.(), onClaim: () => onStampGift?.(), onLeave: () => onLeave?.(), onAgain: () => onTownAgain?.() });
   const hud = h('div', { class: 'top' }, hudBoard, wishNote, town && daily.note, tools);
   const nextButton = button('btn-rose btn-big next-day', 'Next day', () => onNextDay?.(), 'moon');
@@ -983,7 +977,6 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       if (next) way.set((game.population - from) / (next.population - from));
       const switches = h('div', { class: 'menu-switches', role: 'group', 'aria-label': 'Settings' },
         toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
-        toggle('numbers', 'Building income', 'tag', numbersOn, () => { numbersButton.click(); panel?.update(); }),
         toggle('pops', [h('span', {}, 'Signs and bubbles'), h('b', {}, POPS[popsShown])], 'alert', popsShown !== 'off', () => onTogglePops?.()),
         Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => h('button', { type: 'button', class: 'menu-switch', lang: id, onclick: () => onLanguage?.(id) }, h('span', { class: 'switch-mark' }, icon('globe')), h('span', {}, name))));
       if (visited) return [h('div', { class: 'menu-tiles' }, tile('Map of all islands', 'map', 'sea', () => onMap()), tile('All buildings', 'list', 'brick', () => watch.listButton.click()), fair.served && tile('World Fair', 'flags', 'plum', fair.showFair)),
@@ -1513,7 +1506,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
         const o = list[i];
         let p = used[i];
         if (!p) { p = used[i] = { el: h('span', { class: cls }), x: NaN, y: NaN, on: true, text: null, kind: null }; tips.append(p.el); }
-        const x = Math.round(o.x), y = Math.round(o.y + (o.kind === 'love' ? 23 : 0)); // money and love of one figure share a point
+        const x = Math.round(o.x), y = Math.round(o.y);
         if (p.text !== o.text || p.kind !== (o.kind ?? o.good)) { p.text = o.text; p.kind = o.kind ?? o.good; p.w = apart && 28 + String(tr(o.text)).length * 9; look(p.el, o); }
         if (p.x !== x || p.y !== y) { p.x = x; p.y = y; p.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`; }
         // One label on top of another reads as neither: the later one steps back.
@@ -1524,11 +1517,8 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       for (let i = n; i < used.length; i++) if (used[i].on) { used[i].on = false; used[i].el.style.display = 'none'; }
     };
   }
-  const isBad = t => /^[−-]/.test(t);
   /** What a figure reaches: [{ x, y, text, good }]. Above 40 they would only hide each other, so the rest stay away. */
   const setLabels = pool('reach-label', 40, (e, o) => { const truffles = o.kind === 'truffles'; e.className = `reach-label ${o.good ? '' : 'bad'} ${truffles ? 'truffles' : ''}`; e.replaceChildren(...truffles ? [icon('truffle')] : [], tr(o.text)); }, 24);
-  /** What every building brings: [{ x, y, kind: 'money' | 'love', text }], steady for as long as the player wants to see them. */
-  const showNumbers = pool('tip', 160, (e, o) => { const love = o.kind === 'love', bad = isBad(o.text); e.className = `tip ${love ? 'tip-love' : ''} ${bad ? 'bad' : ''}`; e.replaceChildren(icon(love ? (bad ? 'broken' : 'heart') : 'coin'), tr(o.text)); }, 22);
   const signs = new Map(); // land -> its name on the map: { el, text, kind, w }
   /** The names on the map: [{ land, text, kind: 'home' | 'mine' | 'other', x, y }], those that matter most first. A tap reaches the canvas below, see nameAt(); the keyboard presses them. */
   function setNames(list) {
@@ -1549,8 +1539,6 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   /** The land whose name is at a point of the screen, or undefined. */
   const nameAt = (x, y) => [...signs].find(([, { el }]) => { if (el.hidden) return false; const r = el.getBoundingClientRect(); return x > r.left - 6 && x < r.right + 6 && y > r.top - 6 && y < r.bottom + 6; })?.[0];
   const setMap = on => mapButton.setAttribute('aria-pressed', String(on));
-  /** Numbers no longer fly up after a day; the toggle shows them. Kept so that older callers do not fail. */
-  const tip = () => {};
 
   // Open dialogs handle Escape themselves, except panels, which go back a page; below them the newest panel goes first.
   document.addEventListener('keydown', e => {
@@ -1562,5 +1550,5 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   });
 
   return { ...rest, pops, setPops, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
-    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, setNames, nameAt, setMap, toast, tip, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
+    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, setLabels, setNames, nameAt, setMap, toast, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }
