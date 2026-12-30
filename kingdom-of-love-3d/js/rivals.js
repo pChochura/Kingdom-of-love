@@ -452,7 +452,7 @@ export class Rivals {
     const g = this.#game, site = lackOf(g, good);
     if (FOREIGN[good]) return Math.max(site, (g.wedding ? WEDDING[good] : 1) - (s => s ? s.got + s.made : 0)(g.stock.find(s => s.good === good)));
     const c = (g.wedding?.comforts ?? g.comforts).find(c => COMFORTS.find(o => o.id === c.id).goods.includes(good));
-    return c ? Math.max(site, Math.ceil(c.need - c.have - 1e-9)) : site;
+    return Math.max(site, g.lackOf(good), c ? Math.ceil(c.need - c.have - 1e-9) : 0); // every good has its own part of a bar
   }
   acceptDeal(id, offerId) {
     const o = this.dealOffers(id).find(o => o.id === offerId), r = this.get(id);

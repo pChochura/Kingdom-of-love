@@ -92,6 +92,21 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
 .goals .mark { display: flex; width: 16px; height: 16px; } .goals svg { width: 16px; height: 16px; }
 .goals .done { color: var(--leaf); font-weight: 700; }
 
+.love-stop { position: absolute; top: 0; right: 0; bottom: 0; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(135deg, #8a5220 0 2px, #e3c997 2px 6px); }
+.hud { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } /* with a group open it can be longer than a low window */
+/* food, comfort and luxury */
+.needs { margin-top: 6px; padding: 3px 6px; }
+.need { display: grid; grid-template-columns: 24px auto minmax(0, 1fr) auto; align-items: center; gap: 1px 7px; width: 100%; min-height: 44px; padding: 5px 6px 6px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+.need:hover { background: rgb(138 82 32 / .1); } .need + .need-more + .need { border-top: 2px dotted var(--paper-line); border-radius: 0; }
+.need > .icon { width: 22px; height: 22px; } .need-now { grid-column: 3 / -1; justify-self: end; max-width: 100%; font-size: 13.5px; text-align: right; color: var(--ink-soft); }
+.need-bar { display: flex; gap: 2px; } .need > .need-bar { grid-column: 2 / 4; } .need-share { min-width: 38px; font-size: 13.5px; text-align: right; } .need-share.loss { color: var(--loss); }
+.need-part { position: relative; flex: 1; height: 10px; border-radius: 4px; background: #dcbf8c; } .need-part i { display: block; height: 100%; border-radius: 4px; background: var(--leaf-fill); } .need-part i.low { background: var(--loss); } .need-part.soon i { background: #b99a63; } .need-part i[hidden] { display: none; }
+.need-part.new { background: #fffaf0; outline: 2px dashed var(--plum); outline-offset: -2px; } .need-part.new i { background: #c9a5be; }
+.need-part em { position: absolute; left: 50%; top: 50%; min-width: 17px; padding: 0 3px; translate: -50% -50%; border-radius: 9px; background: var(--plum); color: #fff8ec; font-size: 11px; font-weight: 700; font-style: normal; line-height: 16px; text-align: center; }
+.need-more { padding: 0 6px 8px; font-size: 14px; } .need-goods li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 3px 0; } .need-goods li > span { color: var(--ink-soft); } .need-goods strong { text-align: right; } .need-goods small { display: block; font-size: 12.5px; }
+.need-goods .gain { color: var(--leaf); } .need-goods .loss { color: var(--loss); } .need-goods .new { color: var(--plum); }
+.need-note { margin: 5px 0; padding: 5px 9px; border-radius: 8px; background: #efe2ee; } .need-note.bad { background: #fbe4e0; } .need-row { padding: 10px 12px; border: 2px solid var(--paper-line); border-radius: 12px; background: #fffaf0; } .need-row + .need-row { margin-top: 10px; } .need-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; } .need-head > .icon { width: 24px; height: 24px; } .need-head b { font: 600 20px/1.2 var(--display); } .need-head span:last-child { margin-left: auto; font-weight: 700; text-align: right; } .need-row > .need-bar { margin-bottom: 7px; } .need-rule { color: var(--ink-soft); font-size: 13.5px; }
+
 .wish { position: relative; margin: 24px 14px 0; padding: 10px 14px 12px; background: var(--paper); border-radius: 5px 5px 14px 14px; box-shadow: 0 0 0 1.5px var(--paper-line), 0 5px 0 #cfae76, 0 12px 16px rgb(64 37 4 / .22); }
 .wish::before, .wish::after { content: ""; position: absolute; bottom: calc(100% - 7px); width: 4px; height: 28px; border-radius: 2px; background: repeating-linear-gradient(155deg, #b98a4e 0 3px, #8a5e2c 3px 5px); }
 .wish::before { left: 24px; } .wish::after { right: 24px; }
@@ -470,8 +485,14 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .hud-more::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 26px; height: 3px; margin-left: -13px; border-radius: 2px; background: #cfae76; }
   .saving > * { position: relative; z-index: 1; } /* above the button that covers the strip */
   .board-open .hud-stats { padding-bottom: 13px; }
+  .hud { max-height: none; overflow: visible; } /* here all of it scrolls, down to the buttons */
+  .board-open > .top { width: min(546px, calc(100% - 10px - var(--safe-l) - var(--safe-r))); max-height: calc(100dvh - 5px - var(--safe-t) - var(--safe-b) - var(--actions, 92px)); margin: -3px; padding: 3px 3px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; } .board-open .tools { top: 6px; right: 9px; }
   #ui:not(.board-open) :is(.hud-head, .season, .wish, .goals, .short-hands, .saving, .hud-stats .meter, .mood) { display: none; }
   #ui:not(.board-open) .hud { padding: 4px; }
+  /* Three short bars under the numbers, on the whole width. */
+  #ui:not(.board-open) .needs { display: flex; gap: 10px; margin-top: 4px; padding: 0 7px; } #ui:not(.board-open) .needs[hidden] { display: none; }
+  #ui:not(.board-open) .need { flex: 1; display: flex; gap: 5px; min-width: 0; min-height: 28px; padding: 3px 0; border: 0; } #ui:not(.board-open) :is(.need-name, .need-now, .need-more) { display: none; }
+  #ui:not(.board-open) .need > .icon { flex: none; width: 17px; height: 17px; } #ui:not(.board-open) .need-bar { flex: 1; } #ui:not(.board-open) .need-share { min-width: 0; font-size: 12.5px; }
   #ui:not(.board-open) .hud-stats { grid-template-columns: auto auto auto; justify-content: space-between; margin-right: 88px; padding: 4px 2px 9px; }
   #ui:not(.board-open) .stat { padding: 0 8px; } #ui:not(.board-open) .stat + .stat { border: 0; } #ui:not(.board-open) .stat .sub { padding-left: 24px; font-size: 12.5px; line-height: 1.2; }
   #ui:not(.board-open) .tools { top: 6px; }
@@ -513,6 +534,12 @@ button { font: inherit; color: inherit; margin: 0; -webkit-tap-highlight-color: 
   .side { top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); left: auto; display: flex; flex-direction: column; align-items: flex-end; width: calc(100vw - 24px - var(--strip) - var(--safe-l) - var(--safe-r)); }
   .chips { flex-wrap: wrap; justify-content: flex-end; }
   .side > :is(.guide-spot, .note-spot):not(:empty) { display: flex; min-height: 0; } .side > :is(.guide-spot, .note-spot) > * { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } .note { padding: 3px 12px 8px; }
+}
+/* Where the strip is long enough, the bars stand beside the numbers. */
+@media (max-height: 480px) and (min-width: 780px) {
+  #ui:not(.board-open) .hud { display: flex; gap: 5px; padding-right: 98px; } #ui:not(.board-open) .hud-stats { flex: none; gap: 0; margin-right: 0; padding-inline: 0; } #ui:not(.board-open) .hud .stat { padding: 0 5px; }
+  #ui:not(.board-open) .needs { flex: 1; min-width: 0; margin-top: 0; padding: 0 6px; gap: 7px; } #ui:not(.board-open) .need { display: grid; grid-template-columns: 15px minmax(0, 1fr); align-content: center; gap: 1px 4px; } #ui:not(.board-open) .need > .icon { width: 15px; height: 15px; }
+  #ui:not(.board-open) .need > .need-bar { grid-column: 1 / -1; grid-row: 2; } #ui:not(.board-open) .need-share { text-align: left; }
 }
 @media (max-height: 480px) {
   /* Pages use the width, so that what they ask about stands above their buttons without scrolling. */

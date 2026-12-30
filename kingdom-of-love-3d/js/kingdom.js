@@ -828,6 +828,12 @@ export class Kingdom {
   get larder() { return 0; }
   /** Whether every workplace has people of its own, see crews. Rivals share the hands they have evenly over all of them. */
   get hasCrews() { return false; }
+  /** Which goods of a group count for its bar now, or null when there is no bar and any of them will do. Only the player has bars, see needs.js. */
+  counted() { return null; }
+  /** How well people work, 0 to 1: the player's are slower when they went to bed hungry. Whoever makes food is not. */
+  get pace() { return 1; }
+  /** What besides money stands in the way of the next level of a figure. */
+  heldBack() { return ''; }
   /** People whose homes want comforts. */
   get mouths() { return this.population; }
   /** Called after every change. The player's game also checks ranks, goals and wishes here. */
@@ -1053,12 +1059,14 @@ export class Kingdom {
       return { f, jobs, good, units: good ? this.unitsOf(f, money) : 0, pay: money * this.#busy(f, 1) / jobs, turn: f.first ? 0 : money > 0 ? 3 : 1 };
     }), [['crews', null]]);
     offers.sort((a, b) => b.pay - a.pay || byPlace(a.f, b.f));
-    const { need, promised } = this.#fresh(() => ({ need: this.comforts.find(c => c.id === 'food')?.need ?? 0, promised: this.flows.out }), [['crews', null]]), food = COMFORTS[0].goods;
-    let hungry = need + food.reduce((n, g) => n + (promised[g] ?? 0), 0), cold = this.winterHomes.length > 0;
+    const { need, promised } = this.#fresh(() => ({ need: this.comforts.find(c => c.id === 'food')?.need ?? 0, promised: this.flows.out }), [['crews', null]]), food = COMFORTS[0].goods, kinds = this.counted(food);
+    // Where every kind counts for itself, each is made until there is enough of it; otherwise any will do.
+    const parts = kinds?.length ? kinds.map(g => ({ goods: [g], n: Math.ceil(need / kinds.length) + (promised[g] ?? 0) })) : [{ goods: food, n: need + food.reduce((n, g) => n + (promised[g] ?? 0), 0) }];
+    let cold = this.winterHomes.length > 0;
     for (const o of [...offers.filter(o => o.turn === 0), ...offers.filter(o => o.turn === 3)]) {
-      const feeds = food.includes(o.good) && hungry > 0, heats = o.good === 'Timber' && cold;
+      const hungry = parts.find(p => p.n > 0 && p.goods.includes(o.good)), feeds = Boolean(hungry), heats = o.good === 'Timber' && cold;
       if (o.turn && (feeds || heats)) o.turn = 2;
-      if (feeds) hungry -= o.units;
+      if (feeds) hungry.n -= o.units;
       if (heats) cold = false;
     }
     const crews = new Map(); let hands = Math.max(0, this.population - this.soldiers);
@@ -1090,11 +1098,13 @@ export class Kingdom {
   unitsOf(f, money) {
     if (this.deserted(f)) return 0;
     const all = f.type === 'Farm' ? this.digs(f).length : TYPES[f.type].good && (money === undefined ? this.makes(f) : money > 0) ? f.level : 0;
-    const n = all && this.crews ? Math.max(1, Math.round(all * this.filled(f))) : all; // as many as hands can make
+    const pace = this.paceOf(f), n = all && (this.crews || pace < 1) ? Math.max(1, Math.round(all * (this.crews ? this.filled(f) : 1) * pace)) : all; // as many as hands can make
     // Bad weather makes less of it, but never the last unit of a small building: the early game is spared.
     const less = n > 1 && !this.sheltered ? this.weatherFactor(f.type, f) : 1;
     return less < 1 ? Math.max(1, Math.round(n * less)) : n;
   }
+  /** How well people work in this figure. Those who make food never slow down, or a hungry town could not help itself. */
+  paceOf(f) { const t = TYPES[f.type]; return t.jobs && !COMFORTS[0].goods.includes(t.good) ? this.pace : 1; }
   /** Whether goods are kept from the weather, such as during the Great Wedding. */
   get sheltered() { return false; }
   /** What the kingdom makes itself a day: { good: units }. */
@@ -1106,8 +1116,9 @@ export class Kingdom {
     });
   }
   /**
-   * What homes want and have, for each group they know: [{ id, name, need, have, share, goods: { good: units }, stored? }]. share: 0 to 1, of the people who get some. stored: how many of them come out of the ice cellar.
-   * Deals come first. Then homes take from what there is most of, unit by unit.
+   * What homes want and have, for each group they know: [{ id, name, need, have, supplied, share, goods: { good: units }, stored?, counts }]. supplied: 0 to 1, of the people who get some, whatever it is.
+   * share: how full the bar is, where every good that counts has a part of its own; without bars the same as supplied. counts: how many goods have one. stored: how many units come out of the ice cellar.
+   * Deals come first. Then homes take their part of every good that counts, and what is still missing from what there is most of, unit by unit.
    */
   get comforts() { return this.once('comforts', () => this.comfortsFor(this.mouths)); }
   /** The same if this many people wanted them. */
@@ -1115,15 +1126,21 @@ export class Kingdom {
     return this.batch(() => {
       const { made, flows, tier } = this;
       return COMFORTS.filter(c => tier >= c.rank).map(({ id, name, goods, each }) => {
-        const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(mouths / each), used = {};
-        let have = 0;
+        const left = goods.map(g => Math.max(0, (made[g] ?? 0) + (flows.in[g] ?? 0) - (flows.out[g] ?? 0))), need = Math.ceil(mouths / each), used = {}, kinds = this.counted(goods), part = kinds?.length ? Math.ceil(need / kinds.length) : 0;
+        let have = 0, fair = 0;
+        for (const good of kinds ?? []) {
+          const i = goods.indexOf(good), n = Math.min(part, Math.floor(left[i]), need - have);
+          fair = Math.min(need, fair + Math.min(part, Math.floor(left[i])));
+          if (n > 0) { left[i] -= n; used[good] = n; have += n; }
+        }
         for (; have < need; have++) {
           const i = left.indexOf(Math.max(...left));
           if (left[i] < 1) break;
           left[i]--; used[goods[i]] = (used[goods[i]] ?? 0) + 1;
         }
         const stored = id === 'food' ? Math.min(need - have, this.larder) : 0; have += stored;
-        return { id, name, need, have, share: need ? Math.min(1, have * each / mouths) : 1, goods: used, ...(stored && { stored }) };
+        const shareOf = n => need ? Math.min(1, n * each / mouths) : 1, supplied = shareOf(have);
+        return { id, name, need, have, supplied, share: !kinds ? supplied : kinds.length ? shareOf(fair + stored) : 1, counts: kinds?.length ?? 0, goods: used, ...(stored && { stored }) };
       });
     });
   }
@@ -1440,7 +1457,7 @@ export class Kingdom {
   /** What the money of a figure is multiplied by: hands, season, guild. */
   #busy(f, hands = this.filled(f)) {
     const t = TYPES[f.type], guild = isWorkplace(f) && this.landmark('Guildhall', f);
-    return (t.jobs ? hands : 1) * this.#inSeason(f) * this.weatherFactor(f.type, f) * (guild ? 1 + at(guildMoney, guild) : 1);
+    return (t.jobs ? hands * this.paceOf(f) : 1) * this.#inSeason(f) * this.weatherFactor(f.type, f) * (guild ? 1 + at(guildMoney, guild) : 1);
   }
   /** Whether too few people make it earn or plant less. What brings only love, such as a church, does so with fewer hands too. */
   slowed(f) { return this.filled(f) < 1 && Boolean(TYPES[f.type].sows || this.batch(() => this.#work(f).money)); }
@@ -1617,7 +1634,7 @@ export class Kingdom {
     if (t.noLevels) return { reason: 'This cannot be upgraded.' };
     if (t.selfGrows) return { reason: 'Wheat grows by itself where pond water reaches it.' };
     if (t.cost[f.level] === undefined) return { reason: 'Already at its highest level.' };
-    return { cost: this.#upgradeCost(f), reason: t.gate && f.level >= t.gate(this, f) ? t.gateHint : '' };
+    return { cost: this.#upgradeCost(f), reason: t.gate && f.level >= t.gate(this, f) ? t.gateHint : this.heldBack(f.type, f.level + 1) };
   }
   /**
    * { ok, cost, reason, before, after, perk, gain, payback, worth }; without cost, after and the rest when there is no next level.

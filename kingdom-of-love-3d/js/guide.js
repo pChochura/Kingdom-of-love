@@ -26,7 +26,7 @@ export const TALES = {
 
 /** about: what the hint is about, a heading or a type of building. when(game): whether it is the moment for it; hints about a type come when it is placed for the first time. */
 export const HINTS = {
-  love: { about: 'When love falls', text: 'People cost more love than your town gives. Raise trees, or wait with new homes.', when: g => g.loveTonight < -0.5 },
+  love: { about: 'When love falls', text: 'People cost more love than your town gives. Raise trees, or wait with new homes.', when: g => g.loveDrift < -0.5 },
   workers: { about: 'Too few workers', text: 'Some jobs are empty, and a place without people makes nothing. Build homes.', when: g => g.staffing < 1 },
   autumn: { about: 'Before winter', text: 'Winter is coming. A sawmill keeps homes warm.', when: g => g.season.id === 'autumn' },
   bonus: { about: 'Close to 75% love', text: 'From 75% love, everything earns a quarter more.', when: g => g.love >= 70 && g.love < 75 },
@@ -57,6 +57,9 @@ export const TOPICS = [
     ['Signs and bubbles', 'Important signs stay until you see to them. The cross waves one away, and the menu switches them all off. Tap people to see who they are.'],
     ['Love', 'People use up love, and more of it the more crowded it gets. Trees, ponds and churches bring it back.'],
     ['Income', 'From 75% love everything earns a quarter more, below 40% a quarter less.'],
+    ['Food', 'Every kind of food has its part of the bar. Hungry people work up to a quarter slower, and love stops at 60% when there is none.', 'Church'],
+    ['Comfort and luxury', 'Houses above level 4 need timber, cloth and furniture. The top levels of churches, libraries, inns, plazas and guildhalls need honey, truffles, wine and pearls.', 'Church'],
+    ['New goods', 'A good that begins to be needed counts after 5 days. The number on the bar says how many are left.', 'Church'],
     ['Falling love', 'At most 6% fades in a night, so there is time to act. At 0% the kingdom is lost.'],
     ['Trying things out', 'You can undo until the day ends.'],
   ] },

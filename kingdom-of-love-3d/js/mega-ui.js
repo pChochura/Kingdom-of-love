@@ -53,7 +53,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
   function factsOf(type) {
     const { price, goods, wants } = MEGA[type];
     return [row('coin', 'Cost', `${STAGES.length} × ${cash(price / STAGES.length)}`, 'You pay for each stage when you begin it.'), row('hammer', 'Building time', days(STAGES.length * STAGE_DAYS), 'Four stages of five days, if there are enough goods'),
-      row('crate', 'Goods a day', listOf(goods), 'Every day of building'), row('star', 'Wants nearby', wants.map(w => tr(w.what)).join(', '), 'Without them it works at half strength.')];
+      row('crate', 'Goods a day', listOf(goods), 'Every day of building'), row('crown', 'Needs', 'Luxury', 'The bar has to be full when you begin.'), row('star', 'Wants nearby', wants.map(w => tr(w.what)).join(', '), 'Without them it works at half strength.')];
   }
   /** The same for its card in the build menu, short. */
   const cardNote = type => h('span', { class: 'card-truffles card-mega' }, icon('hammer'), h('span', {}, h('b', {}, tx`${STAGES.length} stages at this price`), h('span', {}, tx`Every day of building: ${listOf(MEGA[type].goods)}`), h('span', {}, tx`Wants nearby: ${MEGA[type].wants.map(w => w.what).join(', ')}`)));
