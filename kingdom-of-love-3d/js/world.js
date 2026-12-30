@@ -132,6 +132,18 @@ function surveyShape(l, x, z) {
 }
 /** Distance to the board of a land (0 on it) and to its shoreline (positive inland). south: how much the shore faces the player; turn: what varies along it; full: how wide it is, where that is little. */
 function survey(l, wx, wz) {
+  const found = wildSurvey(l, wx, wz), { off, inland } = found;
+  // Where created ground comes close, a wild shore draws back: the water that ships need between the two has to be seen.
+  if (MADE && !l.made && off > 0 && inland > -0.5) found.inland = Math.min(inland, Math.max(madeFar(wx, wz) - off - 1, 0.95 - off));
+  return found;
+}
+/** How far the closest created ground is, up to 5: no shore reaches further than that. */
+function madeFar(x, z) {
+  const a = x + HOME, b = z + HOME, i = Math.round(a), j = Math.round(b); let best = 5;
+  for (let r = 0; r < 6 && r - 1 < best; r++) for (let y = j - r; y <= j + r; y++) for (let k = i - r; k <= i + r; k += Math.abs(y - j) === r ? 1 : 2 * r) if (isMade(k, y)) best = Math.min(best, Math.hypot(Math.max(Math.abs(a - k) - 0.5, 0), Math.max(Math.abs(b - y) - 0.5, 0)));
+  return best;
+}
+function wildSurvey(l, wx, wz) {
   if (l.shape) return surveyShape(l, wx, wz);
   const x = wx - l.cx, z = wz - l.cz;
   const off = Math.hypot(Math.max(Math.abs(x) - l.half, 0), Math.max(Math.abs(z) - l.half, 0)), a = Math.atan2(z, x);
@@ -236,7 +248,7 @@ function drawChart(geo, per = 4, was = null, fresh = geo) {
     for (const l of known ? fresh : geo) {
       // No shore is wider than four units, so most lands are out of the question before any trigonometry.
       const dx = Math.max(Math.abs(px - l.cx) - l.hx, 0), dz = Math.max(Math.abs(pz - l.cz) - l.hz, 0);
-      if (4 * l.margin - Math.sqrt(dx * dx + dz * dz) > best) best = Math.max(best, l.shape ? inlandOf(l, px, pz) : survey(l, px, pz).inland);
+      if (4 * l.margin - Math.sqrt(dx * dx + dz * dz) > best) best = Math.max(best, l.shape && (!MADE || l.made) ? inlandOf(l, px, pz) : survey(l, px, pz).inland);
     }
     field[j * n + i] = best;
   }
@@ -500,7 +512,7 @@ function plant(scene, material, { geo = GEO, few = false, seed: own = 77, models
   let land, byTile;
   const add = (kind, x, z, size, tile) => {
     if (few && (kind === 'grass' || kind === 'flowers')) { rng(); rng(); return; }
-    const place = { pos: new THREE.Vector3(x, heightAt(land, x, z) - 0.01, z), turn: rng() * TAU, size };
+    const place = { pos: new THREE.Vector3(x, heightAt(land, x, z) - 0.01, z), turn: rng() * TAU, size, land };
     ((kinds[kind] ??= Array.from({ length: variants[kind] }, () => []))[Math.floor(rng() * variants[kind])]).push(place);
     (tile !== undefined ? byTile[tile] : coast).push(place);
   };
@@ -933,7 +945,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     for (const g of guests.values()) if (!here.has(g.id)) g.gone = true;
   }
   let madeKey = LANDS.map(() => '').join('|');
-  const touched = l => Boolean(MADE) && MADE.tiles.some(([x, y]) => Math.abs(x - HOME - l.cx) < l.hx + 5 && Math.abs(y - HOME - l.cz) < l.hz + 5);
+  const touched = l => Boolean(MADE) && MADE.tiles.some(([x, y]) => Math.abs(x - HOME - l.cx) < l.hx + 9 && Math.abs(y - HOME - l.cz) < l.hz + 9);
   function takeAway(gone) {
     for (const { l, ground, tiles, plants, coast: own } of gone) {
       scene.remove(ground, ...plants); ground.geometry.dispose(); ground.material.dispose(); ground.userData.meadow.dispose(); tiles.dispose(); plants.forEach(m => m.dispose()); // the models are shared
@@ -949,7 +961,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const same = LANDS.length === GEO.length && LANDS.every((l, i) => GEO[i].land === l), made = LANDS.map(l => TILES.get(l).slice(l.tiles.length).join(' ')).join('|'), grown = made !== madeKey;
     if (same && !grown) return false;
     if (grown) { madeKey = made; takeAway(boards.filter(b => b.l.made)); }
-    const less = grown && Boolean(MADE) && !MADE.tiles.every(([x, y]) => isMade(x, y)), fresh = LANDS.filter(l => !GEO.some(g => g.land === l)), gone = boards.filter(b => !b.l.made && !LANDS.includes(b.l.land)), own = boards.filter(b => b.l.made);
+    const fresh = LANDS.filter(l => !GEO.some(g => g.land === l)), gone = boards.filter(b => !b.l.made && !LANDS.includes(b.l.land)), own = boards.filter(b => b.l.made);
     takeAway(gone);
     const old = new Map(boards.map(b => [b.l.land, b])), kept = new Map(GEO.map(g => [g.land, g])), geo = LANDS.map(l => kept.get(l) ?? geoOf([l])[0]), added = geo.filter(g => fresh.includes(g.land)), { texture } = chart;
     GEO.splice(0, GEO.length, ...geo);
@@ -964,9 +976,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       for (const { model } of jetties.values()) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); } jetties.clear();
     }
     const madeCoast = new Set(boards.find(b => b.l.made)?.coast);
-    for (const p of coast) { const built = Boolean(MADE) && besideMade(p.pos.x, p.pos.z) < (madeCoast.has(p) ? 0 : 0.6); if (built !== Boolean(p.built)) { p.built = built; p.grow(built ? 0 : p.hidden || p.trodden ? wild : 1); } }
+    for (const p of coast) { const built = Boolean(MADE) && (madeCoast.has(p) ? besideMade(p.pos.x, p.pos.z) < 0 : besideMade(p.pos.x, p.pos.z) < 0.6 || heightAt(p.land, p.pos.x, p.pos.z) < p.pos.y - 0.08); if (built !== Boolean(p.built)) { p.built = built; p.grow(built ? 0 : p.hidden || p.trodden ? wild : 1); } }
     const lost = new Set(gone.flatMap(b => b.coast)); if (lost.size) coast.splice(0, coast.length, ...coast.filter(p => !lost.has(p)));
-    chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, gone.length || less ? null : chart, grown && MADE ? [...added, MADE] : added); texture.dispose();
+    chart = drawChart(MADE ? [...GEO, MADE] : GEO, 4, gone.length || grown ? null : chart, added); texture.dispose();
     Object.entries(chartOf(chart)).forEach(([k, { value }]) => { charted[k].value = value; });
     if (gone.length || (grown && MADE ? [...added, MADE] : added).some(l => haze.userData.places.some(p => tooClose(l, p)))) { hills.remove(haze); haze.geometry.dispose(); haze.material.dispose(); hills.add(haze = farIslands()); }
     // Ships keep their way unless it leads over new land.
