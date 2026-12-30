@@ -36,7 +36,24 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 - **Saving up.** You can save for one upgrade or one building. It only counts and tells you when the money is there; it sets nothing aside. Tapping an upgrade that is too dear starts it, a second tap ends it.
 - **What next?** names up to three things that pay for themselves soonest, or that bring the most love when it is running out.
 - **Gardeners.** When you switch them on, plants you had planted and that withered are planted again the same night, at level 1 and the usual price, as long as there is money. That brings no love at once, as planting by hand does. While there is money for it, the bell says nothing about plants that wither; a raised tree that will start small again is still marked in the list of all buildings. On a phone the bell shows only for what is urgent; everything else it knows is on the open board.
-- **Jobs.** Workplaces need people, who come from anywhere in the kingdom. With 30 people for 40 jobs, all of them earn 75%. What brings only love, such as a church, brings all of it. Soldiers do not work. Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
+- **Jobs.** Workplaces need people, who come from anywhere in the kingdom. Soldiers do not work. With fewer people than jobs some places are short, see [who works where](#who-works-where). Jobs by level: sawmill 1, 1, 2, 2, 3, 3, 4, 4; mill 1, 1, 1, 2, 2, 2, 3, 3; granary, church and library 1, and 2 from level 5.
+
+### Who works where
+
+While there are people for every job, everybody works and nothing here matters. With too few, jobs are filled in this order, and ties go by the place on the map, so the same town always has the same crews:
+
+1. Places the player marked **Staff first**, a button in the menu of a building that shows while people are short.
+2. Places that earn no money themselves, such as a church, a granary or a lighthouse. They need few people.
+3. Food makers, until homes and deals have enough, and in winter one maker of timber for the stoves.
+4. Everything else, the best paid for each worker first.
+
+- **A part of the crew** makes that part of the money and of the goods, rounded, at least one unit. A nursery or farm sows that much more rarely.
+- **Nobody there:** no money, no goods, and it wears down no plants. It is of no use to others either: a carpenter gets no wood from an empty sawmill, a weaver no wool from an empty farm.
+- **Love** does not depend on hands: people go to church in their free time.
+- **Rivals** share their hands evenly over all their workplaces, and their goods do not depend on them.
+- **Kingdoms from before edition 5** get the love they lose with their goods as a boost for ten days.
+
+In the code: `crews`, `crewOf(f)`, `filled(f)` and `deserted(f)` in `js/kingdom.js`, `hasCrews` tells the player's kingdom from the others. `crews` is null while nobody is missing. In a save a marked figure has `first: true`. `node --no-warnings sim/crews.mjs` checks all of it, also that the build map promises what building really brings.
 
 ## Goods and comforts
 
@@ -633,4 +650,4 @@ After the first win a kingdom can be **retired**, on the page of the win or unde
 - **Voyages** can go there, see [the table](#islands-and-ships).
 - **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
-Saves have version 2, and edition 3 since churches, granaries, sawmills and mills stopped gaining room. A better road is saved as a Road of level 2 or 3. Older ones do not load.
+Saves have version 2, and edition 5 since every workplace has a crew of its own. A better road is saved as a Road of level 2 or 3. Older ones do not load.

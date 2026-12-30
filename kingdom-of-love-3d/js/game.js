@@ -146,7 +146,7 @@ export class Game extends Kingdom {
     this.old = readOld(saved ? saved.old : old); // never changes
     if (Boolean(this.start?.old) !== Boolean(this.old)) throw new Error('Unreadable save');
     if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new Error('Unknown difficulty');
-    this.version = 2; this.edition = 4; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
+    this.version = 2; this.edition = 5; this.difficulty = difficulty; // edition: which rules the kingdom was last played by, see refit
     this.money = 90; this.lowest = 0; // lowest: what this night may bring the money down to, see earn
     this.tax = null; // yearly taxes after the wedding, see tax.js
     this.loan = null; // what the bank lent, see bank.js
@@ -180,6 +180,7 @@ export class Game extends Kingdom {
     if (saved && !this.#standsWell()) throw new Error('Unreadable save');
     if (saved && !(saved.edition >= 4)) this.#rehouse(saved.edition >= 3);
     if (saved && !(saved.edition >= 2)) this.#refit();
+    if (saved && !(saved.edition >= 5)) this.#hireCrews();
     this.recount();
     this.since ??= this.#mark(); // older saves: the year is told from today on
     this.#fillSea();
@@ -225,6 +226,18 @@ export class Game extends Kingdom {
     }
     this.recount();
     this.emit({ kind: 'stores', text: tx`People now live in homes and work everywhere else: sawmills, mills, granaries, churches and libraries need workers. Houses have more room.${moved ? tx` People who moved into them: ${moved}.` : ''}` });
+  }
+
+  /**
+   * Before edition 5 all workplaces shared the hands there were, and goods were made without any. Now some stand empty while people are short. The love that is lost with
+   * their goods comes for ten more days, so there is time to build homes.
+   */
+  #hireCrews() {
+    const { crews } = this;
+    if (!crews) return;
+    const empty = [...crews.values()].filter(n => !n).length, lost = Math.min(10, Math.round((this.drain - this.asIfStaffed(() => this.drain)) * 10) / 10);
+    if (lost >= 0.1 && this.boosts.length < 50) this.boosts.push({ from: 'gardener', until: this.day + 10, love: lost });
+    this.emit({ kind: 'stores', text: tx`Every workplace now has workers of its own, and makes nothing without them.${empty ? tx` Workplaces without anybody: ${empty}. Build homes, or say on the page of a building that it gets workers first.` : ''}` });
   }
 
   /** For everything that wants to tell the player something; see takeEvents. */
@@ -300,6 +313,7 @@ export class Game extends Kingdom {
   }
   /** The town of a rival that joined goes on looking after itself. */
   get mouths() { return this.figures.reduce((n, f) => landAt(f.x, f.y)?.rival ? n : n + this.capacity(f), 0); }
+  get hasCrews() { return true; }
   get relief() { return this.batch(() => this.comforts.reduce((sum, c, i) => sum + c.share * COMFORTS[i].saves, 0)); }
   /** Iron from forges at home is not for sale: rivals want none. */
   get stock() { return super.stock.map(s => GOODS.includes(s.good) ? s : { ...s, spare: 0 }); }
@@ -373,7 +387,7 @@ export class Game extends Kingdom {
     for (const f of this.figures.filter(f => f.type === 'DigSite')) {
       const left = FINDS.filter(o => !this.finds.includes(o.id));
       if (!left.length) return;
-      if (this.random() >= this.findChance(f) * this.staffing) continue;
+      if (this.random() >= this.findChance(f) * this.filled(f)) continue;
       const find = pick(this, left); this.finds = [...this.finds, find.id];
       say('find', tx`Your diggers found something: ${lower(tr(find.name))}. ${find.text}`, 'good', 3, { figure: f });
     }
@@ -433,6 +447,7 @@ export class Game extends Kingdom {
   upgrade(f, path) { return this.#step([f], () => super.upgrade(f, path), ok => ok && tx`Upgraded ${countOf([f])}`); }
   raiseMany(figures) { return this.#step(figures, () => super.raiseMany(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
   raiseTop(figures) { return this.#step(figures, () => super.raiseTop(figures), r => r.raised.length && tx`Upgraded ${countOf(r.raised)}`); }
+  staffFirst(f, on) { return this.#step([f], () => super.staffFirst(f, on), ok => ok && (on ? tx`${labelOf(f.type)} gets workers first` : tx`${labelOf(f.type)} waits its turn for workers`)); }
   choose(f, path) { return this.#step([f], () => super.choose(f, path), ok => ok && tx`Decided about ${countOf([f])}`); }
   beginStage(f) { return this.#step([f], () => super.beginStage(f), ok => ok && tx`Began the next stage of ${countOf([f])}`); }
   destroy(f) { return this.#step([], () => super.destroy(f), ok => ok && (TYPES[f.type].keepsake ? tx`Took back ${countOf([f])}` : TYPES[f.type].digs ? tx`Dug out ${countOf([f])}` : tx`Destroyed ${countOf([f])}`)); }
@@ -911,7 +926,7 @@ export class Game extends Kingdom {
         if (loss <= 0 || days > 4) return null;
         return told(wear ? 'worn' : 'dry', wear ? 'Worn down' : 'Dry', tx`${wear ? tx`The ${f.type === 'Wheat' ? 'mill' : 'sawmill'} wears it down` : 'It is dry'}: it withers in ${days} days. ${help}`);
       }
-      if (this.staffing < 0.95 && this.slowed(f)) return say('workers', 'Too few people', tx`Too few people for the work: it earns ${Math.round(this.staffing * 100)}%. Build or raise houses.`);
+      if (this.slowed(f)) { const n = this.jobsOf(f) - this.crewOf(f); return say('workers', tx`Needs ${n === 1 ? '1 person' : tx`${n} people`}`, this.deserted(f) ? 'Nobody works here, so it makes nothing. Build or raise houses, or let it have workers first.' : tx`Workers here: ${this.crewOf(f)} of ${this.jobsOf(f)}. It makes that much less. Build or raise houses, or let it have workers first.`); }
       const idle = (short, text) => say('idle', short, tx`It earns nothing. ${text}`), beside = test => this.around(f, t.reach(f)).some(test);
       if (f.type === 'Mill' && !this.waterAt(f)) return idle('No water', 'Bring water with a well, a pond, a canal or a sprinkler.');
       if (t.harvests && !this.production(f).money) return f.type === 'Mill' ? idle('No wheat', 'Sow wheat beside it.') : idle('No trees', 'Plant trees or a nursery beside it.');
@@ -966,7 +981,7 @@ export class Game extends Kingdom {
           add(kind, `${f.x},${f.y}`, herd.length > 1 ? `${upper(tr(countOf(herd)))}: ${lower(tr(short))}. ${tr(text.slice(text.indexOf('. ') + 2))}` : `${tr(labelOf(f.type))}: ${lower(tr(text))}`, urgent, more);
         }
       }
-      if (this.staffing < 0.95) add('workers', '', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%. Build or raise houses.`, false, { open: 'people' });
+      if (this.staffing < 0.95) add('workers', '', tx`Too few people for the work. Empty jobs: ${this.jobs + this.soldiers - this.population}. Build or raise houses.`, false, { open: 'people' });
       const fade = -this.loveTonight, days = Math.ceil(this.love / fade);
       if (fade > 0 && days <= 10) add('love', '', tx`Love runs out in ${some(days, 'day')}. Plant trees, or hold off on houses.`, days <= 3, { open: 'people' });
       if (this.soldiers && this.money + this.moneyProduction < Math.min(0, this.money)) add('money', '', 'There is no money to pay your soldiers tonight. Some will go home.', true, { open: 'army' });
@@ -1172,7 +1187,7 @@ export class Game extends Kingdom {
     if (!this.over && this.reign.year) { eve.died = died.length > 0; this.#royalNight(eve, say); }
     this.#payLoan(say);
     this.#payTaxes(say);
-    if (this.staffing < 1 && !this.over) say('jobs', tx`Too few people for the work: workplaces earn ${Math.round(this.staffing * 100)}%.`, 'bad', 1);
+    if (this.staffing < 1 && !this.over) say('jobs', tx`Too few people for the work. Empty jobs: ${this.jobs + this.soldiers - this.population}.`, 'bad', 1);
     if (newSeason && this.season.id === 'winter' && !this.goods.includes('Timber')) say('cold', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.', 'bad', 3);
     const tonight = this.loveTonight;
     if (this.love > 0 && tonight < 0 && this.love < -6 * tonight) say('love', tx`${this.loveChange > this.loveProduction ? tx`Your people miss ${Math.round(-this.loveProduction)}% love a day. It fades by ${Math.round(-tonight * 10) / 10}% a night and` : 'Love'} runs out in ${some(Math.ceil(this.love / -tonight), 'day')}. Plant trees, or hold off on houses.`, 'bad', 3);
@@ -1265,7 +1280,7 @@ export class Game extends Kingdom {
       const t = TYPES[f.type], l = landAt(f.x, f.y);
       ok(l && goodBuild(f) && tilesOf(f).every(([x, y]) => once(`${x},${y}${t.onTop ? ' top' : ''}`)) && !t.lays && int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) && (!t.shore || atShore(f)) && suits(f.type, l) && (!t.unique || once(`${f.type} ${l.name}`)) && (!t.mega || once(`mega ${l.name}`)));
       ok(f.type !== 'Landing' || l.landing?.x === f.x && l.landing.y === f.y);
-      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e15)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.look === undefined || t.project && int(f.look, 1, 999)) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
+      ok((!t.maxLife || num(f.life, 0, t.maxLife(f))) && (f.paid === undefined || num(f.paid, 0, 1e15)) && (f.grown === undefined || f.grown === true) && goodRoom(f) && (f.look === undefined || t.project && int(f.look, 1, 999)) && (f.first === undefined || f.first === true && Boolean(t.jobs)) && (f.lodgers === undefined || t.cap && int(f.lodgers, 1, 1000)) && (f.path === undefined || t.paths?.some(p => p.id === f.path)));
       ok(!t.military || DIFFICULTIES[s.difficulty].raids);
       ok(l.kind !== 'storm' && !held.includes(f) || storm?.fits(f, held.includes(f)));
       ok(!t.mega || t.land !== 'storm' || storm?.won);
@@ -1309,7 +1324,7 @@ export class Game extends Kingdom {
 
     Object.assign(this, take(s, ['difficulty', 'day', 'money', 'love', 'rank', 'nextWishDay', 'seed', 'soldiers', 'voyagesDone', 'nextVisitDay', 'lastGuest', 'nextFestivalDay', 'gamesDay', 'weddingDays', 'replant']));
     // Up to 1.0.2 a raid could take a building below level 4 and leave its path: such a path is dropped, so that the save opens.
-    const figure = f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', ...f.level > 3 ? ['path'] : [], 'room', 'lodgers', 'turned', 'stage', 'days', 'paused', 'look']);
+    const figure = f => take(f, ['type', 'x', 'y', 'level', 'life', 'grown', 'paid', ...f.level > 3 ? ['path'] : [], 'room', 'lodgers', 'turned', 'stage', 'days', 'paused', 'look', 'first']);
     this.figures = s.figures.map(figure);
     if (storm) { storm.held = held.map(figure); ok(open); }
     this.clock = readClock(s.clock, this.year, Boolean(storm?.won));

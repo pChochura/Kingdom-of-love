@@ -111,6 +111,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     game().batch(() => { showInfluence(f); ui.showFigureMenu(game(), f, looking ? look : {
       ...look, onUpgrade: () => upgrade(f), onSprinkler: f.type === 'Sprinkler' ? undefined : () => { const s = game().sprinklerAt(f.x, f.y); if (s) select(s); },
       onRaise: isTree(f) && trees().length > 1 ? () => { if (!busy()) startRaising(f); } : undefined,
+      onFirst: on => { if (busy() || !game().staffFirst(f, on)) return play('error'); play('select'); changed(); },
       onChoose: () => ui.showChoice(game(), f, path => { if (!game().choose(f, path)) return play('error'); play('upgrade'); changed(); }),
       onShips: TYPES[f.type].ships && (() => ui.showSea(game())),
       onDestroy: () => ui.showDestroy(game(), f, () => {
