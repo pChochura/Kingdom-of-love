@@ -210,7 +210,7 @@ export const TYPES = {
     perks: { 4: 'Its garden counts as green for the houses beside it.', 7: 'Thick walls: noise no longer bothers it.' },
     work: (g, f, add) => {
       add(f, at(houseMoney, f) * g.capacity(f), 0);
-      const by = g.around(f, 2), green = by.filter(o => isGreen(o, f)), noise = f.level > 6 || g.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f));
+      const { green, noise } = g.beside(f);
       if (!green.length && g.landmark('GreatOak', f)?.level > 3) add(f, 0, f.level * VIEW);
       if (g.isCosy(f)) add(f, 0, f.level * VIEW);
       for (const o of green) add(o, 0, f.level * VIEW / green.length);
@@ -1395,6 +1395,8 @@ export class Kingdom {
     const lights = this.once('lights', () => this.figures.filter(o => o.type === 'Lighthouse'));
     return lights.reduce((best, o) => within(o, f, at(beamReach, o)) ? Math.max(best, 1 + at(beamMore, o)) : best, 1);
   }
+  /** What people see and hear from a home: { green, noise }, the figures that raise love there and those that take some. */
+  beside(f) { const by = this.around(f, 2); return { green: by.filter(o => isGreen(o, f)), noise: f.level > 6 || this.hearsBells(f) ? [] : by.filter(o => isNoisy(o, f)) }; }
   hearsBells(f) { return this.once('bells', () => this.figures.filter(o => o.type === 'Church' && took(o, 'bells'))).some(o => within(o, f, 3)); }
   oakBonus(f) { const oak = this.landmark('GreatOak', f); return oak ? at(oakLove, oak) : 1; }
 

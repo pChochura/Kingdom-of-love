@@ -27,6 +27,7 @@ import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createStorm } from './storm-ui.js';
 import { createGuide } from './guide-ui.js';
+import { createPeople } from './people-ui.js';
 import { calmOf } from './mega.js';
 import { createMega, guestRow } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
@@ -35,7 +36,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleSaver, onTogglePops, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onNumbers, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -633,6 +634,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const old = createOld({ openDialog, thumb, onPlace: type => { panel?.dialog.shut(); onHome?.(); onQuick?.(type); }, onSea: () => showSea(), onVisit: () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(LANDS.find(l => l.old)); } });
   /** Every step can be taken back, down to where it began. back: what was open before. */
   const retire = (game, back) => old.showRetire(game, () => showNew(onRetire, 'The kingdom you leave then rests under “Saved kingdoms”.', () => retire(game, back), playing()), back);
+  const folk = createPeople({ openDialog, row, onFly: f => onFly?.(f), onSelect: f => onSelect?.(f) });
   function showKingdom(game, start = 'home') {
     openPanel({ start, pages: {
       home: { title: 'Your kingdom', render: kingdomPage },
@@ -640,7 +642,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       goals: { title: 'Goals', back: 'home', tabs: goalTabs },
       wonders: { title: 'The Seven Wonders', back: 'home', tabs: wonders.tabs },
       royal: { title: 'Royal wishes', back: 'home', tabs: reign.tabs },
-      people: { title: 'People', back: 'home', tabs: game => [{ id: 'people', label: 'People', render: () => peopleFacts(game) }, { id: 'chores', label: 'Chores', render: () => choresPage(game) }] },
+      people: { title: 'People', back: 'home', tabs: game => [{ id: 'people', label: 'People', render: () => [peopleFacts(game), folk.sayings(game)] }, { id: 'chores', label: 'Chores', render: () => choresPage(game) }] },
       goods: { title: 'Goods', back: 'home', tabs: commerce.goodsTabs },
       taxes: { title: 'Taxes', back: 'home', tabs: taxes.tabs },
       bank: { title: 'Bank', back: 'home', render: bank.page },
@@ -982,7 +984,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       const switches = h('div', { class: 'menu-switches', role: 'group', 'aria-label': 'Settings' },
         toggle('sound', 'Sound', soundOn ? 'sound' : 'mute', soundOn, () => { onToggleSound?.(); panel?.update(); }), toggle('saver', 'Battery saver', 'battery', saverOn, () => onToggleSaver?.()),
         toggle('numbers', 'Building income', 'tag', numbersOn, () => { numbersButton.click(); panel?.update(); }),
-        toggle('pops', [h('span', {}, 'Signs over the town'), h('b', {}, POPS[popsShown])], 'alert', popsShown !== 'off', () => onTogglePops?.()),
+        toggle('pops', [h('span', {}, 'Signs and bubbles'), h('b', {}, POPS[popsShown])], 'alert', popsShown !== 'off', () => onTogglePops?.()),
         Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => h('button', { type: 'button', class: 'menu-switch', lang: id, onclick: () => onLanguage?.(id) }, h('span', { class: 'switch-mark' }, icon('globe')), h('span', {}, name))));
       if (visited) return [h('div', { class: 'menu-tiles' }, tile('Map of all islands', 'map', 'sea', () => onMap()), tile('All buildings', 'list', 'brick', () => watch.listButton.click()), fair.served && tile('World Fair', 'flags', 'plum', fair.showFair)),
         switches, foot(visited.card && button('btn-plain', 'Report this kingdom', leave(() => fair.report(visited.card)), 'info'))];
@@ -1559,6 +1561,6 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     if (placing) { e.preventDefault(); placing.back(); } else if (menu) { e.preventDefault(); menu.dismiss(); } else showing ? closeToast() : foldNote(true);
   });
 
-  return { ...rest, pops, setPops, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
+  return { ...rest, pops, setPops, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (lastGame && !visited) { updateQuick(lastGame); placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
     showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, showNumbers, setLabels, setNames, nameAt, setMap, toast, tip, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!build };
 }

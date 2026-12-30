@@ -1057,11 +1057,13 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
     d[o + 16] = p.skin; d[o + 17] = p.top; d[o + 18] = p.bottom; d[o + 19] = p.hairColor;
     d[o + 20] = p.accent; d[o + 21] = p.spread;
   }
+  /** Everybody who can be seen now and has a home in this kingdom: Map of id, see residents.js -> { x, y, z } above the head. */
+  const outside = kingdom => new Map(people.filter(p => p.used && p.id && p.scale > 0.9 && p.town.kingdom === kingdom).map(p => [p.id, { x: p.x, y: p.y + p.size * 0.24, z: p.z }]));
   /** Call right before world.warmUp(): draws one person, so the shaders are ready before play. The next update() takes it away. */
   function warm() {
     data.fill(0, 0, FLOATS); data[11] = 1;
     geometry.instanceCount = 1; buffer.needsUpdate = true;
     carts.warm();
   }
-  return { sync, update, warm };
+  return { sync, update, warm, outside };
 }

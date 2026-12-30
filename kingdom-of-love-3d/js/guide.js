@@ -54,6 +54,7 @@ export const TOPICS = [
   { id: 'basics', name: 'Money, people and love', fact: 'What keeps a kingdom going', mark: 'heart', lines: [
     ['People', 'Homes bring people. They pay you every day, and they do the work.'],
     ['Work', 'A place without people makes nothing. When there are too few, the best jobs are filled first, and you can say which places come before others.'],
+    ['Signs and bubbles', 'Important signs stay until you see to them. The cross waves one away, and the menu switches them all off. Tap people to see who they are.'],
     ['Love', 'People use up love, and more of it the more crowded it gets. Trees, ponds and churches bring it back.'],
     ['Income', 'From 75% love everything earns a quarter more, below 40% a quarter less.'],
     ['Falling love', 'At most 6% fades in a night, so there is time to act. At 0% the kingdom is lost.'],

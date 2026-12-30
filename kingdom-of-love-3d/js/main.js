@@ -14,6 +14,8 @@ import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createPops } from './pops.js';
 import { iconOf } from './watch.js';
+import { residentsOf } from './residents.js';
+import { feelingsOf, lineOf } from './feelings.js';
 import { createTools } from './tools.js';
 import { createSound } from './sound.js';
 import { language, setLanguage, tr, tx } from './lang.js';
@@ -392,12 +394,33 @@ function findUrgent() {
 /** The signs over the town: after every change. */
 let popsShown = store.get(POPS) ?? 'all'; // 'all' | 'problems' | 'off'
 function hangSigns() {
-  if (popsShown === 'off' || visited) return pops.set([]);
-  pops.set(game.signs.map(({ kind, short, urgent, keep, figures }) => {
-    const middle = k => figures.reduce((n, f) => n + f[k], 0) / figures.length, [f] = figures.toSorted((a, b) => Math.hypot(a.x - middle('x'), a.y - middle('y')) - Math.hypot(b.x - middle('x'), b.y - middle('y'))), { x, z } = spotOf(f), high = TYPES[f.type].maxLife ? 0.75 : 1.15;
+  if (popsShown === 'off') return pops.set([]);
+  const said = feelingsOf(game, { joysOnly: Boolean(visited) || game.quiet }).filter(f => f.need || popsShown === 'all').map(bubble), signs = visited ? [] : game.signs.map(({ kind, short, urgent, keep, figures }) => {
+    const middle = k => figures.reduce((n, f) => n + f[k], 0) / figures.length, [f] = [...figures].sort((a, b) => Math.hypot(a.x - middle('x'), a.y - middle('y')) - Math.hypot(b.x - middle('x'), b.y - middle('y'))), { x, z } = spotOf(f), high = TYPES[f.type].maxLife ? 0.75 : 1.15;
     const keys = figures.map(o => `${kind} ${o.type} ${o.x},${o.y}`);
     return { id: `${kind} ${short} ${f.x},${f.y}`, keys, look: urgent ? 'urgent' : '', icon: iconOf({ kind }), text: short, count: kind === 'workers' ? 0 : figures.length, keep, at: () => toScreen(x, high, z), open: () => ui.sheet() ? tools.visit(f) : tools.select(f) };
-  }));
+  });
+  pops.set([...signs, ...said]);
+}
+let outside = null; // who can be seen in this picture, and where: worked out when it is asked for
+const whereIs = id => { const p = (outside ??= people.outside(game)).get(id); return p && toScreen(p.x, p.y, p.z); };
+const speakers = new Map(); // id of a feeling -> who says it: the same person for as long as they are in view
+function bubble(feeling) {
+  const { id, need, keep, icon } = feeling, { day } = game, own = speakers.get(id);
+  const item = { id: `says ${id}`, keys: [`says ${id}`], look: need ? 'says need' : 'says', icon, text: '', count: 0, keep,
+    at: () => { const who = speakers.get(id); return who ? whereIs(who.id) : null; },
+    find: () => { const all = feeling.people.filter(p => whereIs(p.id)?.visible), who = all[Math.floor(Math.random() * all.length)]; if (who) speak(who); },
+    open: () => ui.showPerson(game, speakers.get(id), feeling) };
+  const speak = who => { speakers.set(id, who); item.text = lineOf(feeling, who, day); };
+  const still = own && feeling.people.find(p => p.id === own.id);
+  still ? speak(still) : speakers.delete(id);
+  return item;
+}
+/** Somebody under a finger. */
+function personAt(x, y) {
+  let best = null, near = 20;
+  for (const id of people.outside(game).keys()) { const p = whereIs(id), d = p?.visible ? Math.hypot(p.x - x, p.y + 8 - y) : Infinity; if (d < near) { near = d; best = id; } }
+  return best && residentsOf(game).find(p => p.id === best);
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
 const isAway = () => Math.max(Math.abs(controls.target.x), Math.abs(controls.target.z)) > LANDS[0].size / 2 + 1.5 && !toScreen(0, 0, 0).visible;
@@ -826,7 +849,7 @@ const orders = {
   onQuick: type => { if (!busy) tools.startPlacing(type); },
   onUndo: () => { if (!busy) tools.undo(); },
   onHome: () => flyTo(0, 0), onMap: toggleMap,
-  onFly: figures => showOnMap([figures].flat()),
+  onFly: figures => showOnMap([figures].flat()), onSelect: f => tools.select(f),
   onUpgrade: f => { if (!busy) tools.upgrade(f); },
   onSave: what => { game.saveFor(what); play('select'); ui.refresh(game); findUrgent(); save(); },
   onFollow: type => { game.followWonder(type); play('select'); ui.refresh(game); save(); },
@@ -875,7 +898,7 @@ const orders = {
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
 ui.setPops(popsShown);
@@ -887,6 +910,7 @@ const tools = createTools({
   changed: () => changed(),
   onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
   onPop: (x, y) => { const there = pops.tap(x, y); if (there) play('select'); return there; },
+  onPerson: (x, y) => { const who = personAt(x, y); if (who) { play('select'); ui.showPerson(game, who); } return Boolean(who); },
   onMap: () => mapped, toLand: (x, y) => { const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
   inView: ({ x, y }) => { if (mapped) return false; const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
@@ -966,6 +990,7 @@ function frame(now) {
   influence.update(t, dt);
   if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   if (numbers && !mapped) onScreen(numbers, 0.9, l => ui.showNumbers(l));
+  outside = null;
   pops.frame(dt, { on: playing && !busy && !mapped && !numbers && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });

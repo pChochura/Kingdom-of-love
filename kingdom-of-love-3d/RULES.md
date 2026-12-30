@@ -53,6 +53,17 @@ While there are people for every job, everybody works and nothing here matters. 
 - **Rivals** share their hands evenly over all their workplaces, and their goods do not depend on them.
 - **Kingdoms from before edition 5** get the love they lose with their goods as a boost for ten days.
 
+### What can be seen of it
+
+Nothing below changes a number: the rules decide, and the villagers show it.
+
+- **Residents** (`js/residents.js`): every bed has a person with a name, a home and a job, the same after every reload and never saved. Workers come from the closest homes. Every third bed of a house is a child's while it has no work.
+- **Errands** (`js/errands.js`): goods are carried where they are used: to the next workshop, to homes, to the market, and to the quay while a ship trades.
+- **Idle places** stand still, and goods lie ready beside those that make some: one piece, a few, or a stack.
+- **Free time**: people visit the church, the library, the inn, the museum and the bathhouse, and in the evening many who are close go to church or to the inn.
+- **Signs** (`Game.signs`, `js/pops.js`): what is wrong with a building or plant. It stays until it is solved or waved away when something withers tonight, nobody works there, or the place does nothing at all. Everything else comes and goes. A sign that was waved away comes back only when the trouble was over in between. This is kept on the device.
+- **Bubbles** (`js/feelings.js`): what people need and enjoy, always true. Cold homes, too little food and the worst noise stay like the important signs. In a rescue nobody names a need before it is over, and on a visit there are only joys. A tap shows the person. The page about the people lists the same, and the menu switches all of it: all, only problems, none.
+
 In the code: `crews`, `crewOf(f)`, `filled(f)` and `deserted(f)` in `js/kingdom.js`, `hasCrews` tells the player's kingdom from the others. `crews` is null while nobody is missing. In a save a marked figure has `first: true`. `node --no-warnings sim/crews.mjs` checks all of it, also that the build map promises what building really brings.
 
 ## Goods and comforts

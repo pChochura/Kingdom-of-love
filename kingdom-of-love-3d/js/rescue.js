@@ -140,6 +140,8 @@ export class Rescue extends Town {
   get aims() { return this.batch(() => Object.entries(this.town.aims).map(([of, least]) => { const have = MEASURES[of].of(this); return { of, have, least, ok: have >= least }; })); }
   get solved() { return !this.over && this.held >= HOLD; }
   get finished() { return this.solved || super.finished; }
+  /** Nobody names a need before it is over: that would give the answer away. See feelings.js. */
+  get quiet() { return !this.finished; }
   /** value: days that were left, so that more is better, as in every other town. */
   get standing() {
     const used = this.day - this.first;
