@@ -605,6 +605,18 @@ Barracks have room for 5, 10, 18, 30 soldiers. Training costs $40, keeping one $
 
 The rivals build none of the goods and roads above that came later: better roads, stables, cherries, walnuts, flowers, pastures, carpenters, weavers and shepherd huts. They may hold them on a land they took, and they buy these goods.
 
+### Battles that can be seen
+
+The night decides a battle as ever; in the morning it is acted out where it happened, before the news. Nothing below changes a number.
+
+- **What is shown**: ships land, both sides form up on the beach, archers shoot from up to four watchtowers near by, and one side gives way. Raiders carry crates and sacks to their ships, and the buildings the rules picked lose their level in a cloud of dust. On land that is taken the flag changes its colour. Nobody dies: exactly as many as were lost sit down and are helped away.
+- **How many**: up to 60 on a side, allies in their own colour among them. Above that one figure stands for several, and the words give the true number. Where there are too few soldiers, up to eight villagers help with brooms, hoes and pitchforks. They are for show and count for nothing.
+- **Several in one night**: the one that matters most is shown (Home first, then land that changes hands). The others have a **Watch** button in the news until the game is loaded again.
+- **To leave it**: *Skip*, Escape or Back at any moment, or double speed. The kingdom is saved before the scene begins, so a scene never comes twice and nothing depends on watching it.
+- **Not shown** with *Battles: Only the news* in the menu (kept on the device), in the Town of the Day, on visits and on Stormwatch. With reduced motion there is a still picture above the news instead.
+
+In the code: `Rivals.takeBattles()` hands out the facts of the night's battles, which are not part of a save. `js/battle-scene.js` turns them into a script, where every place is a matter of the time alone; `js/battles.js` runs it, `js/fighters.js` draws it. `node --no-warnings sim/battles.mjs` checks the scenes on every land: numbers, losses, buildings, loot and flag have to agree with the facts, and nobody may walk through a house or into the sea.
+
 ## The Town of the Day
 
 Whoever has won a Kingdom of Love once finds a small town on the title screen: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
