@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Game, RANKS, TYPES, SIZE, LANDS, landAt, labelOf, signedCash, signedLove } from './game.js';
+import { Game, RANKS, TYPES, SIZE, LANDS, landAt, labelOf } from './game.js';
 import { HANDHELD } from './kit.js';
 import { createWorld } from './world.js';
 import { createUI } from './ui.js';
@@ -187,7 +187,7 @@ function moveMap(dt) {
   controls.zoomSpeed = far > CLOSE ? 2.5 : 1; controls.zoomToCursor = mapped; // towards the island under the pointer
   if (mapped ? far < CLOSE * 1.25 : far > CLOSE * 1.4) {
     mapped = !mapped;
-    if (mapped) { if (tools.selected) tools.stop(); ui.setLabels([]); ui.showNumbers([]); } else { before = null; ui.setNames([]); }
+    if (mapped) { if (tools.selected) tools.stop(); ui.setLabels([]); } else { before = null; ui.setNames([]); }
     ui.setMap(mapped);
   }
   if (sunk !== Number(mapped)) {
@@ -375,7 +375,6 @@ function animateFigures(t, dt) {
 }
 
 let busy = false;
-let numbers = null; // what each figure brings, while the player wants to see it: [{ figure, kind, text }]
 
 // ---- Where help is needed
 /** Glides to some figures and draws rings around them; from a list, to those on the land of the first. */
@@ -482,7 +481,6 @@ function changed({ report } = {}) {
   save();
   tools.refresh();
   game.batch(findUrgent);
-  if (numbers) countNumbers();
   const events = game.takeEvents();
   if (daily && (game.finished || game.over)) return endTown();
   if (events.some(e => e.kind === 'won')) openAlbum();
@@ -491,11 +489,6 @@ function changed({ report } = {}) {
   if (news && !won && !wonders && !game.over) play(news, report ? 0 : 0.4);
   if (won) end(true, wonders ? finale : undefined); else if (wonders && !game.over) finale();
   if (game.over) end(false);
-}
-function countNumbers() {
-  numbers = game.batch(() => game.recount()).flatMap(({ f, money, love }) => [
-    Math.round(money * game.incomeFactor) && { figure: f, kind: 'money', text: signedCash(money * game.incomeFactor) },
-    Math.abs(love) >= 0.05 && { figure: f, kind: 'love', text: signedLove(love) }].filter(Boolean));
 }
 function end(won, then = () => {}) {
   tools.stop();
@@ -791,7 +784,15 @@ function pick(clientX, clientY) {
   const far = !body && across.pick(ray.ray), island = far ? LANDS.find(l => [...sights.values()].includes(far) ? l.kind === 'storm' : l.old) : p && world.islandAt(p.x, p.z);
   return { figure: figure || (inside && game.figureAt(tile.x, tile.y)) || null, tile: inside ? tile : null, island };
 }
-addEventListener('gesturestart', e => e.preventDefault()); // Safari would zoom the page all the same
+// Safari would zoom the page all the same. Should it be zoomed anyway, fingers may zoom it everywhere, the map too, until it is back.
+const zoomed = () => visualViewport.scale > 1.01;
+addEventListener('gesturestart', e => { if (!zoomed()) e.preventDefault(); });
+const tellZoom = () => document.documentElement.classList.toggle('zoomed', zoomed());
+visualViewport.addEventListener('resize', tellZoom);
+tellZoom();
+// A reload starts at the normal size. Safari brings the old zoom back with the scroll position, and looks at the scale again only when the words of the tag change.
+history.scrollRestoration = 'manual';
+if (zoomed()) document.querySelector('meta[name=viewport]').content += ', minimum-scale=1';
 canvas.addEventListener('wheel', () => { flight = null; }, { passive: true });
 canvas.addEventListener('pointerdown', () => { flight = null; });
 canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = pops.over(e.clientX, e.clientY) ? 'pointer' : ''; });
@@ -869,7 +870,6 @@ const orders = {
   onStorm: (what, ...args) => { const { storm } = game, how = { send: 'send', recall: 'recall', tower: 'buildTower', answer: 'answer' }[what]; if (what === 'save') { storm.setSaving(...args); play('select'); return changed(); } act(how && storm[how](...args)); },
   onClock: (land, season) => act(game.setClock(land, season)),
   onRepeat: (voyage, again) => { game.setRepeat(voyage, again); play('select'); save(); },
-  onNumbers: on => { numbers = null; if (on) countNumbers(); },
   onChores: list => { game.setChorePriority(list); people.sync(game, kingdoms()); ui.refresh(game); findUrgent(); save(); },
   onRoyal: id => act(game.chooseRoyal(id)),
   onProject: () => act(game.payRoyalProject()),
@@ -897,7 +897,7 @@ const orders = {
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onNumbers', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
 ui.setPops(popsShown);
@@ -988,9 +988,8 @@ function frame(now) {
   pointAway(); notePrices();
   influence.update(t, dt);
   if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
-  if (numbers && !mapped) onScreen(numbers, 0.9, l => ui.showNumbers(l));
   outside = null;
-  pops.frame(dt, { on: playing && !busy && !mapped && !numbers && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
+  pops.frame(dt, { on: playing && !busy && !mapped && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
   world.update(t, dt, target.x, target.z);
   people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
   figures3D.cull(camera); across.cull(camera);
