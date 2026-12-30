@@ -16,6 +16,7 @@ import { createSky } from './sky.js';
 
 const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
 const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, SUN_FAR = 40, WIDE = 4; // WIDE: how much more land the shadow map takes in on the map
+const LAST = { ground: 1, sea: 2, sky: 3 }; // renderOrder: these are dear to paint and lie behind everything else, so they come after it and only where they show
 const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
 
 /** Figures without windows or lanterns: they light no ground at night. */
@@ -295,7 +296,7 @@ const homestead = home => [[0, 0, 3], [-0.2, 0.14, 2], [0.17, 0.17, 2.2]].map(([
 function homesteadModel() { const house = buildings.House(3, 7); house.traverse(o => { if (o.isMesh) o.material = matte; }); return house; }
 const groundOf = (l, many, tiles, uniforms) => {
   const m = new THREE.Mesh(groundGeometry(l, many), groundMaterial({ uTiles: { value: tiles }, uHalf: { value: new THREE.Vector2(l.hx, l.hz) }, uCentre: { value: new THREE.Vector2(l.cx, l.cz) }, uMeadow: { value: new THREE.Vector4(...new THREE.Color(l.meadow[0]).toArray(), l.meadow[1]) }, ...uniforms }));
-  m.receiveShadow = true;
+  m.receiveShadow = true; m.renderOrder = LAST.ground;
   return m;
 };
 
@@ -420,11 +421,16 @@ function scatter(scene, parts, places, material, castShadow) {
     m.userData.local = part.matrixWorld.clone(); m.castShadow = castShadow; m.receiveShadow = true; scene.add(m);
     return m;
   });
-  const put = i => meshes.forEach(m => { m.setMatrixAt(i, dummy.multiplyMatrices(places[i].matrix, m.userData.local)); m.instanceMatrix.needsUpdate = true; });
+  const drawn = []; // places by their number in the meshes. Those shrunk to nothing are left out: most plants of a large town lie under its buildings
+  const put = (p, i) => { drawn[i] = p; p.nr = i; meshes.forEach(m => { m.setMatrixAt(i, dummy.multiplyMatrices(p.matrix, m.userData.local)); m.instanceMatrix.needsUpdate = true; }); };
   const up = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion(), size = new THREE.Vector3();
-  places.forEach((p, i) => {
-    p.matrix = new THREE.Matrix4(); turn.setFromAxisAngle(up, p.turn);
-    p.grow = k => { size.setScalar(Math.max(p.size * k, 1e-4)); p.matrix.compose(p.pos, turn, size); put(i); };
+  places.forEach(p => {
+    p.matrix = new THREE.Matrix4(); p.nr = -1;
+    p.grow = k => {
+      if (p.size * k > 1e-3) { p.matrix.compose(p.pos, turn.setFromAxisAngle(up, p.turn), size.setScalar(p.size * k)); put(p, p.nr < 0 ? drawn.length : p.nr); }
+      else if (p.nr >= 0) { const last = drawn.pop(); if (last !== p) put(last, p.nr); p.nr = -1; } // the last one fills the gap
+      for (const m of meshes) m.count = drawn.length;
+    };
     p.grow(1);
   });
   meshes.forEach(m => m.computeBoundingSphere()); // at full size: plants only ever shrink from here
@@ -630,7 +636,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   const boards = GEO.map(layBoard), charted = chartOf(chart);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ ...charted, uSea, uTime: time }));
-  sea.position.y = SEA; sea.receiveShadow = true;
+  sea.position.y = SEA; sea.receiveShadow = true; sea.renderOrder = LAST.sea;
   const nearby = new THREE.Group(); // what the map leaves out: it is too small there, in the way, or no island to go to
   const aloft = new THREE.Group(), hills = new THREE.Group(); // of that: what is in the air, which goes first, and the hills in the haze, which sink
   let haze = farIslands(), wild = 0; // wild: how far the land has turned into the map, 0 to 1
@@ -660,7 +666,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   const stars = new THREE.Points(starShape, new THREE.ShaderMaterial({ ...dots,
     vertexShader: 'attribute float size; uniform float uTime, uScale; varying float vShine; void main() { vShine = 0.75 + 0.25 * sin( uTime * 2.0 + position.x * 3.0 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position.z = gl_Position.w * 0.99998; gl_PointSize = size * uScale; }',
     fragmentShader: 'uniform float uNight; varying float vShine; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vec3( 0.95, 0.97, 1.1 ) * vShine, uNight * uNight * ( 1.0 - r * r ) ); if ( r > 1.0 ) discard; }' }));
-  stars.frustumCulled = false; sky.add(stars); sky.renderOrder = -1; scene.add(sky);
+  stars.frustumCulled = false; sky.add(stars); sky.renderOrder = LAST.sky; scene.add(sky);
 
   // Fireflies over the meadow at night.
   const flyRng = rngFrom(9), flyAt = [];
@@ -1221,7 +1227,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const { tiles } = tileMap(l); blanks.push(tiles);
       view.add(groundOf(l, true, tiles, { uTime: time, uNight: nightAmount, uGrid: { value: 0 }, uTown: { value: 1 } }));
     }
-    const water = new THREE.Mesh(sea.geometry, seaMaterial({ ...chartOf(map), uSea, uTime: time })); water.position.set(middle.x, SEA, middle.z); water.receiveShadow = true;
+    const water = new THREE.Mesh(sea.geometry, seaMaterial({ ...chartOf(map), uSea, uTime: time })); water.position.set(middle.x, SEA, middle.z); water.receiveShadow = true; water.renderOrder = LAST.sea;
     view.add(sun, sun.target, fill.clone(), water);
     const { byLand } = plant(view, leafy, { geo, few: !alone, models: flora });
     if (!geo[0].shape) scatter(view, flatten(homesteadModel()), homestead(geo[0]), leafy, true);
