@@ -1,6 +1,6 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
 import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
-import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf } from './kingdom.js';
+import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf, missingOf } from './kingdom.js';
 import { RIVALS, CREW } from './rivals.js';
 import { PORTS } from './ports.js';
 import { tx, tr, language, LANGUAGES } from './lang.js';
@@ -160,9 +160,9 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     el.money.classList.toggle('loss', game.money < 0);
     const debt = taxes.owed(game); owed.hidden = !debt; if (debt) setText(owed, debt);
     el.loveDay.className = `delta ${tone(tonight)}`;
-    // The night takes less than what is missing: say how much that is, or new trees would seem to do nothing.
+    // The night takes less than what is missing: say how much is missing, as that decides how fast love fades.
     missing.hidden = tonight >= 0 || game.loveChange <= game.loveProduction;
-    if (!missing.hidden) setText(missing, tx`Your people miss ${Math.round(-game.loveProduction)}% love a day. At most ${-game.loveChange}% fades a night.`);
+    if (!missing.hidden) setText(missing, tx`${Math.round(missingOf(game.loveProduction, game.drain) * 100)}% of the love your people need is missing. ${Math.round(-tonight * 10) / 10}% fades tonight.`);
     const { ceiling } = game; hunger.hidden = ceiling >= 100; if (!hunger.hidden) setText(hunger, tx`Hunger stops love at ${Math.floor(ceiling)}%`);
     loveStop.hidden = ceiling >= 100; loveStop.style.left = ceiling + '%';
     if (!visited) needBars.refresh(game);

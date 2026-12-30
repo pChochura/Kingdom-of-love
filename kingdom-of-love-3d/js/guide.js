@@ -60,7 +60,7 @@ export const TOPICS = [
     ['Food', 'Every kind of food has its part of the bar. Hungry people work up to a quarter slower, and love stops at 60% when there is none.', 'Church'],
     ['Comfort and luxury', 'Houses above level 4 need timber, cloth and furniture. The top levels of churches, libraries, inns, plazas and guildhalls need honey, truffles, wine and pearls.', 'Church'],
     ['New goods', 'A good that begins to be needed counts after 5 days. The number on the bar says how many are left.', 'Church'],
-    ['Falling love', 'At most 6% fades in a night, so there is time to act. At 0% the kingdom is lost.'],
+    ['Falling love', 'The more love is missing, the faster it fades: at most 5% to 15% a night. At 0% the kingdom is lost.'],
     ['Trying things out', 'You can undo until the day ends.'],
   ] },
   { id: 'places', name: 'Good places', fact: 'What stands well beside what', mark: 'home', lines: [

@@ -4,7 +4,7 @@ Build anywhere on your island, press Next day, keep love above 0. The numbers li
 
 ## Ranks
 
-Population raises your rank. Ranks are never lost. "Not falling" means that the coming night does not lower love, with everything that counts that night: the 6% limit and people who fix up homes.
+Population raises your rank. Ranks are never lost. "Not falling" means that the coming night does not lower love, with everything that counts that night: the [limit of a night](#money-and-love) and people who fix up homes.
 
 | Rank | Needs | Bonus | Unlocks |
 |---|---|---|---|
@@ -21,7 +21,8 @@ These are the numbers of the classic map. Other maps ask for more or fewer peopl
 ## Money and love
 
 - **Mood.** Love sets income: ×1.25 from 75%, ×1 from 40%, ×0.75 from 20%, ×0.5 below that.
-- **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours. However much is missing, love fades by at most 6% a night.
+- **People** cost 0.43% love a day each, and 0.0155% more for every person above 50: 80 people cost 0.9% each, 140 people 1.8%, and it never gets more than 2.1%. The town of a rival that joined you is counted by itself, so it does not crowd yours.
+- **Fading.** The more of the love people need is missing, the faster it fades: by at most 5% a night, and 10% more times the share that is missing. With a tenth missing that is 6%, with half 10%, with everything 15%. So full love lasts two seasons when hardly anything is missing, and about a week when nobody cares at all, in a town of any size. A town that misses less than its limit loses only what is missing. The rivals lose at most 6%.
 - **Homes.** People live in houses, at landings and at the monument, and work everywhere else: no building has both. Every level of a house or landing brings more people. The rivals go by the same rule. In kingdoms from before this rule nobody is lost: whoever lived in a church, granary, sawmill or mill and finds no room lodges in the houses (`lodgers` in the save).
 - **The monument** earns $24 a day, so that the first days need little waiting.
 - **Copies get dearer.** Every copy you own makes the next one 14% dearer, plants 5%, pastures and sprinklers 7%, landmarks 50%. Roads, canals and walls keep their price. Plants that came by themselves do not count.
@@ -195,7 +196,7 @@ In the code: `js/weather.js` holds the years (`Climate`: `lengths`, `at`, `spell
 
 ### Simulation
 
-`sim/` plays the real rules without a screen, to see what a change does to the pace of a game: `node --no-warnings sim/run.mjs [games] [difficulty] [days]` for the day each rank is reached (with `NO_WEATHER=1` for the game as it was, and `IGNORE_FORECAST=1` for a player who never reads the forecast) and `node --no-warnings sim/drag.mjs` for what weather costs a finished town, with and without a station. `sim/baseline.txt` is the game before weather. `sim/saves.mjs` writes kingdoms that stand on a day of each weather, for a look in the browser.
+`sim/` plays the real rules without a screen, to see what a change does to the pace of a game: `node --no-warnings sim/run.mjs [games] [difficulty] [days]` for the day each rank is reached (with `NO_WEATHER=1` for the game as it was, and `IGNORE_FORECAST=1` for a player who never reads the forecast) and `node --no-warnings sim/drag.mjs` for what weather costs a finished town, with and without a station. `node --no-warnings sim/fading.mjs` checks how fast love fades. `sim/baseline.txt` is the game before weather. `sim/saves.mjs` writes kingdoms that stand on a day of each weather, for a look in the browser.
 
 ## What everything earns
 
