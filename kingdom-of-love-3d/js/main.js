@@ -431,10 +431,14 @@ function bubble(feeling) {
   still ? speak(still) : speakers.delete(id);
   return item;
 }
-/** Somebody under a finger. */
+/** Somebody under a finger: as large as they are drawn, but never too small to hit. */
 function personAt(x, y) {
-  let best = null, near = 20;
-  for (const id of people.outside(game).keys()) { const p = whereIs(id), d = p?.visible ? Math.hypot(p.x - x, p.y + 8 - y) : Infinity; if (d < near) { near = d; best = id; } }
+  let best = null, near = Infinity;
+  for (const [id, at] of people.outside(game)) {
+    const head = toScreen(at.x, at.y, at.z), feet = toScreen(at.x, at.y - 0.27, at.z); // people are about that tall
+    const d = Math.hypot(head.x - x, (head.y + feet.y) / 2 - y);
+    if (head.visible && d < near && d <= Math.max(12, (feet.y - head.y) * 0.6)) { near = d; best = id; }
+  }
   return best && residentsOf(game).find(p => p.id === best);
 }
 /** Whether the first island is far behind: out of its shores, and its middle not on the screen. */
