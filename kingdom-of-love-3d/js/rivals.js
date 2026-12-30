@@ -1,6 +1,6 @@
 // The two kingdoms across the sea: how they build, trade, love and fight. Pure state, no rendering.
 import { TILES } from './lands.js';
-import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, suits, MOST_FIGURES, Kingdom } from './kingdom.js';
+import { variety, isSea, LANDS, TYPES, RANKS, GOODS, ALL_GOODS, FOREIGN, COMFORTS, WEDDING, DIFFICULTIES, COLD, landAt, shoreSides, tilesOf, atShore, goodBuild, goodGround, MOST_FIGURES, Kingdom } from './kingdom.js';
 import { lackOf } from './mega.js';
 import { PORTS, Port } from './ports.js';
 import { tx } from './lang.js';
@@ -608,8 +608,8 @@ export class Rivals {
   #recall(r) { for (const a of this.armies) if (a.rival === r.id && !a.back) a.back = this.#game.day + MARCH[a.kind]; this.hold(); }
   /** What protects a land of the player: its own defence, the people on it, and help from allies. */
   guardOf(name) {
-    const g = this.#game, land = landNamed(name), help = this.kingdoms.reduce((n, r) => r.status === 'ally' ? n + Math.floor((r.soldiers - r.away) / 3) : n, 0);
-    return 2 + g.defenceOf(name) + g.peopleOn(land) / 15 + help;
+    const g = this.#game, help = this.kingdoms.reduce((n, r) => r.status === 'ally' ? n + Math.floor((r.soldiers - r.away) / 3) : n, 0);
+    return 2 + g.defenceOf(name) + g.joinedTo(name).reduce((n, l) => n + g.peopleOn(l), 0) / 15 + help;
   }
   /** What protects a land of a rival. */
   #wallOf(r, name) { return 2 + r.defenceOf(name) + r.peopleOn(landNamed(name)) / 15; }
@@ -883,7 +883,7 @@ export class Rivals {
         ![v.lastKind, v.lastGift, v.lastFeast, v.nextRequest, v.warSince, v.nextAttack, v.truce].every(day) || !int(v.wins, 0, 1e6) || !(v.request === null || v.request && num(v.request.money, 0, 1e9) && day(v.request.until))) bad();
       for (const f of v.figures) {
         const t = f && Object.hasOwn(TYPES, f.type) && TYPES[f.type], l = t && int(f.x, -500, 500) && int(f.y, -500, 500) && landAt(f.x, f.y);
-        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) || !suits(f.type, l) || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
+        if (!l || !v.lands.includes(l.name) || !goodBuild(f) || spots(f).some(s => taken.has(s)) || t.shore && !atShore(f) && f.type !== 'Landing' || !goodGround(f, l) || t.lays || !int(f.level, 1, f.type === 'Road' ? 3 : t.cost.length) || t.maxLife && !num(f.life, 0, 1e3)) bad();
         for (const s of spots(f)) taken.add(s);
       }
       if (s.awake && !v.lands.every(n => { const { x, y } = landNamed(n).landing; return v.figures.some(f => f.type === 'Landing' && f.x === x && f.y === y); })) bad();

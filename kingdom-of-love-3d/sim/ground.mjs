@@ -1,0 +1,77 @@
+// Checks the land that players create, see js/filling.js: what may be made, what it is like, what stays when islands grow together, and that a save tells the truth.
+// node --no-warnings sim/ground.mjs
+import { Game, LANDS, RANKS, landAt } from '../js/game.js';
+import { TILES, isMade, massOf, startNow } from '../js/lands.js';
+import { WEDDING, shoreSides, soilAt } from '../js/kingdom.js';
+import { tilePrice } from '../js/filling.js';
+
+let checks = 0, faults = 0;
+const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };
+const fresh = (seed = 5, id = 'classic') => {
+  const g = new Game(null, seed, 'normal', { id, ...startNow(), id, old: undefined }); g.guide = null;
+  Object.assign(g, { rank: RANKS.length - 1, weddingDays: WEDDING.goal, money: 1e9, love: 90 });
+  for (const l of LANDS.filter(l => l.kind)) g.figures.push({ type: 'Landing', x: l.landing.x, y: l.landing.y, level: 1 });
+  const h = new Game(JSON.parse(JSON.stringify(g))); h.settle(); return h;
+};
+const again = g => new Game(JSON.parse(JSON.stringify(g)));
+const same = (a, b) => JSON.stringify(again(a)) === JSON.stringify(again(b)); // a load puts some of the towns of rivals in another order
+const bad = (g, change, what) => { const s = JSON.parse(JSON.stringify(g)); change(s); let read = true; try { Game.check(s); } catch { read = false; } ok(!read, `a save with ${what} is read`); };
+const land = name => LANDS.find(l => l.name === name);
+const make = (g, tiles) => { const p = g.makeGround(tiles.map(([x, y]) => ({ x, y }))); g.nextDay(); return p; };
+/** All water between two columns, in rows y0 to y1, from the west. */
+const strip = (x0, x1, y0, y1 = y0) => Array.from({ length: x1 - x0 + 1 }, (_, i) => Array.from({ length: y1 - y0 + 1 }, (_, j) => [x0 + i, y0 + j])).flat();
+
+// ---- one tile, and what it costs
+let g = fresh();
+ok(g.canMakeGround, 'the open sea has begun');
+ok(g.whyNoGround(15, 7) === '', 'beside home'); ok(g.whyNoGround(16, 7) !== '', 'not without a neighbour'); ok(g.whyNoGround(16, 7, [{ x: 15, y: 7 }]) === '', 'but beside the plan'); ok(g.whyNoGround(3, 3) !== '', 'not on land');
+const had = g.money, p = g.makeGround([{ x: 15, y: 7 }, { x: 16, y: 7 }, { x: 40, y: 7 }]);
+ok(p.count === 2 && p.cost === tilePrice(0) + tilePrice(1) && g.money === had - p.cost, 'two tiles at 5000 and 6000');
+ok(!landAt(15, 7) && g.works.length === 2 && g.tilePrice === tilePrice(2), 'they come in the morning');
+g.undo(); ok(g.money === had && !g.works.length, 'undo takes the order back');
+g.makeGround([{ x: 15, y: 7 }, { x: 16, y: 7 }]); ok(again(g).works.length === 2, 'an order stands in a save'); g.nextDay();
+ok(landAt(15, 7) === LANDS[0] && isMade(16, 7) && !isMade(14, 7), 'there in the morning'); ok(!g.obstacle('House', 16, 7), 'one can build there');
+ok(shoreSides(16, 7).length === 3 && !shoreSides(14, 7).length, 'the shore moved out');
+const poor = fresh(); poor.money = 11500; const few = poor.planGround(strip(15, 20, 7).map(([x, y]) => ({ x, y }))); ok(few.count === 2 && few.reason, 'only what the money reaches');
+
+// ---- the sea stays open where it is needed
+g = fresh(); g.place('Harbour', 14, 7);
+let cut = g.planGround(strip(15, 17, 5, 9).map(([x, y]) => ({ x, y }))); ok(!cut.count && /sea/.test(cut.reason), 'a harbour keeps the sea');
+const coral = land('Coral Cay'), at = coral.landing; cut = g.planGround([[at.x, at.y + 1], [at.x - 1, at.y + 1], [at.x + 1, at.y + 1]].map(([x, y]) => ({ x, y }))); ok(!cut.count, 'a landing keeps the sea');
+ok(/not yours/.test(g.whyNoGround(...(l => [l.x - 1, l.y + 4])(land('Rosmere')))), 'nothing beside a rival');
+
+// ---- islands grow together
+g = fresh(8); const rich = land('Greenholm');
+const gap = strip(LANDS[0].x + LANDS[0].w, rich.x - 1, 1, 2); make(g, gap);
+ok(massOf(rich) === LANDS[0], 'one piece of land'); ok(massOf(land('Stonehook')) === land('Stonehook'), 'the others are islands');
+ok(TILES.get(LANDS[0]).length + TILES.get(rich).length === 225 + 49 + gap.length, 'every tile has a land'); ok(landAt(rich.x, rich.y) === rich, 'and keeps it');
+ok(g.joinedTo('Home').includes(rich) && !g.joinedTo('Home').includes(land('Stonehook')), 'joined'); ok(g.ferries === g.settled.length - 1, 'one ship is free');
+g.placeMany('Road', strip(14, rich.x, 1).map(([x, y]) => ({ x, y }))); ok(g.connected(g.figureAt(14, 1)).includes(g.figureAt(rich.x, 1)), 'a road leads across');
+make(g, strip(LANDS[0].x + LANDS[0].w, rich.x - 1, 3, 6)); ok(!shoreSides(rich.landing.x, rich.landing.y).length, 'its landing can be built in then'); ok(same(g, again(g)), 'also in a save');
+const alone = g.wallsOf('Home'); ok(g.rules.raids ? g.place('Watchtower', rich.x + 3, rich.y + 5) || true : true); ok(g.defenceOf('Home') >= alone, 'they defend each other');
+
+// ---- ground is ordinary, whatever it counts to
+g = fresh(11); const edge = [rich.x + rich.w, rich.y + 3]; make(g, [edge, [edge[0] + 1, edge[1]]]);
+ok(landAt(...edge) === rich && soilAt(...edge) !== rich, 'it counts to the island, not its soil');
+ok(!g.obstacle('Vineyard', rich.x + 5, rich.y + 3), 'grapes on the old ground'); ok(g.obstacle('Vineyard', ...edge) !== '', 'none on the new');
+const snow = g.addIsland({ kind: 'snowy', name: 'Frostholm', shape: 'v.v.v.v.v' });
+let beside = null; for (const [x, y] of TILES.get(snow)) for (const [dx, dy] of shoreSides(x, y)) if (!beside && !(x === snow.landing.x && y === snow.landing.y) && !g.planGround([{ x: x + dx, y: y + dy }]).reason) beside = [x + dx, y + dy];
+make(g, [beside]); ok(isMade(...beside), 'ground beside the snow');
+ok(!g.obstacle('Tree', ...beside), 'trees grow on it'); ok(g.obstacle('Tree', snow.x + 2, snow.y + 2) !== '', 'and still not in the snow');
+ok(g.seasonOf({ x: snow.x, y: snow.y }).id === 'winter' && g.seasonOf({ x: beside[0], y: beside[1] }).id === g.season.id, 'each has its season');
+
+// ---- saves
+g.placeMany('Tree', [{ x: beside[0], y: beside[1] }]);
+const copy = again(g); ok(same(copy, g), 'a save comes back the same'); copy.nextDay(); g.nextDay(); ok(same(copy, g), 'and goes on the same');
+bad(g, s => { s.ground.Home = [3, 3]; }, 'ground on land'); bad(g, s => { s.ground.Home = [60, 60]; }, 'ground of its own'); bad(g, s => { s.ground.Home = [15]; }, 'half a tile'); bad(g, s => { s.ground.Atlantis = [15, 3]; }, 'an unknown land');
+bad(g, s => { s.rank = 1; s.weddingDays = 0; }, 'ground before the open sea'); bad(g, s => { s.works = [{ x: 1, y: 2 }]; }, 'a broken order');
+ok(!JSON.stringify(fresh()).includes('"ground"'), 'a save without created ground is as it was');
+
+// ---- a whole sea of it, and islands that are bought later keep away
+g = fresh(3); const t0 = performance.now(); let all = [];
+for (let r = 1; r < 8; r++) all.push(...strip(-r, 14 + r, -r), ...strip(-r, 14 + r, 14 + r), ...strip(-r, -r, 1 - r, 13 + r), ...strip(14 + r, 14 + r, 1 - r, 13 + r));
+const big = make(g, all); ok(big.count > 400, `a large plan (${big.count}: ${big.reason})`); const took = performance.now() - t0;
+const t1 = performance.now(), more = g.addIsland({ kind: 'plain', name: 'Late Isle', shape: 'v.v.v.v.v' }); ok(more && TILES.get(more).every(([x, y]) => !isMade(x, y)), 'a new island beside it');
+ok(same(g, again(g)), 'and a save of all of it');
+console.log(`${checks} checks, ${faults ? faults + ' wrong' : 'all fine'}. ${big.count} tiles planned and made in ${Math.round(took)} ms, a place for an island in ${Math.round(performance.now() - t1)} ms`);
+process.exit(faults ? 1 : 0);

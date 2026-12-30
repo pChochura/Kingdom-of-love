@@ -215,10 +215,10 @@ export function placeIsland({ kind, name, shape, stands, x, y }, coming = []) {
   const s = readShape(shape), [home] = LANDS, lands = [...LANDS]; for (const o of coming) lands.push(openLand(o, lands) ?? bad());
   if (!s) return null;
   if (x === undefined) {
-    let least = Infinity;
+    let least = Infinity; const ground = [...madeOn].map(k => ({ x: k % WIDE - 128, y: Math.floor(k / WIDE) - 128, w: 1, h: 1 })), free = l => ground.every(o => gap(l, o) >= 8);
     for (let j = -EDGE; j + s.h <= EDGE; j++) for (let i = -EDGE; i + s.w <= EDGE; i++) {
       const l = { x: i, y: j, w: s.w, h: s.h }, far = (2 * i + s.w - 1 - 2 * MIDDLE) ** 2 + (2 * j + s.h - 1 - 2 * MIDDLE) ** 2; // twice the way from middle to middle
-      if (far < least && gap(l, home) >= OUT && clear(l, lands)) { least = far; x = i; y = j; }
+      if (far < least && gap(l, home) >= OUT && clear(l, lands) && free(l)) { least = far; x = i; y = j; }
     }
     if (x === undefined) return null;
   }
@@ -254,7 +254,7 @@ function landingOn(l, taken) {
 export const LANDS = [];
 /** What the player can settle. */
 export const ISLANDS = [];
-/** Every tile of a land, as [x, y]. */
+/** Every tile of a land, as [x, y]: those it always had, l.tiles, and the ground that was created there. */
 export const TILES = new Map();
 const WIDE = 256, grid = new Uint8Array(WIDE * WIDE); // number of the land on every tile, from 1
 export const landAt = (x, y) => x < -128 || x > 127 ? undefined : LANDS[grid[tileOf(x, y)] - 1];
@@ -276,6 +276,61 @@ function shoresOf(l) {
   return all;
 }
 
+// ---------- created ground ----------
+// Ground that the player had made in the sea, one tile after the other, each beside its land. In a save it is `ground`: { name of a land: [x, y, x, y, ...] }. It counts to that land,
+// but has nothing of what is special there: it is ordinary ground with the seasons of home. Lands may grow together; each keeps its name and its tiles.
+let made = {}; const madeOn = new Set();
+/** Whether a tile is created ground. */
+export const isMade = (x, y) => madeOn.has(tileOf(x, y));
+/** The created ground in use, as in a save. */
+export const groundNow = () => Object.fromEntries(Object.entries(made).map(([name, at]) => [name, [...at]]));
+/** The same with more tiles: [{ x, y, land }], land: its name. */
+export function moreGround(ground, tiles) {
+  const all = Object.fromEntries(Object.entries(ground).map(([name, at]) => [name, [...at]]));
+  for (const { x, y, land } of tiles) (all[land] ??= []).push(x, y);
+  return all;
+}
+export const inReach = (x, y) => Math.abs(x) <= EDGE && Math.abs(y) <= EDGE;
+const tilesOfLand = l => l.tiles ??= Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)]);
+/** What a save says about created ground, not trusted: land -> [[x, y]]. Every tile has to touch its land, or one of those before it. */
+function readGround(ground, lands) {
+  const out = new Map(); if (typeof ground !== 'object' || ground === null || Array.isArray(ground)) bad();
+  const names = Object.keys(ground); if (!names.length) return out;
+  const owner = new Map(lands.flatMap(l => tilesOfLand(l).map(([x, y]) => [tileOf(x, y), l])));
+  for (const name of names) {
+    const l = lands.find(o => o.name === name && !o.old), at = ground[name], tiles = [];
+    if (!l || !Array.isArray(at) || !at.length || at.length % 2 || at.length > 2 * MOST_GROUND) bad();
+    for (let i = 0; i < at.length; i += 2) {
+      const x = at[i], y = at[i + 1];
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !inReach(x, y) || owner.has(tileOf(x, y)) || !SIDES.some(([dx, dy]) => owner.get(tileOf(x + dx, y + dy)) === l)) bad();
+      owner.set(tileOf(x, y), l); tiles.push([x, y]);
+    }
+    out.set(l, tiles);
+  }
+  return out;
+}
+const MOST_GROUND = 20000; // more than anybody can pay for: only so that no save is without end
+/** The shore of all land together, once some of it was created: islands may have grown into each other. more: tiles to add, [{ x, y }]. The same as shoresOf(). */
+export function shoresWith(more = []) {
+  const tiles = [...TILES.values()].flat().concat(more.map(({ x, y }) => [x, y])); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of tiles) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const all = shoresOf({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tiles });
+  return { all, sides: (x, y) => all.get(tileOf(x, y)) ?? INLAND };
+}
+/** Lands that have grown together: land -> the first of them, for every land that touches another. */
+const MASS = new Map();
+/** The first land of all that hang together with this one: itself, as long as it is an island. */
+export const massOf = l => MASS.get(l) ?? l;
+function findMasses() {
+  MASS.clear(); if (!madeOn.size) return;
+  for (const l of LANDS) {
+    if (MASS.has(l)) continue;
+    const all = [l]; MASS.set(l, l);
+    for (const o of all) for (const [x, y] of TILES.get(o)) for (const [dx, dy] of SIDES) { const n = landAt(x + dx, y + dy); if (n && !MASS.has(n)) { MASS.set(n, l); all.push(n); } }
+    if (all.length < 2) MASS.delete(l);
+  }
+}
+
 const known = new Map(), followers = []; // start -> its land: the same objects whenever it is used again
 const reached = new Map(); // the same for the islands of the open sea, by their record
 let current, extra = []; // as in a save
@@ -286,12 +341,12 @@ export const islandsNow = () => extra.map(r => ({ ...r, landing: [...r.landing],
 export function onStart(tell) { followers.push(tell); tell(known.get(JSON.stringify(current))); }
 /**
  * Fills LANDS and everything that hangs on it for a start, and the islands of the open sea a kingdom owns: records as they stand in a save, not trusted.
- * Throws when something is wrong with either, and changes nothing then.
+ * ground: what was created, as in a save. Throws when something is wrong with any of it, and changes nothing then.
  */
-export function useStart(start, islands = []) {
+export function useStart(start, islands = [], ground = {}) {
   if (!goodStart(start) || !Array.isArray(islands) || islands.length > 50) bad();
   const next = plainStart(start), key = JSON.stringify(next), same = current !== undefined && key === JSON.stringify(current);
-  if (same && JSON.stringify(islands) === JSON.stringify(extra)) return;
+  if (same && JSON.stringify(islands) === JSON.stringify(extra) && JSON.stringify(ground) === JSON.stringify(made)) return;
   if (!known.has(key)) known.set(key, landsFor(next));
   const all = known.get(key), lands = [...all.lands], records = [];
   for (const o of islands) {
@@ -299,23 +354,26 @@ export function useStart(start, islands = []) {
     if (!reached.has(id)) reached.set(id, l);
     lands.push(reached.get(id)); records.push(record);
   }
-  current = next; extra = records;
+  const own = readGround(ground, lands);
+  current = next; extra = records; made = Object.fromEntries([...own].map(([l, tiles]) => [l.name, tiles.flat()]));
   LANDS.splice(0, LANDS.length, ...lands);
   ISLANDS.splice(0, ISLANDS.length, ...LANDS.filter(l => l.kind));
-  TILES.clear(); grid.fill(0); shores.clear();
+  TILES.clear(); grid.fill(0); shores.clear(); madeOn.clear();
   LANDS.forEach((l, n) => {
-    l.tiles ??= Array.from({ length: l.size ** 2 }, (_, i) => [l.x + i % l.size, l.y + Math.floor(i / l.size)]);
-    l.shores ??= shoresOf(l);
-    TILES.set(l, l.tiles);
-    for (const [x, y] of l.tiles) grid[tileOf(x, y)] = n + 1;
-    for (const [tile, sides] of l.shores) shores.set(tile, sides);
+    const more = own.get(l) ?? [];
+    tilesOfLand(l); TILES.set(l, more.length ? [...tilesOfLand(l), ...more] : tilesOfLand(l));
+    for (const [x, y] of TILES.get(l)) grid[tileOf(x, y)] = n + 1;
+    for (const [x, y] of more) madeOn.add(tileOf(x, y));
+    if (!own.size) for (const [tile, sides] of l.shores ??= shoresOf(l)) shores.set(tile, sides);
   });
+  if (own.size) for (const [tile, sides] of shoresWith().all) shores.set(tile, sides);
+  findMasses();
   if (!same) for (const tell of followers) tell(all);
 }
 /** Does something that may use another start, and comes back to this one. */
 export function apart(work) {
-  const before = current, had = extra;
-  try { return work(); } finally { useStart(before, had); }
+  const before = current, had = extra, ground = made;
+  try { return work(); } finally { useStart(before, had, ground); }
 }
 
 /** The start of the kingdom this browser keeps, or of the one that is visited, or of the town of the day. Anything odd means the classic map; whether the rest can be read is up to Game. */
