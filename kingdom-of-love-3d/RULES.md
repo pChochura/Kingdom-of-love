@@ -617,6 +617,18 @@ The night decides a battle as ever; in the morning it is acted out where it happ
 
 In the code: `Rivals.takeBattles()` hands out the facts of the night's battles, which are not part of a save. `js/battle-scene.js` turns them into a script, where every place is a matter of the time alone; `js/battles.js` runs it, `js/fighters.js` draws it. `node --no-warnings sim/battles.mjs` checks the scenes on every land: numbers, losses, buildings, loot and flag have to agree with the facts, and nobody may walk through a house or into the sea.
 
+### Warlord: battles that are played
+
+So far only a test, at an address that ends in `#battle`, with a town and an army of its own. No kingdom is read or written, and nothing in the game leads there.
+
+- **Your army** is four groups: 10 and 8 spearmen, 10 archers and 6 riders. Place them, then start. The page says how often the captain would win from there without orders, from 120 battles played in the background.
+- **Orders** are for a whole group: *Hold*, *Charge*, *Fall back* and *Protect*, or a tap on a place, a house or an enemy. Time stands still while a group is chosen. Groups without an order follow the captain.
+- **Kinds**: spearmen beat riders, riders beat archers, archers beat spearmen. Rams break walls and gates. Watchtowers shoot by themselves.
+- **Courage** falls with losses and an attack from behind, and comes back near the square. A group without any flees. Nobody dies.
+- **The end**: a raid is over when the raiders are beaten or away with their loot, an invasion also when they have held the square for 20 seconds.
+
+In the code: `js/battle.js` is the whole battle, 10 steps a second, from a seed and the orders alone, so the same battle ends the same in every browser. `js/battlefield.js` turns a town into its map, `js/trial.js` holds the test town, `js/war.js` shows it and takes the orders, `js/war-ui.js` is the panel. `node --no-warnings sim/warlord.mjs [battles]` checks that the stronger side wins as often as it should and that a battle can be played again from its orders. `node --no-warnings sim/orders.mjs [battles] [attack] [seed]` measures what orders are worth.
+
 ## The Town of the Day
 
 Whoever has won a Kingdom of Love once finds a small town on the title screen: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
