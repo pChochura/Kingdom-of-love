@@ -36,6 +36,7 @@ export const ICONS = {
   tower: svg('<path d="M6.500 21V10L4 8V3h3.200v2h3.200V3h3.200v2h3.200V3H20v5l-2.500 2v11h-3.700v-3.300a1.800 1.800 0 0 0-3.600 0V21z" fill="currentColor"/>'),
   flag: svg('<path d="M6 21V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0z" fill="currentColor"/>'),
   tools: svg('<path d="M4 8.500L9.500 3l6.500 4-1.500 1.500 1 1-3 3-1-1-1.500 1.500z" fill="#6b4326"/><path d="M12 11.500l8 8" stroke="#a06a3c" stroke-width="3.600" stroke-linecap="round"/>'),
+  keys: svg('<rect x="2" y="5.500" width="20" height="13" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/>' + line('M6.500 9.700h.01M10.200 9.700h.01M13.800 9.700h.01M17.500 9.700h.01M8 14.300h8')),
   menu: svg(line('M5 7h14M5 12h14M5 17h14')),
   book: svg('<path d="M12 6.500C9.500 4.500 6 4 2.500 4.500v14c3.500-.5 7 0 9.500 2 2.500-2 6-2.500 9.500-2v-14C18 4 14.500 4.500 12 6.500z" fill="currentColor"/><path d="M12 7v12.500M5 8.500c1.600 0 3 .3 4.300 1M5 12c1.600 0 3 .3 4.300 1M19 8.500c-1.600 0-3 .3-4.300 1M19 12c-1.600 0-3 .3-4.300 1" fill="none" stroke="#edbd74" stroke-width="1.500" stroke-linecap="round"/>'),
   spring: svg('<g fill="#e889a4" stroke="#a83c5e" stroke-width="1"><circle cx="12" cy="6.300" r="3.600"/><circle cx="17.500" cy="10.300" r="3.600"/><circle cx="15.400" cy="16.700" r="3.600"/><circle cx="8.600" cy="16.700" r="3.600"/><circle cx="6.500" cy="10.300" r="3.600"/></g><circle cx="12" cy="12" r="2.900" fill="#f2b632"/>'),

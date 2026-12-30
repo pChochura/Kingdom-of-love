@@ -988,7 +988,7 @@ export const TEXTS = {
   'All four stages cost {0}. It cannot be moved. Taking it down gives back half of the money and no goods.': 'Wszystkie cztery etapy kosztują {0}. Tej budowli nie da się przenieść. Po rozbiórce wraca połowa pieniędzy, a towary przepadają.',
   'Pay {0}': 'Zapłać {0}', 'Begin for {0}': 'Zacznij za {0}', 'The games are on': 'Igrzyska trwają', 'Hold the games?': 'Urządzić igrzyska?', 'They last until day {0}': 'Potrwają do dnia {0}',
   'Races, music and cheering crowds': 'Wyścigi, muzyka i wiwatujące tłumy', 'Once a season.': 'Raz na porę roku.', 'Hold the games': 'Urządź igrzyska', 'Games': 'Igrzyska',
-  'That is half of what you paid. The goods are gone.': 'To połowa tego, co zapłacono. Towary przepadają.', 'Turn': 'Obróć', 'Turn it the other way round (R)': 'Obróć w drugą stronę (R)', 'Building takes {0}': 'Budowa zużywa {0}',
+  'That is half of what you paid. The goods are gone.': 'To połowa tego, co zapłacono. Towary przepadają.', 'Turn': 'Obróć', 'Turn it the other way round': 'Obróć w drugą stronę', 'Building takes {0}': 'Budowa zużywa {0}',
   'Began the next stage of {0}': 'Następny etap budowy: {0}', 'Part of it would stand in the water.': 'Część stałaby w wodzie.', 'Something stands on one of its tiles.': 'Na jednym z tych pól coś już stoi.',
   'This only stands on an island of the open sea.': 'To może stać tylko na wyspie otwartego morza.', '{0} already has a mega structure.': '{0}: wielka budowla już tu stoi.',
   // the Seven Wonders
@@ -1425,6 +1425,11 @@ export const TEXTS = {
   'Ships from {0} reach {1}. Aboard: {2}.': 'Statki z {0:gen} dopływają do {1:gen}. Na pokładzie: {2}.', 'Your ships reach {0}. Aboard: {1}.': 'Twoje statki dopływają do {0:gen}. Na pokładzie: {1}.',
   'Waiting for you: {0}.': 'Czeka na ciebie: {0}.', 'Waiting for you: {0}. Villagers help them.': 'Czeka na ciebie: {0}. Pomagają mieszkańcy.', 'On your side: {0}.': 'Po twojej stronie: {0}.', 'On your side: {0}, allies among them.': 'Po twojej stronie: {0}, w tym sojusznicy.', 'On your side: {0}. Villagers help them.': 'Po twojej stronie: {0}. Pomagają mieszkańcy.',
   'There are no soldiers here. The villagers take up brooms and pitchforks.': 'Nie ma tu żołnierzy. Mieszkańcy chwytają za miotły i widły.', 'Nobody is here to stop them.': 'Nikt ich tu nie powstrzyma.', 'Nobody is here to stop you.': 'Nikt cię tu nie powstrzyma.',
+  // ---- shortcuts, see keys.js
+  'Keyboard shortcuts': 'Skróty klawiszowe', 'Always': 'Zawsze', 'With a building selected': 'Przy wybranym budynku', 'With a plan in hand': 'Przy planowaniu', 'Build another': 'Zbuduj jeszcze jeden',
+  'Press a letter. Escape keeps the old one.': 'Naciśnij literę. Escape zostawia dotychczasową.', 'Only letters can be chosen.': 'Można wybrać tylko litery.', '{0} now has {1}.': '{0} ma teraz {1}.', 'Back to the usual keys': 'Przywróć domyślne klawisze',
+  'Hold Shift or {0} while you play to see the keys on the buttons. Click a key here to change it.': 'Przytrzymaj podczas gry Shift lub {0}, a przyciski pokażą swoje klawisze. Kliknij tu klawisz, żeby go zmienić.',
+  'Always the same: 1 to 5 build again what you built last, the arrows move a plan or the map, Enter builds the plan, Escape cancels, and Ctrl+Z or Cmd+Z undoes.': 'Zawsze takie same: 1 do 5 buduje ponownie to, co ostatnio, strzałki przesuwają plan albo mapę, Enter buduje plan, Escape anuluje, a Ctrl+Z lub Cmd+Z cofa.',
   // ---- land out of the sea
   'Land out of the sea': 'Ląd z morza', 'Make land': 'Usyp ląd', 'The next tile: {0}': 'Następne pole: {0}', 'Tomorrow morning: {0}.': 'Jutro rano: {0}.',
   'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together.': 'Każ usypać ląd w morzu przy swoich brzegach. To zwykła ziemia z porami roku jak w domu, a wyspy mogą się ze sobą połączyć.',
