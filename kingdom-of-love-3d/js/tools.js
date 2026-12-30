@@ -38,7 +38,7 @@ function walkTo(walk, to) {
  * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
  * onPop(x, y): whether a note over the town was there, which has done what it does.
- * onPerson(x, y): the same for somebody of the town. Buildings and plants come first, but not roads: people walk there.
+ * onPerson(x, y): the same for somebody of the town. Buildings, plants and ground to build on come first, but not roads: people walk there.
  * looking: figures can only be selected, nothing can be planned or changed.
  * onLooked(): the player has seen what a house touches, and closed its menu. inView(tile): on the screen and not behind a panel. flyTo(x, z): the camera.
  */
@@ -337,12 +337,13 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     if (holding()) { const tile = aim(x, y); if (mode.quick && !mode.tiles.length && !(tile && !why(tile))) return stop(); if (tile) point(tile); if (mode.quick && !mode.tiles.length) stop(); return; }
     if (onPop(x, y)) return;
     const { figure, tile, island } = pick(x, y);
-    if ((!figure || figure.type === 'Road') && onPerson(x, y)) return;
+    const free = !figure && tile && !looking && game().canPlace(tile.x, tile.y);
+    if ((figure ? figure.type === 'Road' : !free && !mode) && onPerson(x, y)) return; // beside an open menu a tap only closes it
     const { rivals } = game(), rival = rivals.kingdoms.find(k => figure ? k.figures.includes(figure) : island && k.lands.includes(island.name));
     if (rival) { stop(); ui.closeBuild(); play('select'); return ui.showRivals(game(), rival.id); }
     if (figure && figure !== mode?.figure) { ui.closeBuild(); return ui.sheet() ? visit(figure) : select(figure); } // a sheet could lie over the building
     if (mode) return stop();
-    if (tile && !looking && game().canPlace(tile.x, tile.y)) return openBuild(tile);
+    if (free) return openBuild(tile);
     ui.closeBuild();
     if (island?.old) { play('select'); return ui.showOld(game()); }
     const castle = island?.kind === 'storm' && (!tile || landAt(tile.x, tile.y) !== island || game().shut(tile.x, tile.y)); // or a part that is not won yet
