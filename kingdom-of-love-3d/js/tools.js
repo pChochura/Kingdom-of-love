@@ -161,7 +161,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     play('select'); draw();
   }
   /** Water beside the land of the player that is to become land, see filling.js. */
-  /** first: a tile that was pointed at, { x, y }. Then it is only about that one: anywhere else ends it, and so does the order. ordered: only tells that a tile is on its way. */
+  /** first: a tile that was pointed at, { x, y }. Then it is over with the order, or once no tile is left. ordered: only tells that a tile is on its way. */
   function startFilling(first = null, ordered = false) {
     stop();
     if (looking || busy() || !game().canMakeGround) return;
@@ -333,7 +333,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   function tap(x, y) {
     if (onMap()) return toLand(x, y);
-    if (holding()) { const tile = aim(x, y); if (mode.quick && !(tile && (mode.tiles.some(t => same(t, tile)) || !why(tile)))) return stop(); if (tile) point(tile); if (mode.quick && !mode.tiles.length) stop(); return; }
+    if (holding()) { const tile = aim(x, y); if (mode.quick && !mode.tiles.length && !(tile && !why(tile))) return stop(); if (tile) point(tile); if (mode.quick && !mode.tiles.length) stop(); return; }
     if (onPop(x, y)) return;
     const { figure, tile, island } = pick(x, y);
     if ((!figure || figure.type === 'Road') && onPerson(x, y)) return;
