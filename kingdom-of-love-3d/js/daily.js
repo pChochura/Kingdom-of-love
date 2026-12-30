@@ -51,6 +51,8 @@ export class Town extends Game {
   furnish() {}
   /** Whether nothing was done yet: everything costs money. */
   get untouched() { return this.day === this.first && this.money === (this.plan.money ?? MONEY); }
+  /** Ten days are too short for bars as well. */
+  get hasBars() { return false; }
   get bans() { return TWISTS[this.town?.twist]?.bans ?? []; } // none yet while Game is being made
   unlocked(type) { return !this.bans.includes(type) && super.unlocked(type); }
   get buildable() { return super.buildable.filter(t => !this.bans.includes(t)); }

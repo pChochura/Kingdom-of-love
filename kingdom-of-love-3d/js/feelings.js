@@ -45,11 +45,11 @@ export function feelingsOf(kingdom, { joysOnly = kingdom.quiet, residents = resi
 
     if (!joysOnly) {
       say('cold', true, 'winter', living([...kingdom.coldHomes]), LINES.cold, { keep: true, help: 'Timber keeps homes warm. Build a sawmill beside trees, or buy some.' });
-      comforts.forEach(({ id, name, share }, i) => { if (share < 1) say(id, true, 'crate', grown.slice(Math.floor(grown.length * share)), LINES[name], { keep: id === 'food' && share < 0.5, help: tx`${name}: enough for ${Math.floor(share * 100)}% of the people. It takes more of this: ${COMFORTS[i].goods.map(g => g.toLowerCase()).join(', ')}.` }); });
+      comforts.forEach(({ id, name, share }, i) => { if (share < 1) say(id, true, 'crate', grown.slice(Math.floor(grown.length * share)), LINES[name], { keep: id === 'food' && share < 0.5, help: tx`${name}: enough for ${Math.floor(share * 100)}% of the people. It takes more of this: ${(kingdom.bars?.find(b => b.id === id)?.parts.filter(p => p.state === 'on' && p.have < p.need).map(p => p.good) ?? COMFORTS[i].goods).map(g => g.toLowerCase()).join(', ')}.` }); });
       const loud = groupBy(houses.filter(r => r.noise.length), r => r.noise[0]);
       const [[worst] = []] = [...loud].sort((a, b) => b[1].length - a[1].length);
       for (const [o, near] of loud) say(`noise ${o.x},${o.y}`, true, 'alert', living(near.map(r => r.f)), at(LINES.noise, o.type), { keep: o === worst, figure: o, help: tx`${labelOf(o.type)}: too close to homes. Move it or the house. A church with bells drowns out the noise, and a house of level 7 has thick walls.` });
-      if (kingdom.loveTonight < 0 && kingdom.love / -kingdom.loveTonight < SOON) say('fading', true, 'broken', grown, LINES.fading, { help: 'Love is falling: more people cost more of it. Plant trees, or hold off on houses.' });
+      if (kingdom.loveDrift < 0 && kingdom.love / -kingdom.loveDrift < SOON) say('fading', true, 'broken', grown, LINES.fading, { help: 'Love is falling: more people cost more of it. Plant trees, or hold off on houses.' });
       say('hands', true, 'people', residents.filter(p => p.work && kingdom.slowed(p.work)), LINES.hands, { help: 'Build or raise houses, so that every job is filled.' });
       say('green', true, 'leaf', living(houses.filter(r => !r.green.length).map(r => r.f)), LINES.green, { help: 'A tree, a pond or a house with a garden beside a home brings love.' });
       say('idle', true, 'hands', residents.filter(p => !p.work && !p.chore && !p.child), LINES.idle, { help: 'More people than jobs. New workplaces give them something to do.' });

@@ -9,7 +9,7 @@ import { svg, line, h, icon, button, dropdown, iconButton, setText, clamp, cash,
 const BELL = svg('<path d="M12 2.500c-4 0-6.500 3-6.500 7 0 4-1.200 5.500-2.500 7h18c-1.300-1.500-2.500-3-2.500-7 0-4-2.500-7-6.500-7z" fill="currentColor"/><path d="M9.300 18.500a2.800 2.800 0 0 0 5.400 0z" fill="currentColor"/>');
 const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="currentColor"/>' + line('M11 6.500h10M11 12h10M11 17.500h10'));
 const POINTER = svg('<path d="M4 3l17 9-17 9z" fill="currentColor"/>');
-const KIND_ICONS = { dry: 'drop', dying: 'leaf', worn: 'tools', workers: 'people', idle: 'coin', love: 'broken', money: 'coin', cold: 'winter', goal: 'coin' };
+const KIND_ICONS = { dry: 'drop', dying: 'leaf', worn: 'tools', workers: 'people', idle: 'coin', love: 'broken', money: 'coin', cold: 'winter', goal: 'coin', hunger: 'sheaf' };
 const OPEN_ICONS = { visitor: 'guest', wish: 'star', army: 'shield', sea: 'ship', people: 'people' };
 const NATURE = Object.values(STANDS); // was there before anybody came
 export const iconOf = t => KIND_ICONS[t.kind] ?? OPEN_ICONS[t.open] ?? 'alert';

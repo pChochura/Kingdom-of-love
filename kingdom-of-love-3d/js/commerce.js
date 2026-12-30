@@ -1,5 +1,5 @@
 // The Goods page, the Trade page of another kingdom, and how far the Great Wedding is.
-import { COMFORTS } from './kingdom.js';
+import { needRows } from './needs-ui.js';
 import { tx, tr } from './lang.js';
 import { waitingSites } from './mega-ui.js';
 import { h, icon, clamp, num, cash, days } from './dom.js';
@@ -15,17 +15,11 @@ const pay = money => h('b', { class: money > 0 ? 'gain' : '' }, money > 0 ? '+' 
 export function createCommerce({ onRival, entry, why, orderButton }) {
   // ---------- goods ----------
   const goodsFact = game => {
-    const low = game.comforts.reduce((a, c) => !a || c.share < a.share ? c : a, null);
+    const low = game.bars.filter(b => b.state === 'on').reduce((a, c) => !a || c.share < a.share ? c : a, null);
     if (low) return low.share >= 1 ? 'Everyone has enough' : tx`${low.name} ${Math.floor(low.share * 100 + 1e-9)}%`;
     const spare = game.stock.filter(s => s.spare > 0).length;
     return spare ? tx`${spare} goods to spare` : 'Nothing to spare yet';
   };
-  function comfort(c) {
-    const lack = Math.max(0, Math.ceil(c.need - c.have - 1e-9)), words = tx`${num(Math.floor(c.have))} of ${num(Math.ceil(c.need))}`;
-    return h('li', { class: 'comfort' }, h('b', {}, c.name), h('span', { class: 'comfort-share' }, words), bar(c.share >= 1 ? 'meter-leaf' : 'meter-leaf low', c.name, c.share, words),
-      c.stored > 0 && h('p', {}, tx`${num(c.stored)} of it from the ice cellar`),
-      lack > 0 && h('p', {}, tx`${num(lack)} more a day: ${COMFORTS.find(o => o.id === c.id).goods.map(g => tr(g.toLowerCase())).join(', ')}`));
-  }
   function wedding(game) {
     const w = game.wedding;
     if (!w) return null;
@@ -37,8 +31,8 @@ export function createCommerce({ onRival, entry, why, orderButton }) {
   }
   function goodsTabs(game) {
     const rows = game.stock.filter(s => s.made || s.got);
-    const party = wedding(game), needs = game.comforts.length > 0 || party;
-    return [needs && { id: 'needs', label: 'What people need', render: () => [game.comforts.length > 0 && [h('p', { class: 'hint' }, 'Well-kept people use up less love.'), h('ul', { class: 'comforts' }, game.comforts.map(comfort)),
+    const party = wedding(game), needs = game.bars.length > 0 || party;
+    return [needs && { id: 'needs', label: 'What people need', render: () => [game.bars.length > 0 && [h('p', { class: 'hint' }, 'Every good has its own part of a bar. Well-kept people also use up less love.'), needRows(game),
       game.larderRoom > 0 && h('p', { class: 'hint' }, tx`In the ice cellar: ${num(game.larder)} of ${num(game.larderRoom)} units of food.`)], party] },
       { id: 'stock', label: 'What you make', render: () => [waitingSites(game),
       rows.length ? h('ul', { class: 'sea-list goods-list' }, rows.map(s => entry(s.good, h('p', {}, tx`${num(s.made + s.got)} a day`, s.building > 0 && ['. ', tx`Building takes ${num(s.building)}`]), h('b', { class: `goods-spare ${s.spare ? 'gain' : ''}` }, s.spare ? tx`${num(s.spare)} spare` : 'none spare'))))

@@ -29,6 +29,8 @@ import { createOld } from './old-ui.js';
 import { createSea } from './sea-ui.js';
 import { createStorm } from './storm-ui.js';
 import { createGuide } from './guide-ui.js';
+import { createNeeds, NEED_ICONS } from './needs-ui.js';
+import { groupOf as needOf } from './needs.js';
 import { createPeople } from './people-ui.js';
 import { calmOf } from './mega.js';
 import { createMega, guestRow } from './mega-ui.js';
@@ -64,7 +66,8 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   };
   const popBar = meter('meter-plum', 'People until the next rank'), loveBar = meter('meter-rose', 'Love'), wishBar = meter('meter-leaf', 'Wish');
   const goalTick = h('span', { class: 'goal-tick' });
-  loveBar.el.append(goalTick);
+  const loveStop = h('span', { class: 'love-stop', hidden: true }); // what hunger keeps out of reach
+  loveBar.el.append(loveStop, goalTick);
   const perDay = () => h('span', { class: 'per-day' }, ' a day');
   const goalItems = Array.from({ length: 6 }, () => ({ mark: h('span', { class: 'mark' }), text: h('span') }));
   const goals = h('ul', { class: 'goals', 'aria-label': 'Needed for the next rank', hidden: true }, goalItems.map(g => (g.el = h('li', {}, g.mark, g.text))));
@@ -73,7 +76,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const seasonButton = h('button', { type: 'button', class: 'season', onclick: () => lastGame && showSeasons(lastGame) }, seasonIcon, el.season, el.day);
   const weatherIcon = icon('w-fair'), weatherName = h('span', { class: 'weather-name' }), weatherNext = h('span', { class: 'day weather-next' });
   const weatherButton = h('button', { type: 'button', class: 'season weather', hidden: true, onclick: () => lastGame && showForecast(lastGame) }, weatherIcon, weatherName, weatherNext);
-  const shortHands = h('p', { class: 'short-hands', hidden: true }), missing = h('p', { class: 'short-hands', hidden: true }), owed = h('p', { class: 'short-hands', hidden: true });
+  const shortHands = h('p', { class: 'short-hands', hidden: true }), missing = h('p', { class: 'short-hands', hidden: true }), owed = h('p', { class: 'short-hands', hidden: true }), hunger = h('p', { class: 'short-hands', hidden: true });
   const wishNote = h('section', { class: 'wish', 'aria-label': 'Wish of the people', hidden: true },
     h('div', { class: 'wish-head' }, h('span', { class: 'wish-label' }, 'The people wish'), el.wishDays),
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
@@ -89,14 +92,15 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   }
   // On a small screen the board is one thin strip, so that the city has the room. A tap on it shows the rest: rank, season, goals and wish.
   const moreButton = h('button', { type: 'button', class: 'hud-more', 'aria-label': 'Goals, season and wish', 'aria-expanded': 'false', onclick: () => openBoard(!root.classList.contains('board-open')) });
-  const openBoard = on => { root.classList.toggle('board-open', on); moreButton.setAttribute('aria-expanded', String(on)); };
+  const openBoard = on => { if (!on) needBars.fold(); root.classList.toggle('board-open', on); moreButton.setAttribute('aria-expanded', String(on)); };
+  const needBars = createNeeds({ closed: () => compact.matches && !root.classList.contains('board-open'), onOpen: () => openBoard(true) });
   const hudBoard = h('section', { class: 'hud board', 'aria-label': 'Your kingdom' },
     h('div', { class: 'hud-head' }, rankButton), seasonButton, weatherButton,
     h('div', { class: 'paper hud-stats' },
       h('div', { class: 'stat stat-money' }, icon('coin', 'stat-icon'), h('span', { class: 'sr' }, 'Money'), el.money, h('span', { class: 'sub' }, el.moneyDay, perDay())),
       h('div', { class: 'stat stat-people' }, icon('people', 'stat-icon'), h('span', { class: 'sr' }, 'People'), el.pop, h('span', { class: 'sub' }, el.popNext, el.popGoal), popBar.el),
       h('div', { class: 'stat stat-love' }, icon('heart', 'stat-icon'), h('span', { class: 'sr' }, 'Love'), el.love, h('span', { class: 'sub' }, el.mood, h('span', { class: 'love-day' }, el.loveDay, perDay())), loveBar.el),
-      goals, owed, missing, shortHands, wonders.line, goalLine, moreButton));
+      goals, owed, missing, hunger, shortHands, wonders.line, goalLine, moreButton), needBars.el);
   const goalsCount = h('span', { class: 'tool-count' });
   const kingdomButton = visited ? iconButton('tool kingdom-btn', 'About this kingdom', 'flag', () => showVisited(lastGame)) : iconButton('tool kingdom-btn', 'Your kingdom: goals, people and goods', 'flag', () => lastGame && showKingdom(lastGame));
   kingdomButton.append(h('span', { class: 'tool-name' }, visited ? 'About this kingdom' : town ? 'Your town' : 'Your kingdom'), visited ? '' : goalsCount);
@@ -159,6 +163,9 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     // The night takes less than what is missing: say how much that is, or new trees would seem to do nothing.
     missing.hidden = tonight >= 0 || game.loveChange <= game.loveProduction;
     if (!missing.hidden) setText(missing, tx`Your people miss ${Math.round(-game.loveProduction)}% love a day. At most ${-game.loveChange}% fades a night.`);
+    const { ceiling } = game; hunger.hidden = ceiling >= 100; if (!hunger.hidden) setText(hunger, tx`Hunger stops love at ${Math.floor(ceiling)}%`);
+    loveStop.hidden = ceiling >= 100; loveStop.style.left = ceiling + '%';
+    if (!visited) needBars.refresh(game);
     setText(el.popNext, next ? final ? tx`Goal is ${next.population}` : tx`${next.name} at ${next.population}` : 'Highest rank');
     setText(el.popGoal, next && !town ? tx`of ${next.population}` : ''); // the strip on a phone has no room for a name
     popBar.el.hidden = !next;
@@ -203,7 +210,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       el.wishReward.replaceChildren(...rewardParts(wish));
       wishBar.set(have / count, el.wishCount.textContent);
     }
-    if (visited) { wishNote.hidden = goalLine.hidden = missing.hidden = owed.hidden = true; host.replaceChildren(typed(nameOfHost(game))); } else updateChips(game);
+    if (visited) { wishNote.hidden = goalLine.hidden = missing.hidden = owed.hidden = hunger.hidden = true; host.replaceChildren(typed(nameOfHost(game))); } else updateChips(game);
     build?.update(game);
     updateQuick(game);
     updateTonight(game);
@@ -254,7 +261,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   }
   /** Where a trouble can be dealt with, when it is not a building on the map. */
   function openTrouble(what) {
-    ({ visitor: showVisitor, wish: showWish, army: showArmy, sea: showSea, storm: g => showSea(g, 'storm'), goal: () => onGoal?.(), people: g => showKingdom(g, 'people') })[what]?.(lastGame);
+    ({ visitor: showVisitor, wish: showWish, army: showArmy, sea: showSea, storm: g => showSea(g, 'storm'), goal: () => onGoal?.(), people: g => showKingdom(g, 'people'), goods: g => showKingdom(g, 'goods') })[what]?.(lastGame);
   }
   function showWish(game) {
     const w = game.wish;
@@ -412,6 +419,8 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       add('crate', 'Deliveries', '', !most ? tx`A paved road beside it brings goods from ${what} further away.` : used ? [got, more].filter(Boolean).join(' ')
         : near ? 'Everything its road leads to is around it already, and that needs no road.' : tx`Its road leads to no ${what} yet. It is enough to touch the edge of some.`, most ? '' : 'later');
     }
+    const group = game.hasBars && game.makes(f) && needOf(TYPES[type].good);
+    if (group) add(NEED_ICONS[group.id], 'Adds to', group.name, '', 'brief');
     if (type === 'DigSite') add('search', 'Finds', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length < FINDS.length ? tx`The chance for tonight is ${percent(game.findChance(f) * game.filled(f))}.` : 'Everything is found.');
     if (type === 'Museum') add('star', 'On show', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length ? game.finds.length < FINDS.length ? 'Every new find raises more love.' : 'Everything is found.' : 'A dig site has to find something first.');
     if (type === 'Bank' && game.debt) add('coin', 'Loan', cash(game.debt.owed), tx`The bank takes ${cash(game.debt.night)} a night. It has to stay until the loan is paid back.`);
@@ -453,6 +462,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     if (jobs) facts.push(row('tools', 'Work here', people(jobs), !exists ? 'They come from anywhere in the kingdom' : game.filled(f) === 1 ? 'Every job is filled' : game.deserted(f) && game.slowed(f) ? 'Nobody is here, so it makes nothing' : game.slowed(f) ? tx`Only ${game.crewOf(f)} here, so it makes less` : tx`Only ${game.crewOf(f)} here, but it brings as much love`));
     if (reach || FAR[t.via]) facts.push(row('reach', 'Reach', reach ? tiles(reach) : FAR[t.via], reach ? FAR[t.via] ?? 'In every direction' : null));
     if (t.good && (f.type !== 'Farm' || exists && game.makes(f))) facts.push(row('crate', 'Goods', t.good, 'For markets, ships and deals'));
+    if (!exists && game.hasBars && t.good && needOf(t.good)) facts.push(row(NEED_ICONS[needOf(t.good).id], 'Adds to', needOf(t.good).name, f.type === 'Farm' && 'With pigs that dig for truffles'));
     if (cap) facts.push(row('people', 'Live here', people(cap), exists && calmOf(game).has(game.landOf(f)) ? 'Thanks to the great treehouse they feel less crowded' : tx`They use up ${dec(cap * game.drainEach)}% love a day`));
     if (lifeMax) facts.push(exists
       ? row('leaf', 'Life', tx`${dec(f.life)} of ${lifeMax}`, game.watered(f) ? !game.wearOf(f) ? 'Cared for, so it does not age' : f.type === 'Wheat' ? 'Cared for, but the mill still wears it down' : 'Cared for, but the sawmill still wears it down' : 'Ages without a well, a pond or a gardener')
@@ -921,10 +931,11 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   }
   function showFestival(game) {
     const on = game.festival, o = game.festivalOffer(), no = blockedBy(o);
-    openDialog({ title: on ? on.ball ? 'The winter ball is on' : 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
+    openDialog({ title: on ? on.feast ? 'A feast for everyone' : on.ball ? 'The winter ball is on' : 'The festival is on' : 'Hold a festival?', cls: 'dialog-upgrade', body: h('div', { class: 'dialog-body' }, figureHead('Plaza', on ? tx`It lasts until day ${on.until}` : 'Music, lanterns and dancing', !on && h('p', { class: 'price' }, icon('coin'), cash(o.cost))),
       h('dl', { class: 'facts' }, !on && o.days > 0 && row('moon', 'Lasts', days(o.days)), (on ?? o).love ? row('heart', 'Love a day', signedLove((on ?? o).love), null, 'gain') : null, (on ?? o).income ? row('coin', 'Money a day', `+${percent((on ?? o).income + 1e-9)}`, null, 'gain') : null,
         !on && o.played ? row('star', 'Music', `+${percent(o.played)}`, 'Your own instruments make it stronger. This is counted already.', 'gain') : null,
         guestRow(row, on ?? o, on?.games || on?.ball)),
+      on?.feast && h('p', { class: 'hint' }, 'All bars were full for five nights, so your people celebrate on their own.'),
       !on && no && h('p', { class: 'reason' }, no)),
       actions: on ? [{ label: 'Close', focus: true }] : [{ label: 'Not now', cls: 'btn-plain', focus: !!no }, { label: 'Hold the festival', cls: 'btn-rose', icon: 'flags', disabled: !!no, focus: !no, run: () => onFestival?.() }] });
   }
@@ -1376,7 +1387,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   function hideFigureMenu() { if (!menu) return; const { el: panel, sizes } = menu; sizes?.disconnect(); menu = null; drop(panel); }
 
   // ---------- news: the note of the morning, the journal, and answers to what the player just did ----------
-  const LINE_ICONS = { tax: 'coin', loan: 'coin', portsOpen: 'ship', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', weather: 'w-fair', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
+  const LINE_ICONS = { needs: 'crate', tax: 'coin', loan: 'coin', portsOpen: 'ship', stormwatch: 'tower', mega: 'hammer', cellar: 'winter', sea: 'ship', find: 'star', friends: 'ship', deed: 'flag', keepsake: 'crown', royal: 'crown', journey: 'ship', settled: 'ship', cruise: 'heart', ship: 'ship', festival: 'flags', upkeep: 'coin', jobs: 'tools', cold: 'winter', trade: 'coin', guests: 'guest', love: 'heart', left: 'guest', rivalsAwake: 'crown', storm: 'broken', wish: 'heart', granted: 'check', expired: 'broken', rank: 'crown', weather: 'w-fair', visitor: 'guest', season: 'leaf', threat: 'shield', raided: 'swords', invaded: 'swords', battle: 'swords', warDeclared: 'swords', defended: 'shield', unsaved: 'alert', deal: 'coin', dealEnded: 'coin', peace: 'hands', allied: 'hands', joined: 'crown', conquered: 'flag', relation: 'hands', chores: 'hands', chore: 'hands', grown: 'leaf', died: 'leaf' };
   const BAD = ['storm', 'expired', 'threat', 'raided', 'invaded', 'warDeclared', 'lost'], GOOD_NEWS = ['deed', 'keepsake', 'journey', 'settled', 'cruise', 'granted', 'rank', 'defended', 'peace', 'allied', 'joined', 'conquered', 'deal', 'portsOpen'];
   /** An event of the rules as a line of the report: { kind, text, tone, weight, money, love, land, detail }. */
   function lineOf(e) {

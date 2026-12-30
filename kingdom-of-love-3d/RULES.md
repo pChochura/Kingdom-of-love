@@ -70,13 +70,31 @@ In the code: `crews`, `crewOf(f)`, `filled(f)` and `deserted(f)` in `js/kingdom.
 
 Every working building makes one unit of its goods a day for each of its levels. A farm makes one unit of truffles for every pig that digs. A merchant brings 8 units a day for as long as his goods last.
 
-Homes take goods, whatever deals leave of them, from what there is most of. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. Nothing is lost without them. Only the player's people give thanks this way, the rivals' do not. The town of a rival that joined goes on looking after itself: its people ask you for nothing, and what it makes is yours.
+Homes take goods, whatever deals leave of them. When everyone has some of a group, people cost 3% less love; when only half of them do, 1.5% less, and so on. For this any good of the group will do. Only the player's people give thanks this way, the rivals' do not. The town of a rival that joined goes on looking after itself: its people ask you for nothing, and what it makes is yours.
 
 | Group | From rank | Goods | One unit a day is enough for |
 |---|---|---|---|
 | Food | City | Flour, fish, cheese | 5 people |
 | Comfort | Kingdom of Love | Timber, cloth, furniture | 9 people |
 | Luxury | Isles of Love | Honey, wine, pearls, truffles | 5 people |
+
+**Bars.** Each group has a bar for the player's kingdom, on the main screen and on the page of the goods (`js/needs.js`, `js/needs-ui.js`).
+
+- **Every good has its part.** A bar has one segment for every good the player can make: its maker is unlocked and, for wine and pearls, its island is settled. Three goods of a group are a third each, and more of one never stands in for another. Food out of the ice cellar fills any gap.
+- **New goods wait 5 days.** A good that begins to be needed, by a new rank or a new island, is only announced at first: its segment is dashed and shows the days that are left. Then it counts. Whoever makes enough by then notices nothing.
+- **Seen before they matter.** A bar appears one rank before it counts: food from Town, comfort from City, luxury from Kingdom of Love.
+
+| Group | What a bar that is not full does |
+|---|---|
+| Food | Work is slower the next day, by up to a quarter with nothing to eat, for money and for goods. Makers of food never slow down. Love goes no higher than 100% less 40% times what is missing, so 60% with no food at all. Nothing lifts love above that, and what is above sinks by at most 3% a night |
+| Comfort | Houses need 50% for level 5, 75% for level 6 and 100% for level 7 |
+| Luxury | 75% for levels 7 and 8 of churches and libraries and level 4 of inns, plazas and guildhalls; 100% to begin a [mega structure](#mega-structures) |
+
+- Only the next step waits. What stands keeps its level, a mega structure that was begun goes on, and nobody loses a kingdom over hunger alone.
+- **A feast day** follows when all bars that count were full for 5 nights in a row: 5% love at once and 10% more money for a day. It comes by itself, costs nothing, at most once in 10 days and never during a festival.
+- **Kingdoms from before edition 6** get 10 days before anything counts.
+- The Town of the Day and the rescues have no bars, nor have the rivals.
+- In a save: `needs` (from which day on each good counts), `fed` (0 to 1, how well people ate last night) and `feast` (nights in a row, day of the last one). `node --no-warnings sim/needs.mjs` checks all of it.
 
 Goods are spare when the kingdom makes them itself and neither a deal nor its homes need them. What was bought is not sold on.
 
@@ -91,7 +109,7 @@ Goods are spare when the kingdom makes them itself and neither a deal nor its ho
 
 - **People** are everybody in the kingdom, also in the town of a rival that joined: they celebrate too. Such a town still asks for no goods itself, but its share of the guests does. A day's income is counted without what festivals and teachers add.
 - **Guests** need food, comfort and luxury and cost as much love as one of the kingdom's own people does on average.
-- **A night counts** when all three groups are enough for the people and the guests, there are 3 units of spices and 3 of iron a day, the money for the feast is there, and love, with the guests, is not falling. This is decided in the evening, when the day ends; then the feast is paid.
+- **A night counts** when the bars of the kingdom's own people are full, there is enough of all three groups for the people and the guests (guests take any good of a group), there are 3 units of spices and 3 of iron a day, the money for the feast is there, and love, with the guests, is not falling. This is decided in the evening, when the day ends; then the feast is paid.
 - **Any other night waits.** Nobody comes: no feast is paid, no guest eats or costs love, and the nights that counted stay. The next evening has the same number of the night.
 - Rivals offer what the guests of the coming night would miss, and do not ask for goods that are short for them.
 - The last rank needs the wedding; whoever had that rank before keeps it. In the save there are only the nights that counted, `weddingDays`.
@@ -688,4 +706,4 @@ After the first win a kingdom can be **retired**, on the page of the win or unde
 - **Voyages** can go there, see [the table](#islands-and-ships).
 - **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
 
-Saves have version 2, and edition 5 since every workplace has a crew of its own. A better road is saved as a Road of level 2 or 3. Older ones do not load.
+Saves have version 2, and edition 6 since food, comfort and luxury have bars (5 since every workplace has a crew of its own). A better road is saved as a Road of level 2 or 3. Older ones do not load.
