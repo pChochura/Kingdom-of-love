@@ -591,16 +591,21 @@ function plant(scene, material, { geo = GEO, few = false, seed: own = 77, models
 }
 
 // ---------- jetties ----------
-/** Where the jetty of a shore tile runs: from the edge of the board out to water deep enough for a boat. */
+/** Where the jetty of a shore tile runs: from the edge of the board out to water deep enough for a boat. Where the coast bends back in front of it, that is only found diagonally. */
 function jettyOf(x, y) {
   const l = GEO[LANDS.indexOf(landAt(x, y))], from = [x - HOME, y - HOME];
-  return shoreSides(x, y).map(([dx, dz]) => {
+  const run = ([dx, dz]) => {
     let d = 0.5; while (d < 6 && inlandAt(l, from[0] + dx * d, from[1] + dz * d) > -0.45) d += 0.05;
+    const wet = d < 6;
     // Out into deep water, but not onto the other side of a narrow bay.
     let more = 0.55; while (more > 0 && (l.shape || MADE) && inlandAt(l, from[0] + dx * (d + more), from[1] + dz * (d + more)) > -0.4) more -= 0.05;
     d += more;
-    return { l, x: from[0], z: from[1], dx, dz, length: d, end: new THREE.Vector3(from[0] + dx * d, 0, from[1] + dz * d) };
-  }).sort((a, b) => a.length - b.length)[0];
+    return { l, x: from[0], z: from[1], dx, dz, wet, length: d, end: new THREE.Vector3(from[0] + dx * d, 0, from[1] + dz * d) };
+  };
+  const shortest = ways => ways.map(run).sort((a, b) => b.wet - a.wet || a.length - b.length)[0], sides = shoreSides(x, y), straight = shortest(sides);
+  if (!straight || straight.wet) return straight;
+  const aslant = shortest(sides.flatMap(([dx, dz]) => [1, -1].map(k => [dx + k * dz, dz + k * dx])).filter(([dx, dz]) => !landAt(x + dx, y + dz)).map(([dx, dz]) => [dx * Math.SQRT1_2, dz * Math.SQRT1_2]));
+  return aslant?.wet ? aslant : straight;
 }
 /** How high the planks of a jetty lie at distance d from the middle of its tile. */
 function planksAt(j, d) {
