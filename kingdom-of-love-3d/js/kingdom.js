@@ -973,6 +973,7 @@ export class Kingdom {
     const t = TYPES[type];
     if (freezes(type, land) && !hasMade(land)) return FROZEN(land);
     if (!freezes(type, land) && !suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
+    if (t.mega && land.kind === 'storm' && t.land !== 'storm') return tx`Only one wonder belongs on ${land.name}, and it is not this one.`; // there is no second island for the one that does
     if (t.mega && this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === land)) return tx`${land.name} already has a mega structure.`;
     if (t.unique && this.figures.some(f => f.type === type && landAt(f.x, f.y) === land)) return tx`${land.name} already has one.`;
     if (t.single && this.figures.some(f => f.type === type)) return 'Your kingdom already has one.';
