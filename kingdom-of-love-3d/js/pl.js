@@ -791,7 +791,7 @@ export const TEXTS = {
   'Ask “What next?”. It names what pays off soonest.': 'Zajrzyj do „Co dalej?”. Podpowie, co zwróci się najszybciej.', 'Seasons': 'Pory roku',
 
   // ---- the clearer menu
-  '{0} of {1} people for {2}': '{0} z {1} osób, potem {2}', 'Settings': 'Ustawienia', 'Sound': 'Dźwięk', 'Battery saver': 'Oszczędzanie baterii',
+  '{0} of {1} people for {2}': '{0} z {1} osób, potem {2}', 'Settings': 'Ustawienia', 'Sound': 'Dźwięk', 'Town and nature': 'Miasto i natura', 'Battery saver': 'Oszczędzanie baterii',
   'To the top for {0}': 'Do maksimum za {0}', 'Raised to the top: {0}.': 'Ulepszono do maksimum: {0}.',
 
   // ---- swapping places

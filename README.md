@@ -103,7 +103,7 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothi
 - **Interface:** `ui.js`, `watch.js`, `keys.js` (shortcuts), `tools.js`, `dom.js`
 - **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)
 - **Language:** `lang.js` translates, `pl.js` holds the Polish texts
-- **Sound:** `sound.js` makes every sound in code, without audio files
+- **Sound:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard
 - **Start:** `main.js` joins them all
 
 ## The 2019 original
