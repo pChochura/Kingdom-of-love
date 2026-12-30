@@ -1,7 +1,7 @@
 // Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games and the ball they hold. The rules are in mega.js.
 import { TYPES } from './kingdom.js';
 import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from './mega.js';
-import { costsPlaceOf, isSecret } from './wonders.js';
+import { costsPlaceOf } from './wonders.js';
 import { h, icon, cash, days, percent, signedLove, nameOf } from './dom.js';
 import { tx, tr } from './lang.js';
 
@@ -70,7 +70,7 @@ export function createMega({ openDialog, row, figureHead, onStage, onGames, onBa
         h('p', { class: 'hint' }, 'Homes and deals come first. The building takes only what is left.'),
         short.length > 0 && h('p', { class: 'describe' }, tx`Building will wait for ${short.join(', ')}. Nothing is lost meanwhile.`),
         !stage && h('p', { class: 'describe' }, tx`All four stages cost ${cash(price)}. It cannot be moved. Taking it down gives back half of the money and no goods.`),
-        spoiled && h('p', { class: 'reason' }, tx`Every island has room for one wonder. Here it takes the place of: ${isSecret(game, spoiled) ? 'another wonder' : nameOf(spoiled)}.`),
+        spoiled && h('p', { class: 'reason' }, tx`Every island has room for one wonder. Here it takes the place of: ${nameOf(spoiled)}.`),
         poor && h('p', { class: 'reason' }, tx`You need $${Math.ceil(cost - game.money)} more.`)),
       actions: [{ label: 'Not now', cls: 'btn-plain', focus: poor }, { label: tx`Pay ${cash(cost)}`, cls: 'btn-rose', icon: 'hammer', disabled: poor, focus: !poor, run: onPay }],
     });

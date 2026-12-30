@@ -1002,7 +1002,8 @@ export const TEXTS = {
   'Finished on {0}': 'Gotowe, wyspa: {0}', '{0}, day {1} of {2}': '{0}, dzień {1} z {2}', 'Building waits for {0}': 'Budowa czeka na {0:acc}', 'Next stage: {0}, {1}': 'Następny etap: {0}, {1}', '{0} has room: choose a place': '{0} ma miejsce: wybierz, gdzie budować',
   '{0} takes its place on {1}': 'Miejsce na wyspie {1} zajmuje {0}', '{0} arrives tomorrow': '{0} przybędzie jutro', '{0} is for sale': 'Na sprzedaż: {0}', 'Something waits beyond the storm': 'Coś czeka za burzą',
   'Needs an island with ruins': 'Potrzebuje wyspy z ruinami', 'Needs an old forest': 'Potrzebuje starego lasu', 'Needs hot springs': 'Potrzebuje gorących źródeł', 'Needs a snowy island': 'Potrzebuje śnieżnej wyspy', 'Needs a volcano': 'Potrzebuje wulkanu', 'Needs a free island of the open sea': 'Potrzebuje wolnej wyspy na otwartym morzu',
-  'Every island has room for one wonder. Here it takes the place of: {0}.': 'Na każdej wyspie zmieści się jeden cud. Tutaj zajmie miejsce, które ma: {0}.', 'another wonder': 'inny cud',
+  'Every island has room for one wonder. Here it takes the place of: {0}.': 'Na każdej wyspie zmieści się jeden cud. Tutaj zajmie miejsce, które ma: {0}.',
+  'Only one wonder belongs on {0}, and it is not this one.': '{0}: tu może stanąć tylko jeden cud, i nie jest to ten.',
   // Stormwatch and the Season Clock
   'Next step': 'Następny krok', 'Timber is scarce in large towns: up to {0} units a day are kept back before homes get theirs.': 'W dużych miastach drewna brakuje: do {0} jednostek dziennie odkłada się, zanim dostaną je domy.',
   'Honey, wine and pearls': 'Miód, wino i perły', 'Cloth and furniture': 'Tkaniny i meble', 'The harbour fort': 'Fort w porcie', 'The shore around the landing.': 'Brzeg wokół przystani.', 'The wall': 'Mur',
