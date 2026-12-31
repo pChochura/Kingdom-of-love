@@ -1,7 +1,7 @@
 // What makes the sea alive: white water behind the ships, gulls that follow one of them, and now and then dolphins. world.js moves the ships and calls all of this.
 import * as THREE from 'three';
 import { matte, rngFrom, ball, cone, prism, group, bake } from './kit.js';
-import { LOOK, dress } from './figures.js';
+import { LOOK, MIST, NOISE, dress } from './figures.js';
 import { scenery } from './models/nature.js';
 
 const MOST = 72, GULLS = 3, POD = 3, LEAPS = 4, LEAP = 1.9; // LEAP: seconds from one leap to the next
@@ -20,9 +20,10 @@ function dolphin() {
 export function createSeaLife({ scene, camera, level, time, reducedMotion }) {
   // White water: flat pieces on the sea, one draw for all. aFoam: how strong it is, and for a ring how old, 0 to 1; negative for the wake of a ship.
   const shape = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), foam = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2); shape.setAttribute('aFoam', foam);
-  const water = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: time, uNight: LOOK.uNight, uNoise: LOOK.uNoise },
+  const water = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...LOOK, uTime: time },
     vertexShader: 'attribute vec2 aFoam; varying vec2 vFoam, vAt, vPlace; void main() { vFoam = aFoam; vAt = position.xz; vec4 p = modelMatrix * instanceMatrix * vec4( position, 1.0 ); vPlace = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: /* glsl */`uniform float uTime, uNight; uniform sampler2D uNoise; varying vec2 vFoam, vAt, vPlace;
+    fragmentShader: /* glsl */`uniform float uTime, uNight; varying vec2 vFoam, vAt, vPlace;
+      ${NOISE} ${MIST}
       void main() {
         float lace = texture2D( uNoise, vPlace * 0.028 + uTime * 0.0006 ).r * 0.6 + texture2D( uNoise, vPlace * 0.061 ).r * 0.4, a;
         if ( vFoam.y < 0.0 ) { // two arms that spread and fade, and churned water between them
@@ -31,7 +32,7 @@ export function createSeaLife({ scene, camera, level, time, reducedMotion }) {
           a *= pow( max( 1.0 - back, 0.0 ), 1.3 ) * smoothstep( 0.0, 0.04, back ) * ( 0.45 + 0.9 * lace );
         } else { float r = length( vAt ), at = 0.25 + 0.65 * vFoam.y; a = ( 1.0 - smoothstep( 0.0, 0.16, abs( r - at ) ) ) * ( 1.0 - vFoam.y ) * ( 0.5 + 0.8 * lace ); }
         a *= vFoam.x; if ( a < 0.01 ) discard;
-        gl_FragColor = vec4( vec3( 0.93, 0.98, 1.0 ) * mix( 1.0, 0.22, uNight ), min( a, 1.0 ) * 0.8 );
+        gl_FragColor = vec4( inMist( vec3( 0.93, 0.98, 1.0 ) * mix( 1.0, 0.22, uNight ), vec3( vPlace.x, 0.0, vPlace.y ) ), min( a, 1.0 ) * 0.8 );
       }` }), MOST);
   water.frustumCulled = false; water.count = 0; scene.add(water);
 

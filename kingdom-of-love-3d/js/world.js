@@ -12,7 +12,7 @@ import { models as opensea } from './models/opensea.js';
 import { models as springs } from './models/springs.js';
 import { models as forest } from './models/forest.js';
 import { STANDS, TILES, isMade as madeNow } from './lands.js';
-import { wildOn, LOOK, MIST, NOISE, NOWHERE, noSteam, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
+import { wildOn, LOOK, MIST, NOISE, NOWHERE, noSteam, misty, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
 import { createSky } from './sky.js';
 import { createSeaLife } from './sea-life.js';
 
@@ -905,7 +905,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   // ---------- jetties and ships ----------
   const KNOTS = 1.1, exits = () => [[23, -30], [-22, -30], [24, 20], [-24, 20]].map(e => openSea(chart, e)), CREAM = new THREE.Color('#fbf0da'), MOST = 48;
   let EXITS = exits();
-  const quayWood = dress(matte.clone(), 'matte'), lights = glow.clone(), shipParts = flatten(armed(ship()));
+  const quayWood = dress(matte.clone(), 'matte'), lights = misty(glow.clone()), shipParts = flatten(armed(ship()));
   // Every ship paints its own sail and trim; an army also shows its shields and spears (aSail.a = 1).
   const wood = dress(matte.clone(), 'matte', { vertex: 'attribute float aPaint; attribute vec4 aSail;', sway: `
     if ( aPaint > 2.5 ) transformed *= aSail.a;

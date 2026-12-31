@@ -7,6 +7,7 @@ import { boxOf, massOf } from './lands.js';
 import { buildCart, CART_LOAD } from './models/crafts.js';
 import { STEEL, CUT, bead, aLog, aSack, aBasket } from './models/piles.js';
 import { ACCENTS, BOTTOMS, CLOTHES, HAIRS, HAIR_COLORS, HATS, M, SKINS, T, TOPS, createCrowd, ink, newBody, pose } from './person.js';
+import { misty } from './figures.js';
 import { residentsOf } from './residents.js';
 import { errandsOf } from './errands.js';
 
@@ -143,7 +144,7 @@ function createCarts(scene, people, reducedMotion) {
     s.vertexShader = s.vertexShader.replace('#include <common>', HARNESS).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, driven = position; takeCart( driven, objectNormal );').replace('#include <begin_vertex>', 'vec3 transformed = driven;');
   };
   shade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', HARNESS).replace('#include <begin_vertex>', 'vec3 transformed = position, bent = vec3( 0.0, 1.0, 0.0 ); takeCart( transformed, bent );'); };
-  const mesh = new THREE.Mesh(geometry, paint);
+  const mesh = new THREE.Mesh(geometry, misty(paint));
   Object.assign(mesh, { customDepthMaterial: shade, castShadow: true, receiveShadow: true, frustumCulled: false, visible: false });
   scene.add(mesh);
 

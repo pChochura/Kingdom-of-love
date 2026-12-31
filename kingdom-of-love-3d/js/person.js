@@ -3,6 +3,7 @@
 // a texture, from which the vertex shader takes what a person wears, and then it bends the limbs. So a crowd is one draw call, plus one for its shadow.
 import * as THREE from 'three';
 import { HANDHELD, PALETTE as P, matte, part, box, cyl, cone, ball, heartShape, group } from './kit.js';
+import { misty } from './figures.js';
 import { STEEL, bead, aLog, aSack, aBasket } from './models/piles.js';
 
 const FLOATS = 24; // numbers per person
@@ -241,7 +242,7 @@ function wardrobe() {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', DECLARE).replace('#include <begin_vertex>', 'vec3 transformed, bent, tint; takePerson( transformed, bent, tint );');
   };
-  return shared = { corners: base.corners, time, cloth, shade };
+  return shared = { corners: base.corners, time, cloth: misty(cloth), shade };
 }
 /** What pose() and draw() need to know of a body, still standing. */
 export const newBody = () => ({ x: 0, y: 0, z: 0, yaw: 0, scale: 0, size: 1, speed: 0, phase: 0, clock: 0, hold: 0, hat: 0, hair: 0, dress: 0, skin: 0, top: 0, bottom: 0, hairColor: 0, accent: 0, armL: 0, armR: 0, legs: 0, lean: 0, turn: 0, nod: 0, tilt: 0, spread: 0, hop: 0, sit: 0 });

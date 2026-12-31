@@ -85,6 +85,24 @@ const DRESS = {
   glow: `totalEmissiveRadiance *= 1.0 - 0.8 * vYear.z * max( -vWarm, 0.0 ); totalEmissiveRadiance += ${rgb('#ff9a35')} * 1.1 * vYear.z * max( vWarm, 0.0 ) * ( 1.0 - uNight );`,
   plain: '',
 };
+/** Puts a (cloned) material into the mist that is not dressed for the seasons: what somebody wears or carries. What its shaders do already stays. */
+export function misty(material) {
+  const before = material.onBeforeCompile, key = before.toString();
+  material.onBeforeCompile = (s, renderer) => {
+    before.call(material, s, renderer); Object.assign(s.uniforms, LOOK);
+    s.vertexShader = 'varying vec3 vMisty;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 stand = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        stand = instanceMatrix * stand;
+      #endif
+      vMisty = ( modelMatrix * stand ).xyz; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMisty;\n${NOISE}\n${MIST}`)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = inMist( gl_FragColor.rgb, vMisty );');
+  };
+  material.customProgramCacheKey = () => 'misty' + key; // or three.js takes all of them for the same
+  return material;
+}
+
 /** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {

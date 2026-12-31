@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PALETTE as P, matte, rngFrom, box, cone, bake, group } from './kit.js';
 import { ACCENTS, BOTTOMS, CLOTHES, HAIRS, HAIR_COLORS, HATS, M, SKINS, T, TOPS, createCrowd, ink, newBody, pose } from './person.js';
+import { misty } from './figures.js';
 import { MINE, MOST_A_SIDE, at } from './battle-scene.js';
 
 const MOST = MOST_A_SIDE * 2 + 20, ARROWS = 24, PUFFS = 38, SMOKES = 12, HITS = 2, TAU = Math.PI * 2;
@@ -11,11 +12,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function createFighters(scene) {
   const crowd = createCrowd(scene, MOST), bodies = Array.from({ length: MOST }, newBody);
   // The materials are copies: three rebuilds programs when different kinds of meshes share one.
-  const wood = matte.clone(), shaft = bake(group(box(0.008, 0.008, 0.13, P.woodDark), box(0.022, 0.003, 0.03, P.cream, [0, 0.003, -0.055]), cone(0.01, 0.03, '#b9c3cc', [0, -0.011, 0.075], { sides: 4, rot: [Math.PI / 2, 0, 0] })));
+  const wood = misty(matte.clone()), shaft = bake(group(box(0.008, 0.008, 0.13, P.woodDark), box(0.022, 0.003, 0.03, P.cream, [0, 0.003, -0.055]), cone(0.01, 0.03, '#b9c3cc', [0, -0.011, 0.075], { sides: 4, rot: [Math.PI / 2, 0, 0] })));
   const arrows = new THREE.InstancedMesh(meshIn(shaft).geometry, wood, ARROWS);
-  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), PUFFS * HITS);
+  const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), misty(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false })), PUFFS * HITS);
   for (let i = 0; i < PUFFS * HITS; i++) puffs.setColorAt(i, DUST);
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2, 7, 1).translate(0.17, 0, 0), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 })), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.95, 6).translate(0, 0.475, 0), new THREE.MeshStandardMaterial({ color: P.woodDark, roughness: 0.9 }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2, 7, 1).translate(0.17, 0, 0), misty(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 }))), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.95, 6).translate(0, 0.475, 0), misty(new THREE.MeshStandardMaterial({ color: P.woodDark, roughness: 0.9 })));
   const flag = new THREE.Group(); flag.add(cloth, pole); pole.castShadow = cloth.castShadow = true;
   const parts = [arrows, puffs, flag];
   for (const o of parts) { o.visible = false; o.frustumCulled = false; scene.add(o); }
