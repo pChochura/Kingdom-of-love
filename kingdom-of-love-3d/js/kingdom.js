@@ -2063,6 +2063,8 @@ export class Kingdom {
       : this.money < cost ? tx`You need $${Math.ceil(cost - this.money)} more.` : '';
     return { cost, reason };
   }
+  /** As many as there are beds, people and money for. */
+  get mostToTrain() { return Math.max(0, Math.min(this.soldierRoom - this.soldiers, this.population - this.soldiers, Math.floor(this.money / SOLDIER_COST))); }
   train(n) {
     const { cost, reason } = this.trainOffer(n);
     if (reason) return false;

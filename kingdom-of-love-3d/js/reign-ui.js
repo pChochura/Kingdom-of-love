@@ -24,7 +24,7 @@ export function createReign({ thumb, meter, pageLink, orderButton, project, onWi
     const { wish, offer } = r, news = h('p', { class: 'hint' }, tx`New wishes come with spring, on day ${r.next}.`);
     if (!wish) return [
       h('p', { class: 'describe' }, 'Every year you may choose one royal wish. When it is granted, you get a keepsake for your town. Nothing is lost when it is not.'),
-      h('ul', { class: 'royal-wishes' }, offer.map(o => item(o, gift(o), o.reason ? h('p', { class: 'why' }, o.reason) : orderButton(`royal-${o.id}`, 'Choose this one', () => onWish(o.id), { cls: 'btn-rose' })))),
+      h('ul', { class: 'royal-wishes' }, offer.map(o => item(o, h('div', { class: 'item-foot' }, gift(o), !o.reason && orderButton(`royal-${o.id}`, 'Choose this one', () => onWish(o.id), { cls: 'btn-rose' })), o.reason && h('p', { class: 'why' }, o.reason)))),
       r.waits ? h('div', { class: 'royal-none' }, orderButton('royal-none', 'None this year', () => onWish(null), { cls: 'btn-plain' })) : news];
     const state = { open: [bar(wish), gift(wish), h('p', { class: 'hint' }, r.left === 1 ? 'This is the last night of the year.' : tx`${days(r.left)} of the year left.`), wish.fresh && orderButton('royal-back', 'Choose another one', () => onWish(null), { cls: 'btn-plain' })],
       granted: [h('p', { class: 'royal-said' }, icon('check'), 'Granted! Your keepsake is yours to place.'), news], missed: [h('p', { class: 'royal-said' }, 'Not this year, and that is all right.'), news] }[wish.state];

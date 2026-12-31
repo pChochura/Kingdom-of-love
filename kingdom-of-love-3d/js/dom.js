@@ -97,6 +97,40 @@ export function h(tag, props = {}, ...children) {
 export const icon = (name, cls = '') => { const s = h('span', { class: `icon ${cls}` }); s.innerHTML = ICONS[name]; return s; };
 export const button = (cls, label, onclick, iconName, props) => h('button', { type: 'button', class: `btn ${cls}`, onclick, ...props }, iconName && icon(iconName), h('span', {}, label));
 export const iconButton = (cls, label, name, onclick, props) => h('button', { type: 'button', class: `icon-btn ${cls}`, 'aria-label': label, title: label, onclick, ...props }, icon(name));
+/** A switch with its words. note: a second, quieter line. run(on) hears of every change. */
+export const toggle = (key, words, on, run, note) => h('label', { class: 'switch' },
+  h('span', {}, h('b', {}, words), note && h('span', {}, note)), h('input', { type: 'checkbox', role: 'switch', checked: on, 'data-k': key, onchange: e => run(e.currentTarget.checked) }));
+/** A button that goes on by itself while it is held down, in larger and larger steps: run(by). */
+function held(el, run) {
+  let timer = 0, ran = 0;
+  const stop = () => clearInterval(timer), again = () => { if (el.disabled || !el.isConnected) return stop(); ran++; run(ran > 40 ? 10 : ran > 15 ? 5 : 1); };
+  el.addEventListener('pointerdown', () => { stop(); ran = 0; timer = setTimeout(() => { timer = setInterval(again, 90); }, 350); });
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(end, stop);
+  el.addEventListener('click', e => { stop(); if (!ran || !e.detail) run(1); ran = 0; }); // the click that ends a long press counts no more
+  return el;
+}
+/** A number from least to most: one less, typed, one more (both go on while held), or as many as possible. onChange(n) hears of every new number. */
+export function stepper(key, label, value, least, most, onChange) {
+  const limit = () => {
+    // A button that has done all it can gives its focus to one that still works.
+    const at = document.activeElement; less.disabled = value <= least; more.disabled = max.disabled = value >= most;
+    if (at === less && less.disabled) more.focus(); else if ((at === more || at === max) && at.disabled) less.focus();
+  };
+  const take = n => { n = clamp(n, least, most); if (n !== value) { value = n; onChange(n); } limit(); };
+  const set = n => { take(n); field.value = value; };
+  const less = held(iconButton('', 'Fewer', 'minus', null, { 'data-k': `${key}-less` }), by => set(value - by)), more = held(iconButton('', 'More', 'plus', null, { 'data-k': `${key}-more` }), by => set(value + by));
+  const max = h('button', { type: 'button', class: 'stepper-max', title: 'As many as possible', 'data-k': `${key}-max`, onclick: () => set(most) }, 'Max');
+  const field = h('input', { type: 'text', inputmode: 'numeric', enterkeyhint: 'done', autocomplete: 'off', 'aria-label': label, 'data-k': `${key}-count`, value, disabled: most <= least,
+    onfocus: () => field.select(), onblur: () => { field.value = value; },
+    oninput: () => { // an empty field, or a number too small, may still become a good one
+      const typed = field.value.replace(/\D/g, ''), n = Number(typed);
+      field.value = n > most ? most : typed;
+      if (typed) take(n);
+    },
+    onkeydown: e => { const by = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (by) { e.preventDefault(); set(value + by); } else if (e.key === 'Enter') field.blur(); } });
+  limit();
+  return h('div', { class: 'stepper', role: 'group', 'aria-label': label }, less, field, more, max);
+}
 let lists = 0;
 /**
  * A choice of one from a list that opens on a tap, in the look of the game. options: [{ id, name }]. props go on the button.

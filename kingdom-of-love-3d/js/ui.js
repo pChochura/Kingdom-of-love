@@ -37,7 +37,7 @@ import { createMega, guestRow } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { DAYS } from './daily.js';
 import { FINDS } from './finds.js';
-import { plain, line, ICONS, h, icon, button, iconButton, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
+import { plain, line, ICONS, h, icon, button, iconButton, toggle, stepper, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
 export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
@@ -707,9 +707,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       grip.addEventListener('pointerdown', e => dragChore(e, grip, li, give));
       return li;
     });
-    out.push(h('ol', { class: 'sea-list chores' }, items), h('label', { class: 'switch' },
-      h('input', { type: 'checkbox', role: 'switch', checked: game.replant, 'data-k': 'replant', onchange: e => { const on = e.currentTarget.checked; onReplant?.(on); panel?.say(on ? 'Withered plants will be planted again.' : 'Withered plants stay gone.'); } }),
-      h('span', {}, h('b', {}, 'Replant withered plants'), h('span', {}, 'At night, for the usual price.'))));
+    out.push(h('ol', { class: 'sea-list chores' }, items), toggle('replant', 'Replant withered plants', game.replant, on => { onReplant?.(on); panel?.say(on ? 'Withered plants will be planted again.' : 'Withered plants stay gone.'); }, 'At night, for the usual price.'));
     return out;
   }
   function dragChore(e, grip, li, give) {
@@ -746,33 +744,29 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       h('p', {}, tx`${t.soldiers} ${t.soldiers === 1 ? 'soldier' : 'soldiers'} are coming.${tx` Your defence there is ${num(game.defenceOf(t.land))}.`}${tx` Their chance to win: ${percent(t.odds)}.`}`),
       i === 0 && h('p', { class: 'hint' }, 'What helps: train soldiers, build a watchtower or walls there, or make peace.'))));
   }
-  /** A button that goes on by itself while it is held down. */
-  function held(el, run) {
-    let timer = 0, ran = false;
-    const stop = () => clearInterval(timer), again = () => { if (el.disabled || !el.isConnected) return stop(); ran = true; run(); };
-    el.addEventListener('pointerdown', () => { stop(); ran = false; timer = setTimeout(() => { timer = setInterval(again, 90); }, 350); });
-    for (const end of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(end, stop);
-    el.addEventListener('click', e => { stop(); if (!ran || !e.detail) run(); ran = false; }); // the click that ends a long press counts no more
-    return el;
+  const armyCount = { train: 1, dismiss: 1 };
+  /** Something to do with a number of soldiers. about(n): what it says and { reason } why not. Choosing changes the words in place. */
+  function armyOrder(key, name, label, most, about, words, run, cls) {
+    const lines = h('div', {}), go = orderButton(key, words(1), () => run?.(armyCount[key]), { cls });
+    const show = n => { const { line, reason } = about(n); armyCount[key] = n; lines.replaceChildren(...flat([most > 0 && line, why(reason)])); setText(go.lastChild, words(n)); go.disabled = !!reason; };
+    show(clamp(armyCount[key], 1, Math.max(1, most)));
+    return entry(name, lines, most > 0 && h('div', { class: 'army-order' }, stepper(key, label, armyCount[key], 1, most, show), go), most > 0 ? 'army-entry' : 'blocked');
   }
-  let trainN = 1, dismissN = 1;
-  const stepper = (key, label, value, max, set) => h('div', { class: 'stepper', role: 'group', 'aria-label': label },
-    iconButton('', 'Fewer', 'minus', order(() => set(value - 1)), { disabled: value <= 1, 'data-k': `${key}-less` }), h('output', { 'aria-live': 'polite' }, String(value)), iconButton('', 'More', 'plus', order(() => set(value + 1)), { disabled: value >= max, 'data-k': `${key}-more` }));
   function armyPage(game) {
-    const { soldiers, soldierRoom: room = 0 } = game, free = Math.max(1, room - soldiers), upkeep = game.upkeep, away = game.away;
-    trainN = clamp(trainN, 1, free); dismissN = clamp(dismissN, 1, Math.max(1, soldiers - away));
-    const train = game.trainOffer(trainN), can = blockedBy(train);
+    const { soldiers, soldierRoom: room = 0, away, upkeep } = game, bar = meter('meter-leaf', 'Soldiers'), count = tx`${num(soldiers)} of ${num(room)}`;
+    bar.set(room ? Math.min(1, soldiers / room) : 0, count);
     return [threatBox(game),
-      h('dl', { class: 'facts' }, row('shield', 'Soldiers', tx`${num(soldiers)} of ${num(room)}`, room ? away ? tx`${num(away)} away at sea` : 'Room in your barracks' : 'Build barracks to house soldiers'),
-        upkeep > 0 && soldiers > 0 && row('coin', 'Upkeep a day', signedCash(-upkeep), 'Soldiers eat, but do not work', 'loss')),
+      room > 0 && h('section', { class: 'army-now' }, icon('shield'), h('b', {}, 'Soldiers'), h('strong', {}, count), bar.el,
+        soldiers > 0 && h('p', { class: 'hint' }, away > 0 && [tx`${num(away)} away at sea`, '. '], tx`Upkeep: ${cash(upkeep)} a day.`, ' ', 'Soldiers eat, but do not work', '.')),
       h('ul', { class: 'sea-list' },
-        entry('Train', [offer({ cost: train.cost }), why(can)], h('div', { class: 'army-order' }, stepper('train', 'Soldiers to train', trainN, free, n => { trainN = n; }), orderButton('train', tx`Train ${trainN}`, () => onTrain?.(trainN), { disabled: !!can })), can ? 'blocked' : ''),
-        soldiers > away && entry('Send home', text('They go back to work.'), h('div', { class: 'army-order' }, stepper('dismiss', 'Soldiers to send home', dismissN, soldiers - away, n => { dismissN = n; }), orderButton('dismiss', tx`Dismiss ${dismissN}`, () => onDismiss?.(dismissN), { cls: 'btn-plain' }))))];
+        room > 0 ? armyOrder('train', 'Train', 'Soldiers to train', game.mostToTrain, n => { const o = game.trainOffer(n); return { line: offer({ cost: o.cost }), reason: blockedBy(o) }; }, n => tx`Train ${n}`, onTrain)
+          : entry('No barracks yet', text('Build barracks to house soldiers'), game.unlocked('Barracks') && button('btn-small btn-wood', 'Build', () => { panel?.dialog.shut(); onQuick?.('Barracks'); }, 'hammer', { 'data-k': 'barracks' })),
+        soldiers > away && armyOrder('dismiss', 'Send home', 'Soldiers to send home', soldiers - away, () => ({ line: text('They go back to work.') }), n => tx`Dismiss ${n}`, onDismiss, 'btn-plain'))];
   }
   function defencePage(game) {
     const lands = game.lands.filter(name => name === 'Home' || game.figures.some(f => landAt(f.x, f.y)?.name === name));
     return [h('p', { class: 'hint' }, 'Soldiers at home, watchtowers and walls keep a land safe.'),
-      h('ul', { class: 'defence' }, lands.map(name => { const d = game.defenceOf(name); return h('li', {}, h('span', {}, name), h('b', { class: d ? '' : 'loss' }, d ? num(d) : 'none')); }))];
+      h('ul', { class: 'sea-list' }, lands.map(name => { const d = game.defenceOf(name); return entry(name, null, h('strong', { class: d ? '' : 'loss' }, d ? num(d) : 'none')); }))];
   }
 
   // ---------- sea: ships and islands ----------
@@ -784,9 +778,9 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
       storm: { title: 'Stormwatch', back: 'home', tabs: storm.tabs },
     } });
   }
-  const sea = createSea({ openDialog, islandView, order, entry, why: reason => why(reason), onBuy: onBuyIsland, onMake: () => { panel?.dialog.shut(); menu?.dismiss(); onMakeLand?.(); } });
+  const sea = createSea({ openDialog, islandView, order, why: reason => why(reason), onBuy: onBuyIsland, onMake: () => { panel?.dialog.shut(); menu?.dismiss(); onMakeLand?.(); } });
   const visit = (land, name = land.name) => iconButton('look', tx`Look at ${name}`, 'search', () => { panel?.dialog.shut(); menu?.dismiss(); onVisit?.(land); });
-  const storm = createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, held, oddsWord, inDays, visit, pageLink, onStorm, onClock });
+  const storm = createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, oddsWord, inDays, visit, pageLink, onStorm, onClock });
   const shipsText = game => game.ships ? tx`${game.ships} ${game.ships === 1 ? 'ship' : 'ships'}, ${Math.max(0, game.freeShips)} free. Every settled island keeps one busy.`
     : game.unlocked('Harbour') ? 'Build a harbour at the edge of your land to send out ships.' : tx`Reach the rank ${rankFor('Harbour').name} to build a harbour and send out ships.`;
   /** A list of offers. A reason that holds for all of them is said once, above. row(o, reason) draws one. */
@@ -798,7 +792,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     const back = v => v.kind === 'journey' ? reign.journeyBack(game, v) : `${tr(v.kind === 'settle' ? 'They arrive' : 'Back')} ${tr(inDays(Math.max(1, v.until - game.day)))}`;
     return [h('p', { class: 'describe' }, shipsText(game)),
       game.voyages.length > 0 && h('section', {}, h('h3', {}, 'At sea'), h('ul', { class: 'sea-list' }, game.voyages.map((v, i) => entry(v.kind === 'settle' ? tx`Settlers to ${v.land}` : VOYAGES[v.kind].name, text(back(v)),
-        VOYAGES[v.kind].repeats && h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: v.again, 'data-k': `again-${i}`, onchange: e => onRepeat?.(v, e.currentTarget.checked) }), 'Sail again'))))),
+        VOYAGES[v.kind].repeats && toggle(`again-${i}`, 'Sail again', v.again, on => onRepeat?.(v, on)))))),
       game.ships > 0 && offers('Send a ship', ['trade', ...(game.old ? ['friends'] : []), 'far', 'cruise', 'journey'].map(kind => ({ ...game.voyageOffer(kind), kind })), (o, reason) =>
         entry(VOYAGES[o.kind].name, [text(VOYAGES[o.kind].text), offer(o), why(reason)], orderButton(`send-${o.kind}`, 'Send', () => onSail?.(o.kind), { disabled: !!o.reason }), o.reason ? 'blocked' : ''))];
   }
@@ -895,16 +889,12 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     const goals = [goal('raid', 'coin', 'Raid'), DIFFICULTIES[game.difficulty].invasions && goal('invade', 'flag', 'Invade')].filter(Boolean);
     const where = name => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'land', checked: plan.land === name, 'data-k': `land-${name}`, onchange: () => { plan.land = name; show(); } }), h('span', {}, name));
     // plan.soldiers stays Infinity for "all of them", also when more are trained later.
-    const step = by => { const n = clamp(plan.soldiers, 1, most) + by; plan.soldiers = n >= most ? Infinity : Math.max(1, n); show(); };
-    const less = held(iconButton('', 'Fewer', 'minus', null, { 'data-k': 'soldiers-less' }), () => step(-1)), more = held(iconButton('', 'More', 'plus', null, { 'data-k': 'soldiers-more' }), () => step(1));
-    const count = h('output', { 'aria-live': 'polite' }), odds = h('b', {}), bar = meter('', 'Chance to win'), takes = h('div', {}), no = h('p', { class: 'reason' });
+    const count = stepper('soldiers', 'Soldiers to send', clamp(plan.soldiers, 1, most), 1, most, n => { plan.soldiers = n >= most ? Infinity : n; show(); });
+    const odds = h('b', {}), bar = meter('', 'Chance to win'), takes = h('div', {}), no = h('p', { class: 'reason' });
     const send = button('btn-rose', 'Attack', order(() => onRival?.('attack', r.id, plan.kind, plan.land, clamp(plan.soldiers, 1, most))), 'swords', { 'data-k': 'attack' });
     const show = () => {
       const n = clamp(plan.soldiers, 1, most), offerFor = kind => all.attackOffer(r.id, kind, plan.land, n), o = offerFor(plan.kind), chance = o.odds ?? 0, reason = blockedBy(o);
       for (const g of goals) setText(g.gain, g.kind === 'raid' ? tx`Take about ${cash(offerFor('raid').loot)}` : tx`Take ${plan.land}`);
-      setText(count, String(n));
-      if (n <= 1 && document.activeElement === less) more.focus(); else if (n >= most && document.activeElement === more) less.focus();
-      less.disabled = n <= 1; more.disabled = n >= most;
       setText(odds, `${tr(oddsWord(chance))}: ${percent(chance)}`);
       bar.el.classList.toggle('meter-leaf', chance >= 0.55); bar.el.classList.toggle('meter-rose', chance < 0.55); bar.set(chance, percent(chance));
       takes.replaceChildren(h('p', { class: 'offer' }, pair('moon', days(o.days)), pair('ship', `${o.ships} ${o.ships === 1 ? 'ship' : 'ships'}`), pair('broken', h('b', { class: 'loss' }, signedLove(-o.loveCost)))));
@@ -914,7 +904,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     return h('section', { class: 'plan', 'aria-label': 'Plan an attack' },
       h('div', { class: 'plan-goals', role: 'radiogroup', 'aria-label': 'Plan an attack' }, goals.map(g => g.el)),
       lands.length > 1 && h('fieldset', { class: 'choices' }, h('legend', {}, 'Where'), lands.map(where)),
-      h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Soldiers to send' }, less, count, more)),
+      h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), count),
       h('p', { class: 'hint' }, tx`Each ship carries ${CREW} soldiers. Free ships: ${Math.max(0, game.freeShips)}.`),
       h('div', { class: 'plan-odds' }, odds, bar.el, takes), no, send);
   }
