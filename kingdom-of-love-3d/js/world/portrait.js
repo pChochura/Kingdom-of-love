@@ -8,6 +8,7 @@ import { MADE, geoOf, setMade } from './land/shape.js';
 import { groundOf, standsOn, tileMap } from './land/surface.js';
 import { HOME, LAST, SEA, smooth } from './measures.js';
 import { createPicture } from './picture.js';
+import { BORDER } from './sea/borders.js';
 import { chartOf, drawChart } from './sea/chart.js';
 import { seaMaterial } from './sea/water.js';
 import { YEAR } from './sky/daylight.js';
@@ -24,7 +25,7 @@ export function addPortrait(world) {
     const made = MADE; setMade(null); // that is ground of the kingdom in play
     const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
     out.width = width; out.height = height;
-    const kept = { yearFrom: world.yearFrom, yearTo: world.yearTo, moment: world.moment, mildness: world.mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, LOOK.uMist, SUNK.uSunkOn].map(u => [u, u.value]), alone = geo.length === 1;
+    const kept = { yearFrom: world.yearFrom, yearTo: world.yearTo, moment: world.moment, mildness: world.mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, LOOK.uMist, SUNK.uSunkOn, BORDER.uBorderOn].map(u => [u, u.value]), alone = geo.length === 1;
     world.posing = true; for (const [u] of air) u.value = 0;
     world.yearFrom = null; world.yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; LOOK.uSteam.value = noSteam(); dressWorld(1); setTime(0);
     const sun = lamp.clone(), blanks = [];

@@ -1,7 +1,7 @@
 // Checks the land that players create, see js/rules/land/filling.js: what may be made, what it is like, what stays when islands grow together, and that a save tells the truth.
 // node --no-warnings sim/ground.mjs
 import { Game, LANDS, RANKS, landAt } from '../js/rules/game.js';
-import { TILES, isMade, massOf, startNow } from '../js/rules/land/lands.js';
+import { BORDER, TILES, borderOf, inBorder, isMade, massOf, startNow } from '../js/rules/land/lands.js';
 import { WEDDING, shoreSides, soilAt } from '../js/rules/kingdom.js';
 import { tilePrice } from '../js/rules/land/filling.js';
 
@@ -58,9 +58,13 @@ make(g, strip(LANDS[0].x + LANDS[0].w, rich.x - 1, 3, 6)); ok(!shoreSides(rich.l
 const alone = g.wallsOf('Home'); ok(g.rules.raids ? g.place('Watchtower', rich.x + 3, rich.y + 5) || true : true); ok(g.defenceOf('Home') >= alone, 'they defend each other');
 
 // ---- ground is ordinary, whatever it counts to
-g = fresh(11); const edge = [rich.x + rich.w, rich.y + 3]; make(g, [edge, [edge[0] + 1, edge[1]]]);
+g = fresh(11); const edge = [rich.x + rich.w, rich.y + 3]; make(g, strip(edge[0], edge[0] + BORDER, edge[1]));
 ok(landAt(...edge) === rich && soilAt(...edge) !== rich, 'it counts to the island, not its soil');
-ok(!g.obstacle('Vineyard', rich.x + 5, rich.y + 3), 'grapes on the old ground'); ok(g.obstacle('Vineyard', ...edge) !== '', 'none on the new');
+ok(!g.obstacle('Vineyard', rich.x + 5, rich.y + 3), 'grapes on the old ground'); ok(!g.obstacle('Vineyard', ...edge) && !g.obstacle('Vineyard', edge[0] + BORDER - 1, edge[1]), 'and on the new up to the border'); ok(/border/.test(g.obstacle('Vineyard', edge[0] + BORDER, edge[1])), 'none beyond it');
+ok(g.obstacle('Quarry', ...edge) !== '', 'nothing that needs another island'); ok(borderOf(coral).length === (coral.size + 2 * BORDER) ** 2 && !inBorder(LANDS[0], 7, 7), 'a border around special islands only');
+g.place('Vineyard', ...edge); ok(again(g).figures.some(f => f.type === 'Vineyard' && f.x === edge[0]), 'a vineyard on new ground stands in a save');
+const reef = [coral.x + coral.w, coral.y + 1], reefPlan = g.planGround([{ x: reef[0], y: reef[1] }, { x: 15, y: 7 }]); ok(reefPlan.tiles.map(t => t.special).join() === 'true,false', 'a plan tells what is inside');
+make(g, [reef]); ok(!g.obstacle('Pearlery', ...reef), 'a pearlery on the reef'); ok(g.bordered.includes(coral) && !g.bordered.includes(LANDS[0]), 'its border is shown');
 const snow = g.addIsland({ kind: 'snowy', name: 'Frostholm', shape: 'v.v.v.v.v' });
 let beside = null; for (const [x, y] of TILES.get(snow)) for (const [dx, dy] of shoreSides(x, y)) if (!beside && !(x === snow.landing.x && y === snow.landing.y) && !g.planGround([{ x: x + dx, y: y + dy }]).reason) beside = [x + dx, y + dy];
 make(g, [beside]); ok(isMade(...beside), 'ground beside the snow');

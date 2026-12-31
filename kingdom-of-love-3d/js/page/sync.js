@@ -11,6 +11,7 @@ export function addSync(page) {
   function sync(animate = true) {
     syncGround(animate);
     world.setWorks(page.game.works, animate);
+    world.setBorders(page.game.bordered);
     syncTown();
     const seen = syncSights();
     const all = kingdoms(), here = new Set(all.flatMap(k => k.figures)), roads = new Set(), relaid = new Set();

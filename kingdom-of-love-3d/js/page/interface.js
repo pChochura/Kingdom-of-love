@@ -24,7 +24,7 @@ export function addInterface(page) {
     looking: Boolean(visited),
     canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
     game: () => page.game, busy: () => page.busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
-    showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => page.game.isOpen(l)) : [], tiles),
+    showLand: (on, tiles, sea) => { world.showLand(on ? LANDS.filter(l => page.game.isOpen(l)) : [], tiles); world.showBorders(Boolean(on && sea)); },
     changed: () => changed(),
     onLooked: () => { if (page.game.learn('look')) { ui.refresh(page.game); save(); } },
     onPop: (x, y) => { const there = pops.tap(x, y); if (there) play('select'); return there; },

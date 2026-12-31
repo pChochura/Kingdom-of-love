@@ -12,6 +12,7 @@ import { HOME, LAST, SEA, clamp, smooth } from './measures.js';
 import { addPortrait } from './portrait.js';
 import { addResolution } from './resolution.js';
 import { chartOf, drawChart } from './sea/chart.js';
+import { createBorders } from './sea/borders.js';
 import { addFleet } from './sea/fleet.js';
 import { SEASON_SEA, seaMaterial } from './sea/water.js';
 import { addClouds } from './sky/clouds.js';
@@ -57,6 +58,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   addClouds(world);
   addFleet(world);
   addNewLand(world);
+  const { setBorders, showBorders } = createBorders();
   addResolution(world);
   addSeasons(world);
   addDay(world);
@@ -141,7 +143,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     get air() { const { rain, gust, ice, rise } = weather.look; return { spring: inAir[0], autumn: inAir[1], snow: inAir[2], rain, gust, ice, rise }; }, get strikes() { return weather.strikes; },
     /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
     get landReady() { return !world.ready || Boolean(world.ready.work); },
-    islandAt, centreOf, syncLands, readyLand, raiseLand, setWorks, setHour, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait,
+    islandAt, centreOf, syncLands, readyLand, raiseLand, setWorks, setBorders, showBorders, setHour, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait,
     /** Whether a night goes by. */ get passing() { return Boolean(world.night); },
     /** The light of a moment of the night, see KEYS, while the town rests. The next setHour() ends it. */ setTime(p) { leaveDay(); setTime(p); },
     /** The moment of this hour of the day. */ get moment() { return momentOf(world.hour); },

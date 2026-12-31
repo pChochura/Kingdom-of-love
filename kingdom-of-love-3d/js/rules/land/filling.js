@@ -2,7 +2,7 @@
 // It is planned on the map, paid at once and there in the morning. What stands in a save as created ground is up to lands.js, what it is like to soilAt() in kingdom.js.
 import { LANDS, RANKS, TYPES, landAt, shoreSides, tilesOf, labelOf } from '../kingdom.js';
 import { SIDES, readShape } from './shapes.js';
-import { inReach, shoresWith } from './lands.js';
+import { hasBorder, inBorder, inReach, shoresWith } from './lands.js';
 import { CLASSIC } from './offers.js';
 import { tx, tr } from '../../language/lang.js';
 
@@ -13,6 +13,8 @@ export const tilePrice = n => Math.round((FIRST + MORE * n) * Math.min(1, RANKS.
 
 /** Whether the player can add ground to a land: it has to be theirs to build on, Stormwatch all of it. */
 const isMine = (g, l) => g.isOpen(l) && (l.kind !== 'storm' || Boolean(g.storm?.won));
+/** The lands with a border that ground can be made around. */
+export const borderedLands = g => LANDS.filter(l => hasBorder(l) && isMine(g, l));
 /** Why no ground can be made here, or the land it would count to: that of the most neighbours. plan: 'x,y' -> name of the land, for tiles that come before it. */
 function ownerOf(g, x, y, plan) {
   if (landAt(x, y) || plan.has(`${x},${y}`)) return { reason: 'There is land here already.' };
@@ -39,7 +41,7 @@ function cutOff(g, tiles) {
   return '';
 }
 /**
- * What these tiles would come to, in this order: { tiles: [{ x, y, land, ok, reason, price }], count, cost, reason }. A tile that cannot be is left out, and so is what the money does not reach.
+ * What these tiles would come to, in this order: { tiles: [{ x, y, land, special, ok, reason, price }], count, cost, reason }. special: inside the border of that land. A tile that cannot be is left out, and so is what the money does not reach.
  * reason: why not all of it. When something would lose the sea nothing is made at all.
  */
 export function planGround(g, tiles) {
@@ -51,7 +53,7 @@ export function planGround(g, tiles) {
     const { land, reason: no } = ownerOf(g, x, y, plan), price = tilePrice(g.madeTiles + count), left = g.money - cost, reason = no || (left < price ? tx`You need $${Math.ceil(price - left)} more.` : '');
     if (!no) plan.set(`${x},${y}`, land);
     if (!reason) { cost += price; count++; }
-    out.push({ x, y, land, ok: !reason, reason, price });
+    out.push({ x, y, land, special: Boolean(land) && inBorder(LANDS.find(l => l.name === land), x, y), ok: !reason, reason, price });
   }
   const cut = count ? cutOff(g, [...g.works, ...out.filter(t => t.ok)]) : '';
   if (cut) return { tiles: out.map(t => ({ ...t, ok: false, reason: t.reason || cut })), count: 0, cost: 0, reason: cut };

@@ -150,7 +150,8 @@ export default {
 
   // ---- land out of the sea
   'Land out of the sea': 'Ląd z morza', 'Make land': 'Usyp ląd', 'The next tile: {0}': 'Następne pole: {0}', 'Tomorrow morning: {0}.': 'Jutro rano: {0}.',
-  'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together.': 'Każ usypać ląd w morzu przy swoich brzegach. To zwykła ziemia z porami roku jak w domu, a wyspy mogą się ze sobą połączyć.',
+  'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together. Inside the dashed border around a special island its own buildings can stand on it.': 'Każ usypać ląd w morzu przy swoich brzegach. To zwykła ziemia z porami roku jak w domu, a wyspy mogą się ze sobą połączyć. Wewnątrz przerywanej granicy wokół niezwykłej wyspy mogą na niej stać budynki tej wyspy.',
+  'Green: inside the border of {0}. Its own buildings can stand there.': 'Na zielono pola wewnątrz granicy: {0}. Mogą tam stać budynki tej wyspy.',
   '{0} the water beside your land, or hold and drag over it. The next tile costs {1}.': 'Wskaż wodę przy swoim brzegu albo przytrzymaj i przeciągnij. Następne pole kosztuje {1}.',
   'Let go when you have them all. Nothing is made yet.': 'Puść, gdy wybierzesz wszystkie. Nic jeszcze nie powstaje.', '{0} of {1} can be made. {2}': 'Da się usypać {0} z {1}. {2}',
   'It is there in the morning. Every tile makes the next one dearer.': 'Ląd będzie gotowy rano. Każde pole podnosi cenę następnego.', 'Make {0} for {1}': 'Usyp {0} za {1}', 'Make for {0}': 'Usyp za {0}',
@@ -160,5 +161,5 @@ export default {
   'The landing of {0} needs the sea.': 'Przystań musi mieć dostęp do morza: {0}.', '{0} on {1} needs the sea. Move it first.': '{0} ({1}) potrzebuje morza. Najpierw przenieś.',
   'Ordered {0} {1} of new land': 'Zamówiony nowy ląd: {0} {0#pole|pola|pól}', 'New land has risen from the sea: {0} {1}.': 'Z morza wyłonił się nowy ląd: {0} {0#pole|pola|pól}.',
   '{0} {1} of new land could not be made. You have your money back.': 'Nie udało się usypać lądu: {0} {0#pole|pola|pól}. Pieniądze wróciły do ciebie.',
-  'This only works on the ground the island always had.': 'To działa tylko na pierwotnej ziemi wyspy.',
+  'This only works inside the border around the island.': 'To działa tylko wewnątrz granicy wokół wyspy.',
 };
