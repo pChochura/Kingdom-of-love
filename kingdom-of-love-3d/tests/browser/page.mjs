@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const FAR = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'], kept = new Map(); // address -> what came from there, asked for once for all pages
 /** Lets a check look into the game and break it. Only this server adds it; what players get has no such door. */
-const DOOR = '\nwindow.door = { get game() { return game; }, get busy() { return busy; }, world, battles, nextDay, linkFor: () => linkFor(game), visitLinkFor: name => visitLinkFor(game, name), showWonders: () => ui.showKingdom(game, "wonders") };\n';
+const DOOR = '\nwindow.door = { get game() { return page.game; }, get busy() { return page.busy; }, world: page.world, battles: page.battles, nextDay: page.nextDay, linkFor: () => page.orders.onLink(), visitLinkFor: async name => (await import("/js/saves/transfer.js")).visitLinkFor(page.game, name), showWonders: () => page.ui.showKingdom(page.game, "wonders") };\n';
 
 async function open() {
   const server = createServer(async (req, res) => {

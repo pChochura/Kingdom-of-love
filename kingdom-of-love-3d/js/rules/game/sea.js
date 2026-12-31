@@ -14,7 +14,7 @@ export class Sea extends Supplies {
   // ---- the open sea
   /**
    * Gives the player one more island, settled at once: { kind, name, shape }, as designIsland() in lands.js makes it, with x, y when it has a place of its own. Returns its land, or null when
-   * there is no room for it; then nothing has changed. Money is up to the caller. The scene follows with the next sync() in main.js.
+   * there is no room for it; then nothing has changed. Money is up to the caller. The scene follows with the next sync() in page/sync.js.
    */
   addIsland(island) {
     const land = this.#arrive(island);

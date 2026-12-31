@@ -5,7 +5,7 @@ import { startNow } from '../js/rules/land/lands.js';
 
 /** Days on which a game is looked at, to see how a kingdom does after it has won. */
 export const SNAP_DAYS = [60, 90, 120];
-/** A fresh classic kingdom, as main.js starts one. */
+/** A fresh classic kingdom, as page/kingdoms.js starts one. */
 export function freshGame({ seed, difficulty = 'normal', start, weather = true, heed = true } = {}) {
   const g = new Game(null, seed, difficulty, start ?? { id: 'classic', ...startNow(), old: undefined });
   if (!weather) g.climateSeed = null; // the game as it was before weather
