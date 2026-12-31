@@ -119,7 +119,7 @@ export const goodGuest = (festival, today, friend) => festival?.queen === undefi
 
 /** What keeps the kingdom from another feast. */
 export const busyWith = ({ games, ball, feast }) => feast ? 'Your people are feasting today.' : games ? 'The games are on.' : ball ? 'The winter ball is on.' : 'The festival is in full swing.';
-/** The games of the Colosseum: null without one, else as festivalOffer() in game.js. Once a season; they need no rest after a festival, and cost no more or less when it works at half strength. */
+/** The games of the Colosseum: null without one, else as festivalOffer() in game/guests.js. Once a season; they need no rest after a festival, and cost no more or less when it works at half strength. */
 export function gamesOffer(g) {
   const power = best(g, 'Colosseum');
   if (!power) return null;

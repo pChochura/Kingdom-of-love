@@ -21,7 +21,7 @@ export const waitingSites = game => {
   return waits.length > 0 && h('ul', { class: 'reason waiting-sites' }, waits.map(s => h('li', {}, tx`${nameOf(s.figure)}: building waits for ${Object.keys(s.short).map(lower).join(', ')}.`)));
 };
 
-/** The line about the Storm Queen when she comes to a feast, null when she does not: an offer or what goes on now, see festivalOffer() in game.js. */
+/** The line about the Storm Queen when she comes to a feast, null when she does not: an offer or what goes on now, see festivalOffer() in game/guests.js. */
 export function guestRow(row, feast, games) {
   const { queen, income } = feast, extra = queensDays({ queen });
   return queen ? row('crown', 'Guest of honour', 'The Storm Queen', games ? tx`${queensLove(queen) * 100}% more love with her` : income ? tx`She stays ${days(extra)} longer: love, but no extra money` : 'She dances on: love, but no extra money') : null;
