@@ -1,6 +1,6 @@
 # Rules
 
-Build anywhere on your island, press Next day, keep love above 0. The numbers live in `js/rules/kingdom.js` (every kingdom) and `js/rules/game.js` (the player's); the rivals think in `js/rules/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
+Build anywhere on your island, press Next day, keep love above 0. The numbers live in `js/rules/kingdom/types.js` (buildings and plants), `js/rules/kingdom/balance.js` (ranks, seasons, love) and `js/rules/game.js` (the player's); the rivals think in `js/rules/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
 
 ## Ranks
 
