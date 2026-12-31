@@ -1,9 +1,9 @@
 // Stormwatch on the pages of the sea: how far the player is, what the next step needs, the Storm Queen's favours, and the Season Clock. The rules are in storm.js and clock.js.
-import { SEASONS } from '../rules/kingdom.js';
-import { WARES, MOST_TOWERS, TOWER_WORTH, LONG, LOGS } from '../rules/storm.js';
-import { seasonsFor } from '../rules/clock.js';
-import { h, icon, button, toggle, stepper, setText, cash, days, percent, num, clamp, signedLove } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { SEASONS } from '../../rules/kingdom.js';
+import { WARES, MOST_TOWERS, TOWER_WORTH, LONG, LOGS } from '../../rules/storm.js';
+import { seasonsFor } from '../../rules/clock.js';
+import { h, icon, button, toggle, stepper, setText, cash, days, percent, num, clamp, signedLove } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 
 const lower = name => tr(name).toLowerCase();
 /** '20 × stone, 10 × iron', out of { ware: units }. */

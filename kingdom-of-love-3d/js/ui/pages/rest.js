@@ -1,10 +1,10 @@
 // Good places to stop and ways back: the page at the end of a year, the sleeping town, the card for whoever returns, and the shelf of kingdoms.
-import { RANKS, DEEDS, DIFFICULTIES } from '../rules/game.js';
-import { h, icon, button, num, cash, people, lovePercent, wishText } from './dom.js';
-import { tx, tr, language } from '../language/lang.js';
-import { WEATHER } from '../rules/weather.js';
-import * as shelf from '../saves/shelf.js';
-import { STARTS, startNow } from '../rules/land/lands.js';
+import { RANKS, DEEDS, DIFFICULTIES } from '../../rules/game.js';
+import { h, icon, button, num, cash, people, lovePercent, wishText } from '../dom.js';
+import { tx, tr, language } from '../../language/lang.js';
+import { WEATHER } from '../../rules/weather.js';
+import * as shelf from '../../saves/shelf.js';
+import { STARTS, startNow } from '../../rules/land/lands.js';
 
 const TOLD = 'kingdom-of-love-told'; // that Safari forgets has been said at the end of a year
 const UNKEPT = 'This browser does not keep your kingdom. Copy the link before you close or refresh the page.';

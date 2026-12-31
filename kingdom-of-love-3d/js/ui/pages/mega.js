@@ -1,9 +1,9 @@
 // Mega structures as the player sees them: what they ask for before anything is paid, how far the building is, and the games and the ball they hold. The rules are in mega.js.
-import { TYPES } from '../rules/kingdom.js';
-import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from '../rules/mega.js';
-import { costsPlaceOf } from '../rules/wonders.js';
-import { h, icon, cash, days, percent, signedLove, nameOf } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { TYPES } from '../../rules/kingdom.js';
+import { MEGA, STAGES, STAGE_DAYS, wantsOf, strengthOf, goodsLeft, queensDays, queensLove } from '../../rules/mega.js';
+import { costsPlaceOf } from '../../rules/wonders.js';
+import { h, icon, cash, days, percent, signedLove, nameOf } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 
 /** '20 × stone, 5 × iron', out of { good: units }. */
 const listOf = goods => Object.entries(goods).map(([good, n]) => `${n}\u00a0×\u00a0${tr(good.toLowerCase())}`).join(', ');

@@ -1,6 +1,6 @@
 // The words of the bar while trees are being chosen that go up a level together. Which ones can is for the rules to say: Kingdom.planRaise.
-import { tx, tr } from '../language/lang.js';
-import { cash } from './dom.js';
+import { tx, tr } from '../../language/lang.js';
+import { cash } from '../dom.js';
 
 const trees = n => `${n} ${n === 1 ? 'tree' : 'trees'}`;
 

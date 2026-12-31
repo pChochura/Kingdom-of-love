@@ -1,12 +1,12 @@
 // What the player sees of the Town of the Day: the page at home with the stamps, the note beside the board while a town is played, and how it ended. The rules are in daily.js.
-import { SEASONS } from '../rules/kingdom.js';
-import { DAYS, WARMTH, TWISTS, GOALS, heartsFor } from '../rules/daily/daily.js';
-import { STAMPS, album, keptTown, town, today, townOn } from '../saves/town.js';
-import { RESCUES, HOLD } from '../rules/daily/rescue.js';
-import { h, icon, button, setText, cash, people, clamp, nameOf, signedLove } from './dom.js';
-import { tr, tx, language } from '../language/lang.js';
+import { SEASONS } from '../../rules/kingdom.js';
+import { DAYS, WARMTH, TWISTS, GOALS, heartsFor } from '../../rules/daily/daily.js';
+import { STAMPS, album, keptTown, town, today, townOn } from '../../saves/town.js';
+import { RESCUES, HOLD } from '../../rules/daily/rescue.js';
+import { h, icon, button, setText, cash, people, clamp, nameOf, signedLove } from '../dom.js';
+import { tr, tx, language } from '../../language/lang.js';
 import { shareText } from './share.js';
-import { homeAddress } from '../saves/transfer.js';
+import { homeAddress } from '../../saves/transfer.js';
 
 /** An amount of what counts in a town. */
 const amount = (goal, n) => goal === 'people' ? tr(people(n)) : goal === 'income' ? tx`${cash(n)} a day` : cash(n);

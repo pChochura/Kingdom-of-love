@@ -1,10 +1,10 @@
 // The islands of the open sea on the page of the ships: what is for sale, what is on its way. And what was dug out on them. No game logic.
-import { SEA_KINDS } from '../rules/land/lands.js';
-import { readShape } from '../rules/land/shapes.js';
-import { FINDS } from '../rules/land/finds.js';
-import { TYPES, BUILDABLE } from '../rules/game.js';
-import { h, icon, button, cash, tiles, nameOf } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { SEA_KINDS } from '../../rules/land/lands.js';
+import { readShape } from '../../rules/land/shapes.js';
+import { FINDS } from '../../rules/land/finds.js';
+import { TYPES, BUILDABLE } from '../../rules/game.js';
+import { h, icon, button, cash, tiles, nameOf } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 import { landPart } from './land-words.js';
 
 const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',

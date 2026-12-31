@@ -1,6 +1,6 @@
 // The words around land that is created out of the sea: its part of the page of the ships, and the bar while it is planned. What can be made is for the rules to say, see filling.js.
-import { tx, tr } from '../language/lang.js';
-import { h, icon, button, cash, tiles } from './dom.js';
+import { tx, tr } from '../../language/lang.js';
+import { h, icon, button, cash, tiles } from '../dom.js';
 
 /** state: what planGround() found, with planned: how many tiles were drawn, next: what the first tile costs, note and drawing; quick: it began with a tap on the map, ordered: on a tile that is on its way. tap: what the player does to a tile, in one word. slim: a small screen. */
 export function landWords({ planned = 0, count = 0, cost = 0, next = 0, reason = '', note, drawing, quick, ordered }, { tap, slim }) {

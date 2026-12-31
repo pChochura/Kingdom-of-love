@@ -1,6 +1,6 @@
 // What the player sees of the bank: a page in "Your kingdom", also behind the button of the building. No game logic.
-import { h, icon, cash, days } from './dom.js';
-import { tx } from '../language/lang.js';
+import { h, icon, cash, days } from '../dom.js';
+import { tx } from '../../language/lang.js';
 
 const nights = n => n === 1 ? 'one night' : tx`${n} nights`;
 /** row, entry, pageLink, orderButton: from ui.js. onBorrow(sum), onPayOff(): orders for the rules. */

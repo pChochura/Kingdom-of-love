@@ -62,7 +62,7 @@ Nothing below changes a number: the rules decide, and the villagers show it.
 - **Errands** (`js/rules/errands.js`): goods are carried where they are used: to the next workshop, to homes, to the market, and to the quay while a ship trades.
 - **Idle places** stand still, and goods lie ready beside those that make some: one piece, a few, or a stack.
 - **Free time**: people visit the church, the library, the inn, the museum and the bathhouse, and in the evening many who are close go to church or to the inn.
-- **Signs** (`Game.signs`, `js/ui/pops.js`): what is wrong with a building or plant. It stays until it is solved or waved away when something withers tonight, nobody works there, or the place does nothing at all. Everything else comes and goes. A sign that was waved away comes back only when the trouble was over in between. This is kept on the device.
+- **Signs** (`Game.signs`, `js/ui/map/pops.js`): what is wrong with a building or plant. It stays until it is solved or waved away when something withers tonight, nobody works there, or the place does nothing at all. Everything else comes and goes. A sign that was waved away comes back only when the trouble was over in between. This is kept on the device.
 - **Tapping people** shows who they are, on a road or where nothing can be built. Free ground always opens the build menu, whoever stands there, and beside an open menu a tap only closes it.
 - **Bubbles** (`js/rules/feelings.js`): what people need and enjoy, always true. Cold homes, too little food and the worst noise stay like the important signs. In a rescue nobody names a need before it is over, and on a visit there are only joys. A tap shows the person. The page about the people lists the same, and the menu switches all of it: all, only problems, none.
 
@@ -80,7 +80,7 @@ Homes take goods, whatever deals leave of them. When everyone has some of a grou
 | Comfort | Kingdom of Love | Timber, cloth, furniture | 9 people |
 | Luxury | Isles of Love | Honey, wine, pearls, truffles | 5 people |
 
-**Bars.** Each group has a bar for the player's kingdom, on the main screen and on the page of the goods (`js/rules/needs.js`, `js/ui/needs-ui.js`).
+**Bars.** Each group has a bar for the player's kingdom, on the main screen and on the page of the goods (`js/rules/needs.js`, `js/ui/board/needs.js`).
 
 - **Every good has its part.** A bar has one segment for every good the player can make: its maker is unlocked and, for wine and pearls, its island is settled. Three goods of a group are a third each, and more of one never stands in for another. Food out of the ice cellar fills any gap.
 - **New goods wait 5 days.** A good that begins to be needed, by a new rank or a new island, is only announced at first: its segment is dashed and shows the days that are left. Then it counts. Whoever makes enough by then notices nothing.
@@ -411,7 +411,7 @@ It begins on the morning after the Great Wedding, and at once for kingdoms whose
 - **Old forests** have 35 to 80 tiles, with the same room and 5 to 8 ancient trees. See [below](#the-old-forest).
 - **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever. Only the Storm Queen may strike back, and only on [Stormwatch](#stormwatch).
 
-In the code: what is for sale is in `js/rules/land/offers.js`, the finds are in `js/rules/land/finds.js`, the pages in `js/ui/sea-ui.js`, the models in `js/world/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
+In the code: what is for sale is in `js/rules/land/offers.js`, the finds are in `js/rules/land/finds.js`, the pages in `js/ui/pages/islands.js`, the models in `js/world/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
 
 ### Land out of the sea
 
@@ -425,7 +425,7 @@ Once the open sea has begun, the player can have ground made beside any land of 
 - **The way to the sea** stays open: no harbour, fishery or other building at the shore may lose it, nor may a landing, unless its island is joined with home. A boat needs water three tiles wide all the way. The game says what is in the way.
 - **What it brings**: 40 tiles built up like the rest of a full town earn about $35 to $60 a day each. So the first tile is paid back after some four months and the hundredth only after years, while a tile of the first meadow island costs about $500. It is there to spend money on, not to earn it.
 
-In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/land-words.js`, how it lies under water and climbs out in `js/world/land/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
+In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/pages/land-words.js`, how it lies under water and climbs out in `js/world/land/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
 
 ### The snowy island
 
@@ -475,7 +475,7 @@ The island of the Storm Queen, 147 tiles, always with the same coast. It lies at
 - **In peace**: on Peaceful gifts win her instead, and nobody strikes back. A feast (80 food, 40 honey, wine or pearls, one day of income), a great gift (60 stone, 60 cloth or furniture, 30 spices, one and a half days of income), and a treaty (as much as the feast, then ten days of talks with 10 food and 4 honey, wine or pearls each; love has to be 70% or more).
 - **An ally**: every 30 to 45 days she asks for a favour: a day of income, or 8 units of food or treats that are left over. She waits eight days. Helping brings 6% love and 20 days without storms at sea; a no does no harm.
 
-In the code: the rules are in `js/rules/storm.js`, the outline in `js/rules/land/storm-map.js`, the page in `js/ui/storm-ui.js`, the models in `js/world/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
+In the code: the rules are in `js/rules/storm.js`, the outline in `js/rules/land/storm-map.js`, the page in `js/ui/pages/stormwatch.js`, the models in `js/world/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
 
 ### The Season Clock
 
@@ -508,7 +508,7 @@ A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The
 
 ### Mega structures
 
-Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/rules/mega.js`, what the player sees in `js/ui/mega-ui.js`, the models in `js/world/models/mega.js`, of the Storm Palace in `js/world/models/palace.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
+Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/rules/mega.js`, what the player sees in `js/ui/pages/mega.js`, the models in `js/world/models/mega.js`, of the Storm Palace in `js/world/models/palace.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
 
 | Structure | Tiles | Island | Price | Goods a day | Wants within 2 tiles | Ability at full strength |
 |---|---|---|---|---|---|---|
@@ -535,7 +535,7 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 
 ### The Seven Wonders
 
-The seven mega structures are the goal after the last crown. The rules are in `js/rules/wonders.js`, the page and the line on the board in `js/ui/wonders-ui.js`.
+The seven mega structures are the goal after the last crown. The rules are in `js/rules/wonders.js`, the page and the line on the board in `js/ui/pages/wonders.js`.
 
 - **The page** is in "Your kingdom" from the first day of the open sea. It names all seven, also those that cannot be built yet, with what they do and their next step. A tap goes there. Only the Storm Palace stays a secret until all of Stormwatch is won.
 - **The board** shows how many are built once the highest rank is reached, and the next step of the one the player follows. Nothing is followed by itself.

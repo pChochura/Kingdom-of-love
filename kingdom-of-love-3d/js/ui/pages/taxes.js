@@ -1,8 +1,8 @@
 // What the player sees of the taxes and the royal project: a page in "Your kingdom", and a part of the page of the royal wishes. No game logic.
-import { RATES } from '../rules/tax.js';
-import { TYPES } from '../rules/kingdom.js';
-import { h, icon, cash, days, nameOf } from './dom.js';
-import { tx } from '../language/lang.js';
+import { RATES } from '../../rules/tax.js';
+import { TYPES } from '../../rules/kingdom.js';
+import { h, icon, cash, days, nameOf } from '../dom.js';
+import { tx } from '../../language/lang.js';
 
 /** When money below zero is back; back: see Game.taxes. */
 const recovery = back => back === null ? 'The treasury is below zero, and nothing comes in just now.' : tx`Below zero, back in about ${days(back)}.`;

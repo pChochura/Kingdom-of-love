@@ -1,8 +1,8 @@
 // The Seven Wonders as the player sees them: their page in "Your kingdom" and the line on the board. The rules are in wonders.js.
-import { MEGA, STAGES, STAGE_DAYS } from '../rules/mega.js';
-import { isSecret } from '../rules/wonders.js';
-import { ICONS, h, icon, cash, nameOf, setText } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { MEGA, STAGES, STAGE_DAYS } from '../../rules/mega.js';
+import { isSecret } from '../../rules/wonders.js';
+import { ICONS, h, icon, cash, nameOf, setText } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 
 const lower = name => name.toLowerCase();
 /** What is missing when no island of the right kind is in sight. */
@@ -23,7 +23,7 @@ const STEPS = {
 const stepOf = w => STEPS[w.state](w);
 const countOf = ({ built, list }) => tx`${built} of ${list.length} built`;
 
-/** thumb, pageLink, orderButton: from ui.js. royalWish(game): see onBoard() in reign-ui.js. onOpen(id): opens a page of "Your kingdom". onGo(wonder): goes to where its next step is. onFollow(type): the board tells about this one, or about none with null. */
+/** thumb, pageLink, orderButton: from ui.js. royalWish(game): see onBoard() in pages/reign.js. onOpen(id): opens a page of "Your kingdom". onGo(wonder): goes to where its next step is. onFollow(type): the board tells about this one, or about none with null. */
 export function createWonders({ thumb, pageLink, orderButton, royalWish, onOpen, onGo, onFollow }) {
   const link = (game, nav) => { const all = game.wonders; return all && pageLink(nav, 'wonders', undefined, { mark: icon('tower'), name: 'The Seven Wonders', fact: countOf(all) }); };
 

@@ -1,12 +1,12 @@
 // What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, planning to move a figure, or choosing trees to raise.
 // Nothing is planned until the player taps a tile, and nothing is built until the plan is confirmed.
-import { TYPES, SIZE, landAt } from '../rules/game.js';
-import { laid, kindOf, isTree, WATER, spanOf, tilesOf, middleOf, canTurn, canMove } from '../rules/kingdom.js';
-import { COLOURS } from '../world/ground.js';
+import { TYPES, SIZE, landAt } from '../../rules/game.js';
+import { laid, kindOf, isTree, WATER, spanOf, tilesOf, middleOf, canTurn, canMove } from '../../rules/kingdom.js';
+import { COLOURS } from '../../world/ground.js';
 import { raiseWords } from './raise.js';
-import { BETTER_ROADS } from './dom.js';
-import { placeWords } from './mega-ui.js';
-import { landWords } from './land-words.js';
+import { BETTER_ROADS } from '../dom.js';
+import { placeWords } from '../pages/mega.js';
+import { landWords } from '../pages/land-words.js';
 
 const HALF = (SIZE - 1) / 2, HOLD = 350, SLOW = 600, SLACK = 8; // ms until a press is long, ms until it is no tap any more, pixels it may tremble
 const JOINS = ['Road', ...BETTER_ROADS, 'Canal', 'Wall']; // these only join their neighbours: no place is better than another
