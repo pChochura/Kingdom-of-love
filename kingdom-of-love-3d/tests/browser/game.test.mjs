@@ -27,6 +27,23 @@ checkAll('the game', {
     assert.equal(await keptDay(p), 21);
     assert.deepEqual(faults, []);
   },
+  async 'two quick taps press twice and are kept from zooming the page'(browser) {
+    const { p, faults } = await goOn(browser, saved('young'), { hasTouch: true });
+    const taps = await p.evaluate(() => {
+      const box = document.createElement('dialog'), seen = window.taps = { clicks: 0, checks: 0, kept: [] };
+      box.innerHTML = '<button style="width:150px;height:60px"><span>Press</span></button><label style="display:block;height:60px"><input type="checkbox">Choose</label><button disabled style="width:150px;height:60px">Not now</button><p style="height:60px">Words</p>';
+      box.addEventListener('click', e => { if (e.target.closest('button')) seen.clicks++; }); box.addEventListener('change', () => { seen.checks++; });
+      addEventListener('touchend', e => seen.kept.push(e.defaultPrevented));
+      document.body.append(box); box.showModal();
+      return [...box.children].map(e => { const r = e.getBoundingClientRect(); return [r.x + 40, r.y + 30]; });
+    });
+    for (const [x, y] of taps) {
+      await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y);
+      await p.waitForTimeout(600);
+    }
+    assert.deepEqual(await p.evaluate(() => window.taps), { clicks: 2, checks: 2, kept: [false, true, false, true, false, true, false, true] });
+    assert.deepEqual(faults, []);
+  },
   async 'a large kingdom late in the game, and a wonder to follow'(browser) {
     const { p, faults } = await goOn(browser, lateSave());
     await night(p); await awake(p, 51);

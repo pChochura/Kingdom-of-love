@@ -50,6 +50,17 @@ export function addPointing(page) {
   // Safari would zoom the page all the same. Should it be zoomed anyway, fingers may zoom it everywhere, the map too, until it is back.
   const zoomed = () => visualViewport.scale > 1.01;
   addEventListener('gesturestart', e => { if (!zoomed()) e.preventDefault(); });
+  // Two quick taps zoom as well: touch-action only stops that where it stops scrolling too, or lets fingers zoom. So the second tap is taken from the browser, and its click is made here.
+  let touch = null, tapped = null;
+  addEventListener('touchstart', e => { const [t] = e.touches; touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null; }, { passive: true });
+  addEventListener('touchend', e => {
+    const [{ clientX: x, clientY: y }] = e.changedTouches, near = (p, by) => Math.hypot(x - p.x, y - p.y) < by;
+    const tap = touch && !e.touches.length && e.timeStamp - touch.t < 350 && near(touch, 10), second = tap && tapped && e.timeStamp - tapped.t < 500 && near(tapped, 60);
+    touch = null; tapped = tap ? { x, y, t: e.timeStamp } : null;
+    if (!second || zoomed() || !e.cancelable || e.defaultPrevented || e.target.closest('input:not([type=checkbox], [type=radio]), textarea')) return; // the map does without clicks, and words are chosen with two taps
+    e.preventDefault();
+    if (!e.target.closest(':disabled')) e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: x, clientY: y }));
+  }, { passive: false });
   const tellZoom = () => document.documentElement.classList.toggle('zoomed', zoomed());
   visualViewport.addEventListener('resize', tellZoom);
   tellZoom();
