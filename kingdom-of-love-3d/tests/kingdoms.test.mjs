@@ -33,6 +33,20 @@ for (const [name, make] of Object.entries(SAVES)) {
   });
 }
 
+test('siege towers: five in all, and a kingdom that built more while some were away still opens', () => {
+  const s = lateSave(), land = s.islands.find(l => l.kind === 'storm'), store = { Stone: 60, Iron: 30, Timber: 60, Food: 100 };
+  s.figures.push({ type: 'Landing', x: land.x + land.landing[0], y: land.y + land.landing[1], level: 1 });
+  Object.assign(s, { soldiers: 30 }); Object.assign(s.storm, { step: 2, towers: 5, store });
+  const g = load(s);
+  assert.ok(g.storm.send(20, 5), g.storm.offer(20, 5).reason);
+  assert.equal(g.storm.buildTower(), false);
+  const more = copyOf(g); more.storm.towers = 1; // what could happen up to 1.8.0
+  const again = load(more);
+  assert.deepEqual(copyOf(again), more);
+  again.storm.recall(); again.nextDay();
+  assert.equal(again.storm.towers, 5); assert.equal(again.storm.trip, null);
+});
+
 test('a save with something broken in it is refused, or it can be played', () => {
   const base = lateSave(), paths = [], values = [null, undefined, -1, 1.5, 1e9, 'x', [], {}, true, '__proto__'];
   (function walk(o, path) {

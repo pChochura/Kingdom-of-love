@@ -53,14 +53,14 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
 
   // ---- what has to be gathered
   function gather(game) {
-    const { storm } = game, { wanted, towers } = storm, wares = Object.entries(wanted), o = storm.towerOffer, war = storm.way === 'war';
+    const { storm } = game, { wanted, allTowers } = storm, wares = Object.entries(wanted), o = storm.towerOffer, war = storm.way === 'war';
     if (!wares.length && !(war && storm.step)) return null;
     return h('section', { class: 'storm-goods' },
       wares.length > 0 && [h('p', { class: 'hint' }, 'Homes, deals and building sites come first. Only what is left over is stored.'),
         wanted.Timber > 0 && h('p', { class: 'hint' }, tx`Timber is scarce in large towns: up to ${LOGS} units a day are kept back before homes get theirs.`),
         toggle('storm-save', 'Store what is left over every day', storm.saving, on => order(() => onStorm?.('save', on))()),
         h('dl', { class: 'facts' }, wares.map(([ware, n]) => { const kept = storm.store[ware] ?? 0; return row(kept >= n ? 'check' : 'crate', WARES[ware].name, tx`${kept} of ${n}`, tx`${storm.leftOver(ware)} left over today`, kept >= n ? 'gain' : ''); }))],
-      war && storm.step > 0 && h('ul', { class: 'sea-list' }, entry(tx`Siege towers: ${towers} of ${MOST_TOWERS}`, [h('p', {}, tx`Each counts as ${TOWER_WORTH} soldiers and takes ${listOf(o.needs)}.`), why(o.reason)], orderButton('storm-tower', 'Build one', () => onStorm?.('tower'), { icon: 'hammer', disabled: !!o.reason }), o.reason ? 'blocked' : '')));
+      war && storm.step > 0 && h('ul', { class: 'sea-list' }, entry(tx`Siege towers: ${allTowers} of ${MOST_TOWERS}`, [h('p', {}, tx`Each counts as ${TOWER_WORTH} soldiers and takes ${listOf(o.needs)}.`), why(o.reason)], orderButton('storm-tower', 'Build one', () => onStorm?.('tower'), { icon: 'hammer', disabled: !!o.reason }), o.reason ? 'blocked' : '')));
   }
 
   // ---- setting out

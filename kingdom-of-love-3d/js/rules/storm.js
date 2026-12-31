@@ -78,6 +78,8 @@ export class Storm {
   get won() { return this.step === PARTS; }
   get soldiersAway() { return this.trip?.soldiers ?? 0; }
   get shipsAway() { return this.trip ? this.#shipsFor(this.trip.soldiers, this.trip.towers) : 0; }
+  /** Siege towers at home and with the army: together never more than are of use. */
+  get allTowers() { return this.towers + (this.trip?.towers ?? 0); }
   /** Whether ships find the way. */
   get open() { return this.step > 0 || this.#game.openIslands >= ISLES_FIRST; }
   /** Whether the sea is calm by her favour: no storm takes any cargo. */
@@ -103,7 +105,7 @@ export class Storm {
   get wanted() {
     if (this.won || !this.open) return {};
     if (this.way === 'peace') return { ...GIFTS[this.step].store };
-    const room = Math.min(3, MOST_TOWERS - this.towers), towers = this.step ? Object.fromEntries(Object.entries(TOWER).map(([w, n]) => [w, n * room])) : {};
+    const room = Math.min(3, Math.max(0, MOST_TOWERS - this.allTowers)), towers = this.step ? Object.fromEntries(Object.entries(TOWER).map(([w, n]) => [w, n * room])) : {};
     return this.step === PARTS - 1 ? { Food: 100, ...towers } : towers;
   }
   setSaving(on) { this.saving = Boolean(on); this.#game.settle(); }
@@ -124,7 +126,7 @@ export class Storm {
   #spend(needs) { for (const w in needs) this.store[w] -= needs[w]; }
   get towerOffer() {
     const lack = this.#lack(TOWER);
-    return { needs: TOWER, reason: this.towers >= MOST_TOWERS ? 'You have as many as can be of use.' : lack ? tx`Too little set aside: ${WARES[lack].name}.` : '' };
+    return { needs: TOWER, reason: this.allTowers >= MOST_TOWERS ? 'You have as many as can be of use.' : lack ? tx`Too little set aside: ${WARES[lack].name}.` : '' };
   }
   buildTower() {
     if (this.way !== 'war' || !this.step || this.won || this.towerOffer.reason) return false;
@@ -313,7 +315,8 @@ export class Storm {
     ok(war || !s.towers); ok(s.step || s.taken || !s.towers);
     const t = s.trip, a = s.attack, f = s.favour;
     ok(t === null || t && int(t.leave, 1, day) && int(t.until, t.leave + 1, t.leave + CROSSING) && int(t.back, 0, day + CROSSING) && (t.back ? t.back > day : s.step < PARTS && (s.step === PARTS - 1 || t.until > day)) && int(t.days, 0, t.back ? LONG : LONG - 1) && int(t.hungry, 0, PATIENCE)
-      && int(t.towers, 0, MOST_TOWERS - s.towers) && (war ? int(t.soldiers, t.back ? 0 : 1, soldiers) : t.soldiers === 0 && !t.towers) && (s.step === PARTS - 1 || t.back || !t.days && !t.hungry));
+      && int(t.towers, 0, MOST_TOWERS) && // up to 1.8.0 more could be built while some were away
+      (war ? int(t.soldiers, t.back ? 0 : 1, soldiers) : t.soldiers === 0 && !t.towers) && (s.step === PARTS - 1 || t.back || !t.days && !t.hungry));
     ok(a === null || a && this.strikesBack && int(s.step, 1, PARTS - 1) && int(a.soldiers, 1, 200) && int(a.until, day + 1, day + BACK.warning));
     ok(f === null || f && FAVOURS.some(o => o.id === f.id && (o.ware ? f.n === FAVOUR.units && f.money === 0 : f.n === 0 && int(f.money, 100, 1e9))) && int(f.until, day + 1, day + FAVOUR.stays));
     const { step, taken, saving, towers, nextAttack, nextFavour, calm, seed } = s;
