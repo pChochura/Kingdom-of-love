@@ -3,7 +3,7 @@
 // step 0: the story waits for an answer, 1 to STEPS.length: a task of the first days, above: they are over and the hints begin. told: the ids of hints that were given.
 import { isGreen, isPlant } from './kingdom.js';
 
-/** needs: what it takes to build. deed: something only the player can do, see learn() in game.js. done: whether it stands already. */
+/** needs: what it takes to build. deed: something only the player can do, see learn() in game/wishes.js. done: whether it stands already. */
 export const STEPS = [
   { needs: 'House', task: 'Build a house', says: 'A house brings people, and people pay you every day.', how: 'Press Build and choose the house. Then point at a tile and confirm.', done: g => g.count('House') > 0 },
   { needs: 'Tree', task: 'Plant a tree beside it', says: 'Everyone likes a tree by the window. One beside each house is enough.', done: g => g.figures.some(f => f.type === 'House' && g.around(f, 2).some(o => isGreen(o, f))) },

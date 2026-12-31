@@ -107,7 +107,7 @@ export class Storm {
     return this.step === PARTS - 1 ? { Food: 100, ...towers } : towers;
   }
   setSaving(on) { this.saving = Boolean(on); this.#game.settle(); }
-  /** Timber kept back today, of what there is after the deals ({ in, out }). It counts as promised, see flows in game.js. */
+  /** Timber kept back today, of what there is after the deals ({ in, out }). It counts as promised, see flows in game/supplies.js. */
   kept(deals) {
     const lack = this.saving && this.way === 'war' ? (this.wanted.Timber ?? 0) - (this.store.Timber ?? 0) : 0;
     return lack > 0 ? Math.max(0, Math.min(LOGS, lack, (this.#game.made.Timber ?? 0) + (deals.in.Timber ?? 0) - (deals.out.Timber ?? 0))) : 0;
