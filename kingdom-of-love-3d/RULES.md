@@ -621,7 +621,7 @@ Base prices: timber 15, flour, fish 20, honey 25, cheese 30, cloth 35, wine, fur
 
 A deal keeps its price until it ends, whatever happens to prices. If one side has too little of the goods, the whole deal shrinks to that share for the day, money too: nobody pays for what does not come. The journal says so once for each deal. A rival without money pays what it has. If you cannot pay, the deal ends, with 8 relation lost. War, joining and conquest end all deals; an alliance does not. A deal cannot be undone.
 
-**Trading towns.** Once both rivals have joined or are conquered, two towns from far away want to do business: Farhaven (fish, cloth, honey, stone) and Goldwick (cheese, furniture, wine, timber), 24 of each a day. They make offers by the same rules, as towns of 200 people who earn $26 each a day and neither like nor dislike you, so an ally pays more. They only trade: no gifts, no war, no land on the map. In the save, `rivals.ports` is `true` once they have come.
+**Trading towns.** Once both rivals have joined or are conquered, two towns from far away want to do business: Farhaven (fish, cloth, honey, stone, pearls) and Goldwick (cheese, furniture, wine, timber, flour, truffles), 24 of each a day. They always sell every good they have left, also when your people miss none of it: then it is 8 a day, unless you sell that good yourself. Otherwise they make offers by the same rules, as towns of 200 people who earn $26 each a day and neither like nor dislike you, so an ally pays more. They only trade: no gifts, no war, no land on the map. In the save, `rivals.ports` is `true` once they have come.
 
 A deal brings 2 relation when it starts and 4 when it ends, if any goods came at the end.
 
