@@ -4,6 +4,7 @@ import { TYPES } from '../js/rules/kingdom.js';
 import { VOICES, VOICE_OF, BEDS } from '../js/sound/voices.js';
 import { createAmbience, hear } from '../js/sound/ambience.js';
 
+Math.random = () => 0.5; // or now and then another voice begins just when a building is selected
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };
 for (const type of Object.keys(TYPES)) ok(Object.hasOwn(VOICE_OF, type), `nobody decided what ${type} sounds like`);
