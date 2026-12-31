@@ -1,7 +1,7 @@
-// A player without a screen: it plays the real rules from js/game.js and takes what "What next?" suggests.
+// A player without a screen: it plays the real rules from js/rules/game.js and takes what "What next?" suggests.
 // Used by run.mjs to see how long a kingdom takes to reach each rank. Nothing here is part of the game.
-import { Game, RANKS } from '../js/game.js';
-import { startNow } from '../js/lands.js';
+import { Game, RANKS } from '../js/rules/game.js';
+import { startNow } from '../js/rules/land/lands.js';
 
 /** Days on which a game is looked at, to see how a kingdom does after it has won. */
 export const SNAP_DAYS = [60, 90, 120];

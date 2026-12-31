@@ -2,8 +2,8 @@
 // or in one that was saved, which takes no time to play: sim/needs.mjs kingdom.json. It has to be a City (rank 3) at least.
 // Every good has its part, new ones are announced first, love never passes its ceiling, and saves and undo keep all of it.
 import { readFileSync } from 'node:fs';
-import { Game, COMFORTS, TYPES } from '../js/game.js';
-import { NEW_DAYS, OLD_DAYS, SINKS, groupOf, maker } from '../js/needs.js';
+import { Game, COMFORTS, TYPES } from '../js/rules/game.js';
+import { NEW_DAYS, OLD_DAYS, SINKS, groupOf, maker } from '../js/rules/needs.js';
 import { play } from './bot.mjs';
 
 const args = process.argv.slice(2), file = args[0]?.endsWith('.json') && args[0], [seed = 1, days = 48] = args.map(Number);

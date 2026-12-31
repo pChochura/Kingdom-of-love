@@ -24,13 +24,28 @@ test('no module asks for itself by a detour', () => {
   for (const f of files) visit(f, []);
 });
 
-// To be gone when lands.js no longer asks for the address of the page: these read it while they load.
-const STILL = ['visit.js', 'transfer.js', 'remote.js', 'town.js'];
-test('the rules ask only for rules', () => {
-  const seen = new Set(), wait = ['game.js', 'rescue.js'];
-  while (wait.length) { const f = wait.pop(); if (!seen.has(f)) { seen.add(f); wait.push(...asks.get(f) ?? []); } }
-  for (const f of seen) if (!STILL.includes(f)) {
-    assert.ok(!f.startsWith('three'), `the rules ask for ${f}`);
-    assert.doesNotMatch(readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /\b(document|window)\.[a-z]|localStorage\.(?!getItem|setItem)/, `${f} is part of the rules and looks at the screen`);
+// What each folder of js/ may ask for besides itself. main.js joins them all.
+const MAY = {
+  language: [],
+  rules: ['language'],
+  sound: [],
+  world: ['rules', 'language'],
+  saves: ['rules', 'online'],
+  online: ['rules', 'language', 'saves', 'ui'], // with its own pages: the account and the World Fair
+  ui: ['rules', 'language', 'saves', 'online', 'world'],
+};
+// To be gone when lands.js no longer asks for the address of the page.
+const STILL = ['rules/land/lands.js → saves/visit.js', 'rules/land/lands.js → saves/town.js'];
+const folder = f => f.split('/')[0];
+test('every folder asks only for those it may know', () => {
+  for (const [f, list] of asks) {
+    if (['main.js', 'trouble.js'].includes(f)) continue;
+    assert.ok(MAY[folder(f)], `${f} stands in no folder of MAY`);
+    for (const to of list) if (to.startsWith('three')) assert.equal(folder(f), 'world', `${f} asks for ${to}`);
+      else assert.ok(folder(to) === folder(f) || MAY[folder(f)].includes(folder(to)) || STILL.includes(`${f} → ${to}`), `${f} asks for ${to}`);
   }
+});
+// lands.js reads which map the save has, before anything else is there.
+test('the rules do not look at the screen', () => {
+  for (const f of files) if (folder(f) === 'rules') assert.doesNotMatch(readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /\b(document|window)\.[a-z]|localStorage\.(?!getItem)/, f);
 });

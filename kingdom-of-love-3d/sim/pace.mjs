@@ -1,5 +1,5 @@
 // Checks how long a day lasts to look at: node sim/pace.mjs
-import { createPace, lengthOf } from '../js/pace.js';
+import { createPace, lengthOf } from '../js/world/pace.js';
 let checks = 0; const ok = (test, what) => { checks++; if (!test) { console.error('WRONG', what); process.exitCode = 1; } };
 const play = (p, seconds, day) => { for (let s = 0; s < seconds; s++) p.pass(1); const { hour } = p; p.next(day); return hour; };
 

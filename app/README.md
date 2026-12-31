@@ -59,7 +59,7 @@ The app keeps its own kingdoms, apart from those in a browser. To bring one over
 
 ## The World Fair and signing in
 
-Both are switched on, signing in only with Google. [`js/config.js`](../kingdom-of-love-3d/js/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
+Both are switched on, signing in only with Google. [`js/online/config.js`](../kingdom-of-love-3d/js/online/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
 
 | In `config.js` | What it is | Without it |
 |---|---|---|

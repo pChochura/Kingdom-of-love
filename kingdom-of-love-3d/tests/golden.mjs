@@ -4,10 +4,10 @@
 import './english.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Game } from '../js/game.js';
-import { STARTS } from '../js/lands.js';
-import { openTown } from '../js/rescue.js';
-import { townOn } from '../js/town.js';
+import { Game } from '../js/rules/game.js';
+import { STARTS } from '../js/rules/land/lands.js';
+import { openTown } from '../js/rules/daily/rescue.js';
+import { townOn } from '../js/saves/town.js';
 import { busyDay, dice, lateSave, load, saved } from './player.mjs';
 
 const FILE = new URL('./golden.json', import.meta.url);

@@ -96,17 +96,18 @@ All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
 
 ## Inside the 3D version
 
-The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothing about the drawing:
+The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what they do. The rules know nothing about the drawing:
 
-- **Rules:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals)
-- **World:** `world.js`, `pace.js` (how fast a day goes by), `figures.js`, `people.js`, `sea-life.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
-- **Models:** `models/`, built from the primitives in `kit.js`
-- **Interface:** `ui.js`, `watch.js`, `keys.js` (shortcuts), `tools.js`, `dom.js`
-- **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)
-- **Language:** `lang.js` translates, `pl.js` holds the Polish texts
-- **Sound:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard
-- **Start:** `main.js` joins them all
-- **When something breaks:** `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
+- **`rules/`:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals), and a file for each part of the game, such as `storm.js` or `weather.js`. `land/` holds the islands, `daily/` the Town of the Day
+- **`world/`:** what is drawn: `world.js`, `figures.js`, `people.js`, `ground.js` and more. `battle/` shows battles, `models/` holds the buildings, made from the primitives in `kit.js`
+- **`ui/`:** `ui.js`, its pages, `dom.js` (what they are made of), `tools.js` (what the player does on the map) and `keys.js` (shortcuts)
+- **`saves/`:** the kingdoms in this browser, the links that carry them, and which kingdom the page shows
+- **`online/`:** the server, signing in, saving online and the World Fair
+- **`sound/`:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard
+- **`language/`:** `lang.js` translates, `pl.js` holds the Polish texts
+- **`main.js`** joins them all. `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
+
+Which folder may use which is written in `tests/imports.test.mjs`, and checked.
 
 The game needs no tools, but the checks do: [Node](https://nodejs.org) 24 or newer. They also run on GitHub for every push.
 

@@ -1,7 +1,7 @@
 // Only what is wrong, nothing about looks: the code has its own.
 import js from '@eslint/js';
 import globals from 'globals';
-import { TEXTS } from './js/pl.js';
+import { TEXTS } from './js/language/pl.js';
 
 /** Every sentence that is put together with tx has to be known in Polish. Only numbers and signs need no translation. */
 const known = {
@@ -9,7 +9,7 @@ const known = {
     TaggedTemplateExpression({ tag, quasi }) {
       if (tag.name !== 'tx') return;
       const key = quasi.quasis.map((q, i) => (i ? `{${i - 1}}` : '') + q.value.cooked).join('');
-      if (/\p{L}/u.test(key) && !Object.hasOwn(TEXTS, key)) context.report({ node: quasi, message: `Not in js/pl.js: ${key}` });
+      if (/\p{L}/u.test(key) && !Object.hasOwn(TEXTS, key)) context.report({ node: quasi, message: `Not in js/language/pl.js: ${key}` });
     },
   }),
 };

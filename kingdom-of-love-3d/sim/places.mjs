@@ -1,11 +1,11 @@
-// Checks where a large building goes when the player taps a tile, see placeNear() in js/kingdom.js: wherever an island has room, every tile of it gives a place that can be built on.
+// Checks where a large building goes when the player taps a tile, see placeNear() in js/rules/kingdom.js: wherever an island has room, every tile of it gives a place that can be built on.
 // node --no-warnings sim/places.mjs
-import { Game, LANDS, RANKS, landAt } from '../js/game.js';
-import { TILES, startNow } from '../js/lands.js';
-import { fillOffers } from '../js/offers.js';
-import { readShape } from '../js/shapes.js';
-import { WEDDING, middleOf, tilesOf } from '../js/kingdom.js';
-import { MEGA } from '../js/mega.js';
+import { Game, LANDS, RANKS, landAt } from '../js/rules/game.js';
+import { TILES, startNow } from '../js/rules/land/lands.js';
+import { fillOffers } from '../js/rules/land/offers.js';
+import { readShape } from '../js/rules/land/shapes.js';
+import { WEDDING, middleOf, tilesOf } from '../js/rules/kingdom.js';
+import { MEGA } from '../js/rules/mega.js';
 
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };

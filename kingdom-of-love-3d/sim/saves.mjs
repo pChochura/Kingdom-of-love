@@ -1,7 +1,7 @@
 // Writes saved kingdoms that stand on a day of each weather, to look at them in a browser. node sim/saves.mjs outDir
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { freshGame } from './bot.mjs';
-import { WEATHER_IDS } from '../js/weather.js';
+import { WEATHER_IDS } from '../js/rules/weather.js';
 
 const out = process.argv[2] ?? '/tmp/weather-saves';
 mkdirSync(out, { recursive: true });

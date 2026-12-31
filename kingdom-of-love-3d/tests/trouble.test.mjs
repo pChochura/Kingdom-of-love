@@ -1,7 +1,7 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ours, steady } from '../js/trouble.js';
-import { sumsOf } from '../js/sums.js';
+import { sumsOf } from '../js/online/sums.js';
 import { busyDay, dice, lateSave, load } from './player.mjs';
 
 test('pictures go on after a mistake, and one that stays is told once', () => {
@@ -17,7 +17,7 @@ test('pictures go on after a mistake, and one that stays is told once', () => {
 });
 
 test('only mistakes of the game are told', () => {
-  const home = 'https://game.example', error = Object.assign(new Error('x'), { stack: `Error: x\n at ${home}/js/ui.js:1:1` });
+  const home = 'https://game.example', error = Object.assign(new Error('x'), { stack: `Error: x\n at ${home}/js/ui/ui.js:1:1` });
   assert.ok(ours({ type: 'error', error, filename: '' }, home));
   assert.ok(ours({ type: 'unhandledrejection', reason: error }, home));
   assert.ok(!ours({ type: 'error', error: Object.assign(new Error('x'), { stack: 'at chrome-extension://abc/x.js' }), filename: 'chrome-extension://abc/x.js' }, home));

@@ -1,8 +1,8 @@
-// Checks what can be heard in the town, see js/ambience.js: every type has a voice or is silent on purpose, near is louder than far, and season, weather and night bring their own.
+// Checks what can be heard in the town, see js/sound/ambience.js: every type has a voice or is silent on purpose, near is louder than far, and season, weather and night bring their own.
 // node --no-warnings sim/sounds.mjs
-import { TYPES } from '../js/kingdom.js';
-import { VOICES, VOICE_OF, BEDS } from '../js/voices.js';
-import { createAmbience, hear } from '../js/ambience.js';
+import { TYPES } from '../js/rules/kingdom.js';
+import { VOICES, VOICE_OF, BEDS } from '../js/sound/voices.js';
+import { createAmbience, hear } from '../js/sound/ambience.js';
 
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };

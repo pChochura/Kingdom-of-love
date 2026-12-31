@@ -2,7 +2,7 @@
 // and then with the weather of many climates. The numbers are the money it earned and the plants that withered, as a share of no weather at all.
 //   node --no-warnings sim/drag.mjs [climates=40] [days=40]
 import { freshGame } from './bot.mjs';
-import { Game } from '../js/game.js';
+import { Game } from '../js/rules/game.js';
 
 const [climates = 40, days = 40] = process.argv.slice(2).map(Number);
 const g = freshGame({ seed: 7919, weather: false }); // the town is built as before weather, so that it is the same stable one whatever the weather does to it
