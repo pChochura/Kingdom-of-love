@@ -106,6 +106,18 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothi
 - **Language:** `lang.js` translates, `pl.js` holds the Polish texts
 - **Sound:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard
 - **Start:** `main.js` joins them all
+- **When something breaks:** `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
+
+The game needs no tools, but the checks do: [Node](https://nodejs.org) 24 or newer. They also run on GitHub for every push.
+
+```sh
+cd kingdom-of-love-3d
+npm install
+npm run check          # looks for mistakes in the code, then plays some kingdoms and compares every day with before
+npx playwright install --only-shell chromium   # once, for the next one
+npm run test:browser   # plays a little in a real browser
+npm run golden         # only after a change of the rules that was meant: writes down the new results
+```
 
 ## The 2019 original
 

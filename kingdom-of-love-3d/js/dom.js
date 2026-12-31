@@ -1,6 +1,6 @@
 // What every part of the interface is made of: elements, icons, buttons and the words for numbers and figures.
 import { RANKS, TYPES, DIFFICULTIES, labelOf } from './game.js';
-import { kindOf, placesFor, isSea, num, dec, signedCash, signedLove } from './kingdom.js';
+import { kindOf, placesFor, isSea, num } from './kingdom.js';
 export { num, dec, signedCash, signedLove } from './kingdom.js';
 import { tx, tr } from './lang.js';
 

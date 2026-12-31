@@ -1,7 +1,7 @@
 // What stands on an island with hot springs: the spring itself, bathhouses and tea gardens, and the botanical garden in the four stages of its building.
 import * as THREE from 'three';
 import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball, prism, gable } from '../kit.js';
-import { mix, dark, group, at, live, cabin, pane, door, chimney, bush, flower, lantern, beam, flag, finish } from './buildings.js';
+import { mix, dark, group, at, live, cabin, pane, door, chimney, bush, flower, lantern, flag, finish } from './buildings.js';
 import { dome, archWindow, ring, puffyHeart, streetLamp } from './landmarks.js';
 import { limb, lump } from './nature.js';
 import { many, boxes, posts, scaffold, crane, blocks } from './mega.js';

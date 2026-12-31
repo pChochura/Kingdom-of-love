@@ -9,7 +9,7 @@ import { MEGA } from '../js/mega.js';
 
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };
-const g = new Game(null, 5, 'normal', { id: 'classic', ...startNow(), id: 'classic', old: undefined }); g.guide = null;
+const g = new Game(null, 5, 'normal', { ...startNow(), id: 'classic', old: undefined }); g.guide = null;
 Object.assign(g, { rank: RANKS.length - 1, weddingDays: WEDDING.goal, money: 1e9, love: 90 });
 for (const l of LANDS.filter(l => l.kind)) g.figures.push({ type: 'Landing', x: l.landing.x, y: l.landing.y, level: 1 });
 g.settle();

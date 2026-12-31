@@ -1,0 +1,36 @@
+# Checks the 3D game after every push and for every pull request. The same by hand: npm run check and npm run test:browser in kingdom-of-love-3d.
+name: Check the 3D game
+on:
+  push:
+    paths: [kingdom-of-love-3d/**, .github/workflows/check.yml]
+  pull_request:
+    paths: [kingdom-of-love-3d/**, .github/workflows/check.yml]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: kingdom-of-love-3d
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: kingdom-of-love-3d/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { part: [game, breaks] } } # without a graphics card every page takes long
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: kingdom-of-love-3d/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: node --test tests/browser/${{ matrix.part }}.test.mjs

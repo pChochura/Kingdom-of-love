@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball } from '../kit.js';
 import { mix, dark, group, at, live, bush, flower, lantern, heart, beam, finish } from './buildings.js';
-import { ring, dome, puffyHeart, taper } from './landmarks.js';
+import { ring, puffyHeart, taper } from './landmarks.js';
 
 const { PI, sin, cos } = Math, HALF = PI / 2, TURN = PI * 2;
 const MARBLE = '#f1ebe0', MARBLE_DARK = '#d8cfc0', BLUE = ['#4f74d9', '#6f95ee', '#3c57b5'], ROSES = ['#e8485f', '#ff9aa8', '#fff3e0'], WATER_DEEP = '#2c7f8c';

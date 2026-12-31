@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball, prism } from '../kit.js';
 import { group, at, live, dark, flag, finish } from './buildings.js';
-import { taper, dome, arch, archWindow, ring, puffyHeart, streetLamp } from './landmarks.js';
+import { taper, arch, ring, puffyHeart, streetLamp } from './landmarks.js';
 import { many, boxes, posts, scaffold, crane, blocks } from './mega.js';
 
 const { PI, sin, cos } = Math, HALF = PI / 2, TAU = PI * 2, DONE = 4;

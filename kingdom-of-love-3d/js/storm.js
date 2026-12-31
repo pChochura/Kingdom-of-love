@@ -41,7 +41,6 @@ const FAVOURS = [
   { id: 'guests', text: f => tx`The Storm Queen has guests and asks for ${f.n} units of food you have left over.`, ware: 'Food' },
   { id: 'treats', text: f => tx`The Storm Queen misses something sweet and asks for ${f.n} units of honey, wine or pearls you have left over.`, ware: 'Treats' },
 ];
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 /** Sentences behind each other, each in the language of the player. */
 const told = (...parts) => parts.filter(Boolean).map(tr).join('');
 const soldiersText = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;

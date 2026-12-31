@@ -1,6 +1,6 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
 import { tx, tr } from './lang.js';
-import { Climate, EFFECTS, FAIR, WEATHER, earnsWith } from './weather.js';
+import { Climate, EFFECTS, FAIR, earnsWith } from './weather.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
 import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, isMade, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';
@@ -775,10 +775,8 @@ const STIRS = {
 };
 const ALONG_ROADS = ['Granary', 'Market', 'Church', 'Library', 'Carpenter', 'SledgeRun'], FOR_PEOPLE = ['Market', 'Library', 'Cathedral', 'SledgeRun'];
 
-const lack = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
-const LACK = lack(0, 7).split('7')[0]; // how that begins in the language of the player
-/** Whether money is all that is missing. */
-export const noMoney = reason => Boolean(reason) && reason.startsWith(LACK);
+/** What to say when money is missing, or ''. */
+export const lack = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 /** What one kingdom in a save can hold at most: more than there are tiles on all land. */
 export const MOST_FIGURES = 5000;
 const NAMES = { Wheat: 'wheat field', Cherry: 'cherry tree', Walnut: 'walnut tree', Clover: 'patch of clover', Wildflowers: 'patch of wildflowers', Heather: 'patch of heather' };
@@ -1657,7 +1655,7 @@ export class Kingdom {
     const reason = held || lack(this.money, cost);
     const g = this; let gain;
     return {
-      ok: !reason, cost, reason, before, after, perk: perkOf(f.type, f.level + 1, f.path, this.choosing),
+      ok: !reason, cost, reason, poor: !held && Boolean(reason), before, after, perk: perkOf(f.type, f.level + 1, f.path, this.choosing),
       // Counted only when asked for: it takes two looks at the whole kingdom.
       get gain() {
         if (gain) return gain;
@@ -1765,14 +1763,14 @@ export class Kingdom {
   moveOffer(f, x, y) {
     const there = this.#under(f.type, x, y), swap = there && there !== f && !there.grown ? there : null, fee = this.#moveFee(f), other = swap ? this.#moveFee(swap) : 0;
     const cost = (swap ? fee + other + Math.min(fee, other) + this.#moreThere(swap, f.x, f.y) : fee) + this.#moreThere(f, x, y), fixed = [f, swap].find(o => o && !canMove(o.type));
-    const reason = !this.figures.includes(f) ? 'It is gone.' : fixed ? tx`The ${labelOf(fixed.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.'
+    const held = !this.figures.includes(f) ? 'It is gone.' : fixed ? tx`The ${labelOf(fixed.type).toLowerCase()} cannot move.` : f.x === x && f.y === y ? 'It already stands here.'
       : swap && swap.type === f.type && swap.level === f.level && swap.path === f.path ? 'Both are the same, so a swap would change nothing.'
       : this.trial(() => {
         this.figures = this.figures.filter(o => o !== f && o !== swap);
         const back = !this.obstacle(f.type, x, y) && swap && this.obstacle(swap.type, f.x, f.y);
         return back ? tx`${labelOf(swap.type)} cannot go to the other place. ${back}` : this.obstacle(f.type, x, y);
-      }) || lack(this.money, cost);
-    return { cost, reason, swap };
+      }), reason = held || lack(this.money, cost);
+    return { cost, reason, poor: !held && Boolean(reason), swap };
   }
   move(f, x, y) {
     const { cost, reason, swap } = this.moveOffer(f, x, y), grown = this.#under(f.type, x, y);
@@ -2041,11 +2039,11 @@ export class Kingdom {
   ledger() {
     const base = this.once('standing', () => this.#standing()), factor = base.incomeFactor;
     return this.batch(() => this.figures.map(f => {
-      const p = base.parts.get(f), info = this.upgradeInfo(f), { cost, reason } = info;
+      const p = base.parts.get(f), info = this.upgradeInfo(f), { cost, reason, poor } = info;
       let upgrade = null;
       if (cost !== undefined) {
         f.level++;
-        try { const { money, love } = this.#shift(base, f, false, []); upgrade = { cost, reason, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
+        try { const { money, love } = this.#shift(base, f, false, []); upgrade = { cost, reason, poor, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
       }
       return { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * this.filled(f)) * factor : 0, love: p?.love ?? 0, upgrade };
     }));

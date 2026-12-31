@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, fading, Kingdom } from './kingdom.js';
+import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, lack, signed, signedCash, signedLove, granaryGives, MOST_CHEER, fading, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { EFFECTS, WEATHER, SEVERITY_NAMES, HELPS } from './weather.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, groundNow, moreGround, massOf, placeIsland, placeStormwatch, apart } from './lands.js';
@@ -299,7 +299,7 @@ export class Game extends Kingdom {
   /** Nothing lifts love above the ceiling, neither a new tree nor a feast. What is above it already fades at night. */
   addLove(n) { if (n <= 0) super.addLove(n); else this.love = Math.max(this.love, Math.min(this.ceiling, this.love + n)); }
   heldBack(type, level) { return this.hasBars ? this.batch(() => heldBack(this.comforts, type, level)) : ''; }
-  refusal(type, x, y, turned) { const reason = super.refusal(type, x, y, turned); return TYPES[type].mega && (!reason || noMoney(reason)) && this.heldBack(type, 1) || reason; }
+  refusal(type, x, y, turned) { const reason = super.refusal(type, x, y, turned); return TYPES[type].mega && (!reason || reason === lack(this.money, this.price(type, x, y))) && this.heldBack(type, 1) || reason; }
   /**
    * The bars to show: [{ id, name, state, share, days, rank, parts: [{ good, maker, have, need, state, days }] }]. They appear one rank before they count.
    * state: 'soon' until that rank, 'new' while a good is only announced, 'on' when it counts. days: until it does. share: how full it is, of what counts already, or of everything while nothing does.
@@ -1180,7 +1180,7 @@ export class Game extends Kingdom {
     const { goal } = this;
     if (!goal) return null;
     const figure = goal.kind === 'upgrade' ? this.figureAt(goal.x, goal.y) : undefined, info = figure && this.upgradeInfo(figure), name = labelOf(goal.type);
-    const cost = figure ? info.cost : goal.land ? this.priceOn(goal.type, LANDS.find(l => l.name === goal.land)) : this.price(goal.type), left = cost - this.money, reason = info && !noMoney(info.reason) ? info.reason : '';
+    const cost = figure ? info.cost : goal.land ? this.priceOn(goal.type, LANDS.find(l => l.name === goal.land)) : this.price(goal.type), left = cost - this.money, reason = info && !info.poor ? info.reason : '';
     return {
       text: figure ? tx`${name} to level ${goal.level + 1}` : goal.land ? `${tr(name)}, ${tr(goal.land)}` : name, type: goal.type, figure, cost, have: Math.max(0, Math.min(cost, Math.floor(this.money))),
       days: left <= 0 ? 0 : this.comingIn > 0 ? Math.ceil(left / this.comingIn) : null, ready: left <= 0 && !reason, reason,
@@ -1221,7 +1221,7 @@ export class Game extends Kingdom {
       if (guests > 0) words.push(tx`Room for ${guests === 1 ? 'one more person' : tx`${guests} more people`}.`);
       if (words.length) ideas.push({ ...idea, cost, short: Math.max(0, Math.ceil(cost - this.money)), reason: words.join(' '), rank: days * (1 + 0.04 * income / worth) }); // small change is not worth a rich kingdom's time
     };
-    for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || noMoney(u.reason))) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
+    for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || u.poor)) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
     const dry = this.figures.filter(f => ['dry', 'dying'].includes(this.troubleOf(f)?.kind) && !this.watered(f));
     for (const type of this.buildable) {
       const t = TYPES[type], prices = this.prices(type), cost = Math.min(...prices.map(p => p.price));

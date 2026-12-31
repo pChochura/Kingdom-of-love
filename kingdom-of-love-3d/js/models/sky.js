@@ -1,6 +1,6 @@
 // The weather station: a hut with a mast, cups and a vane; then a rain gauge and a screen; then a tower with pennants; then a dome. Four levels.
 import * as THREE from 'three';
-import { PALETTE as P, glow, part, box, cyl, cone, ball } from '../kit.js';
+import { PALETTE as P, part, box, cyl, cone } from '../kit.js';
 import { mix, group, at, live, cabin, pane, door, bush, flag, finish } from './buildings.js';
 
 const WHITE = '#f6f1e6', GLASS = '#a9d3e8';

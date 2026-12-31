@@ -116,20 +116,21 @@
 // Browsers keep files for hours without asking whether they changed, and old ones do not fit together with new ones.
 // So ask for every file first: unchanged ones are not sent again, and the game then starts from what is now kept.
 const seen = new Set();
+let whole = true; // every file was asked for and answered
 const check = async url => {
   if (seen.has(url)) return; // whoever met it first waits for it
   seen.add(url);
-  const code = await fetch(url, { cache: 'no-cache' }).then(r => r.text());
+  const code = await fetch(url, { cache: 'no-cache' }).then(r => { whole &&= r.ok; return r.text(); });
   await Promise.all([...code.matchAll(/\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => check(new URL(m[1], url).href)));
 };
 const restyle = async link => {
-  await fetch(link.href, { cache: 'no-cache' }).then(r => r.text());
+  await fetch(link.href, { cache: 'no-cache' }).then(r => { whole &&= r.ok; return r.text(); });
   const fresh = link.cloneNode();
   fresh.onload = () => link.remove();
   link.after(fresh);
 };
 const main = new URL('js/main.js', location.href).href, styles = [...document.querySelectorAll('link[rel=stylesheet]')].filter(l => l.href.startsWith(location.origin));
-await Promise.all([check(main), ...styles.map(restyle)]).catch(() => {}); // if asking fails, the import below tells what is wrong
+await Promise.all([check(main), ...styles.map(restyle)]).catch(() => { whole = false; }); // if asking fails, the import below tells what is wrong
 await import(main);
 
 // For the installed game: sw.js keeps the files for days without a connection. It sees nothing of the first visit, so that one is kept here.
@@ -140,6 +141,9 @@ if ('serviceWorker' in navigator) try {
     await document.fonts.ready;
     const cache = await caches.open('kingdom-of-love'), used = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith('http') && !new URL(u).pathname.startsWith('/v1/')); // nothing from the server of the game, see sw.js
     await Promise.allSettled([...new Set([location.origin + location.pathname, ...used])].map(u => cache.add(u)));
+  } else if (whole) { // the game was renewed: what no file asks for any more would only lie there, or be mixed with the new ones
+    const cache = await caches.open('kingdom-of-love'), here = new URL('.', location.href).href, wanted = new Set([...seen, ...[...document.styleSheets].map(s => s.href)]);
+    for (const { url } of await cache.keys()) if (url.startsWith(here) && /\.(js|css)$/.test(url) && !wanted.has(url)) await cache.delete(url);
   }
 } catch (e) { console.warn('The game will need a connection to start.', e); }
 </script>

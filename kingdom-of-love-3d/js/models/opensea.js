@@ -1,7 +1,7 @@
 // What stands on the special islands of the open sea: the volcano with its glassworks and forges, the ruins with their dig sites and museums. Four levels each.
 import * as THREE from 'three';
 import { PALETTE as P, glow, metal, water, rngFrom, part, box, cyl, cone, ball, prism, bake } from '../kit.js';
-import { mix, dark, group, at, live, cabin, pane, door, vent, chimney, bush, flower, sack, lantern, beam, flag, finish } from './buildings.js';
+import { mix, dark, group, at, live, cabin, pane, door, vent, chimney, bush, flower, lantern, beam, flag, finish } from './buildings.js';
 
 const LAVA = '#ff8a3c', ROCK = '#5d5358', ROCK_LIGHT = '#7b6d6c', ASH = '#4a4249', MARBLE = '#f3e8d6', MARBLE_DARK = '#d6c7ae', EARTH = '#a97a4d', EARTH_DARK = '#87592f', CLAY = '#c8794a', GLASS = ['#58b6c4', '#8ed0a4', '#f0a5b6', '#f3c65a', '#a98fd6'];
 

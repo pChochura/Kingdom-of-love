@@ -8,7 +8,7 @@ import { tilePrice } from '../js/filling.js';
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };
 const fresh = (seed = 5, id = 'classic') => {
-  const g = new Game(null, seed, 'normal', { id, ...startNow(), id, old: undefined }); g.guide = null;
+  const g = new Game(null, seed, 'normal', { ...startNow(), id, old: undefined }); g.guide = null;
   Object.assign(g, { rank: RANKS.length - 1, weddingDays: WEDDING.goal, money: 1e9, love: 90 });
   for (const l of LANDS.filter(l => l.kind)) g.figures.push({ type: 'Landing', x: l.landing.x, y: l.landing.y, level: 1 });
   const h = new Game(JSON.parse(JSON.stringify(g))); h.settle(); return h;

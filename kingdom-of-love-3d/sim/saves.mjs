@@ -7,7 +7,6 @@ const out = process.argv[2] ?? '/tmp/weather-saves';
 mkdirSync(out, { recursive: true });
 const g = freshGame({ seed: 7919 });
 // Play to a won kingdom with the same bot as the sim, so that there is a town to look at.
-const { play } = await import('./bot.mjs');
 let guard = 0;
 while (g.rank < 4 && guard++ < 120) {
   for (let n = 0; n < 40 && !g.over; n++) { const idea = g.advice.find(i => i.short === 0 && (i.kind === 'build' || i.kind === 'upgrade')); if (!idea || !(idea.kind === 'build' ? g.place(idea.type, idea.x, idea.y) : g.upgrade(idea.figure))) break; }

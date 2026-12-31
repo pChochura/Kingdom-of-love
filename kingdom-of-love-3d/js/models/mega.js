@@ -2,8 +2,8 @@
 // a stage shows what is done, with scaffolding, a crane and stone where the work goes on.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALETTE as P, glow, metal, rngFrom, part, box, cyl, cone, ball, prism, gable, group, bake } from '../kit.js';
-import { taper, dome, arch, archWindow, ring, puffyHeart, streetLamp } from './landmarks.js';
+import { PALETTE as P, glow, metal, rngFrom, part, box, cyl, cone, ball, prism, gable, group } from '../kit.js';
+import { taper, arch, archWindow, ring, puffyHeart, streetLamp } from './landmarks.js';
 import { live, dark, flag, finish } from './buildings.js';
 
 const { PI, sin, cos } = Math, HALF = PI / 2, DONE = 4;
