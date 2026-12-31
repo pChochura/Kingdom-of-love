@@ -1,9 +1,9 @@
 // The people as persons: the card of one of them, and what people say on the page about them.
-import { CHORES } from '../rules/game.js';
-import { labelOf } from '../rules/kingdom.js';
-import { feelingsOf, lineOf } from '../rules/feelings.js';
-import { h, icon, people } from './dom.js';
-import { tx } from '../language/lang.js';
+import { CHORES } from '../../rules/game.js';
+import { labelOf } from '../../rules/kingdom.js';
+import { feelingsOf, lineOf } from '../../rules/feelings.js';
+import { h, icon, people } from '../dom.js';
+import { tx } from '../../language/lang.js';
 
 const MOST = 5; // sayings on the page
 

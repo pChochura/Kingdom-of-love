@@ -1,8 +1,8 @@
 // What the matchmaker shows and says: the story at the start, the card with the task of the first days, one-time hints, and the pages of "How to play". The rules are in guide.js.
-import { TYPES, RANKS } from '../rules/game.js';
-import { STEPS, STORY, FAREWELL, TALES, HINTS, TOPICS, hintNow } from '../rules/guide.js';
-import { h, icon, cash, nameOf } from './dom.js';
-import { tx } from '../language/lang.js';
+import { TYPES, RANKS } from '../../rules/game.js';
+import { STEPS, STORY, FAREWELL, TALES, HINTS, TOPICS, hintNow } from '../../rules/guide.js';
+import { h, icon, cash, nameOf } from '../dom.js';
+import { tx } from '../../language/lang.js';
 
 const PRIVACY = 'https://pchochura.github.io/Kingdom-of-love/privacy/'; // the app stores want it within reach in the game
 

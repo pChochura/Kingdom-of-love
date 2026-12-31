@@ -5,7 +5,7 @@ import { tx, tr, language } from '../language/lang.js';
 import { RANKS } from '../rules/game.js';
 import { STARTS } from '../rules/land/lands.js';
 import { keeps, playing } from '../saves/shelf.js';
-import { typed, factsOf, factsLine } from '../ui/share.js';
+import { typed, factsOf, factsLine } from '../ui/pages/share.js';
 import { visited } from '../saves/visit.js';
 import { forOthers } from '../saves/transfer.js';
 import { ask, asDevice, asPlayer, cardFrom, cardsFrom, kept, served, session } from './remote.js';

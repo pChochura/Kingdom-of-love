@@ -1,8 +1,8 @@
 // The page where a kingdom begins: on which land, and how dangerous the rivals may be. The land that is chosen shows itself from the air.
-import { DIFFICULTIES } from '../rules/game.js';
-import { h, button, dropdown, setText } from './dom.js';
-import { STARTS, SEEDS, landsFor, codeOf, seedOf } from '../rules/land/lands.js';
-import { tx } from '../language/lang.js';
+import { DIFFICULTIES } from '../../rules/game.js';
+import { h, button, dropdown, setText } from '../dom.js';
+import { STARTS, SEEDS, landsFor, codeOf, seedOf } from '../../rules/land/lands.js';
+import { tx } from '../../language/lang.js';
 
 let difficulty = 'normal', chosen = 'classic', seed = Math.floor(Math.random() * SEEDS); // as they were left when the page opens again
 /**

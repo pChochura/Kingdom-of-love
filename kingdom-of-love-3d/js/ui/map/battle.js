@@ -1,5 +1,5 @@
 // What stands over a battle while it is shown: what happens in words, a button to skip it and one to hurry.
-import { h, button, setText } from './dom.js';
+import { h, button, setText } from '../dom.js';
 
 export function createBattleUI({ root, openDialog }) {
   /** onPace(fast). Returns { say(text), close() }. */

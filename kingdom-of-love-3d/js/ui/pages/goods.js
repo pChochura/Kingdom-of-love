@@ -1,8 +1,8 @@
 // The Goods page, the Trade page of another kingdom, and how far the Great Wedding is.
-import { needRows } from './needs-ui.js';
-import { tx, tr } from '../language/lang.js';
-import { waitingSites } from './mega-ui.js';
-import { h, icon, clamp, num, cash, days } from './dom.js';
+import { needRows } from '../board/needs.js';
+import { tx, tr } from '../../language/lang.js';
+import { waitingSites } from './mega.js';
+import { h, icon, clamp, num, cash, days } from '../dom.js';
 
 const amountOf = g => `${num(g.n)}\u00a0×\u00a0${tr(g.good.toLowerCase())}`;
 const bar = (cls, label, share, words) => {

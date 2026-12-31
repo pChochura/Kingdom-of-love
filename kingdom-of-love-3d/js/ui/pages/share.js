@@ -1,6 +1,6 @@
 // Showing a kingdom to others: a picture of it, and a link with which they look around in it, see visit.js. Nothing leaves the device before the player presses a button here.
-import { h, button, setText, people } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { h, button, setText, people } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 
 /** Only in the app: asks a plugin of Capacitor. The web view of Android has no share sheet of its own. */
 const native = window.Capacitor?.isNativePlatform() ? (plugin, method, options) => window.Capacitor.nativePromise(plugin, method, options) : null;

@@ -1,7 +1,7 @@
 // The bars for food, comfort and luxury: on the main screen, where a tap shows the goods behind them, and on the Goods page. What they do is in needs.js.
-import { SLOWEST } from '../rules/needs.js';
-import { tx, tr } from '../language/lang.js';
-import { h, icon, num, days, nameOf } from './dom.js';
+import { SLOWEST } from '../../rules/needs.js';
+import { tx, tr } from '../../language/lang.js';
+import { h, icon, num, days, nameOf } from '../dom.js';
 
 export const NEED_ICONS = { food: 'sheaf', comfort: 'home', luxury: 'crown' };
 const RULES = {

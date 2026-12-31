@@ -100,7 +100,7 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what t
 
 - **`rules/`:** `kingdom.js` (every kingdom, in parts in `kingdom/`), `game.js` (the player, in parts in `game/`), `rivals.js` (the rivals), and a file for each part of the game, such as `storm.js` or `weather.js`. `land/` holds the islands, `daily/` the Town of the Day
 - **`world/`:** what is drawn: `world.js` puts together the parts in `land/`, `sea/` and `sky/`; `figures.js`, `people.js`, `ground.js` and more. `battle/` shows battles, `models/` holds the buildings, made from the primitives in `kit.js`
-- **`ui/`:** `ui.js`, its pages, `dom.js` (what they are made of), `tools.js` (what the player does on the map) and `keys.js` (shortcuts)
+- **`ui/`:** `ui.js` puts together the parts: `board/` (the board and the buttons around the view), `map/` (building, the menu of a figure, signs, and `tools.js`: what the player does on the map), `pages/` and `news/`. `dom.js` and `pieces.js` hold what they are made of, `keys.js` the shortcuts
 - **`saves/`:** the kingdoms in this browser, the links that carry them, and which kingdom the page shows
 - **`online/`:** the server, signing in, saving online and the World Fair
 - **`sound/`:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard

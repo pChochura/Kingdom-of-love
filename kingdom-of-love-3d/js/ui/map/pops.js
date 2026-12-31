@@ -1,6 +1,6 @@
 // Small notes over the town: signs over buildings, see Game.signs, and what people say, see feelings.js. The important ones stay until they are seen to or waved away. The others come up now and then, and go by themselves.
 // The layer lies under the panels and lets every finger through to the map: tools.js asks tap() what was meant.
-import { h, icon, setText } from './dom.js';
+import { h, icon, setText } from '../dom.js';
 
 const MOST = 14; // important ones in view at once; those that would cover an earlier one wait as well
 const SHOWN = 7, REST = 120, PAUSE = [10, 24]; // seconds: how long one that comes and goes is up, how long the same one keeps away, and between any two

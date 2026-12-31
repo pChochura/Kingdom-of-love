@@ -2,7 +2,7 @@
 import { h, button, setText } from '../ui/dom.js';
 import { tx, tr, language } from '../language/lang.js';
 import { keeps } from '../saves/shelf.js';
-import { typed, factsLine } from '../ui/share.js';
+import { typed, factsLine } from '../ui/pages/share.js';
 import { once } from './fair.js';
 import { ask, asDevice, asPlayer, cardsFrom, deviceKey, session, sessionEnded, setSession } from './remote.js';
 import { canSignIn, signInButtons, readyForAppleCode, forgetProviders, Cancelled } from './signin.js';

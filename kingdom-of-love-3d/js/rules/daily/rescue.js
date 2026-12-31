@@ -1,4 +1,4 @@
-// The rescue days among the Towns of the Day: a small town that already stands, and a problem somebody has to find. Pure rules, no interface: see daily-ui.js.
+// The rescue days among the Towns of the Day: a small town that already stands, and a problem somebody has to find. Pure rules, no interface: see pages/daily.js.
 // Which rescue belongs to which date stands in rescues.js, which sim/rescues.mjs writes.
 import { Town, DAYS } from './daily.js';
 import { TYPES } from '../kingdom.js';

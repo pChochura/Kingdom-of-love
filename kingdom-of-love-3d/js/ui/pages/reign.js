@@ -1,11 +1,11 @@
 // The pages of the reign: royal wishes and keepsakes in "Your kingdom", the wish of this year on the Goals page, and when a long journey ends. No game logic.
-import { KEEPSAKES } from '../rules/reign.js';
-import { h, icon, button, num, days, nameOf } from './dom.js';
-import { tx, tr } from '../language/lang.js';
+import { KEEPSAKES } from '../../rules/reign.js';
+import { h, icon, button, num, days, nameOf } from '../dom.js';
+import { tx, tr } from '../../language/lang.js';
 
 const HOUR = 3600 * 1000;
 
-/** thumb, meter, pageLink, orderButton: from ui.js. project(game): the royal project of this year, see tax-ui.js. onWish(id): chooses one of the wishes, or null for none. onPlace(type): goes on to place a keepsake. */
+/** thumb, meter, pageLink, orderButton: from ui.js. project(game): the royal project of this year, see pages/taxes.js. onWish(id): chooses one of the wishes, or null for none. onPlace(type): goes on to place a keepsake. */
 export function createReign({ thumb, meter, pageLink, orderButton, project, onWish, onPlace }) {
   const amount = (w, n) => num(n) + w.unit;
   const progress = w => tx`${amount(w, w.have)} of ${amount(w, w.target)}`;

@@ -1,9 +1,9 @@
 // The pages of the old kingdom: retiring from one, and what it is to the next one. No game logic.
-import { heirloomOf, purseOf, nextGift } from '../rules/old.js';
-import { keeps } from '../saves/shelf.js';
-import { visited } from '../saves/visit.js';
-import { h, icon, button, num, cash, lovePercent, nounOf, nameOf } from './dom.js';
-import { tx } from '../language/lang.js';
+import { heirloomOf, purseOf, nextGift } from '../../rules/old.js';
+import { keeps } from '../../saves/shelf.js';
+import { visited } from '../../saves/visit.js';
+import { h, icon, button, num, cash, lovePercent, nounOf, nameOf } from '../dom.js';
+import { tx } from '../../language/lang.js';
 
 /** What to call an old kingdom, also one that was never named. */
 export const nameOfOld = old => old.name || 'Old Kingdom';

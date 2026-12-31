@@ -1,4 +1,4 @@
-// The matchmaker who shows new players around: the first days, a few words at every rank, and hints that are given once. No interface here, see guide-ui.js.
+// The matchmaker who shows new players around: the first days, a few words at every rank, and hints that are given once. No interface here, see pages/guide.js.
 // In the save, `guide` is null (nobody is shown around: older kingdoms and whoever knows the game) or { step, told }:
 // step 0: the story waits for an answer, 1 to STEPS.length: a task of the first days, above: they are over and the hints begin. told: the ids of hints that were given.
 import { isGreen, isPlant } from './kingdom.js';

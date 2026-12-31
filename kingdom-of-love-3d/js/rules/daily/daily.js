@@ -1,4 +1,4 @@
-// The Town of the Day: a small town for a few minutes, the same for everybody on the same date. Pure rules, no interface: see daily-ui.js. Which towns there are stands in
+// The Town of the Day: a small town for a few minutes, the same for everybody on the same date. Pure rules, no interface: see pages/daily.js. Which towns there are stands in
 // towns.js, which sim/towns.mjs writes; where the page is and what the browser keeps of it, in town.js.
 import { Game } from '../game.js';
 

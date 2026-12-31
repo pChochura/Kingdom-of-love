@@ -1,10 +1,10 @@
 // What needs the player: the attention button with its card, arrows at the edge of the view, and the list of all buildings.
 // Nothing here opens by itself.
-import { tr, tx } from '../language/lang.js';
-import { TYPES, landAt } from '../rules/game.js';
-import { STANDS } from '../rules/land/lands.js';
-import { kindOf } from '../rules/kingdom.js';
-import { svg, line, h, icon, button, dropdown, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from './dom.js';
+import { tr, tx } from '../../language/lang.js';
+import { TYPES, landAt } from '../../rules/game.js';
+import { STANDS } from '../../rules/land/lands.js';
+import { kindOf } from '../../rules/kingdom.js';
+import { svg, line, h, icon, button, dropdown, iconButton, setText, clamp, cash, signedCash, signedLove, tone, days, nameOf, nounOf, maxLevel, plain } from '../dom.js';
 
 const BELL = svg('<path d="M12 2.500c-4 0-6.500 3-6.500 7 0 4-1.200 5.500-2.500 7h18c-1.300-1.500-2.500-3-2.500-7 0-4-2.500-7-6.500-7z" fill="currentColor"/><path d="M9.300 18.500a2.800 2.800 0 0 0 5.400 0z" fill="currentColor"/>');
 const LIST = svg('<path d="M3 4.500h4v4H3zM3 10h4v4H3zM3 15.500h4v4H3z" fill="currentColor"/>' + line('M11 6.500h10M11 12h10M11 17.500h10'));
