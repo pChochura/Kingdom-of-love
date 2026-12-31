@@ -1,6 +1,6 @@
 # Rules
 
-Build anywhere on your island, press Next day, keep love above 0. The numbers live in `js/kingdom.js` (every kingdom) and `js/game.js` (the player's); the rivals think in `js/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
+Build anywhere on your island, press Next day, keep love above 0. The numbers live in `js/rules/kingdom.js` (every kingdom) and `js/rules/game.js` (the player's); the rivals think in `js/rules/rivals.js`. Love is a percentage, and "around" means the 8 tiles next to a figure.
 
 ## Ranks
 
@@ -58,15 +58,15 @@ While there are people for every job, everybody works and nothing here matters. 
 
 Nothing below changes a number: the rules decide, and the villagers show it.
 
-- **Residents** (`js/residents.js`): every bed has a person with a name, a home and a job, the same after every reload and never saved. Workers come from the closest homes. Every third bed of a house is a child's while it has no work.
-- **Errands** (`js/errands.js`): goods are carried where they are used: to the next workshop, to homes, to the market, and to the quay while a ship trades.
+- **Residents** (`js/rules/residents.js`): every bed has a person with a name, a home and a job, the same after every reload and never saved. Workers come from the closest homes. Every third bed of a house is a child's while it has no work.
+- **Errands** (`js/rules/errands.js`): goods are carried where they are used: to the next workshop, to homes, to the market, and to the quay while a ship trades.
 - **Idle places** stand still, and goods lie ready beside those that make some: one piece, a few, or a stack.
 - **Free time**: people visit the church, the library, the inn, the museum and the bathhouse, and in the evening many who are close go to church or to the inn.
-- **Signs** (`Game.signs`, `js/pops.js`): what is wrong with a building or plant. It stays until it is solved or waved away when something withers tonight, nobody works there, or the place does nothing at all. Everything else comes and goes. A sign that was waved away comes back only when the trouble was over in between. This is kept on the device.
+- **Signs** (`Game.signs`, `js/ui/pops.js`): what is wrong with a building or plant. It stays until it is solved or waved away when something withers tonight, nobody works there, or the place does nothing at all. Everything else comes and goes. A sign that was waved away comes back only when the trouble was over in between. This is kept on the device.
 - **Tapping people** shows who they are, on a road or where nothing can be built. Free ground always opens the build menu, whoever stands there, and beside an open menu a tap only closes it.
-- **Bubbles** (`js/feelings.js`): what people need and enjoy, always true. Cold homes, too little food and the worst noise stay like the important signs. In a rescue nobody names a need before it is over, and on a visit there are only joys. A tap shows the person. The page about the people lists the same, and the menu switches all of it: all, only problems, none.
+- **Bubbles** (`js/rules/feelings.js`): what people need and enjoy, always true. Cold homes, too little food and the worst noise stay like the important signs. In a rescue nobody names a need before it is over, and on a visit there are only joys. A tap shows the person. The page about the people lists the same, and the menu switches all of it: all, only problems, none.
 
-In the code: `crews`, `crewOf(f)`, `filled(f)` and `deserted(f)` in `js/kingdom.js`, `hasCrews` tells the player's kingdom from the others. `crews` is null while nobody is missing. In a save a marked figure has `first: true`. `node --no-warnings sim/crews.mjs` checks all of it, also that the build map promises what building really brings.
+In the code: `crews`, `crewOf(f)`, `filled(f)` and `deserted(f)` in `js/rules/kingdom.js`, `hasCrews` tells the player's kingdom from the others. `crews` is null while nobody is missing. In a save a marked figure has `first: true`. `node --no-warnings sim/crews.mjs` checks all of it, also that the build map promises what building really brings.
 
 ## Goods and comforts
 
@@ -80,7 +80,7 @@ Homes take goods, whatever deals leave of them. When everyone has some of a grou
 | Comfort | Kingdom of Love | Timber, cloth, furniture | 9 people |
 | Luxury | Isles of Love | Honey, wine, pearls, truffles | 5 people |
 
-**Bars.** Each group has a bar for the player's kingdom, on the main screen and on the page of the goods (`js/needs.js`, `js/needs-ui.js`).
+**Bars.** Each group has a bar for the player's kingdom, on the main screen and on the page of the goods (`js/rules/needs.js`, `js/ui/needs-ui.js`).
 
 - **Every good has its part.** A bar has one segment for every good the player can make: its maker is unlocked and, for wine and pearls, its island is settled. Three goods of a group are a third each, and more of one never stands in for another. Food out of the ice cellar fills any gap.
 - **New goods wait 5 days.** A good that begins to be needed, by a new rank or a new island, is only announced at first: its segment is dashed and shows the days that are left. Then it counts. Whoever makes enough by then notices nothing.
@@ -192,7 +192,7 @@ Every kingdom that begins now has weather. It is decided before the first day by
 - **Rivals** have no weather, but their seasons are those of the player's kingdom.
 - **Islands.** Every island has its own climate: the kind of land decides some of it (rich soil is dry-proof, rock is windy and stormy, a reef is stormy but cool, a volcano is hot and dry) and the seed of the kingdom gives each island one weather that hits it harder (×1.5) and one that is milder (×0.5). Home has none. The forecast page lists them. A weather is felt on every island as it is there; the forecast is the same for all.
 
-In the code: `js/weather.js` holds the years (`Climate`: `lengths`, `at`, `spells`, `on`, `forecast`, `landFactor`) and the table `EFFECTS`; `game.weather`, `game.weatherOn(day)`, `game.outlook(days)`, `game.seasonsOf(year)`, `game.shield`, `game.lookahead`; the look in `js/sky.js` (rain, gusts, dust, ice, lightning, light and fog) and `js/models/sky.js` (the station); `game.setWeather` of the world draws it. To add a weather: an entry in `WEATHER` and `EFFECTS`, a look in `LOOKS` (sky.js) and an icon `w-<id>` in `js/dom.js`.
+In the code: `js/rules/weather.js` holds the years (`Climate`: `lengths`, `at`, `spells`, `on`, `forecast`, `landFactor`) and the table `EFFECTS`; `game.weather`, `game.weatherOn(day)`, `game.outlook(days)`, `game.seasonsOf(year)`, `game.shield`, `game.lookahead`; the look in `js/world/sky.js` (rain, gusts, dust, ice, lightning, light and fog) and `js/world/models/sky.js` (the station); `game.setWeather` of the world draws it. To add a weather: an entry in `WEATHER` and `EFFECTS`, a look in `LOOKS` (sky.js) and an icon `w-<id>` in `js/ui/dom.js`.
 
 ### Simulation
 
@@ -390,7 +390,7 @@ A new kingdom begins on one of these. Every map has at least one island each of 
 - **Goals** go by the tiles of home and islands; what is more than on the classic map counts a third. With more than three islands, Isles of Love asks for 60% of them and the crown for 75%; "Island hopper" always asks for all.
 - **Scattered islands** unlocks harbours at Village already.
 - **Random** maps have a code of four letters. The same code gives everybody the same land. All land together is at most 15% more than on the classic map.
-- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
+- **In a save** the map is `start: { id, seed? }`; without it, it is the classic one. The land is made from that alone, so what `js/rules/land/lands.js` makes of a seed must never change. `old: true` in it adds the land of an [old kingdom](#an-old-kingdom-across-the-sea); it changes nothing else on the map.
 
 ### The open sea
 
@@ -411,7 +411,7 @@ It begins on the morning after the Great Wedding, and at once for kingdoms whose
 - **Old forests** have 35 to 80 tiles, with the same room and 5 to 8 ancient trees. See [below](#the-old-forest).
 - **War**: these islands lie too far out for the rivals, who neither raid nor take them on any difficulty. Home and the islands of the map are attacked as ever. Only the Storm Queen may strike back, and only on [Stormwatch](#stormwatch).
 
-In the code: what is for sale is in `js/offers.js`, the finds are in `js/finds.js`, the pages in `js/sea-ui.js`, the models in `js/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
+In the code: what is for sale is in `js/rules/land/offers.js`, the finds are in `js/rules/land/finds.js`, the pages in `js/ui/sea-ui.js`, the models in `js/world/models/opensea.js`. `game.openSea()` tells whether it has begun, `game.seaOffers` what is for sale, and `game.buyIsland(name)` buys. In a save it is `sea: { offers, coming, told }` and `finds: [id]`; without either there are no such fields. Offers are drawn from the seed of the kingdom, but take nothing from the dice of the game. A large building with `land: 'volcano'`, `land: 'ruins'`, `land: 'snowy'`, `land: 'springs'` or `land: 'forest'` in `TYPES` shows up in the offers by itself.
 
 ### Land out of the sea
 
@@ -425,7 +425,7 @@ Once the open sea has begun, the player can have ground made beside any land of 
 - **The way to the sea** stays open: no harbour, fishery or other building at the shore may lose it, nor may a landing, unless its island is joined with home. A boat needs water three tiles wide all the way. The game says what is in the way.
 - **What it brings**: 40 tiles built up like the rest of a full town earn about $35 to $60 a day each. So the first tile is paid back after some four months and the hundredth only after years, while a tile of the first meadow island costs about $500. It is there to spend money on, not to earn it.
 
-In the code: `js/filling.js` says what can be made and what it costs, `js/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/land-words.js`, how it lies under water and climbs out in `js/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
+In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/land-words.js`, how it lies under water and climbs out in `js/world/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
 
 ### The snowy island
 
@@ -437,7 +437,7 @@ It is winter there all year, whatever the season at home.
 - **Sledge run** (the same prices): 0.5%, 1%, 1.5% or 2% love a day for every home on its island, the landing too. Several runs on one island share the homes.
 - **Ice palace**: see [mega structures](#mega-structures).
 
-In the code: `freezes(type, land)` in `js/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/models/snowy.js`. In the scene `paintPlaces` in `js/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+In the code: `freezes(type, land)` in `js/rules/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/world/models/snowy.js`. In the scene `paintPlaces` in `js/world/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/world/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
 
 ### Hot springs
 
@@ -456,7 +456,7 @@ It is warm there all year. Spring, summer and autumn come as at home; while home
 - **Instrument maker**: makes instruments, 1 to 4 a day by level. Every instrument a day makes a new festival 5% stronger, 5 of them at most.
 - **Great treehouse**: see [mega structures](#mega-structures).
 
-In the code: `STAND` in `js/offers.js` puts the spring and the trees on an offer, a type with `on: 'AncientTree'` can only be placed on such a figure, and `fixed: true` keeps a figure from being removed. The models are in `js/models/springs.js` and `js/models/forest.js`.
+In the code: `STAND` in `js/rules/land/offers.js` puts the spring and the trees on an offer, a type with `on: 'AncientTree'` can only be placed on such a figure, and `fixed: true` keeps a figure from being removed. The models are in `js/world/models/springs.js` and `js/world/models/forest.js`.
 
 ### Stormwatch
 
@@ -475,22 +475,22 @@ The island of the Storm Queen, 147 tiles, always with the same coast. It lies at
 - **In peace**: on Peaceful gifts win her instead, and nobody strikes back. A feast (80 food, 40 honey, wine or pearls, one day of income), a great gift (60 stone, 60 cloth or furniture, 30 spices, one and a half days of income), and a treaty (as much as the feast, then ten days of talks with 10 food and 4 honey, wine or pearls each; love has to be 70% or more).
 - **An ally**: every 30 to 45 days she asks for a favour: a day of income, or 8 units of food or treats that are left over. She waits eight days. Helping brings 6% love and 20 days without storms at sea; a no does no harm.
 
-In the code: the rules are in `js/storm.js`, the outline in `js/storm-map.js`, the page in `js/storm-ui.js`, the models in `js/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
+In the code: the rules are in `js/rules/storm.js`, the outline in `js/rules/land/storm-map.js`, the page in `js/ui/storm-ui.js`, the models in `js/world/models/storm.js`. `game.storm` is null before the open sea. It rolls dice of its own, so the rest of the kingdom goes on as without it. In a save it is `storm`, and the island stands among `islands` with the kind `storm`. `game.openIslands` counts the others.
 
 ### The Season Clock
 
 Her treasure. Once a year, in spring, the player chooses an island and a season, and it stays so there until the year is over, in the rules and in the picture. It does not work at home, nor where one season never ends, and it brings no winter to hot springs. Everything goes by the season of the place: what blooms, grows, withers and sprays, and whether homes need timber. Only the money that a season adds counts less, 40% of it: half more becomes a fifth more. So the best choice earns about as much as a year with all four seasons.
 
-In the code: `js/clock.js` and `game.setClock(land, season)`; `game.ownSeason(land)` tells the season. In a save it is `clock: { year, land, season }`.
+In the code: `js/rules/clock.js` and `game.setClock(land, season)`; `game.ownSeason(land)` tells the season. In a save it is `clock: { year, land, season }`.
 
 ### Islands with an outline of their own
 
 A kingdom can own islands beyond its map.
 
-- **Shapes** are in `js/shapes.js`: `makeShape(outline, tiles, seed)` makes one of six outlines (`OUTLINES`: round, long, crescent, ring, halves, jagged), turned and mirrored by the seed, with exactly so many tiles (20 to 80 are meant, 140 works), the same in every browser. It is a short text: one number to the base of 36 for each row, bit by bit the tiles in it, joined by dots. `readShape(text)` gives `{ w, h, tiles }`, or null for anything that is not 4 to 200 tiles hanging together along their sides within 30×30.
-- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. A volcano needs `stands` too, for its crater, and so do ruins, for their walls: `fillOffers` in `js/offers.js` makes such islands. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
+- **Shapes** are in `js/rules/land/shapes.js`: `makeShape(outline, tiles, seed)` makes one of six outlines (`OUTLINES`: round, long, crescent, ring, halves, jagged), turned and mirrored by the seed, with exactly so many tiles (20 to 80 are meant, 140 works), the same in every browser. It is a short text: one number to the base of 36 for each row, bit by bit the tiles in it, joined by dots. `readShape(text)` gives `{ w, h, tiles }`, or null for anything that is not 4 to 200 tiles hanging together along their sides within 30×30.
+- **To add one**: `designIsland({ kind, outline, tiles, seed, name? })` from `js/rules/land/lands.js` gives `{ kind, name, shape }`, which can be kept as an offer. `game.addIsland(that)` finds the place, settles it with a landing of level 1 and returns its land, or null when there is no room or no name left. It costs nothing and tells nobody; that is up to the caller. A volcano needs `stands` too, for its crater, and so do ruins, for their walls: `fillOffers` in `js/rules/land/offers.js` makes such islands. After that the usual `changed()` in `js/main.js` shows it. It cannot be undone, and it ends what undo could take back before.
 - **Place**: the free one closest to home, at least 14 tiles away from it, with room for ships on every side. The coast that faces open water has the landing. Give `x` and `y` for a place of its own. There are names for more than forty; any other name of letters can be given.
-- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y], stands? }]`, the landing and what stood there from the start counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
+- **In a save** they are `islands: [{ kind, name, x, y, shape, landing: [x, y], stands? }]`, the landing and what stood there from the start counted from `x, y`. The outline itself is kept, so an island stays as it was whatever becomes of `js/rules/land/shapes.js`. Without any there is no such field. At most 50; one that overlaps other land, has a wrong name or no shore at its landing makes the save unreadable.
 - **In the code** such a land is in `LANDS` and `ISLANDS` after those of the map, with `shape`, `w` and `h` and without `size`. Not all of its box is land: ask `TILES.get(land)` or `landAt(x, y)`. Water a boat cannot reach, as in a ring, is no shore. Its landing keeps a ship busy until level 4, like any other.
 - **In the scene** `world.syncLands()` adds or removes them without loading anew.
 
@@ -498,7 +498,7 @@ A kingdom can own islands beyond its map.
 
 A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The [mega structures](#mega-structures) do.
 
-- The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
+- The figure has `x, y`, the corner with the lowest numbers, and `turned: true` when it lies the other way round. `spanOf`, `tilesOf`, `middleOf`, `edgeOf` and `canTurn` in `js/rules/kingdom.js` tell the rest, and `figureAt` finds it on each of its tiles.
 - `obstacle`, `canPlace`, `refusal`, `put` and `place` take `turned` last; `placeMany`, `planMany` and `spots` have it in every tile. All of it has to fit on one land, on free ground without a sprinkler; what a nursery or farm grew makes way. It cannot be moved or trade places.
 - Reach, neighbours and roads count from its closest tile, and it counts once however many of its tiles are near.
 - `placeNear(type, tile, turned, strict)` finds where it goes when the player taps a tile, null when that island has no room. `strict` keeps it from being turned, for the Turn button. `node --no-warnings sim/places.mjs` checks it.
@@ -508,7 +508,7 @@ A type in `TYPES` with `size: [w, h]` stands on that many tiles, up to 5×5. The
 
 ### Mega structures
 
-Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/mega.js`, what the player sees in `js/mega-ui.js`, the models in `js/models/mega.js`, of the Storm Palace in `js/models/palace.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
+Very large buildings for the islands of the open sea. They bring an ability and beauty, no income. The rules are in `js/rules/mega.js`, what the player sees in `js/ui/mega-ui.js`, the models in `js/world/models/mega.js`, of the Storm Palace in `js/world/models/palace.js`. They stay hidden until the open sea has begun and the kingdom has an island where they may stand.
 
 | Structure | Tiles | Island | Price | Goods a day | Wants within 2 tiles | Ability at full strength |
 |---|---|---|---|---|---|---|
@@ -531,11 +531,11 @@ Very large buildings for the islands of the open sea. They bring an ability and 
 - **The Storm Queen as a guest:** the last 2 days of a festival (1 at half strength) are hers. They bring the love of the festival and no extra money. The price stays the same, and so does the day of the next festival, as if she had not come: she makes festivals longer, but neither richer nor more frequent. Games and the winter ball keep their 8 days, which fill most of a season, and bring 25% more love (12.5% at half strength). What counts is how strong the palace is when the feast begins. She can be seen at the feast, else at her palace.
 - **Kinds of plants** are trees, conifers, cherries, walnuts, wheat, clover, wildflowers, heather, vineyards, great oaks, tea gardens and ancient trees, twelve in all.
 - **In a save** a site carries `stage` (0 to 3) and `days` (0 to 5; at 5 it waits for the player to begin the next stage), and `paused: true` after a night without goods. A finished one has none of them. `paid` is what was paid so far; a save with more than the stages can have cost is refused, so prices may go up later but not down. `gamesDay` is the day the last games began, and `festival.games` tells games from a festival. `ball: { day, power }` is the last winter ball, on a day of a winter, with a power of 1 or 0.5, and `festival.ball` tells it from a festival. `festival.queen` (1 or 0.5) says that the Storm Queen came and how strong her palace was; only a kingdom that has won Stormwatch can have it, and a festival has no `income` in the days that are hers.
-- **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/pl.js` and its noun in `js/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
+- **To add another:** an entry in `MEGA` with size, island, price, goods, wants and text; its model with stages 0 to 3 and finished; its name and texts in `js/language/pl.js` and its noun in `js/ui/dom.js`. An ability that is love or money a day is its `work`. Any other asks `mega.js` for the strength where it takes effect, as `House` does for the Cathedral.
 
 ### The Seven Wonders
 
-The seven mega structures are the goal after the last crown. The rules are in `js/wonders.js`, the page and the line on the board in `js/wonders-ui.js`.
+The seven mega structures are the goal after the last crown. The rules are in `js/rules/wonders.js`, the page and the line on the board in `js/ui/wonders-ui.js`.
 
 - **The page** is in "Your kingdom" from the first day of the open sea. It names all seven, also those that cannot be built yet, with what they do and their next step. A tap goes there. Only the Storm Palace stays a secret until all of Stormwatch is won.
 - **The board** shows how many are built once the highest rank is reached, and the next step of the one the player follows. Nothing is followed by itself.
@@ -547,7 +547,7 @@ The seven mega structures are the goal after the last crown. The rules are in `j
 
 ## Royal wishes and keepsakes
 
-From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/reign.js`.
+From the first win on, every year (from spring to winter) offers three royal wishes. You may choose one, or none; on the day you chose you can still change your mind. A wish that cannot be granted any more in what is left of the year cannot be chosen. Nothing is lost when a wish is not granted, and the next spring brings three others. The rules are in `js/rules/reign.js`.
 
 | Wish | Granted when |
 |---|---|
@@ -650,24 +650,24 @@ The night decides a battle as ever; in the morning it is acted out where it happ
 - **To leave it**: *Skip*, Escape or Back at any moment, or double speed. The kingdom is saved before the scene begins, so a scene never comes twice and nothing depends on watching it.
 - **Not shown** with *Battles: Only the news* in the menu (kept on the device), in the Town of the Day, on visits and on Stormwatch. With reduced motion there is a still picture above the news instead.
 
-In the code: `Rivals.takeBattles()` hands out the facts of the night's battles, which are not part of a save. `js/battle-scene.js` turns them into a script, where every place is a matter of the time alone; `js/battles.js` runs it, `js/fighters.js` draws it. `node --no-warnings sim/battles.mjs` checks the scenes on every land: numbers, losses, buildings, loot and flag have to agree with the facts, and nobody may walk through a house or into the sea.
+In the code: `Rivals.takeBattles()` hands out the facts of the night's battles, which are not part of a save. `js/world/battle/battle-scene.js` turns them into a script, where every place is a matter of the time alone; `js/world/battle/battles.js` runs it, `js/world/battle/fighters.js` draws it. `node --no-warnings sim/battles.mjs` checks the scenes on every land: numbers, losses, buildings, loot and flag have to agree with the facts, and nobody may walk through a house or into the sea.
 
 ## The Town of the Day
 
 Whoever has won a Kingdom of Love once finds a small town on the title screen: the same for everybody on the same date, and a new one at midnight, by the clock of the player. It needs no server. Every other day it is an empty field, as told here, and on the days between a [rescue](#rescues).
 
 - **Ten days**, beginning as a town (rank 2) with $600. There are no visitors, wishes, raids or royal wishes, so luck decides nothing: the same moves always bring the same result.
-- **Every town has a twist**: something that cannot be built, more or less money, or a gift for all ten days. They stand in `TWISTS` in `js/daily.js`.
+- **Every town has a twist**: something that cannot be built, more or less money, or a gift for all ten days. They stand in `TWISTS` in `js/rules/daily/daily.js`.
 - **And one goal**: people at home, money earned a day, or money in the treasury, counted on the morning after day 10.
 - **Hearts**: one for finishing, two and three for reaching the amounts of the town with at least 60% love. When love runs out there is no stamp, but the town can be played again as often as one likes; the best result counts.
 - **Stamps**: every finished date gives one, and seven bring a keepsake of the kind the kingdom has least of. Stamps never expire and need not come in a row.
-- **The player's kingdom** is not touched. The address `#town=2026-12-29` decides what the page shows, as for a visit; while it does, `js/shelf.js` and `js/online.js` write nothing. Only the town of today opens, or one that was begun before midnight.
+- **The player's kingdom** is not touched. The address `#town=2026-12-29` decides what the page shows, as for a visit; while it does, `js/saves/shelf.js` and `js/online/online.js` write nothing. Only the town of today opens, or one that was begun before midnight.
 
-The list of towns, `js/towns.js`, is written by `node --no-warnings sim/towns.mjs`. It plays every candidate with somebody who does nothing, casual players, one that follows "What next?" to the letter, and planners who play for the goal. A town stays only when the best plan brings at least 35% more than play without a plan: the usual casual result, or doing nothing where that is better. Two hearts lie a fifth of the way from there to the best plan found, about where following "What next?" leads; three lie three fifths of the way, so they take a plan of one's own. `sim/towns.mjs check` plays the list again with other dice. After a change to prices or incomes, run it anew.
+The list of towns, `js/rules/daily/towns.js`, is written by `node --no-warnings sim/towns.mjs`. It plays every candidate with somebody who does nothing, casual players, one that follows "What next?" to the letter, and planners who play for the goal. A town stays only when the best plan brings at least 35% more than play without a plan: the usual casual result, or doing nothing where that is better. Two hearts lie a fifth of the way from there to the best plan found, about where following "What next?" leads; three lie three fifths of the way, so they take a plan of one's own. `sim/towns.mjs check` plays the list again with other dice. After a change to prices or incomes, run it anew.
 
 ### Rescues
 
-A rescue is a town that already stands, with a problem. The letter of the mayor tells what the people see, not why. The towns and letters stand in `RESCUES` in `js/rescue.js`: three plans for each problem, turned and mirrored.
+A rescue is a town that already stands, with a problem. The letter of the mayor tells what the people see, not why. The towns and letters stand in `RESCUES` in `js/rules/daily/rescue.js`: three plans for each problem, turned and mirrored.
 
 | Letter | What is wrong | What has to get better |
 |---|---|---|
@@ -679,7 +679,7 @@ A rescue is a town that already stands, with a problem. The letter of the mayor 
 - **Solved** is it when everything holds on two mornings in a row; then the town ends at once. One heart for holding out ten days, two for solving it, three for solving it in the few days the town allows. The reason is told only at the end, to who solved it.
 - **No money from tearing down.** Nothing was paid for what stands there, so destroying it gives nothing back.
 
-`node --no-warnings sim/rescues.mjs` writes the list, `js/rescues.js`. It plays every plan in every season with somebody who does nothing, with casual players, with one that follows "What next?", and with four that look for an answer in one way only: moving, building, upgrading, or tearing down and building. The amounts come from what the second best way reaches. A rescue stays only when doing nothing does not solve it, following "What next?" does not bring three hearts, and at least two ways solve it. `sim/rescues.mjs check` plays the list again with other dice.
+`node --no-warnings sim/rescues.mjs` writes the list, `js/rules/daily/rescues.js`. It plays every plan in every season with somebody who does nothing, with casual players, with one that follows "What next?", and with four that look for an answer in one way only: moving, building, upgrading, or tearing down and building. The amounts come from what the second best way reaches. A rescue stays only when doing nothing does not solve it, following "What next?" does not bring three hearts, and at least two ways solve it. `sim/rescues.mjs check` plays the list again with other dice.
 
 In the browser, `kingdom-of-love-town` holds `{ id, save }` and `kingdom-of-love-stamps` holds `{ open, stamps: { date: { hearts, value } }, claimed }`. They stay on the device and are not saved online.
 
@@ -689,14 +689,14 @@ A year is the four seasons together. On the first morning of a new one a page ta
 
 **Rest** (from that page) lets the town fall asleep; after eight seconds nothing is drawn until it is woken. No days pass. Whoever comes back after more than three hours gets a card that says where things stand. When the kingdom was played last is kept in the browser, not in the save.
 
-**Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/shelf.js`).
+**Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/saves/shelf.js`).
 
 ### Showing a kingdom
 
 **Show your kingdom** in the menu offers a picture of the town (name, day, people, islands) and a link to look around. Both are made on the device, and nothing is sent before the player presses a button. A link cannot be taken back, and it holds the whole save, so whoever really wants to can play on from it.
 
-- **Two kinds of links.** `#kingdom=` holds a save, and whoever opens it goes on playing it. `#visit=` holds `{ name, save }` and only shows it. Both are read by `js/transfer.js`, and the save goes through the same checks as every other.
-- **A visit** is the address: `js/visit.js` looks at it once, while the page loads, and `visited` is set or null from then on. The visitor can move about, select buildings and read the numbers. No day ends, no order reaches the rules, and nothing about kingdoms is written to the browser. A reload stays there; "Back to my kingdom" or the Back button leads home.
+- **Two kinds of links.** `#kingdom=` holds a save, and whoever opens it goes on playing it. `#visit=` holds `{ name, save }` and only shows it. Both are read by `js/saves/transfer.js`, and the save goes through the same checks as every other.
+- **A visit** is the address: `js/saves/visit.js` looks at it once, while the page loads, and `visited` is set or null from then on. The visitor can move about, select buildings and read the numbers. No day ends, no order reaches the rules, and nothing about kingdoms is written to the browser. A reload stays there; "Back to my kingdom" or the Back button leads home.
 
 ### An old kingdom across the sea
 
@@ -706,6 +706,6 @@ After the first win a kingdom can be **retired**, on the page of the win or unde
 - **At the start** it gives an heirloom, the keepsake it had most of or else a statue, and $60 plus $5 for every 25 people it had, up to $120.
 - **Every spring** from the second year on, on day 4 of the year, its ship brings 1.5 days of income, at least $60, and 3% love.
 - **Voyages** can go there, see [the table](#islands-and-ships).
-- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/old.js`.
+- **In a save** it is `old: { name, year, people, love, gift, figures: [[type, x, y, level]] }` (a 1 at the end of a building on several tiles that is turned), a few thousand letters, together with `start.old`. One without the other cannot be read. The rules are in `js/rules/old.js`.
 
 Saves have version 2, and edition 6 since food, comfort and luxury have bars (5 since every workplace has a crew of its own). A better road is saved as a Road of level 2 or 3. Older ones do not load.

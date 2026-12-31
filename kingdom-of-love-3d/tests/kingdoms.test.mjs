@@ -1,7 +1,7 @@
 // What a player must never lose: undo takes back all of a step, a save holds all of a kingdom, and a broken save is refused and not half read.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apart } from '../js/lands.js';
+import { apart } from '../js/rules/land/lands.js';
 import { STEPS, busyDay, copyOf, dice, lateSave, load, saved } from './player.mjs';
 
 const SAVES = { young: () => saved('young'), hard: () => saved('hard'), grown: () => saved('grown'), late: lateSave };

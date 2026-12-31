@@ -2,7 +2,7 @@
 // or in one that was saved, which takes no time to play: sim/crews.mjs kingdom.json
 // With enough people nothing may differ from an even share, hands are never given out twice, and what the build map promises is what building there brings.
 import { readFileSync } from 'node:fs';
-import { Game, TYPES } from '../js/game.js';
+import { Game, TYPES } from '../js/rules/game.js';
 import { play } from './bot.mjs';
 
 const args = process.argv.slice(2), file = args[0]?.endsWith('.json') && args[0], [seed = 1, days = 34] = args.map(Number), difficulty = args[2] ?? 'normal';

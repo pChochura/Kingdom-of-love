@@ -1,6 +1,6 @@
 // Checks how fast love fades: node --no-warnings sim/fading.mjs [seed=1]
 // The limit follows the share of love that is missing, the night takes what was foretold, and rivals keep their own limit.
-import { Game, FADE, FADES, fading, missingOf } from '../js/game.js';
+import { Game, FADE, FADES, fading, missingOf } from '../js/rules/game.js';
 import { freshGame, play } from './bot.mjs';
 
 const seed = Number(process.argv[2] ?? 1) * 7919;

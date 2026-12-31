@@ -1,10 +1,10 @@
 // Checks the scenes of battles without a screen: every land, every outcome, few and many fighters, empty land and land full of buildings.
 //   node --no-warnings sim/battles.mjs
 // What is seen has to agree with what the rules said: how many come, how many are hurt, which buildings are hit; and nobody stands in a house or gets lost.
-import { SIZE, landAt } from '../js/kingdom.js';
-import { rngOf } from '../js/shapes.js';
-import { MOST_A_SIDE, at, stage } from '../js/battle-scene.js';
-import { LANDS, shoreSides } from '../js/lands.js';
+import { SIZE, landAt } from '../js/rules/kingdom.js';
+import { rngOf } from '../js/rules/land/shapes.js';
+import { MOST_A_SIDE, at, stage } from '../js/world/battle/battle-scene.js';
+import { LANDS, shoreSides } from '../js/rules/land/lands.js';
 
 const HALF = (SIZE - 1) / 2, faults = new Map(), say = (what, where) => faults.set(what, [...faults.get(what) ?? [], where]);
 let scenes = 0, longest = 0;

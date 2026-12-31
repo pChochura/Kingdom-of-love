@@ -1,7 +1,7 @@
 // A player who tries everything there is, for the checks: cheap, always the same, and not clever. Whoever wants good play takes sim/bot.mjs.
 import './english.mjs';
 import { readFileSync } from 'node:fs';
-import { Game, LANDS, TYPES } from '../js/game.js';
+import { Game, LANDS, TYPES } from '../js/rules/game.js';
 
 export const copyOf = o => JSON.parse(JSON.stringify(o));
 /** A kingdom of tests/saves as it was written. */

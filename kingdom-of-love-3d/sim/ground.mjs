@@ -1,9 +1,9 @@
-// Checks the land that players create, see js/filling.js: what may be made, what it is like, what stays when islands grow together, and that a save tells the truth.
+// Checks the land that players create, see js/rules/land/filling.js: what may be made, what it is like, what stays when islands grow together, and that a save tells the truth.
 // node --no-warnings sim/ground.mjs
-import { Game, LANDS, RANKS, landAt } from '../js/game.js';
-import { TILES, isMade, massOf, startNow } from '../js/lands.js';
-import { WEDDING, shoreSides, soilAt } from '../js/kingdom.js';
-import { tilePrice } from '../js/filling.js';
+import { Game, LANDS, RANKS, landAt } from '../js/rules/game.js';
+import { TILES, isMade, massOf, startNow } from '../js/rules/land/lands.js';
+import { WEDDING, shoreSides, soilAt } from '../js/rules/kingdom.js';
+import { tilePrice } from '../js/rules/land/filling.js';
 
 let checks = 0, faults = 0;
 const ok = (test, what) => { checks++; if (!test) { faults++; console.log('✗ ' + what); } };

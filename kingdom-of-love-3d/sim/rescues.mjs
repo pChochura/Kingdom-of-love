@@ -1,14 +1,14 @@
-// Finds the rescues for js/rescue.js: plays every plan in many places with players of several kinds, sets what has to be reached, and keeps those that can be solved in more than one way.
-//   node --no-warnings sim/rescues.mjs [jobs=cpus-1]          prints the table and writes js/rescues.js
-//   node --no-warnings sim/rescues.mjs check [jobs]           plays every rescue of js/rescues.js again, with other dice
+// Finds the rescues for js/rules/daily/rescue.js: plays every plan in many places with players of several kinds, sets what has to be reached, and keeps those that can be solved in more than one way.
+//   node --no-warnings sim/rescues.mjs [jobs=cpus-1]          prints the table and writes js/rules/daily/rescues.js
+//   node --no-warnings sim/rescues.mjs check [jobs]           plays every rescue of js/rules/daily/rescues.js again, with other dice
 // idle: only ends the days. casual: does some of what "What next?" says. adviser: follows it to the letter. The others look for what helps the problem, each in one way only: by moving things,
 // by building new ones, by raising what there is, or by tearing things down first. free: may do all of it.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
-import { Rescue, RESCUES, MEASURES } from '../js/rescue.js';
-import { DAYS } from '../js/daily.js';
-import { landsFor, SEEDS } from '../js/lands.js';
+import { Rescue, RESCUES, MEASURES } from '../js/rules/daily/rescue.js';
+import { DAYS } from '../js/rules/daily/daily.js';
+import { landsFor, SEEDS } from '../js/rules/land/lands.js';
 
 const checking = process.argv[2] === 'check', CASUAL = 10, TRIES = 2, LOOKS = 110, AHEAD = 4;
 const dice = seed => () => (seed = seed * 48271 % 2147483647) / 2147483647;
@@ -101,7 +101,7 @@ else {
   const d = n => String(n > DAYS ? '-' : n).padStart(2), solving = r => ['move', 'build', 'raise', 'clear'].filter(w => r.ways[w].best <= DAYS);
   const row = (r, more) => `${r.t.rescue.padEnd(7)}${r.t.plan} ${r.t.season.padEnd(6)} ` + (r.why ? `${r.start} -> ${r.reached.join(' ')} ` : `${JSON.stringify(r.t.aims).replace(/"/g, '')} idle ${r.idle.over ? 'lost' : d(r.idle.days)} casual ${d(quantile(r.casual, 0.5))} (${r.casual.filter(n => n <= DAYS).length}, lost ${r.lost}) adviser ${d(r.adviser)} | ${Object.entries(r.ways).map(([w, n]) => `${w} ${d(n.best)}`).join(' ')} `) + `| ${more}`;
   if (checking) {
-    const { RESCUE_DAYS } = await import('../js/rescues.js'), runs = await pool(RESCUE_DAYS.map(({ map, ...t }) => ({ ...t, start: { id: 'random', seed: map } })), 77);
+    const { RESCUE_DAYS } = await import('../js/rules/daily/rescues.js'), runs = await pool(RESCUE_DAYS.map(({ map, ...t }) => ({ ...t, start: { id: 'random', seed: map } })), 77);
     const tally = { idle: [0, 0, 0], casual: [0, 0, 0], adviser: [0, 0, 0], free: [0, 0, 0] }, add = (who, r, n) => tally[who][n > DAYS ? 0 : n > r.t.fast ? 1 : 2]++;
     for (const r of runs) {
       add('idle', r, r.idle.days); add('adviser', r, r.adviser); add('free', r, r.ways.free.usual); for (const n of r.casual) add('casual', r, n);
@@ -128,7 +128,7 @@ else {
       const cost = t => { const ago = test => { const i = order.findLastIndex(test); return i < 0 ? 99 : order.length - i; }; return (ago(o => o.rescue === t.rescue) < 3 ? 20 / ago(o => o.rescue === t.rescue) : 0) + Math.max(0, 9 - ago(o => o.rescue === t.rescue && o.plan === t.plan)) + (order.at(-1)?.season === t.season ? 1 : 0) - good.filter(o => o.rescue === t.rescue).length / 4; };
       order.push(good.splice(good.indexOf(good.reduce((a, b) => cost(b) < cost(a) ? b : a)), 1)[0]);
     }
-    if (order.length) writeFileSync(new URL('../js/rescues.js', import.meta.url), `// Written by sim/rescues.mjs, which plays all of them: do not change by hand. One every other day, in this order, and then from the start again.\n// plan, turn: which town of js/rescue.js, and how it is turned. map: seed of the random map, seed: of the weather and the dice. aims: what it takes, the problem first. fast: the most days for three hearts.\nexport const RESCUE_DAYS = [\n${order.map(t => `  ${JSON.stringify(t).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', ').replace(/"/g, "'").replace(/\{/g, '{ ').replace(/\}/g, ' }')},`).join('\n')}\n];\n`);
+    if (order.length) writeFileSync(new URL('../js/rules/daily/rescues.js', import.meta.url), `// Written by sim/rescues.mjs, which plays all of them: do not change by hand. One every other day, in this order, and then from the start again.\n// plan, turn: which town of js/rules/daily/rescue.js, and how it is turned. map: seed of the random map, seed: of the weather and the dice. aims: what it takes, the problem first. fast: the most days for three hearts.\nexport const RESCUE_DAYS = [\n${order.map(t => `  ${JSON.stringify(t).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', ').replace(/"/g, "'").replace(/\{/g, '{ ').replace(/\}/g, ' }')},`).join('\n')}\n];\n`);
     console.log(`${order.length} of ${runs.length} rescues are good`);
   }
 }

@@ -57,7 +57,7 @@ The texts and pictures are in `listing/<language>/`: name (30 characters), short
 
 Check the answers against the questions as Google asks them: you confirm them, and they have to stay true when the game changes. Adding ads or purchases changes the answers on ads, data safety and content rating, and the privacy policy.
 
-The table is right as long as `SERVER` in [`js/config.js`](../../../kingdom-of-love-3d/js/config.js) is empty. A version with the World Fair or signing in needs other answers, before it is published:
+The table is right as long as `SERVER` in [`js/online/config.js`](../../../kingdom-of-love-3d/js/online/config.js) is empty. A version with the World Fair or signing in needs other answers, before it is published:
 
 | Under *App content* | Answer with the server |
 |---|---|

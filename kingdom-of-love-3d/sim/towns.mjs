@@ -1,12 +1,12 @@
-// Finds the towns for js/daily.js: plays candidates with three kinds of players and keeps those where good play makes a difference.
-//   node --no-warnings sim/towns.mjs [jobs=cpus-1]          prints the table and writes js/towns.js
-//   node --no-warnings sim/towns.mjs check                  plays every town of js/towns.js again and says which hearts each player gets
+// Finds the towns for js/rules/daily/daily.js: plays candidates with three kinds of players and keeps those where good play makes a difference.
+//   node --no-warnings sim/towns.mjs [jobs=cpus-1]          prints the table and writes js/rules/daily/towns.js
+//   node --no-warnings sim/towns.mjs check                  plays every town of js/rules/daily/towns.js again and says which hearts each player gets
 // idle: only ends the days. casual: does some of what "What next?" says and stops when they feel like it. adviser: follows it to the letter. planner: plays for the goal, the best of many tries.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
-import { Town, TWISTS, GOALS, DAYS, WARMTH, heartsFor } from '../js/daily.js';
-import { landsFor, SEEDS } from '../js/lands.js';
+import { Town, TWISTS, GOALS, DAYS, WARMTH, heartsFor } from '../js/rules/daily/daily.js';
+import { landsFor, SEEDS } from '../js/rules/land/lands.js';
 
 const checking = process.argv[2] === 'check', CASUAL = checking ? 6 : 10, TRIES = checking ? 4 : 10;
 const dice = seed => () => (seed = seed * 48271 % 2147483647) / 2147483647;
@@ -51,7 +51,7 @@ function planned(t, { turn, person, heart, thrift }) {
   }
   return g;
 }
-planned.TYPES = (await import('../js/game.js')).TYPES;
+planned.TYPES = (await import('../js/rules/game.js')).TYPES;
 
 const quantile = (list, q) => [...list].sort((a, b) => a - b)[Math.floor(q * (list.length - 1))];
 /** All players in one town. Whoever has too little love counts as 0, since they get one heart only. */
@@ -77,7 +77,7 @@ else {
   };
   const row = (r, more = '') => `${r.t.twist.padEnd(8)} ${r.t.goal.padEnd(7)} ${r.t.season.padEnd(7)} idle ${String(r.idle).padStart(5)} casual ${String(quantile(r.casual, 0.5)).padStart(5)} adviser ${String(r.adviser).padStart(5)} planner ${String(r.usual).padStart(5)} best ${String(r.best).padStart(5)} ${more}`;
   if (checking) {
-    const { TOWNS } = await import('../js/towns.js'), runs = await pool(TOWNS.map(t => ({ ...t, start: { id: 'random', seed: t.map } })), 77), tally = { idle: [0, 0, 0], casual: [0, 0, 0], adviser: [0, 0, 0], best: [0, 0, 0] };
+    const { TOWNS } = await import('../js/rules/daily/towns.js'), runs = await pool(TOWNS.map(t => ({ ...t, start: { id: 'random', seed: t.map } })), 77), tally = { idle: [0, 0, 0], casual: [0, 0, 0], adviser: [0, 0, 0], best: [0, 0, 0] };
     for (const r of runs) {
       const h = v => heartsFor(r.t, v, v > 0);
       for (const c of r.casual) tally.casual[h(c) - 1]++;
@@ -107,7 +107,7 @@ else {
       };
       order.push(good.splice(good.indexOf(good.reduce((a, b) => cost(b) < cost(a) ? b : a)), 1)[0]);
     }
-    writeFileSync(new URL('../js/towns.js', import.meta.url), `// Written by sim/towns.mjs, which plays all of them: do not change by hand. One a day, in this order, and then from the start again.\n// map: seed of the random map, seed: of the weather and the dice, hearts: what two and three of them take.\nexport const TOWNS = [\n${order.map(t => `  ${JSON.stringify(t).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', ').replace(/"/g, "'").replace(/\{/, '{ ').replace(/\}$/, ' }')},`).join('\n')}\n];\n`);
+    writeFileSync(new URL('../js/rules/daily/towns.js', import.meta.url), `// Written by sim/towns.mjs, which plays all of them: do not change by hand. One a day, in this order, and then from the start again.\n// map: seed of the random map, seed: of the weather and the dice, hearts: what two and three of them take.\nexport const TOWNS = [\n${order.map(t => `  ${JSON.stringify(t).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\w)/g, ', ').replace(/"/g, "'").replace(/\{/, '{ ').replace(/\}$/, ' }')},`).join('\n')}\n];\n`);
     console.log(`${order.length} of ${runs.length} towns are good`);
   }
 }

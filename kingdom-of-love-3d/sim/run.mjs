@@ -9,7 +9,7 @@ if (!isMainThread) {
   const { play } = await import('./bot.mjs');
   parentPort.postMessage(workerData.seeds.map(seed => ({ seed, ...play({ seed, ...workerData.options }) })));
 } else {
-  const { RANKS } = await import('../js/game.js');
+  const { RANKS } = await import('../js/rules/game.js');
   const [games = 40, difficulty = 'normal', maxDays = 130, jobs = Math.max(1, availableParallelism() - 1)] = process.argv.slice(2).map((a, i) => i === 1 ? a : Number(a));
   const seeds = Array.from({ length: games }, (_, i) => (i + 1) * 7919);
   const chunks = Array.from({ length: Math.min(jobs, games) }, (_, j) => seeds.filter((_, i) => i % Math.min(jobs, games) === j));

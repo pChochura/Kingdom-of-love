@@ -1,7 +1,7 @@
 // Looks at a save from outside. Whether it keeps the rules is up to Game.check in the game, which every visitor's game asks again before it shows a kingdom.
 // What the lists show about a kingdom is counted here, with the game's own tables, and never taken from the sender.
-import { TYPES, roomIn } from '../../kingdom-of-love-3d/js/kingdom.js';
-import { codeOf, goodStart, landsFor, seedOf, STARTS } from '../../kingdom-of-love-3d/js/lands.js';
+import { TYPES, roomIn } from '../../kingdom-of-love-3d/js/rules/kingdom.js';
+import { codeOf, goodStart, landsFor, seedOf, STARTS } from '../../kingdom-of-love-3d/js/rules/land/lands.js';
 import { bad } from './http.js';
 
 export const LONGEST_SAVE = 256 * 1024, LONGEST_JOURNAL = 64 * 1024; // bytes
