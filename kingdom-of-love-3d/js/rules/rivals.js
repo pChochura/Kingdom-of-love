@@ -64,7 +64,7 @@ const key = (x, y) => (y + 512) * 1024 + x + 512;
 const needs = (have, cost) => cost > 0 && have < cost ? tx`You need $${Math.ceil(cost - have)} more.` : '';
 const people = n => n === 1 ? '1 soldier' : tx`${n} soldiers`;
 const list = names => names.length < 2 ? names.join('') : tx`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-const CITY = RANKS.find(r => r.name === 'City').population;
+const cityOf = () => RANKS.find(r => r.name === 'City').population; // another on every map
 /** What only the player's people know how to make. */
 const SECRETS = new Set(['PavedRoad', 'CartRoad', 'Stable', 'Cherry', 'Walnut', 'Clover', 'Wildflowers', 'Heather', 'Pasture', 'Carpenter', 'Weaver', 'ShepherdHut', 'Station', 'Bank']); // Station: rivals have no weather
 const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
@@ -109,7 +109,7 @@ export class Rival extends Kingdom {
   /** Still a kingdom of its own. */
   get independent() { return this.status === 'free' || this.status === 'ally'; }
   /** The same ranks as the player's, and a City from the start. */
-  unlocked(type) { return TYPES[type].land ? !isSea(type) : RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(CITY, this.population)); }
+  unlocked(type) { return TYPES[type].land ? !isSea(type) : RANKS.some(r => r.unlocks.includes(type) && r.population <= Math.max(cityOf(), this.population)); }
   /** Their towns grow outwards: they only build beside what they have. */
   obstacle(type, x, y) { return super.obstacle(type, x, y) || (this.isAvailable(x, y) ? '' : 'Too far from the town.'); }
   /** What their merchants bring. */

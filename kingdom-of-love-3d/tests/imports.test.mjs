@@ -34,18 +34,15 @@ const MAY = {
   online: ['rules', 'language', 'saves', 'ui'], // with its own pages: the account and the World Fair
   ui: ['rules', 'language', 'saves', 'online', 'world'],
 };
-// To be gone when lands.js no longer asks for the address of the page.
-const STILL = ['rules/land/lands.js → saves/visit.js', 'rules/land/lands.js → saves/town.js'];
 const folder = f => f.split('/')[0];
 test('every folder asks only for those it may know', () => {
   for (const [f, list] of asks) {
     if (['main.js', 'trouble.js'].includes(f)) continue;
     assert.ok(MAY[folder(f)], `${f} stands in no folder of MAY`);
     for (const to of list) if (to.startsWith('three')) assert.equal(folder(f), 'world', `${f} asks for ${to}`);
-      else assert.ok(folder(to) === folder(f) || MAY[folder(f)].includes(folder(to)) || STILL.includes(`${f} → ${to}`), `${f} asks for ${to}`);
+      else assert.ok(folder(to) === folder(f) || MAY[folder(f)].includes(folder(to)), `${f} asks for ${to}`);
   }
 });
-// lands.js reads which map the save has, before anything else is there.
 test('the rules do not look at the screen', () => {
-  for (const f of files) if (folder(f) === 'rules') assert.doesNotMatch(readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /\b(document|window)\.[a-z]|localStorage\.(?!getItem)/, f);
+  for (const f of files) if (folder(f) === 'rules') assert.doesNotMatch(readFileSync(join(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /\b(document|window)\.[a-z]|\blocalStorage\b/, f);
 });

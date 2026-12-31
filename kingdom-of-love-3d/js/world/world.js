@@ -92,7 +92,7 @@ function madeGeo() {
   const n = NATURE.home;
   return { ...n, name: 'created ground', kind: 'plain', shape: true, made: true, x, y, w, h, has, own: isMade, tiles, rim, blocks: [...blocks.values()], hills: 0.35, margin: 0.45, phase: 0.9, tries: rim.length * 5, hx: w / 2, hz: h / 2, cx: x + (w - 1) / 2 - HOME, cz: y + (h - 1) / 2 - HOME };
 }
-const GEO = geoOf(LANDS); // as LANDS: islands of the open sea come and go with syncLands()
+const GEO = []; // as LANDS, from createWorld() on: islands of the open sea come and go with syncLands()
 
 const clamp = THREE.MathUtils.clamp, smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 
@@ -723,6 +723,7 @@ function seaWay({ inland, x, z, w, d }, x0, z0, x1, z1) {
 }
 
 export function createWorld({ renderer, scene, camera, reducedMotion = false }) {
+  GEO.splice(0, GEO.length, ...geoOf(LANDS));
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;

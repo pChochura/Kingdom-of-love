@@ -1,6 +1,7 @@
 // Plays a little in a real browser: npm run test:browser. Needs a connection, and once: npx playwright install --only-shell chromium
 import assert from 'node:assert/strict';
-import { lateSave, saved } from '../player.mjs';
+import { Game, LANDS } from '../../js/rules/game.js';
+import { copyOf, lateSave, saved } from '../player.mjs';
 import { anew, awake, begin, button, checkAll, day, goOn, keptDay, night } from './page.mjs';
 
 checkAll('the game', {
@@ -32,6 +33,20 @@ checkAll('the game', {
     await p.evaluate(() => door.showWonders());
     await button(p, 'Follow').click();
     await button(p, 'Following').waitFor();
+    assert.deepEqual(faults, []);
+  },
+  async 'a kingdom on another map, at home and on a visit'(browser) {
+    /** The lands of the page, and whether the world drew each of them. */
+    const lands = p => p.evaluate(async () => { const { LANDS } = await import('/js/rules/land/lands.js'); return LANDS.map(l => [l.name, l.x, l.y, Boolean(door.world.centreOf(l))]); });
+    const save = copyOf(new Game(null, 4242, 'normal', { id: 'random', seed: 77 })), mine = LANDS.map(l => [l.name, l.x, l.y, true]);
+    const { p, context, faults } = await begin(browser, { save });
+    assert.deepEqual(await lands(p), mine);
+    const link = await p.evaluate(() => door.visitLinkFor('Ada'));
+    await p.evaluate(() => localStorage.removeItem('kingdom-of-love')); // the visitor has no kingdom, so the map can only come from the link
+    const guest = await context.newPage();
+    await guest.goto(link); await guest.waitForFunction(() => window.door);
+    await guest.getByText('Ada').first().waitFor();
+    assert.deepEqual(await lands(guest), mine);
     assert.deepEqual(faults, []);
   },
   async 'on a phone nothing sticks out, and a day can be played'(browser) {
