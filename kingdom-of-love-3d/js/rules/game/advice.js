@@ -8,6 +8,7 @@ import { titleOf, wondersOf } from '../wonders.js';
 
 // Everything that can go wrong, the worst first. See troubleOf and troubles.
 const CLOSER = 12; // how many promising ideas are looked at tile by tile, see glance()
+const AT_ONCE = 5; // places tried in one step of the search: in a large town short of hands each takes about a millisecond
 
 export class Advice extends Worries {
   // ---- the goal after the last crown, see wonders.js
@@ -53,6 +54,12 @@ export class Advice extends Worries {
   }
   /** The same as a search in steps, see inSteps(): in a large kingdom it takes a while. */
   adviceInSteps() { return this.inSteps(this.#ideas()); }
+  /** What spots() tells about these places, a few in each step. */
+  *#tried(type, places) {
+    const all = [];
+    for (let i = 0; i < places.length; i += AT_ONCE) { all.push(...this.spots(type, places.slice(i, i + AT_ONCE))); yield; }
+    return all;
+  }
   *#ideas() {
     if (this.over) return [];
     const income = Math.max(10, this.moneyProduction), budget = this.money + 5 * income, tonight = this.loveDrift, falling = tonight < 0 && this.love / -tonight < 25;
@@ -66,7 +73,7 @@ export class Advice extends Worries {
       lacks.set(p.maker, { good: p.good, worth: (b.id === 'food' ? 0.1 * income + 40 : 0.04 * income + 20) / (p.need * b.parts.length) * (p.have ? 1 : 2) });
       if ((p.good === 'Cheese' || p.good === 'Cloth') && !this.count('Farm')) lacks.set('Farm', lacks.get(p.maker));
     }
-    const ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
+    const tried = (type, places) => this.#tried(type, places), ideas = [], add = (idea, cost, money, love, guests, saves = 0) => {
       const lack = lacks.get(idea.type), worth = (money + love * perLove + guests * WORTH.person + saves * 8 + (lack?.worth ?? 0)) * (coming.has(idea.type) ? 1.3 : 1), days = cost / worth;
       if (cost > budget || !(days > 0 && days < 60)) return;
       const back = money > 0 ? Math.round(cost / money) : 0, words = [];
@@ -78,7 +85,10 @@ export class Advice extends Worries {
       if (guests > 0) words.push(tx`Room for ${guests === 1 ? 'one more person' : tx`${guests} more people`}.`);
       if (words.length) ideas.push({ ...idea, cost, short: Math.max(0, Math.ceil(cost - this.money)), reason: words.join(' '), rank: days * (1 + 0.04 * income / worth) }); // small change is not worth a rich kingdom's time
     };
-    for (const { figure, upgrade: u } of this.ledger()) if (u && (!u.reason || u.poor)) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
+    for (const { figure, upgrade: u } of this._rows()) {
+      if (u && (!u.reason || u.poor)) add({ kind: 'upgrade', type: figure.type, figure }, u.cost, u.money, u.love, people(figure.type, figure.level + 1));
+      yield;
+    }
     const dry = this.figures.filter(f => ['dry', 'dying'].includes(this.troubleOf(f)?.kind) && !this.watered(f));
     for (const type of this.buildable) {
       const t = TYPES[type], prices = this.prices(type), cost = Math.min(...prices.map(p => p.price));
@@ -87,11 +97,10 @@ export class Advice extends Worries {
       const look = spots => { const best = new Map(); for (const s of spots) { const n = saved(s), v = s.money + s.love * perLove + n * 8, l = landAt(s.x, s.y), land = l.shape ? l : null; if (v > (best.get(land)?.v ?? -Infinity)) best.set(land, { ...s, saves: n, v }); } return best; }; // the best place for each price
       const offer = (best, closer) => { for (const [land, s] of best) add({ kind: 'build', type, x: s.x, y: s.y, ...(closer && { closer }) }, this.priceOn(type, land), s.money, s.love, people(type, 1), s.saves); };
       const places = this.places(type), some = glance(places);
-      offer(look(this.spots(type, some)), some !== places && (at => { const here = landAt(at.x, at.y); offer(look(this.spots(type, places.filter(([x, y]) => landAt(x, y) === here)))); }));
-      yield;
+      offer(look(yield* tried(type, some)), some !== places && function* (at) { const here = landAt(at.x, at.y); offer(look(yield* tried(type, places.filter(([x, y]) => landAt(x, y) === here)))); });
     }
     // Where there was only a glance, the promising lands are searched tile by tile.
-    for (const i of ideas.sort((a, b) => a.rank - b.rank).filter(i => i.closer).slice(0, CLOSER)) { ideas.splice(ideas.indexOf(i), 1); i.closer(i); yield; }
+    for (const i of ideas.sort((a, b) => a.rank - b.rank).filter(i => i.closer).slice(0, CLOSER)) { ideas.splice(ideas.indexOf(i), 1); yield* i.closer(i); }
     ideas.sort((a, b) => a.rank - b.rank);
     // Three different things, and not only upgrades or only new buildings.
     const sort = i => TYPES[i.type].category === 'Plant' ? 'plant' : i.type; // one plant is enough

@@ -182,16 +182,18 @@ export class Forecast extends Building {
     return out;
   }
   /** Every figure with what it makes a day and what the next level would bring the whole kingdom: [{ figure, land, money, love, upgrade }]. */
-  ledger() {
+  ledger() { return this.batch(() => [...this._rows()]); }
+  /** The same one by one, for a search in steps. Ask within a batch. */
+  *_rows() {
     const base = this.once('standing', () => this.#standing()), factor = base.incomeFactor;
-    return this.batch(() => this.figures.map(f => {
+    for (const f of this.figures) {
       const p = base.parts.get(f), info = this.upgradeInfo(f), { cost, reason, poor } = info;
       let upgrade = null;
       if (cost !== undefined) {
         f.level++;
         try { const { money, love } = this.#shift(base, f, false, []); upgrade = { cost, reason, poor, money, love, payback: paidBack(cost, money) }; } finally { f.level--; }
       }
-      return { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * this.filled(f)) * factor : 0, love: p?.love ?? 0, upgrade };
-    }));
+      yield { figure: f, land: landAt(f.x, f.y).name, money: p ? (p.free + p.hands * this.filled(f)) * factor : 0, love: p?.love ?? 0, upgrade };
+    }
   }
 }

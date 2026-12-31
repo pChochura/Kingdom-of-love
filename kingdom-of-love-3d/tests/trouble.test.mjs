@@ -54,3 +54,10 @@ test('what only waits for money is told from what is held back', () => {
   assert.ok(held.reason && !held.poor, 'it already stands there');
   assert.equal(g.moveOffer(f, ...free).poor, Boolean(g.moveOffer(f, ...free).cost) && !g.obstacle('House', ...free));
 });
+test('ideas searched for in small steps are the same as those found in one go', () => {
+  const g = load(lateSave()), search = g.adviceInSteps(); let steps = 0, step;
+  assert.ok(g.crews, 'too few people: here every step is dear');
+  do { step = search.next(); steps++; } while (!step.done);
+  assert.ok(step.value.length); assert.deepEqual(step.value, g.advice);
+  assert.ok(steps > g.figures.length, 'one step at most for each figure');
+});
