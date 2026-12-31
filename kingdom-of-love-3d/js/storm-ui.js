@@ -2,7 +2,7 @@
 import { SEASONS } from './kingdom.js';
 import { WARES, MOST_TOWERS, TOWER_WORTH, LONG, LOGS } from './storm.js';
 import { seasonsFor } from './clock.js';
-import { h, icon, iconButton, button, setText, cash, days, percent, num, clamp, signedLove } from './dom.js';
+import { h, icon, button, toggle, stepper, setText, cash, days, percent, num, clamp, signedLove } from './dom.js';
 import { tx, tr } from './lang.js';
 
 const lower = name => tr(name).toLowerCase();
@@ -11,7 +11,7 @@ const listOf = needs => Object.entries(needs).map(([ware, n]) => `${n}\u00a0×\u
 const shipsOf = n => n === 1 ? '1 ship' : tx`${n} ships`;
 
 /** Helpers from ui.js. onStorm(what, ...): 'send', 'recall', 'save', 'tower', 'answer'. onClock(land, season): sets the Season Clock. */
-export function createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, held, oddsWord, inDays, visit, pageLink, onStorm, onClock }) {
+export function createStorm({ openDialog, order, orderButton, entry, why, row, pair, meter, oddsWord, inDays, visit, pageLink, onStorm, onClock }) {
   const plan = { soldiers: Infinity, towers: Infinity }, choice = { land: '', season: '' };
 
   /** How things stand, in a few words. */
@@ -58,23 +58,20 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     return h('section', { class: 'storm-goods' },
       wares.length > 0 && [h('p', { class: 'hint' }, 'Homes, deals and building sites come first. Only what is left over is stored.'),
         wanted.Timber > 0 && h('p', { class: 'hint' }, tx`Timber is scarce in large towns: up to ${LOGS} units a day are kept back before homes get theirs.`),
-        h('label', { class: 'repeat' }, h('input', { type: 'checkbox', checked: storm.saving, 'data-k': 'storm-save', onchange: e => { const { checked } = e.currentTarget; order(() => onStorm?.('save', checked))(); } }), 'Store what is left over every day'),
+        toggle('storm-save', 'Store what is left over every day', storm.saving, on => order(() => onStorm?.('save', on))()),
         h('dl', { class: 'facts' }, wares.map(([ware, n]) => { const kept = storm.store[ware] ?? 0; return row(kept >= n ? 'check' : 'crate', WARES[ware].name, tx`${kept} of ${n}`, tx`${storm.leftOver(ware)} left over today`, kept >= n ? 'gain' : ''); }))],
       war && storm.step > 0 && h('ul', { class: 'sea-list' }, entry(tx`Siege towers: ${towers} of ${MOST_TOWERS}`, [h('p', {}, tx`Each counts as ${TOWER_WORTH} soldiers and takes ${listOf(o.needs)}.`), why(o.reason)], orderButton('storm-tower', 'Build one', () => onStorm?.('tower'), { icon: 'hammer', disabled: !!o.reason }), o.reason ? 'blocked' : '')));
   }
 
   // ---- setting out
   function warPlan(game) {
-    const { storm } = game, idle = Math.max(0, game.soldiers - game.away), most = Math.max(1, idle), count = h('output', { 'aria-live': 'polite' }), towers = h('output', { 'aria-live': 'polite' }), odds = h('b'), bar = meter('', 'Chance to win'), mine = h('dd'), hers = h('dd'), takes = h('div'), no = h('p', { class: 'reason' });
+    const { storm } = game, idle = Math.max(0, game.soldiers - game.away), most = Math.max(1, idle), odds = h('b'), bar = meter('', 'Chance to win'), mine = h('dd'), hers = h('dd'), takes = h('div'), no = h('p', { class: 'reason' });
     const pick = () => [clamp(plan.soldiers, 1, most), clamp(plan.towers, 0, storm.towers)];
-    const step = (key, least, top) => by => { const n = clamp(plan[key], least, top) + by; plan[key] = n >= top ? Infinity : Math.max(least, n); show(); };
-    const pairOf = (key, words, run) => [held(iconButton('', 'Fewer', 'minus', null, { 'data-k': `storm-${key}-less` }), () => run(-1)), words, held(iconButton('', 'More', 'plus', null, { 'data-k': `storm-${key}-more` }), () => run(1))];
-    const men = pairOf('soldiers', count, step('soldiers', 1, most)), machines = pairOf('towers', towers, step('towers', 0, storm.towers));
+    // Infinity stays "all of them", also when there are more later.
+    const counter = (key, label, value, least, top) => stepper(`storm-${key}`, label, value, least, top, n => { plan[key] = n >= top ? Infinity : n; show(); });
     const send = button('btn-rose', 'Set sail', () => confirm(game, ...pick()), 'ship', { 'data-k': 'storm-send' });
-    const limit = ([less, , more], n, least, top) => { if (n <= least && document.activeElement === less) more.focus(); else if (n >= top && document.activeElement === more) less.focus(); less.disabled = n <= least; more.disabled = n >= top; };
     const show = () => {
       const [n, t] = pick(), o = storm.offer(n, t);
-      setText(count, String(n)); setText(towers, String(t)); limit(men, n, 1, most); limit(machines, t, 0, storm.towers);
       setText(mine, num(o.attack)); setText(hers, num(o.defence)); setText(odds, `${tr(oddsWord(o.odds))}: ${percent(o.odds)}`);
       bar.el.classList.toggle('meter-leaf', o.odds >= 0.55); bar.el.classList.toggle('meter-rose', o.odds < 0.55); bar.set(o.odds, percent(o.odds));
       takes.replaceChildren(h('p', { class: 'offer' }, pair('moon', storm.step === 2 ? tx`${days(o.days)} and ${LONG} of siege` : days(o.days)), pair('ship', shipsOf(o.ships)), pair('broken', h('b', { class: 'loss' }, signedLove(-o.loveCost)))), ...o.food ? [foodRows(storm, { Food: o.food })] : []);
@@ -82,8 +79,8 @@ export function createStorm({ openDialog, order, orderButton, entry, why, row, p
     };
     show();
     return h('section', { class: 'plan', 'aria-label': 'Set out' },
-      h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Soldiers to send' }, men)),
-      storm.step > 0 && h('div', { class: 'plan-soldiers' }, h('b', {}, 'Siege towers'), h('div', { class: 'stepper', role: 'group', 'aria-label': 'Siege towers to send' }, machines)),
+      h('div', { class: 'plan-soldiers' }, h('b', {}, 'Soldiers'), counter('soldiers', 'Soldiers to send', pick()[0], 1, most)),
+      storm.step > 0 && h('div', { class: 'plan-soldiers' }, h('b', {}, 'Siege towers'), counter('towers', 'Siege towers to send', pick()[1], 0, storm.towers)),
       h('dl', { class: 'storm-strengths' }, h('div', {}, h('dt', {}, 'Your strength'), mine), h('div', {}, h('dt', {}, 'Her strength'), hers)),
       h('div', { class: 'plan-odds' }, odds, bar.el, takes), no, send);
   }

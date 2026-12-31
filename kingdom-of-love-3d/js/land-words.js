@@ -14,5 +14,4 @@ export function landWords({ planned = 0, count = 0, cost = 0, next = 0, reason =
 export const landPart = (game, onMake) => game.canMakeGround && h('section', { class: 'make-land' }, h('h3', {}, 'Land out of the sea'),
   h('p', { class: 'describe' }, 'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together.'),
   game.works.length > 0 && h('p', { class: 'hint' }, tx`Tomorrow morning: ${tiles(game.works.length)}.`),
-  h('p', { class: 'offer' }, h('span', { class: 'pair' }, icon('coin'), tx`The next tile: ${cash(game.tilePrice)}`)),
-  button('btn-small btn-wood', 'Make land', onMake, undefined, { 'data-k': 'make-land' }));
+  h('div', { class: 'item-foot' }, h('p', { class: 'offer' }, icon('coin'), h('span', {}, tx`The next tile: ${cash(game.tilePrice)}`)), button('btn-small btn-wood', 'Make land', onMake, undefined, { 'data-k': 'make-land' })));

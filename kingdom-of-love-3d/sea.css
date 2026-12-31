@@ -1,10 +1,9 @@
 /* The islands of the open sea: see js/sea-ui.js */
 .dialog-island { width: min(480px, calc(100% - 24px)); }
 /* From the air, as on the page where a kingdom begins. */
-.island-view { display: block; flex: none; width: 156px; height: auto; aspect-ratio: 3 / 2; border-radius: 12px; background: #17688f; box-shadow: 0 0 0 2px var(--wood-dark); }
-.island-scene { overflow: hidden; margin: 2px; border-radius: 14px; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark); } .island-scene .island-view { width: 100%; max-height: 30vh; object-fit: cover; border-radius: 0; box-shadow: none; } .island-words { display: grid; gap: 4px; padding: 9px 14px 11px; }
-.sea-list.islands li { align-items: flex-start; } .sea-list li > .island-view + div { flex: 1; min-width: 0; } .sea-list.islands .btn { align-self: center; } .sea-list.islands .offer .pair { font-weight: 700; color: var(--ink); }
+.island-view { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: #17688f; }
+.sea-list .island { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 11px 14px; margin: 2px; padding: 0 0 16px; overflow: hidden; box-shadow: 0 0 0 2px var(--paper-line); } .island > .island-view { grid-column: 1 / -1; aspect-ratio: 2; } .island > div { padding-left: 14px; } .island > .btn { margin-right: 14px; } .island .offer { margin-top: 3px; font-weight: 700; } .sea-list .island .offer { color: var(--ink); }
+.island-scene { overflow: hidden; margin: 2px; border-radius: 14px; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark); } .island-scene .island-view { max-height: 30vh; } .island-words { display: grid; gap: 4px; padding: 9px 14px 11px; }
 .sea-list .island-fits, .island-fits { display: flex; align-items: center; gap: 5px; color: #2c5a1b; } .sea-list .island-fits.not, .island-fits.not { color: var(--ink-soft); } .island-fits .icon { width: 18px; height: 18px; flex: none; }
-@media (max-width: 520px) { .sea-list li > .island-view { width: 104px; } .sea-list.islands li { display: grid; grid-template: auto 1fr / 104px minmax(0, 1fr); gap: 8px 12px; } .sea-list.islands li > div { grid-area: 1 / 2 / 3; } .sea-list.islands .btn { width: 100%; min-width: 0; align-self: start; } }
 .island-life { font-weight: 700; }
-.make-land { display: grid; gap: 6px; justify-items: start; margin-bottom: 12px; }
+.make-land { display: grid; gap: 8px; padding-bottom: 17px; } .make-land h3 { margin: 0; }
