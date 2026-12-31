@@ -1,0 +1,42 @@
+/* The build menu and its cards. */
+.dialog.dialog-build { width: 100%; max-width: none; height: 100%; max-height: none; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); border-radius: 0; }
+.dialog-build[open] { animation: rise .2s ease-out; }
+.dialog-build .dialog-close { top: calc(18px + var(--safe-t)); right: calc(20px + var(--safe-r)); }
+.dialog-build .dialog-paper { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 420px minmax(0, 1fr); align-items: center; gap: 8px 16px; padding: 12px 0 0; overflow: hidden; }
+.dialog.dialog-build h2 { grid-area: 1 / 1; padding: 0 0 0 22px; }
+.build-purse { grid-area: 1 / 1; margin-left: 116px; display: flex; align-items: center; gap: 5px; font-size: 19px; white-space: nowrap; } .build-purse b + .icon { margin-left: 10px; } .purse-hands { font-size: 16px; } .purse-hands.bad { color: var(--loss, #a3223f); font-weight: 700; }
+.build-search-box { grid-column: 2; position: relative; display: flex; align-items: center; } .build-search-box > .icon { position: absolute; left: 14px; color: var(--ink-soft); pointer-events: none; }
+.build-search { width: 100%; height: 48px; padding: 0 48px 1px 44px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px #a67c45; color: var(--ink); font: 400 18px/1 var(--text); appearance: none; user-select: text; -webkit-user-select: text; }
+.build-search::placeholder { color: var(--ink-soft); opacity: 1; } .build-search::-webkit-search-cancel-button { display: none; }
+.build-search:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; box-shadow: none; }
+.search-clear { position: absolute; right: 2px; }
+.dialog-build .tabs { grid-column: 1 / -1; justify-self: center; max-width: 100%; padding: 0 16px; }
+.build-list { grid-column: 1 / -1; grid-row: 3; align-self: stretch; padding: 4px max(20px, calc(50% - 640px)) 28px; border-top: 2px dotted var(--paper-line); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b98a4e transparent; }
+.build-list h3 { margin: 16px 0 10px; font-size: 22px; } .build-list > .cards { margin-top: 18px; }
+.build-none { display: grid; justify-items: center; gap: 16px; padding: 64px 0; font-size: 18px; text-align: center; overflow-wrap: anywhere; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 16px; }
+.card { position: relative; }
+.card-pick { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 8px 12px 11px; border: 0; border-radius: 14px; background: #fffaf0; cursor: pointer; box-shadow: 0 0 0 2px var(--paper-line), 0 4px 0 1px #cfae76; }
+/* No movement here: cards pass under the pointer while the list scrolls. */
+.card.ready .card-pick:hover { box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-dark); }
+.card-pick .thumb { width: 104px; height: 104px; }
+.card-name { font: 600 18px/1.15 var(--display); }
+.card-about { margin: 3px 0 7px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
+.card-row { display: flex; justify-content: center; gap: 12px; margin-top: auto; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.cost, .card-love, .card-folk { display: inline-flex; align-items: center; gap: 3px; } .card-row .icon { width: 16px; height: 16px; }
+.card-note { min-height: 19px; font-size: 14px; line-height: 19px; }
+.card.ready .card-note { display: none; }
+.card:is(.poor, .locked, .unfit) .card-pick { background: var(--paper-deep); box-shadow: 0 0 0 2px var(--paper-line); cursor: default; }
+.card.poor .thumb { opacity: .55; } .card:is(.locked, .unfit) .thumb { opacity: .4; filter: grayscale(.8); }
+.card.poor .cost, .card.poor .card-note { color: var(--loss); }
+.card.unfit .card-note { margin-top: 4px; font-weight: 700; }
+.card.locked :is(.card-name, .card-row, .card-note, .card-love), .card.unfit :is(.card-name, .card-row, .card-love) { color: var(--ink-soft); }
+.card:is(.locked, .unfit) .card-love .icon { filter: grayscale(.6); }
+.card-info { position: absolute; top: 0; right: 0; }
+.card-info .icon { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.card-info:hover { background: none; } .card-info:hover .icon { background: var(--rose); }
+.card-owned { position: absolute; top: 5px; left: 6px; padding: 0 7px 1px; border-radius: 8px; background: var(--paper-deep); font-size: 13px; font-weight: 700; } .card-pick .thumb { margin-top: 12px; }
+.card { display: flex; flex-direction: column; } .card-pick { flex: 1; }
+.card-save { min-height: 44px; margin-top: 7px; border: 0; border-radius: 12px; background: none; box-shadow: inset 0 0 0 2px var(--paper-line); font-size: 15px; font-weight: 700; cursor: pointer; } .card-save[hidden] { display: none; } .card-save:hover { background: #fffaf0; } .card-save[aria-pressed=true] { background: #e4efc9; color: #2c5a1b; }
+.build-locked { display: flex; justify-content: center; margin: 26px 0 18px; }
+.card-truffles { display: flex; align-items: center; gap: 7px; width: 100%; margin-top: 7px; padding: 4px 7px 5px; border-radius: 9px; background: #f3dcb4; font-size: 13px; line-height: 1.25; text-align: left; } .card-truffles b { display: block; font-size: 14px; } .card-truffles .icon { flex: none; width: 26px; height: 26px; }

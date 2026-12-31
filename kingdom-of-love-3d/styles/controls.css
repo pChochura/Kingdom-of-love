@@ -1,0 +1,53 @@
+/* Wood, paper and what is pressed or chosen: buttons, tabs, switches, steppers, lists to choose from. */
+.board {
+  background: var(--grain) 0 0 / 320px 96px, linear-gradient(var(--wood-light), var(--wood) 45%, #cf9143);
+  border: 0; border-radius: 20px; padding: 8px; color: var(--ink);
+  box-shadow: inset 0 2px 0 #ffe0a8, inset 0 -2px 0 #b57730, 0 0 0 2px var(--wood-dark), 0 6px 0 1px var(--wood-edge), 0 14px 22px 2px rgb(64 37 4 / .28);
+}
+.paper { background: var(--paper); border-radius: 13px; box-shadow: inset 0 2px 0 rgb(107 61 20 / .32), 0 1.5px 0 #ffe0a8; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 6px 18px 7px; border: 0; border-radius: 14px; cursor: pointer;
+  font-weight: 700; line-height: 1.2; transition: transform .1s, box-shadow .1s, filter .15s;
+}
+.btn-rose { color: #fff8ec; background: linear-gradient(#d74460, var(--rose)); box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 5px 0 1px var(--rose-edge); }
+.btn-wood { background: var(--grain) 40px 10px / 320px 96px, linear-gradient(var(--wood-light), var(--wood)); box-shadow: inset 0 2px 0 #ffe0a8, 0 0 0 2px var(--wood-dark), 0 5px 0 1px var(--wood-edge); }
+.btn-plain { background: var(--paper-deep); box-shadow: inset 0 2px 0 #fffaf0, 0 0 0 2px #b08748, 0 5px 0 1px #b08748; }
+.btn-big { min-height: 56px; padding: 8px 24px 9px; border-radius: 18px; font: 800 21px/1.1 var(--display); }
+.btn:hover:not(:disabled) { filter: brightness(1.06); }
+.btn:active:not(:disabled) { transform: translateY(4px); }
+.btn-rose:active:not(:disabled) { box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 1px 0 1px var(--rose-edge); }
+.btn-wood:active:not(:disabled) { box-shadow: inset 0 2px 0 #ffe0a8, 0 0 0 2px var(--wood-dark), 0 1px 0 1px var(--wood-edge); }
+.btn-plain:active:not(:disabled) { box-shadow: inset 0 2px 0 #fffaf0, 0 0 0 2px #b08748, 0 1px 0 1px #b08748; }
+.btn:disabled { cursor: default; color: #6a5334; background: #dfcba4; box-shadow: 0 0 0 2px #b79a6a; }
+.btn.busy .icon { animation: rock 1.2s ease-in-out infinite alternate; }
+.btn:focus-visible, .icon-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; box-shadow: 0 0 0 4px #fff8e6; }
+.icon-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.icon-btn .icon { width: 22px; height: 22px; }
+.icon-btn:hover { background: rgb(138 82 32 / .16); }
+.tabs { display: flex; gap: 4px; }
+.tab { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; cursor: pointer; font: 600 18px/1 var(--display); }
+.tab:hover { background: rgb(255 236 196 / .45); }
+.tab[aria-selected=true] { background: var(--ink); color: var(--paper); }
+.thumb { display: block; object-fit: contain; } .thumb-empty { display: grid; place-items: center; } .thumb-empty .icon { width: 50%; height: 50%; }
+/* Words on the left, the switch on the right, on every page. */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; cursor: pointer; } .switch > span { flex: 1; min-width: 0; } label.switch b { display: block; font: 700 17px/1.3 var(--text); } .switch span span { font-size: 15px; color: var(--ink-soft); }
+.switch input { flex: none; position: relative; width: 54px; height: 32px; margin: 0; border-radius: 16px; appearance: none; background: #cdb080; box-shadow: inset 0 0 0 2px var(--wood-dark); cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark); transition: translate .15s; } .switch input:checked { background: var(--leaf-fill); } .switch input:checked::after { translate: 22px 0; }
+.tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.link { padding: 4px 2px; border: 0; background: none; color: var(--rose); font: 700 15px/1.3 var(--text); text-decoration: underline; cursor: pointer; pointer-events: auto; }
+.tab { flex: none; white-space: nowrap; }
+.stepper { display: inline-flex; align-items: center; border-radius: 13px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--paper-line); } .stepper input { width: 52px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); color: var(--ink); text-align: center; font: 700 18px/1 var(--text); font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; } .stepper input:disabled { background: none; box-shadow: none; opacity: 1; }
+.stepper .icon-btn { touch-action: none; } .stepper-max { align-self: stretch; min-height: 44px; padding: 0 14px; border: 0; border-left: 2px solid var(--paper-line); border-radius: 0 13px 13px 0; background: none; font-size: 15px; font-weight: 700; cursor: pointer; } .stepper-max:hover:not(:disabled) { background: rgb(138 82 32 / .16); } .stepper-max:disabled { color: var(--ink-soft); opacity: .6; cursor: default; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; } .choices legend { padding: 0 0 5px; font-size: 15px; color: var(--ink-soft); }
+.choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 15px 5px; border: 0; border-radius: 13px; background: var(--paper-deep); box-shadow: inset 0 0 0 2px var(--paper-line); font-weight: 700; cursor: pointer; } .choice[aria-pressed=true], .choice:has(:checked) { background: #fffaf0; box-shadow: inset 0 0 0 3px var(--ink); }
+.choice input, .difficulty input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--rose); }
+/* A choice from a list, see dropdown() in js/ui/dom.js. */
+.dropdown { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 5px 13px 6px 15px; border: 0; border-radius: 13px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); color: var(--ink); font: 700 16px/1.2 var(--text); text-align: left; cursor: pointer; }
+.dropdown > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dropdown > .icon { flex: none; width: 17px; height: 17px; rotate: 90deg; } .dropdown[aria-expanded=true] { box-shadow: inset 0 0 0 3px var(--ink); } .dropdown[aria-expanded=true] > .icon { rotate: -90deg; }
+.dropdown-list { position: fixed; inset: auto; margin: 0; padding: 6px; border: 0; border-radius: 15px; overflow-y: auto; overscroll-behavior: contain; background: #fffaf0; box-shadow: 0 0 0 2px var(--wood-dark), 0 10px 26px rgb(64 37 4 / .35); color: var(--ink); max-width: calc(100vw - 16px); }
+.dropdown-list li { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 5px 14px 6px 9px; border-radius: 10px; font: 700 16px/1.25 var(--text); cursor: pointer; } .dropdown-list li .icon { flex: none; width: 19px; height: 19px; color: var(--rose); visibility: hidden; } .dropdown-list [aria-selected=true] .icon { visibility: visible; }
+.dropdown-list li:is(:hover, :focus) { outline: none; background: var(--paper-deep); }
+:is(.choice, .difficulty, .plan-goal):has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; } :is(.choice, .difficulty, .plan-goal) :focus-visible { outline: none; box-shadow: none; }
+/* A link to copy, or to put in. */
+.link-field { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: inset 0 0 0 2px #a67c45; color: var(--ink); font: 400 17px/1 var(--text); user-select: text; -webkit-user-select: text; }
+.link-field:focus-visible { outline: 3px solid var(--ink); }

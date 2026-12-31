@@ -1,4 +1,4 @@
-/* Stormwatch and the Season Clock: see js/storm-ui.js */
+/* Stormwatch and the Season Clock: see js/ui/pages/stormwatch.js */
 .storm-steps .next { background: #f8e6b8; border-radius: 10px; padding-inline: 9px; } .storm-steps .reached { padding-block: 5px; } .storm-steps .reached p { display: none; }
 .storm-card { display: grid; gap: 10px; } .storm-card h3 { margin: 0; } .storm-card .btn { justify-self: start; }
 .storm-goods { display: grid; gap: 12px; }

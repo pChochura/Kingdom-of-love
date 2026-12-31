@@ -1,0 +1,13 @@
+/* The card while the game loads. */
+/* Pictures taken in the game itself. The same ones, without words, are what an iPhone shows just before (icons/start). */
+.loading { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 18px; padding: 0 4vw 16vh calc(4vw + var(--safe-l)); background: #bad3dc url("../icons/splash-wide.webp") 0 50% / cover no-repeat; color: #fff8e6; }
+.loading-name { font: 800 min(7.6vw, 19vh)/.95 var(--display); text-shadow: 0 .045em 0 #b32a45, 0 .06em .16em rgb(20 60 80 / .45); } .loading-name span { display: block; white-space: nowrap; }
+.loading-words { font-size: clamp(20px, 2.4vmin, 34px); font-weight: 700; text-shadow: 0 1px 4px rgb(20 60 80 / .8), 0 0 12px rgb(20 60 80 / .5); }
+.loading:not(.failed) .loading-words { animation: breathe 1.2s ease-in-out infinite alternate; }
+.failed .loading-words { display: grid; justify-items: start; gap: 14px; max-width: min(420px, 100%); padding: 16px 22px 22px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 18px; font-weight: 400; text-shadow: none; box-shadow: 0 0 0 2px var(--wood-dark), 0 6px 0 1px var(--wood-edge); }
+@media (orientation: portrait) {
+  .loading { justify-content: flex-start; align-items: center; padding: calc(9vh + var(--safe-t)) 20px 0; background: #bad3dc url("../icons/splash-tall.webp") 50% 50% / cover no-repeat; text-align: center; }
+  .loading-name { font-size: min(18vw, 11vh); } .failed .loading-words { justify-items: center; }
+}
+.loading.done { pointer-events: none; animation: fade .4s ease-out forwards; }
+.noscript { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; font-size: 18px; }

@@ -1,0 +1,14 @@
+/* News at the side: chips and the note of the morning. */
+.side { position: absolute; top: calc(var(--gap) + 66px + var(--safe-t)); right: calc(var(--gap) + var(--safe-r)); width: 288px; display: grid; gap: 14px; justify-items: end; }
+.chips { display: grid; gap: 11px; justify-items: end; } .chips:empty, .note-spot:empty { display: none; }
+.chip { display: flex; align-items: center; gap: 10px; max-width: 288px; min-height: 48px; padding: 5px 16px 6px 11px; border: 0; border-radius: 16px; background: var(--paper); cursor: pointer; text-align: left; line-height: 1.25; box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge); animation: aside .35s ease-out; }
+.chip > .icon { width: 28px; height: 28px; } .chip b { display: block; } .chip small { display: block; font-size: 14px; color: var(--ink-soft); } .chip:hover { background: #fffaf0; }
+.chip-threat { background: #f9d9d3; box-shadow: 0 0 0 2px var(--rose-edge), 0 4px 0 1px var(--rose-edge); } .chip-threat small { color: #8a1a33; font-weight: 700; } .chip-threat:hover { background: #fce6e1; }
+.chip .chip-short { display: none; }
+.note-spot { width: 100%; }
+.note { padding: 7px 14px 12px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--paper-line), 0 4px 0 #cfae76, 0 10px 14px rgb(64 37 4 / .2); animation: aside .4s ease-out; }
+.note-head { display: flex; align-items: center; justify-content: space-between; } .note-head b { font: 600 19px/1.2 var(--display); } .note-close { margin-right: -10px; } .note-close .icon { width: 18px; height: 18px; }
+.day-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; } .day-line .icon { width: 18px; height: 18px; } .day-line b + .icon { margin-left: 10px; }
+.lines { display: grid; gap: 5px; font-size: 15px; line-height: 1.35; text-align: left; } .note .lines { margin-top: 7px; padding-top: 7px; border-top: 2px dotted var(--paper-line); }
+.line { display: flex; gap: 8px; } .line > .icon { width: 18px; height: 18px; margin-top: 1px; } .line .reward { margin-left: 7px; font-weight: 700; } .line .reward .icon { width: 15px; height: 15px; } .line .link { margin-left: 6px; padding-block: 0; } .line-good > .icon { color: var(--leaf); } .line-bad { color: #8a1a33; }
+.note > .link { margin-top: 5px; }

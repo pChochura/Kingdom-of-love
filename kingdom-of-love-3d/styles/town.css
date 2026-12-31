@@ -1,4 +1,4 @@
-/* The Town of the Day: see js/daily-ui.js */
+/* The Town of the Day: see js/ui/pages/daily.js */
 .hearts { display: inline-flex; flex: none; gap: 2px; } .hearts .icon { width: 20px; height: 20px; } .hearts .empty { opacity: .22; filter: grayscale(1); }
 .hearts.large { justify-self: center; gap: 8px; } .hearts.large .icon { width: 54px; height: 54px; }
 .town-hearts { display: grid; gap: 6px; } .town-hearts li, .town-best { display: flex; align-items: center; gap: 12px; }

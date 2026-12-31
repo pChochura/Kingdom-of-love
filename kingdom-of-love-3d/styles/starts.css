@@ -1,4 +1,4 @@
-/* The page where a kingdom begins, see js/starts.js */
+/* The page where a kingdom begins, see js/ui/pages/starts.js */
 .dialog-new { width: min(760px, calc(100% - 24px)); }
 .starts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; border: 0; }
 .start-scene { position: relative; grid-column: 1 / -1; overflow: hidden; border-radius: 14px; background: #17688f; box-shadow: 0 0 0 2px var(--wood-dark); margin: 2px; }

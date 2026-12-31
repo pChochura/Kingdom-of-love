@@ -1,4 +1,4 @@
-/* The matchmaker: the card of the first days, her hints, and "How to play". See js/guide-ui.js */
+/* The matchmaker: the card of the first days, her hints, and "How to play". See js/ui/pages/guide.js */
 .guide-spot { width: 100%; } .guide-spot:empty { display: none; }
 .guide-card { display: grid; gap: 3px; justify-items: start; } .guide-card.same { animation: none; }
 .guide-card p { font-size: 15px; line-height: 1.35; } .guide-card .guide-how { color: var(--ink-soft); }
