@@ -1,5 +1,5 @@
 // Everything on top of the 3D world: HUD, build menu, figure menu, dialogs, the note of the morning. Plain DOM, no game logic.
-import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, SEASON_DAYS, CHORES, landAt, perkOf } from './game.js';
+import { RANKS, MOODS, TYPES, BUILDABLE, ISLANDS, LANDS, VOYAGES, DEEDS, DIFFICULTIES, SEASONS, CHORES, landAt, perkOf } from './game.js';
 import { kindOf, woodQuality, placesFor, noMoney, VIEW, labelOf, missingOf } from './kingdom.js';
 import { RIVALS, CREW } from './rivals.js';
 import { PORTS } from './ports.js';
@@ -37,10 +37,10 @@ import { createMega, guestRow } from './mega-ui.js';
 import { KEEPSAKES } from './reign.js';
 import { DAYS } from './daily.js';
 import { FINDS } from './finds.js';
-import { plain, line, ICONS, h, icon, button, iconButton, toggle, stepper, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
+import { plain, ICONS, h, icon, button, iconButton, toggle, stepper, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onFollow, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -82,7 +82,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
     el.wishText, h('div', { class: 'wish-row' }, wishBar.el, el.wishCount), el.wishReward);
   const goalText = h('span'), goalState = h('small');
   const goalLine = h('div', { class: 'saving', hidden: true }, h('button', { type: 'button', class: 'saving-go', title: 'Go there', onclick: () => onGoal?.() }, icon('coin'), h('span', {}, goalText, goalState)), iconButton('saving-stop', 'Stop saving for this', 'close', () => onSave?.(null)));
-  const wonders = createWonders({ thumb, pageLink: (...a) => pageLink(...a), orderButton: (...a) => orderButton(...a), royalWish: game => reign.onBoard(game), onOpen: id => lastGame && showKingdom(lastGame, id), onFollow: type => onFollow?.(type), onGo: goToWonder });
+  const wonders = createWonders({ thumb, pageLink: (...a) => pageLink(...a), orderButton: (...a) => orderButton(...a), royalWish: game => reign.onBoard(game), onOpen: id => lastGame && showKingdom(lastGame, id), onFollow, onGo: goToWonder });
   /** To what has to be done next for a wonder: its building site, a place for it, or the ships that find an island. */
   function goToWonder({ type, state, figure, land, by }) {
     if (!figure && !land) return showSea(lastGame, state === 'secret' && lastGame.storm ? 'storm' : 'land');

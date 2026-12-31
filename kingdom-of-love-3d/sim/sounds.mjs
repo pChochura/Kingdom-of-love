@@ -42,7 +42,7 @@ for (const name in BEDS) for (const air of [AIR, { rain: 1.6, gust: 1.4, ice: 1.
 
 // ---- One after another
 {
-  const said = [], heard = [], sound = { ambient: true, say: (name, l) => said.push(name), beds: b => heard.push(b) }, ambience = createAmbience(sound, () => 0);
+  const said = [], heard = [], sound = { ambient: true, say: name => said.push(name), beds: b => heard.push(b) }, ambience = createAmbience(sound, () => 0);
   let v = view({ figures: [forge, mill] });
   ambience.frame(1000, null, () => v); ok(!said.length, 'everything starts at once');
   ambience.frame(1010, forge.f, () => v); ok(said.join() === 'anvil', 'a selected building waits');

@@ -1,6 +1,6 @@
 // The reign that follows the first win: every year the player may choose one royal wish, and granting it brings a keepsake. Also the clock of the long
 // journey. Pure rules without a state of their own: the Game keeps the reign and never changes it in place, so that undo can put an old one back.
-import { TYPES, COMFORTS, SEASONS } from './kingdom.js';
+import { TYPES, COMFORTS } from './kingdom.js';
 import { tx } from './lang.js';
 
 /** Real time after which the ship of a long journey is home, whatever day it is in the kingdom. */

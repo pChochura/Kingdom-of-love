@@ -1,6 +1,6 @@
 // The bank: a small counting house; then steps and columns; then a second hall with a clock; then a dome with a golden heart. Four levels.
 import * as THREE from 'three';
-import { PALETTE as P, glow, part, box, cyl, cone, ball, prism } from '../kit.js';
+import { PALETTE as P, glow, part, box, cyl, cone, prism } from '../kit.js';
 import { mix, group, at, live, cabin, pane, door, bush, flag, heart, finish } from './buildings.js';
 
 const WALL = '#f3ead6', COIN = P.gold;

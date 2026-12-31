@@ -1,8 +1,8 @@
 // What stands on a snowy island: the ice cellar, the sledge run, and the ice palace in the stages of its building.
 import * as THREE from 'three';
 import { PALETTE as P, glow, metal, rngFrom, part, box, cyl, cone, ball } from '../kit.js';
-import { mix, dark, group, at, live, cabin, pane, door, chimney, sack, lantern, beam, flag, finish } from './buildings.js';
-import { taper, dome, arch, archWindow, ring, streetLamp } from './landmarks.js';
+import { group, at, live, cabin, pane, door, chimney, sack, lantern, beam, flag, finish } from './buildings.js';
+import { taper, dome, archWindow, ring, streetLamp } from './landmarks.js';
 import { many, boxes, posts, scaffold, crane, blocks } from './mega.js';
 
 const { PI, sin, cos } = Math, HALF = PI / 2, DONE = 4;

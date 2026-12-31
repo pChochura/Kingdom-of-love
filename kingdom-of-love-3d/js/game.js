@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, fading, Kingdom } from './kingdom.js';
+import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, fading, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { EFFECTS, WEATHER, SEVERITY_NAMES, HELPS } from './weather.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, groundNow, moreGround, massOf, placeIsland, placeStormwatch, apart } from './lands.js';

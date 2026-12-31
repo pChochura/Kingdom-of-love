@@ -1,14 +1,16 @@
 // Checks the bars for food, comfort and luxury in kingdoms the bot builds: node --no-warnings sim/needs.mjs [seed=1] [days=48]
+// or in one that was saved, which takes no time to play: sim/needs.mjs kingdom.json. It has to be a City (rank 3) at least.
 // Every good has its part, new ones are announced first, love never passes its ceiling, and saves and undo keep all of it.
+import { readFileSync } from 'node:fs';
 import { Game, COMFORTS, TYPES } from '../js/game.js';
 import { NEW_DAYS, OLD_DAYS, SINKS, groupOf, maker } from '../js/needs.js';
 import { play } from './bot.mjs';
 
-const [seed = 1, days = 48] = process.argv.slice(2).map(Number);
+const args = process.argv.slice(2), file = args[0]?.endsWith('.json') && args[0], [seed = 1, days = 48] = args.map(Number);
 let checks = 0; const ok = (test, what) => { checks++; if (!test) { console.error('WRONG', what); process.exitCode = 1; } };
 const copy = (g, change) => { const s = JSON.parse(JSON.stringify(g)); change?.(s); return new Game(s); }, state = g => JSON.stringify([g.needs, g.fed, g.feast]);
 let was = {}, told = {}, last, slept;
-const end = play({ seed: seed * 7919, maxDays: days, before: g => {
+const look = g => {
   last = g;
   for (const [good, day] of Object.entries(g.needs)) {
     ok(g.unlocked(maker(good)), `${good} is asked for but cannot be made`);
@@ -27,8 +29,11 @@ const end = play({ seed: seed * 7919, maxDays: days, before: g => {
   const before = g.love; g.batch(() => { ok(g.loveTonight <= Math.max(0, g.ceiling - g.love) + 1e-9, 'the forecast passes the ceiling'); });
   if (slept !== undefined && g.fed < 1) ok(g.pace < 1 && g.pace >= 0.75, 'hungry people work slower');
   slept = before; ok(state(copy(g)) === state(g), `a save on day ${g.day} forgets something`);
-} });
-ok(end.reached >= 3, `the bot reaches City by day ${days}`);
+};
+// A saved kingdom has had its first bars for long: it is looked at for ten days, and nobody builds.
+let end;
+if (file) { const g = new Game(JSON.parse(readFileSync(file, 'utf8'))); was = { ...g.needs }; for (let i = 0; i < 10 && !g.over; i++) { look(g); g.nextDay(); } end = { reached: g.rank }; } else end = play({ seed: seed * 7919, maxDays: days, before: look });
+ok(end.reached >= 3, file ? 'the saved kingdom is a City' : `the bot reaches City by day ${days}`);
 
 // Nobody makes food: love stops at 60% and sinks slowly, food makers keep working, nothing is lost.
 const hungry = copy(last, s => { s.figures = s.figures.filter(f => groupOf(TYPES[f.type].good)?.id !== 'food'); s.needs = { Flour: 1, Fish: 1, Cheese: 1 }; s.love = 90; s.festival = null; });
@@ -52,4 +57,4 @@ const rich = copy(last, s => { s.festival = null; s.love = 50; }); let feasts = 
 Object.defineProperty(rich, 'comforts', { get: () => COMFORTS.map(c => ({ ...c, need: 1, have: 1, supplied: 1, share: 1, counts: 1, goods: {} })) });
 for (let i = 0; i < 17 && !rich.over; i++) { rich.nextDay(); if (rich.festival?.feast) { feasts.push(rich.day); ok(state(copy(rich)) === state(rich) && copy(rich).festival.feast, 'a feast is kept in the save'); } }
 ok(feasts.length === 2 && feasts[1] - feasts[0] === 10, `feasts on ${feasts}`);
-console.log(`seed ${seed}, ${days} days: rank ${end.reached}, ${Object.keys(told).length} goods announced, ${checks} checks, ${process.exitCode ? 'some WRONG' : 'all fine'}`);
+console.log(`${file || `seed ${seed}, ${days} days`}: rank ${end.reached}, ${Object.keys(told).length} goods announced, ${checks} checks, ${process.exitCode ? 'some WRONG' : 'all fine'}`);

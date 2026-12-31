@@ -1,0 +1,22 @@
+{
+  "name": "kingdom-of-love-3d",
+  "private": true,
+  "type": "module",
+  "description": "Only for working on the game: it checks the code. The game itself needs neither this file nor a build.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:browser": "node --test tests/browser/game.test.mjs",
+    "golden": "node tests/golden.mjs --write",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1"
+  }
+}

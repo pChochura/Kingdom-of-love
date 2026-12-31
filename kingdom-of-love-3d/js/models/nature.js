@@ -1,8 +1,8 @@
 // Everything that grows: the three plant figures, plus the wild scenery around the board.
 import * as THREE from 'three';
-import { PALETTE as C, rngFrom, part, box, cyl, cone, ball, prism, gable, heartShape, group as kitGroup, bake, glow } from '../kit.js';
+import { PALETTE as C, rngFrom, part, box, cyl, cone, ball, prism, gable, heartShape, group as kitGroup, bake } from '../kit.js';
 
-const BLOSSOM = '#ffc4d2', BLOSSOM_DEEP = '#f58fa9', FRUIT = '#e0393f', STRAW = '#e3bb62', SPROUT = '#9dbb4c', UNRIPE = '#cfc04e';
+const BLOSSOM = '#ffc4d2', BLOSSOM_DEEP = '#f58fa9', STRAW = '#e3bb62', SPROUT = '#9dbb4c', UNRIPE = '#cfc04e';
 const group = (...parts) => parts.length ? kitGroup(...parts) : new THREE.Group();
 const V = (...p) => new THREE.Vector3(...p);
 const mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();

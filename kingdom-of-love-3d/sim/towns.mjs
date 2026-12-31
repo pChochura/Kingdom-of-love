@@ -2,7 +2,7 @@
 //   node --no-warnings sim/towns.mjs [jobs=cpus-1]          prints the table and writes js/towns.js
 //   node --no-warnings sim/towns.mjs check                  plays every town of js/towns.js again and says which hearts each player gets
 // idle: only ends the days. casual: does some of what "What next?" says and stops when they feel like it. adviser: follows it to the letter. planner: plays for the goal, the best of many tries.
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
 import { Town, TWISTS, GOALS, DAYS, WARMTH, heartsFor } from '../js/daily.js';

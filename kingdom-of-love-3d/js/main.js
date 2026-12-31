@@ -274,7 +274,6 @@ const loaded = loadGame();
 let game = loaded ?? new Game(null, undefined, 'normal', { id: 'classic', ...startNow(), old: undefined }); // the map of a save that cannot be read stays, but no old kingdom without its town
 const shown = new Map(); // figure -> { body, look, still, level, x, y, pile, heap }; pile: the body of its goods, heap: their look
 const leaving = new Set(), growing = new Map(); // body -> seconds
-const place3D = (o, x, y) => o.position.set(x - HALF, 0, y - HALF);
 const seedOf = f => ((f.x * 7 + f.y * 13) % 4 + 4) % 4 + 1; // four variants of everything, shared between tiles
 const maskOf = (f, kingdom) => JOINED[f.type] ? kingdom[JOINED[f.type][0]](f.x, f.y) : 0;
 const lookOf = (f, kingdom = game) => `${f.type}${f.level}/${maskOf(f, kingdom)}/${seedOf(f)}${TYPES[f.type].size ? `/${f.stage ?? ''}/${f.turned ? 'turned' : ''}` : ''}${f.look ? `/look ${f.look}` : ''}`;
@@ -996,7 +995,6 @@ const tools = createTools({
   onMap: () => mapped, toLand: (x, y) => { const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
   inView: ({ x, y }) => { if (mapped) return false; const p = toScreen(x - HALF, 0, y - HALF); return p.visible && !covered(p.x, p.y); },
 });
-const { select, startPlacing } = tools; // the browser tests use these
 let playing = false; // not at the title
 function startPlay() {
   playing = true; sound.wake();

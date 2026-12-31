@@ -1,8 +1,8 @@
 // Good places to stop and ways back: the page at the end of a year, the sleeping town, the card for whoever returns, and the shelf of kingdoms.
 import { RANKS, DEEDS, DIFFICULTIES } from './game.js';
-import { h, icon, button, setText, num, cash, people, lovePercent, wishText } from './dom.js';
+import { h, icon, button, num, cash, people, lovePercent, wishText } from './dom.js';
 import { tx, tr, language } from './lang.js';
-import { WEATHER, SEVERITY_NAMES } from './weather.js';
+import { WEATHER } from './weather.js';
 import * as shelf from './shelf.js';
 import { STARTS, startNow } from './lands.js';
 

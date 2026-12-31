@@ -1,5 +1,5 @@
 // Who carries what to whom: the way of all goods as the rules see it, so that nobody walks about with a load for show. Pure rules: people.js draws them.
-import { COMFORTS, TYPES } from './kingdom.js';
+import { TYPES } from './kingdom.js';
 import { massAt } from './lands.js';
 
 const TRADES = new Set(['trade', 'far', 'friends']);

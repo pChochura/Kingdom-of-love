@@ -1,6 +1,6 @@
 // The world and what every kingdom in it can do, the player's and the rivals': pure state, no rendering. Ported from the libGDX original, then extended
 import { tx, tr } from './lang.js';
-import { Climate, EFFECTS, FAIR, WEATHER, earnsWith } from './weather.js';
+import { Climate, EFFECTS, FAIR, earnsWith } from './weather.js';
 // with ranks, moods, neighbourhoods and wishes. RULES.md explains the differences.
 import { LANDS, ISLANDS, SEA_KINDS, ALWAYS, TILES, landAt, isMade, shoreSides, onStart } from './lands.js';
 import { FINDS } from './finds.js';

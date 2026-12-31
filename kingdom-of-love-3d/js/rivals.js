@@ -728,7 +728,7 @@ export class Rivals {
       this.#fought.push({ army: a.id, own: a.own, raid, land: a.land, rival: r.info.name, color: r.info.color, won, attackers: a.soldiers + lost, attackersLost: lost, defenders: home, defendersLost: theirs, helpers, loot, hit, text });
     };
     if (a.own) {
-      let text = '';
+      let text;
       if (won && raid) {
         loot = this.#loot(r, a.soldiers + lost); g.earn(loot); r.money = Math.max(0, r.money - loot);
         hit = this.#damage(r, r, a.land, 2);
