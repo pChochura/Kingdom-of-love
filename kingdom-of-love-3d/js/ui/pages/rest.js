@@ -5,6 +5,8 @@ import { tx, tr, language } from '../../language/lang.js';
 import { WEATHER } from '../../rules/weather.js';
 import * as shelf from '../../saves/shelf.js';
 import { STARTS, startNow } from '../../rules/land/lands.js';
+import { linkFor } from '../../saves/transfer.js';
+import { linkBox } from './share.js';
 
 const TOLD = 'kingdom-of-love-told'; // that Safari forgets has been said at the end of a year
 const UNKEPT = 'This browser does not keep your kingdom. Copy the link before you close or refresh the page.';
@@ -86,7 +88,7 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
       const name = k.name || tr(k.rank || 'A kingdom');
       return h('li', { class: 'kingdom' }, k.picture ? h('img', { class: 'postcard', src: k.picture, alt: '' }) : h('span', { class: 'postcard bare' }, icon(k.damaged ? 'broken' : 'home')),
         h('div', { class: 'kingdom-words' }, h('b', {}, h('bdi', { translate: 'no' }, name), now && h('span', { class: 'badge' }, 'Playing now'), k.retired && h('span', { class: 'badge' }, 'Retired')), k.name && k.rank && h('p', {}, k.rank), facts),
-        h('div', { class: 'kingdom-do' }, !now && !k.damaged && small('Open', () => onOpen(k.id, () => dialog.shut()), 'btn-rose'), !k.damaged && small('Rename', () => askName(k, name)), !now && small('Remove', () => askRemove(k, name))));
+        h('div', { class: 'kingdom-do' }, !now && !k.damaged && small('Open', () => onOpen(k.id, () => dialog.shut()), 'btn-rose'), k.damaged ? small('Get a link', () => showUnread(k)) : small('Rename', () => askName(k, name)), !now && small('Remove', () => askRemove(k, name))));
     };
     const draw = () => {
       const { id, name } = shelf.playing(), list = shelf.list();
@@ -101,6 +103,10 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
       const ask = openDialog({ title: 'Name of the kingdom', cls: 'dialog-move', body: h('form', { class: 'dialog-body link-form', onsubmit: e => { e.preventDefault(); save(); } }, field, h('button', { type: 'submit', class: 'btn btn-rose' }, 'Save')) });
       field.focus(); field.select();
     };
+    /** For whoever looks after the game: a kingdom that cannot be read is out of reach on a phone otherwise. */
+    const showUnread = k => openDialog({ title: 'Link with this kingdom', cls: 'dialog-move', body: h('div', { class: 'dialog-body' },
+      h('p', { class: 'describe' }, 'This link holds the whole kingdom. It cannot be opened yet, but whoever helps you can see from it what is wrong.'),
+      linkBox('Link with this kingdom', 'Copied. Send it to whoever helps you.', linkFor(shelf.unread(k.id)))) });
     const askRemove = (k, name) => openDialog({ title: 'Remove this kingdom?', cls: 'dialog-destroy', body: h('div', { class: 'dialog-body' },
       h('p', { class: 'describe' }, h('b', {}, name), k.damaged ? '' : [', ', tx`Year ${k.year}, day ${k.day}, ${people(k.people)}`]), h('p', { class: 'reason' }, 'It will be gone for good.')),
       actions: [{ label: 'Keep it', cls: 'btn-plain', focus: true }, { label: 'Remove', cls: 'btn-rose', icon: 'destroy', run: () => { shelf.remove(k.id); draw(); } }] });

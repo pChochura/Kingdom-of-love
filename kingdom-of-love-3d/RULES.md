@@ -691,6 +691,8 @@ A year is the four seasons together. On the first morning of a new one a page ta
 
 **Saved kingdoms.** Starting a new kingdom, opening another one or taking one from a link puts the present one on the shelf, with its journal and a picture. Only the player removes a kingdom. A lost one is not kept. When the browser has no room left, nothing changes. The kingdom being played stays under the storage key `kingdom-of-love`, the others each have a key of their own (`kingdom-of-love-shelf-…`, see `js/saves/shelf.js`).
 
+A kingdom that **cannot be read** also goes to the shelf. "Get a link" gives it out just as it is kept, so that somebody can find out why. The shelf looks at it again each time the game is loaded: once a newer version can read it, it can be opened like any other.
+
 ### Showing a kingdom
 
 **Show your kingdom** in the menu offers a picture of the town (name, day, people, islands) and a link to look around. Both are made on the device, and nothing is sent before the player presses a button. A link cannot be taken back, and it holds the whole save, so whoever really wants to can play on from it.

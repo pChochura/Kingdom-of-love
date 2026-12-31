@@ -43,6 +43,28 @@ checkAll('when something breaks', {
     assert.equal(await day(old.p), 21);
     assert.equal(await p.evaluate(() => localStorage.getItem('kingdom-of-love-journal')), journal);
   },
+  async 'a kingdom that cannot be read is given out as a link, and opens once it can be read'(browser) {
+    const broken = { ...saved('young'), figures: 'broken on purpose' }, { p, faults } = await begin(browser, { save: broken });
+    await p.evaluate(save => {
+      localStorage.setItem('kingdom-of-love-shelf-torn', '{"id":"torn","save":{"day":');
+      localStorage.setItem('kingdom-of-love-shelf-mended', JSON.stringify({ id: 'mended', name: 'Mended', day: null, at: 1, save, journal: [] }));
+    }, saved('young'));
+    await button(p, 'Saved kingdoms').click();
+    const unread = p.locator('.kingdom', { hasText: 'This kingdom cannot be read.' }), held = [];
+    assert.equal(await unread.count(), 2);
+    for (const i of [0, 1]) { // played last first: the torn one no longer knows when that was
+      await unread.nth(i).getByRole('button', { name: 'Get a link' }).click();
+      await p.waitForFunction(() => document.querySelector('dialog .link-field')?.value.startsWith('http'));
+      held.push(await p.evaluate(async () => (await import('/js/saves/transfer.js')).readLink(document.querySelector('dialog .link-field').value)));
+      await p.keyboard.press('Escape'); await p.locator('.link-field').waitFor({ state: 'detached' });
+    }
+    assert.deepEqual(held, [JSON.parse(JSON.stringify(broken)), '{"id":"torn","save":{"day":']);
+    const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('kingdom-of-love-shelf-mended')));
+    assert.equal(kept.day, 20); assert.deepEqual(kept.save, JSON.parse(JSON.stringify(saved('young'))));
+    await anew(p, () => p.locator('.kingdom', { hasText: 'Mended' }).getByRole('button', { name: 'Open' }).click());
+    assert.equal(await day(p), 20);
+    assert.deepEqual(faults, []);
+  },
   async 'files that no longer belong to the game leave the store for playing offline'(browser) {
     const { p } = await begin(browser, { worker: true });
     await p.waitForFunction(async () => (await (await caches.open('kingdom-of-love')).keys()).some(r => r.url.endsWith('/js/main.js')));
