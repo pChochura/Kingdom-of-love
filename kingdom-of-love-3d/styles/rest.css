@@ -1,4 +1,4 @@
-/* Resting, coming back and the shelf of kingdoms: see js/rest.js */
+/* Resting, coming back and the shelf of kingdoms: see js/ui/pages/rest.js */
 .postcard { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 5px #fffaf0, 0 0 0 6.5px var(--paper-line), 0 6px 12px rgb(64 37 4 / .28); }
 .dialog-year .postcard { width: calc(100% - 14px); margin: 4px auto 6px; } .dialog-year .dialog-body { gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .dialog-year .fact dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 8px; } .dialog-year .was { font-weight: 400; color: var(--ink-soft); } .dialog-year dd .icon { width: 15px; height: 15px; color: var(--ink-soft); }

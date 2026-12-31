@@ -1,0 +1,27 @@
+/* The menu of a building or plant on the map. */
+.figure-menu { position: absolute; top: 0; left: 0; padding: 4px 8px 9px; border-radius: 18px; will-change: transform; }
+.menu-head { display: flex; align-items: center; gap: 0; padding-left: 6px; }
+.menu-title { flex: 1; min-width: 0; padding: 3px 8px 5px 0; } .menu-name { display: block; font: 800 19px/1.1 var(--display); } .menu-level { font-size: 14px; line-height: 1.2; white-space: nowrap; } .menu-level:empty { display: none; } .menu-close { margin: 0 -4px 0 0; }
+.menu-life { display: flex; align-items: center; gap: 7px; padding: 0 6px 7px; font-size: 14px; white-space: nowrap; } .menu-life .meter { flex: 1; margin: 0; }
+.menu-rows { display: grid; gap: 8px; } .menu-row { display: flex; gap: 6px; } .menu-row > * { flex: 1 0 auto; }
+.menu-btn { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 74px; min-height: 58px; padding: 5px 8px; border: 0; border-radius: 12px; background: var(--paper); cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1.15; box-shadow: 0 0 0 1.5px var(--wood-dark), 0 3px 0 1px var(--wood-dark); }
+.menu-btn .icon { width: 22px; height: 22px; } .menu-btn:hover { background: #fffaf0; } .menu-btn:active { transform: translateY(2px); }
+.menu-btn small { font-size: 14px; } .menu-up { background: var(--rose); color: #fff8ec; } .menu-up:hover { background: #d43f5b; }
+.menu-more .menu-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.menu-up.blocked { background: var(--paper-deep); color: var(--ink-soft); } .menu-destroy { color: var(--loss); }
+.limit { display: flex; align-items: center; gap: 10px; padding: 9px 13px; border-radius: 10px; background: #fbe3b4; line-height: 1.35; } .limit .icon { width: 24px; height: 24px; }
+.perks { display: grid; gap: 8px; } .perks li { display: flex; gap: 10px; color: var(--ink-soft); } .perks .icon { width: 20px; height: 20px; margin-top: 2px; } .perks .done { color: var(--ink); } .perks .done .icon { color: var(--leaf); }
+.menu-limit { display: flex; align-items: flex-start; gap: 7px; max-width: 310px; margin: 0 2px 8px; padding: 5px 9px 6px; border-radius: 9px; background: #fbe3b4; font-size: 14px; line-height: 1.3; width: 0; min-width: 100%; } .menu-limit .icon { width: 18px; height: 18px; } .menu-limit[hidden], .menu-limit:not(.saves) .icon + .icon, .menu-limit.saves .icon:first-child { display: none; } .menu-limit.saves { background: #e4efc9; }
+.figure-menu { width: min(330px, calc(100vw - 16px)); }
+.menu-step { width: 40px; } .menu-step .icon { width: 20px; height: 20px; } .menu-step.back .icon { rotate: 180deg; }
+.menu-facts, .menu-said { margin: 0 0 8px; padding: 6px 10px 7px; border-radius: 10px; background: var(--paper); font-size: 15px; line-height: 1.35; } .menu-facts[hidden], .menu-said[hidden] { display: none; }
+.menu-facts p:first-child:not(:last-child) { font-weight: 700; }
+.menu-said { display: flex; align-items: center; gap: 7px; background: #e4efc9; color: #2c5a1b; font-weight: 700; } .menu-said .icon { flex: none; width: 18px; height: 18px; }
+.menu-choose { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; background: #f8dc92; } .menu-choose[hidden] { display: none; }
+.menu-notes { display: grid; gap: 3px; } .menu-notes[hidden], .menu-better[hidden] { display: none; } .menu-better { background: var(--rose); color: #fff8ec; } .menu-better:hover { background: #d43f5b; } .menu-rows .menu-better { flex-grow: 1.6; }
+.menu-facts > :not([hidden]) + .menu-notes { margin-top: 5px; padding-top: 5px; border-top: 2px dotted var(--paper-line); }
+.menu-facts .menu-note { display: flex; align-items: flex-start; gap: 6px; font-weight: 400; } .menu-note .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; } .menu-hint { color: var(--ink-soft); } .brief .menu-hint { display: none; }
+.menu-note.truffles { margin: 1px -5px; padding: 3px 5px 4px; border-radius: 8px; background: #f3dcb4; } .menu-note.truffles .icon { width: 22px; height: 22px; margin-top: 0; }
+@media (max-width: 899px), (max-height: 480px) { .menu-notes:not([hidden]) { display: flex; flex-wrap: wrap; gap: 1px 16px; } .menu-note.truffles { flex: 1 0 100%; } .menu-hint { display: none; } .menu-note .icon { width: 16px; height: 16px; } }
+/* A phone on its side: the two halves of the facts stand beside each other, so that the sheet leaves the city in view. */
+@media (max-height: 480px) { .menu-facts:has(> .menu-notes:not([hidden])):has(> p:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 0 12px; } .menu-facts > p { grid-column: 1; } .menu-facts > p + .menu-notes:not([hidden]) { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; border: 0; } }

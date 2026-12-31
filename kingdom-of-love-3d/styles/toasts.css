@@ -1,0 +1,15 @@
+/* Cards that answer what the player just did. */
+.toast-undo > .paper { padding-block: 7px 11px; }
+.toasts { position: absolute; top: calc(var(--gap) + var(--safe-t)); left: 0; right: 0; display: grid; justify-items: center; }
+.toast { position: relative; max-width: min(400px, calc(100% - 24px)); animation: drop .4s cubic-bezier(.2, 1.3, .4, 1); padding: 6px; }
+.toast > .paper { display: flex; align-items: center; gap: 12px; padding: 9px 48px 11px 14px; } .toast-icon { width: 30px; height: 30px; color: var(--leaf); }
+.toast-close { position: absolute; top: 8px; right: 8px; } .toast-title { font: 600 19px/1.2 var(--display); }
+.toast-line { display: flex; flex-wrap: wrap; gap: 0 11px; font-size: 15px; } .toast-line .reward { font-weight: 700; }
+.toast-rank { width: 380px; padding: 9px; text-align: center; } .toast-rank > .paper { display: grid; justify-items: center; gap: 1px; padding: 12px 14px 15px; }
+.toast-crown { width: 50px; height: 50px; animation: rock 1s ease-in-out 3 alternate; } .toast-rank .toast-title { font-size: 40px; font-weight: 800; line-height: 1.05; } .toast-gift { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.toast-unlocks { margin-top: 7px; padding-top: 7px; border-top: 2px dotted var(--paper-line); width: 100%; font-size: 15px; } .toast-unlocks ul { display: flex; justify-content: center; gap: 16px; } .toast-unlocks li { display: grid; justify-items: center; font-weight: 700; } .toast-unlocks .thumb { width: 62px; height: 62px; }
+.confetti { position: absolute; inset: 0; overflow: hidden; border-radius: 13px; pointer-events: none; } .confetti ~ :not(.dialog-actions) { position: relative; } .confetti .icon { position: absolute; top: -10px; width: 20px; height: 20px; opacity: 0; animation: fall 3s ease-in 2 both; }
+.toast:not(.toast-rank) > .paper > .icon { width: 30px; height: 30px; color: var(--leaf); }
+.toast-day { width: 100%; margin-top: 7px; padding-top: 7px; border-top: 2px dotted var(--paper-line); font-size: 15px; } .toast-day .day-line { justify-content: center; } .toast .lines { margin-top: 5px; }
+.toast-rank > .paper { grid-template-columns: minmax(0, 1fr); } .toast-unlocks ul { flex-wrap: wrap; gap: 6px 12px; line-height: 1.2; } .toast-unlocks li:nth-child(n+6) .thumb { width: 44px; height: 44px; }
+.again { display: flex; justify-content: flex-end; } .again[hidden] { display: none; }

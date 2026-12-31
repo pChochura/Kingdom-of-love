@@ -108,6 +108,8 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what t
 - **`page/`:** joins them: the scene, the camera and the map, the kingdom being played, the night, what the player can ask for (`orders.js`) and the loop that draws every picture (`frames.js`)
 - **`main.js`** puts the parts of `page/` together and starts them. `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
 
+`styles/` holds a style sheet for each part of the screen, `phone.css` what is different on a small one. `index.html` names them in the order that counts.
+
 Which folder may use which is written in `tests/imports.test.mjs`, and checked.
 
 The game needs no tools, but the checks do: [Node](https://nodejs.org) 24 or newer. They also run on GitHub for every push.

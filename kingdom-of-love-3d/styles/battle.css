@@ -1,4 +1,4 @@
-/* A battle on the map: see js/battle-ui.js. Nothing but the words and two buttons stands in front of it. */
+/* A battle on the map: see js/ui/map/battle.js. Nothing but the words and two buttons stands in front of it. */
 .battling > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .watch-arrows) { display: none; }
 .dialog.dialog-battle { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .dialog-battle::backdrop { background: none; }

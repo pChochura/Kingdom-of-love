@@ -1,4 +1,4 @@
-/* The World Fair and the account: see js/fair.js, js/account.js and js/signin.js */
+/* The World Fair and the account: see fair.js, account.js and signin.js in js/online/ */
 .dialog-fair { width: min(860px, calc(100% - 24px)); }
 .fair-own, .fair-choices { display: flex; flex-wrap: wrap; gap: 12px; } .fair-choices .dropdown-box { flex: 1 1 210px; min-width: 0; max-width: 100%; }
 .fair-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } .fair-list li { min-width: 0; }

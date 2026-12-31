@@ -1,4 +1,4 @@
-/* The islands of the open sea: see js/sea-ui.js */
+/* The islands of the open sea: see js/ui/pages/islands.js */
 .dialog-island { width: min(480px, calc(100% - 24px)); }
 /* From the air, as on the page where a kingdom begins. */
 .island-view { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: #17688f; }

@@ -1,0 +1,21 @@
+/* The title, a new kingdom, and the end of one. */
+.dialog-end { width: min(480px, calc(100% - 24px)); text-align: center; } .dialog-end h2 { padding: 0; font-size: 32px; } .dialog-end .dialog-paper { padding-top: 26px; }
+.dialog-end .dialog-body { justify-items: center; } .dialog-end .dialog-actions { justify-content: center; }
+.end-icon { width: 92px; height: 92px; } .won .end-icon { animation: rock 1.6s ease-in-out infinite alternate; } .won::backdrop { background: rgb(64 37 4 / .2); }
+.end-facts { display: flex; justify-content: center; gap: 28px; } .end-facts div { display: grid; justify-items: center; } .end-facts .icon { width: 26px; height: 26px; } .end-facts dd { font-size: 21px; font-weight: 700; } .end-facts dt { font-size: 14px; color: var(--ink-soft); }
+.title:focus-visible { outline: none; box-shadow: none; }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 0 16px calc(14px + var(--safe-b)); }
+.sign { position: relative; margin-top: calc(56px + var(--safe-t)); padding: 20px 44px 28px; border-radius: 34px 34px 46px 46px; transform-origin: 50% -80px; animation: swing 1.5s cubic-bezier(.3, .8, .4, 1); }
+.sign::before, .sign::after { content: ""; position: absolute; bottom: calc(100% - 14px); width: 8px; height: 140px; border-radius: 4px; background: repeating-linear-gradient(155deg, #c99a5c 0 6px, #8a5e2c 6px 9px); box-shadow: 0 0 0 1px #6b3d14; }
+.sign::before { left: 17%; } .sign::after { right: 17%; }
+.title h1 { font: 800 clamp(50px, 8vw, 84px)/.92 var(--display); text-align: center; text-shadow: 0 2px 0 #ffe3b0, 0 -1px 0 rgb(64 37 4 / .6); } .title h1 span { white-space: nowrap; } .title h1 > span { display: block; }
+.title h1 .of-love { font-size: .86em; } .title-heart { display: inline-block; width: .66em; height: .66em; margin: 0 .03em; vertical-align: -.04em; filter: drop-shadow(0 2px 0 #ffe3b0); }
+.title-foot { display: grid; justify-items: center; gap: 18px; } .title-foot button { pointer-events: auto; }
+.pitch { padding: 7px 18px 8px; border-radius: 12px; background: var(--paper); font-size: 17px; text-align: center; text-wrap: balance; box-shadow: 0 0 0 1.5px var(--paper-line), 0 4px 0 #cfae76; }
+/* One button stands out, the others are quiet, and what is seldom needed is only a line at the bottom. */
+.title { background: linear-gradient(to top, rgb(38 30 8 / .72), rgb(38 30 8 / .5) 64px, transparent 150px); }
+.title-actions { display: grid; gap: 15px; } .title-actions > .btn-big { min-width: 320px; min-height: 62px; font-size: 24px; }
+.title-others { display: flex; gap: 14px; } .title-others .btn { flex: 1 1 0; min-height: 46px; padding: 5px 12px 6px; }
+.title-link { min-height: 44px; padding: 4px 8px; background: none; box-shadow: none; color: #fff3da; font-size: 14.5px; font-weight: 400; text-shadow: 0 1px 3px rgb(38 30 8 / .9); } .title-link .icon { width: 17px; height: 17px; opacity: .85; } .title-link:hover { text-decoration: underline; }
+.difficulties { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; } .difficulties legend { padding: 0 0 10px; } .difficulty { display: flex; align-items: center; gap: 13px; padding: 9px 14px 10px; border-radius: 13px; background: #fffaf0; box-shadow: inset 0 0 0 2px var(--paper-line); cursor: pointer; } .difficulty:has(:checked) { box-shadow: inset 0 0 0 3px var(--ink); background: #fff3d3; } .difficulty b { display: block; font: 600 19px/1.2 var(--display); } .difficulty span span { font-size: 15px; color: var(--ink-soft); }
+.end-facts + .lines { padding-top: 10px; border-top: 2px dotted var(--paper-line); }

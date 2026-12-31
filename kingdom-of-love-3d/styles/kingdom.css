@@ -1,0 +1,24 @@
+/* Your kingdom: its pages, ranks, deeds, chores and ideas for what to do next. */
+.ranks li { display: flex; gap: 11px; padding: 8px 0; border-top: 2px dotted var(--paper-line); color: var(--ink-soft); } .ranks li:first-child { border: 0; } .ranks b { font: 600 19px/1.2 var(--display); color: var(--ink); }
+.rank-mark { width: 24px; height: 24px; } .reached .rank-mark { color: var(--leaf); } .ranks p { font-size: 15px; } .unlocks { color: var(--ink); }
+.badge { margin-left: 9px; padding: 1px 9px 2px; border-radius: 9px; background: var(--rose); color: #fff8ec; font-size: 14px; white-space: nowrap; }
+.moods li { display: grid; grid-template-columns: 6.3em 1fr auto; gap: 6px; white-space: nowrap; padding: 5px 10px; border-radius: 9px; font-size: 15px; } .moods .now { background: #f8d4cf; } .times { font-weight: 700; }
+.deeds li > div { flex: 1; } .deeds .done .rank-mark { color: var(--leaf); } .deeds .wish-row { margin: 3px 0; }
+/* Your kingdom: every page in sight at once. */
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .tiles .page-link { height: 100%; min-height: 92px; gap: 11px; padding: 9px 12px 11px; } .tiles .page-arrow { display: none; } .tiles .page-mark .icon { width: 46px; height: 46px; padding: 10px; } .tiles .page-words { font-size: 15px; } .tiles .page-words b { font-size: 19px; }
+.deed-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; } .deed-head .offer { font-size: 14px; }
+.page-links { display: grid; gap: 14px; } .page-link { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 12px 14px 13px; border: 0; border-radius: 16px; background: #fffaf0; text-align: left; line-height: 1.3; cursor: pointer; box-shadow: 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-dark); }
+.page-link:hover { background: #fff; } .page-link:active { transform: translateY(3px); }
+.page-mark { position: relative; flex: none; } .page-mark .icon { display: grid; place-items: center; width: 52px; height: 52px; padding: 11px; border-radius: 50%; background: var(--paper-deep); } .page-link.calls .page-mark::after { content: ""; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; }
+.page-words { flex: 1; min-width: 0; } .page-words b { display: block; font: 600 21px/1.2 var(--display); } .page-words span { color: var(--ink-soft); } .page-words .loss { color: var(--loss); font-weight: 700; } .page-arrow { width: 22px; height: 22px; color: var(--ink-soft); }
+.kingdoms-btn path { fill: currentColor; } /* gold on wood is hard to see */
+.kingdoms .page-link { min-height: 116px; } .kingdoms .page-mark .icon { width: 74px; height: 74px; padding: 15px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / .45); } .kingdoms .page-words b { font-size: 26px; font-weight: 800; } .kingdoms .page-words > span > span { display: block; } .kingdoms .page-words > span > span::first-letter { text-transform: uppercase; }
+.chores { user-select: none; -webkit-user-select: none; } .chore .badge { font: 700 14px/1.4 var(--text); } .chore.dragged { background: #fff8e4; box-shadow: 0 0 0 2px var(--wood-dark); }
+.sea-list .chore > .grip + div { flex: 1; min-width: 0; } .sea-list .chore { gap: 8px; padding-block: 9px; } .grip { display: flex; align-items: center; gap: 2px; min-height: 48px; cursor: grab; touch-action: none; } .grip .icon { width: 26px; height: 26px; } .grip .icon:last-child { order: -1; width: 20px; color: #9a7440; } .dragged .grip { cursor: grabbing; }
+.chore-move { display: flex; } .flip .icon { rotate: 180deg; } .icon-btn:disabled { opacity: .3; cursor: default; background: none; }
+.ideas li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ideas .thumb { width: 58px; height: 58px; } .ideas b { font: 600 19px/1.2 var(--display); margin-right: 10px; } .ideas p { font-size: 15px; line-height: 1.35; } .ideas .why { color: var(--loss); font-weight: 700; }
+.idea-cost { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; } .idea-cost .icon { width: 16px; height: 16px; } .idea-do { display: grid; gap: 12px; }
+@media (max-width: 699px) {
+  .ideas li { grid-template-columns: 50px minmax(0, 1fr); } .ideas .thumb { width: 50px; height: 50px; } .idea-do { grid-column: 2; display: flex; }
+}

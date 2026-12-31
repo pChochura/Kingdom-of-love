@@ -49,6 +49,6 @@ checkAll('when something breaks', {
     await p.evaluate(async () => (await caches.open('kingdom-of-love')).put('js/gone.js', new Response('old')));
     await anew(p, () => p.reload());
     await p.waitForFunction(async () => !(await (await caches.open('kingdom-of-love')).match('js/gone.js')));
-    for (const name of ['/js/main.js', '/js/rules/game.js', '/js/world/models/nature.js', '/style.css']) await p.waitForFunction(async name => (await caches.open('kingdom-of-love')).match(name).then(Boolean), name); // it is written anew just now
+    for (const name of ['/js/main.js', '/js/rules/game.js', '/js/world/models/nature.js', '/styles/base.css']) await p.waitForFunction(async name => (await caches.open('kingdom-of-love')).match(name).then(Boolean), name); // it is written anew just now
   },
 });

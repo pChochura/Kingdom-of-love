@@ -1,0 +1,18 @@
+/* The buttons around the view: the tools, next day, undo, and what was built last. */
+.tools { position: fixed; top: calc(var(--gap) + var(--safe-t)); right: calc(var(--gap) + var(--safe-r)); display: flex; gap: 12px; }
+.tool { width: 48px; height: 48px; background: linear-gradient(var(--wood-light), var(--wood)); box-shadow: inset 0 2px 0 #ffe0a8, 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge); }
+.tool:hover { background: linear-gradient(#f5cd8c, var(--wood-light)); }
+.actions { position: absolute; right: calc(var(--gap) + var(--safe-r)); bottom: calc(var(--gap) + 6px + var(--safe-b)); display: flex; gap: 16px; }
+.quick-row { display: flex; align-items: center; gap: 14px; min-width: 0; } .quick-row:not(:has(> :not([hidden]))) { display: none; }
+.quick { display: flex; gap: 10px; min-width: 0; margin: -5px; padding: 5px; overflow-x: auto; scrollbar-width: none; }
+.quick-btn { flex: none; display: grid; justify-items: center; align-content: center; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 14px; background: var(--paper); cursor: pointer; box-shadow: 0 0 0 2px var(--wood-dark), 0 3px 0 1px var(--wood-dark); }
+.quick-btn:hover { background: #fffaf0; } .quick-btn .thumb { width: 36px; height: 36px; margin-top: -2px; } .quick-cost { font-size: 12.5px; font-weight: 700; line-height: 1.1; }
+.quick-btn.poor { background: var(--paper-deep); cursor: default; } .quick-btn.poor .thumb { opacity: .5; } .quick-btn.poor .quick-cost { color: var(--loss); }
+.quick-btn:active:not(.poor) { transform: translateY(2px); }
+.actions .undo-btn { flex: none; background: linear-gradient(var(--wood-light), var(--wood)); box-shadow: inset 0 2px 0 #ffe0a8, 0 0 0 2px var(--wood-dark), 0 4px 0 1px var(--wood-edge); } .actions .undo-btn .icon { translate: none; } .undo-btn:disabled { opacity: 1; color: #6a5334; }
+.next-day { position: relative; } .next-mark { position: absolute; top: -9px; right: -5px; width: 28px; height: 28px; filter: drop-shadow(0 1px 0 #fff8ec); } .btn.busy .next-mark { display: none; }
+.tool { position: relative; } .tool-count { position: absolute; bottom: -5px; left: 50%; translate: -50% 0; padding: 0 6px 1px; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--wood-dark); font: 700 12px/1.3 var(--text); }
+.tool.calls::after { content: ""; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #fff8ec; }
+.tool[aria-pressed=true] { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px var(--wood-edge); }
+.tool[aria-pressed=true]:hover { background: #5c3a10; }
+.advice-btn { flex: none; min-height: 46px; padding: 3px 14px 4px; font-size: 16px; white-space: nowrap; }

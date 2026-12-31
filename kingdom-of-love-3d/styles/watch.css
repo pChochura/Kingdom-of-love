@@ -1,4 +1,4 @@
-/* What needs the player (button, card, arrows) and the list of all buildings. Comes after style.css. */
+/* What needs the player (button, card, arrows) and the list of all buildings. */
 
 /* ---------- attention button and card ---------- */
 .watch-btn.urgent { background: linear-gradient(#d74460, var(--rose)); color: #fff8ec; box-shadow: inset 0 2px 0 #f0879a, 0 0 0 2px var(--rose-edge), 0 4px 0 1px var(--rose-edge); }
