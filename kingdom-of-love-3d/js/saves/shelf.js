@@ -61,12 +61,23 @@ function factsOf(save) {
   // The length of a year and the names of the ranks belong to its map.
   try { return apart(() => { const g = new Game(save); return { difficulty: g.difficulty, start: save.start ?? null, year: g.year, day: g.day, people: g.population, rank: RANKS[g.rank].name }; }); } catch { return { day: null }; }
 }
+const hopeless = new Set(); // ids of what this page has looked at again in vain
+/** What could not be read when it came to the shelf may be readable today, in a newer version of the game: then it is noted, and it is a kingdom like any other. */
+function lookAgain(id, e) {
+  if (e.day > 0 || hopeless.has(id)) return e;
+  const text = JSON.stringify(e), facts = factsOf(e.save);
+  if (!(facts.day > 0)) { hopeless.add(id); return e; }
+  const found = { ...JSON.parse(text), ...facts };
+  put(SHELF + id, JSON.stringify(found));
+  return found;
+}
 const count = n => Number.isFinite(n) ? n : 0;
 /** What stands on the shelf, played last first: [{ id, name, difficulty, start, year, day, people, rank, retired, picture, at, damaged }]. damaged: it cannot be read, but it is not thrown away. */
 export function list() {
   return keysOf().map(key => {
-    const id = key.slice(SHELF.length), e = entryOf(id);
-    if (!e) return { id, name: '', at: 0, picture: '', damaged: true };
+    const id = key.slice(SHELF.length), there = entryOf(id);
+    if (!there) return { id, name: '', at: 0, picture: '', damaged: true };
+    const e = lookAgain(id, there);
     return {
       id, name: nameFrom(e.name), difficulty: String(e.difficulty ?? ''), start: e.start ?? null, year: count(e.year), day: count(e.day), people: count(e.people), rank: typeof e.rank === 'string' ? e.rank : '',
       retired: e.retired === true, picture: typeof e.picture === 'string' && e.picture.startsWith('data:image/') ? e.picture : '', at: count(e.at), damaged: !(e.day > 0),
@@ -88,6 +99,8 @@ export function take(id) {
   const e = entryOf(id);
   return e && { id, name: nameFrom(e.name), at: count(e.at) || null, retired: e.retired === true, save: e.save, journal: Array.isArray(e.journal) ? e.journal : [] };
 }
+/** The save of a kingdom that cannot be read, just as it is kept, so that somebody can find out why. When not even its place on the shelf can be read, all the text that stands there. */
+export const unread = id => entryOf(id)?.save ?? raw(SHELF + id);
 /** Names a kingdom, on the shelf or being played. */
 export function rename(id, name) {
   if (id === playing().id) return put(NOW, JSON.stringify({ id, name: nameFrom(name) }));

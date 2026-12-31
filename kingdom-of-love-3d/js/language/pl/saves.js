@@ -8,6 +8,8 @@ export default {
   'Your kingdom is saved. You can close the game now.': 'Twoje królestwo jest zapisane. Możesz teraz zamknąć grę.', 'Wake the town': 'Obudź miasteczko', 'Welcome back': 'Witaj z powrotem',
   'Day {0}, {1} of year {2}': 'Dzień {0}, {1}, rok {2}', 'You were saving for': 'Na co oszczędzasz', 'What needs care': 'Co wymaga troski', 'What waited for you': 'Co na ciebie czekało',
   'Saved kingdoms': 'Zapisane królestwa', 'This kingdom cannot be read. It is kept all the same.': 'Tego królestwa nie da się odczytać. Mimo to zostaje na półce.',
+  'Get a link': 'Pobierz link', 'Link with this kingdom': 'Link z tym królestwem', 'Copied. Send it to whoever helps you.': 'Skopiowano. Wyślij go osobie, która ci pomaga.',
+  'This link holds the whole kingdom. It cannot be opened yet, but whoever helps you can see from it what is wrong.': 'Ten link zawiera całe królestwo. Na razie nie da się go otworzyć, ale osoba, która ci pomaga, zobaczy dzięki niemu, co jest nie tak.',
   'Year {0}, day {1}, {2}': 'Rok {0}, dzień {1}, {2}', 'played last on {0}': 'ostatnia gra: {0}', 'A kingdom': 'Królestwo', 'Playing now': 'Teraz grasz', 'Rename': 'Zmień nazwę', 'Remove': 'Usuń',
   'When you start a new kingdom, this one waits here for you.': 'Gdy zaczniesz nowe królestwo, to poczeka tu na ciebie.', 'Name of the kingdom': 'Nazwa królestwa', 'Save': 'Zapisz',
   'Remove this kingdom?': 'Usunąć to królestwo?', 'It will be gone for good.': 'Zniknie na zawsze.', 'No room for another kingdom': 'Brak miejsca na kolejne królestwo',
