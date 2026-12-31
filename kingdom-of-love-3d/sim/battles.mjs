@@ -8,7 +8,7 @@ import { LANDS, shoreSides } from '../js/rules/land/lands.js';
 
 const HALF = (SIZE - 1) / 2, faults = new Map(), say = (what, where) => faults.set(what, [...faults.get(what) ?? [], where]);
 let scenes = 0, longest = 0;
-/** A shore as world.js tells of it, with a beach of the least width there is. */
+/** A shore as sea/fleet.js tells of it, with a beach of the least width there is. */
 function shoreAt(land, x, y, figures, width) {
   const [dx, dz] = shoreSides(x, y)[0], off = (px, pz) => Math.hypot(Math.max(land.x - 0.5 - HALF - px, 0, px - (land.x + land.w - 0.5 - HALF)), Math.max(land.y - 0.5 - HALF - pz, 0, pz - (land.y + land.h - 0.5 - HALF)));
   const decks = figures.filter(f => ['Harbour', 'Landing', 'Fishery'].includes(f.type) && shoreSides(f.x, f.y).length).map(f => ({ x: f.x - HALF, z: f.y - HALF, dx: shoreSides(f.x, f.y)[0][0], dz: shoreSides(f.x, f.y)[0][1], length: 2 }));

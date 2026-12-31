@@ -192,7 +192,7 @@ Every kingdom that begins now has weather. It is decided before the first day by
 - **Rivals** have no weather, but their seasons are those of the player's kingdom.
 - **Islands.** Every island has its own climate: the kind of land decides some of it (rich soil is dry-proof, rock is windy and stormy, a reef is stormy but cool, a volcano is hot and dry) and the seed of the kingdom gives each island one weather that hits it harder (×1.5) and one that is milder (×0.5). Home has none. The forecast page lists them. A weather is felt on every island as it is there; the forecast is the same for all.
 
-In the code: `js/rules/weather.js` holds the years (`Climate`: `lengths`, `at`, `spells`, `on`, `forecast`, `landFactor`) and the table `EFFECTS`; `game.weather`, `game.weatherOn(day)`, `game.outlook(days)`, `game.seasonsOf(year)`, `game.shield`, `game.lookahead`; the look in `js/world/sky.js` (rain, gusts, dust, ice, lightning, light and fog) and `js/world/models/sky.js` (the station); `game.setWeather` of the world draws it. To add a weather: an entry in `WEATHER` and `EFFECTS`, a look in `LOOKS` (sky.js) and an icon `w-<id>` in `js/ui/dom.js`.
+In the code: `js/rules/weather.js` holds the years (`Climate`: `lengths`, `at`, `spells`, `on`, `forecast`, `landFactor`) and the table `EFFECTS`; `game.weather`, `game.weatherOn(day)`, `game.outlook(days)`, `game.seasonsOf(year)`, `game.shield`, `game.lookahead`; the look in `js/world/sky/weather.js` (rain, gusts, dust, ice, lightning, light and fog) and `js/world/models/sky.js` (the station); `game.setWeather` of the world draws it. To add a weather: an entry in `WEATHER` and `EFFECTS`, a look in `LOOKS` (sky.js) and an icon `w-<id>` in `js/ui/dom.js`.
 
 ### Simulation
 
@@ -425,7 +425,7 @@ Once the open sea has begun, the player can have ground made beside any land of 
 - **The way to the sea** stays open: no harbour, fishery or other building at the shore may lose it, nor may a landing, unless its island is joined with home. A boat needs water three tiles wide all the way. The game says what is in the way.
 - **What it brings**: 40 tiles built up like the rest of a full town earn about $35 to $60 a day each. So the first tile is paid back after some four months and the hundredth only after years, while a tile of the first meadow island costs about $500. It is there to spend money on, not to earn it.
 
-In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/land-words.js`, how it lies under water and climbs out in `js/world/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
+In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/land-words.js`, how it lies under water and climbs out in `js/world/land/land-works.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
 
 ### The snowy island
 
@@ -437,7 +437,7 @@ It is winter there all year, whatever the season at home.
 - **Sledge run** (the same prices): 0.5%, 1%, 1.5% or 2% love a day for every home on its island, the landing too. Several runs on one island share the homes.
 - **Ice palace**: see [mega structures](#mega-structures).
 
-In the code: `freezes(type, land)` in `js/rules/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/world/models/snowy.js`. In the scene `paintPlaces` in `js/world/world.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/world/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+In the code: `freezes(type, land)` in `js/rules/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/world/models/snowy.js`. In the scene `paintPlaces` in `js/world/sky/seasons.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/world/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
 
 ### Hot springs
 
