@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { YEAR_AT, rgb } from '../figures.js';
 import { painted } from '../painted.js';
+import { BORDER, BORDER_LOOK } from './borders.js';
 
 /** The skin of the sea, and land that comes tomorrow just under it. */
 export const WATER_LOOK = /* glsl */`uniform vec4 uSea;
@@ -25,8 +26,8 @@ export const WATER_LOOK = /* glsl */`uniform vec4 uSea;
     }`;
 export const SEASON_SEA = { value: new THREE.Vector4() }; // the colour a season gives the sea, and how much of it
 
-export const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, uniforms, {
-  head: /* glsl */`${YEAR_AT} ${WATER_LOOK} uniform sampler2D uShore; uniform float uTime; uniform vec4 uChart; // where the chart begins, and how large it is`,
+export const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 }, { ...BORDER, ...uniforms }, {
+  head: /* glsl */`${YEAR_AT} ${WATER_LOOK} ${BORDER_LOOK} uniform sampler2D uShore; uniform float uTime; uniform vec4 uChart; // where the chart begins, and how large it is`,
   color: /* glsl */`
     vec2 p = vWorld.xz; float away = length( vWorld - cameraPosition );
     // Beyond the chart it only gets deeper.
@@ -44,6 +45,10 @@ export const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 },
       ice = smoothstep( 0.60, 0.63, noise( p * 2.9 + 0.12 * sin( uTime * 0.2 ) ) ) * smoothstep( 0.03, 0.07, abs( noise( p * 1.9 + 9.0 ) - 0.5 ) ) * smoothstep( 0.25, 0.8, frost ) * smoothstep( 0.1, 0.3, off );
       tint = mix( tint, ${rgb('#eaf3f9')}, 0.9 * ice );
     }
+    // Bright shallows with a touch of an island's own colour as far as its border, and the border.
+    vec4 edge = uBorderOn > 0.0 ? borderAt( p ) : vec4( 0.0 ); vec3 own = edge.rgb / max( edge.a, 0.01 );
+    tint = mix( tint, mix( ${rgb('#9df3df')}, own, 0.25 ), smoothstep( 0.45, 0.62, edge.a ) * ( 0.1 + 0.14 * uBorderOn ) * ( 0.75 + 0.5 * fbm( p * 1.4 + uTime * 0.03 ) ) );
+    float line = borderLine( p, edge.a, fwidth( p.x ) + fwidth( p.y ) ) * min( uBorderOn, 1.0 );
     vec4 sunk = sunken( p, uTime ); // land that comes tomorrow
     tint = mix( tint, sunk.rgb, sunk.a );
     // Waves roll in, break into lace and fade; a constant thin line hugs the land.
@@ -52,7 +57,8 @@ export const seaMaterial = uniforms => painted({ roughness: 0.2, metalness: 0 },
     float foam = crest * ( 1.0 - smoothstep( 0.5, 2.3, off ) ) * smoothstep( 0.25, 0.6, lace );
     foam = max( foam, 1.0 - smoothstep( 0.10, 0.24, off + ( lace - 0.5 ) * 0.22 + 0.05 * sin( uTime * 0.9 + wob * 9.0 ) ) );
     foam *= 1.0 - sunk.a; // no beach there any more
-    diffuseColor.rgb = mix( tint, vec3( 0.93, 0.97, 0.95 ), foam * 0.88 ) * cloudShade( p, uTime );`,
+    diffuseColor.rgb = mix( tint, vec3( 0.93, 0.97, 0.95 ), foam * 0.88 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, mix( own, vec3( 1.0 ), 0.55 ), line * ( 0.45 + 0.25 * uBorderOn ) ) * cloudShade( p, uTime );`,
   normal: /* glsl */`
     vec2 tilt = slope( vWorld.xz, uTime ) * ( 1.0 - foam * 0.7 ) / ( 1.0 + away * away * 0.0009 );
     tilt *= 1.0 - 0.9 * ice; normal = normalize( ( viewMatrix * vec4( -tilt.x, 1.0, -tilt.y, 0.0 ) ).xyz );

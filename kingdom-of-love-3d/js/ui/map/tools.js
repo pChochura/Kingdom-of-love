@@ -35,7 +35,7 @@ function walkTo(walk, to) {
 /**
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
- * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles): the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
+ * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles, sea): sea: land is made, so the borders on the water stand out; the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
  * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
  * onPop(x, y): whether a note over the town was there, which has done what it does.
  * onPerson(x, y): the same for somebody of the town. Buildings, plants and ground to build on come first, but not roads: people walk there.
@@ -224,8 +224,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   }
   function drawFill() {
     const tiles = stroke ? drawn() : mode.tiles, plan = game().planGround(tiles);
-    ground.tiles(plan.tiles.map(({ x, y, ok }) => ({ x, y, look: ok ? 'plan' : 'bad' }))); showLand(true);
-    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, reason: plan.reason, next: game().tilePrice, note: mode.note, quick: mode.quick, ordered: mode.ordered && !tiles.length, drawing: Boolean(stroke) });
+    ground.tiles(plan.tiles.map(({ x, y, ok, special }) => ({ x, y, look: ok ? special ? 'special' : 'plan' : 'bad' }))); showLand(true, [], true);
+    ui.setPlacing({ planned: tiles.length, count: plan.count, cost: plan.cost, special: [...new Set(plan.tiles.filter(t => t.ok && t.special).map(t => t.land))], reason: plan.reason, next: game().tilePrice, note: mode.note, quick: mode.quick, ordered: mode.ordered && !tiles.length, drawing: Boolean(stroke) });
   }
   /** The chosen trees shine, in red those that cannot go up. */
   function drawRaise() {

@@ -275,10 +275,22 @@ function shoresOf(l) {
 
 // ---------- created ground ----------
 // Ground that the player had made in the sea, one tile after the other, each beside its land. In a save it is `ground`: { name of a land: [x, y, x, y, ...] }. It counts to that land,
-// but has nothing of what is special there: it is ordinary ground with the seasons of home. Lands may grow together; each keeps its name and its tiles.
+// but has the soil and the seasons of home. Only close to an island with something special its own buildings can stand on it. Lands may grow together; each keeps its name and its tiles.
 let made = {}; const madeOn = new Set();
 /** Whether a tile is created ground. */
 export const isMade = (x, y) => madeOn.has(tileOf(x, y));
+/** So many tiles around what an island always had reaches the border inside which its own buildings can stand on created ground. */
+export const BORDER = 3;
+/** Whether an island has such a border: all that have something special. */
+export const hasBorder = l => Boolean(l.kind) && l.kind !== 'plain';
+/** Whether a tile lies inside the border of this land. */
+export const inBorder = (l, x, y) => hasBorder(l) && l.tiles.some(([i, j]) => Math.abs(i - x) <= BORDER && Math.abs(j - y) <= BORDER);
+/** Every tile inside the border of a land, its own among them, as [x, y]. */
+export function borderOf(l) {
+  const out = [];
+  for (let y = l.y - BORDER; y < l.y + l.h + BORDER; y++) for (let x = l.x - BORDER; x < l.x + l.w + BORDER; x++) if (inBorder(l, x, y)) out.push([x, y]);
+  return out;
+}
 /** The created ground in use, as in a save. */
 export const groundNow = () => Object.fromEntries(Object.entries(made).map(([name, at]) => [name, [...at]]));
 /** The same with more tiles: [{ x, y, land }], land: its name. */

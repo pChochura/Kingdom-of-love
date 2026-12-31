@@ -4,7 +4,7 @@ import { clockOffer, lastingOf, setClock } from '../clock.js';
 import { cash, lower, pick } from './shared.js';
 import { Supplies } from './supplies.js';
 import { LANDS, RANKS, TYPES, WEDDING, landAt } from '../kingdom.js';
-import { planGround, readyGround, tilePrice, whyNoGround } from '../land/filling.js';
+import { borderedLands, planGround, readyGround, tilePrice, whyNoGround } from '../land/filling.js';
 import { FINDS } from '../land/finds.js';
 import { STANDS, groundNow, islandsNow, massOf, moreGround, placeIsland, placeStormwatch, useStart } from '../land/lands.js';
 import { SEA_MOST, fillOffers, fitsOn, priceOf } from '../land/offers.js';
@@ -79,6 +79,8 @@ export class Sea extends Supplies {
   get madeTiles() { return Object.values(this.ground).reduce((n, at) => n + at.length / 2, this.works.length); }
   get canMakeGround() { return this.openSea() && !this.over; }
   get tilePrice() { return tilePrice(this.madeTiles); }
+  /** The islands whose border can be seen: from the day land can be made. */
+  get bordered() { return this.canMakeGround ? borderedLands(this) : []; }
   planGround(tiles) { return planGround(this, tiles); }
   whyNoGround(x, y, before = []) { return this.canMakeGround ? whyNoGround(this, x, y, before) : 'This begins with the open sea.'; }
   /** Orders new ground: paid at once, there in the morning. Returns what planGround() says. */

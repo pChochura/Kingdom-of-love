@@ -1,7 +1,7 @@
 // Questions about types that need no kingdom: where one may stand, what it makes, who uses what, and what to call it.
 import { tr, tx } from '../../language/lang.js';
 import { QUALITY, TYPES, alive, canTurn, farmEarns, foodOf, isTree, tilesOf, truffleEarns, woodOf } from './types.js';
-import { ALWAYS, ISLANDS, SEA_KINDS, TILES, isMade, landAt, shoreSides } from '../land/lands.js';
+import { ALWAYS, ISLANDS, SEA_KINDS, TILES, inBorder, isMade, landAt, shoreSides } from '../land/lands.js';
 import { goodSite } from '../mega.js';
 
 /** The people these had room for by their level before edition 3; in edition 3 as many as at level 1, unless `room` said otherwise. Now nobody lives there: only for reading old saves. */
@@ -35,12 +35,12 @@ export const goodBuild = f => {
 };
 /** Whether this kind of land is right for a type: some need a special island, mega structures one of the open sea. */
 export const suits = (type, land) => { const t = TYPES[type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)) && !freezes(type, land); };
-/** What ground is like that was created: ordinary, with the seasons and the weather of home. Whichever land it counts to, nothing of what is special there is in it. */
+/** What ground is like that was created: ordinary, with the seasons and the weather of home. Whichever land it counts to, its soil is not special; inside the border of an island its own buildings can stand on it all the same. */
 const COMMON = { home: true };
 /** What decides season, weather and soil of a tile: the land it is on, or COMMON. */
 export const soilAt = (x, y) => isMade(x, y) ? COMMON : landAt(x, y);
 /** Whether the ground under a figure is right for it; the land it counts to has to be, too. */
-export const soilSuits = f => { const t = TYPES[f.type], tiles = tilesOf(f); return !tiles.some(([x, y]) => freezes(f.type, soilAt(x, y))) && !(t.land && tiles.some(([x, y]) => isMade(x, y))); };
+export const soilSuits = f => { const t = TYPES[f.type], tiles = tilesOf(f); return !tiles.some(([x, y]) => freezes(f.type, soilAt(x, y))) && !(t.land && tiles.some(([x, y]) => isMade(x, y) && !inBorder(landAt(x, y), x, y))); };
 /** For a figure that stands already: whether its land and the ground under it are right. */
 export const goodGround = (f, land) => { const t = TYPES[f.type]; return (!t.land || t.land === land.kind) && (!t.mega || Boolean(land.shape)) && soilSuits(f); };
 export const FROZEN = land => tx`It is always winter on ${land.name}. Nothing grows here.`;

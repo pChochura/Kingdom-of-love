@@ -207,7 +207,7 @@ export class Base {
     const unfit = t ? this.unfit(type, l) : '';
     if (unfit) return unfit; // first of all: no other tile of this land would do
     if (t?.size) for (const at of tiles) { const taken = this.#taken(at, l); if (taken) return taken; } // before the soil: water has none
-    if (t && !soilSuits({ type, x, y, turned })) return t.land ? 'This only works on the ground the island always had.' : FROZEN(l);
+    if (t && !soilSuits({ type, x, y, turned })) return t.land ? 'This only works inside the border around the island.' : FROZEN(l);
     if (t?.lays && there?.type === 'Road') { if (there.level >= t.lays) return 'This road is as good already.'; } // a better road goes over a worse one
     else if (there && !there.grown && there.type !== t?.on) return 'Something already stands here.';
     if (t?.onTop && TYPES[this.figureAt(x, y)?.type]?.size) return 'Something already stands here.';
