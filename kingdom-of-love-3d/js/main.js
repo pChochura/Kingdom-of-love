@@ -718,7 +718,7 @@ function islandView(offer) {
 const TWILIGHT = 3, LINGER = 5; // seconds until it is dark, and that the lights may still flicker
 let light = null; // on its way: { from, to, age, time }
 let resting = null; // { age }, frozen: nothing is drawn any more
-/** Where the evening begins now: in the morning the light finds its own way there, see leaveDay() in world.js. */
+/** Where the evening begins now: in the morning the light finds its own way there, see leaveDay() in sky/day.js. */
 const dusk = () => world.moment > 0.5 ? 0 : world.moment;
 function rest() {
   if (busy || game.over) return;

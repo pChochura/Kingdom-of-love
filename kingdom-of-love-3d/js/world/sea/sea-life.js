@@ -1,8 +1,8 @@
-// What makes the sea alive: white water behind the ships, gulls that follow one of them, and now and then dolphins. world.js moves the ships and calls all of this.
+// What makes the sea alive: white water behind the ships, gulls that follow one of them, and now and then dolphins. fleet.js moves the ships and calls most of this.
 import * as THREE from 'three';
-import { matte, rngFrom, ball, cone, prism, group, bake } from './kit.js';
-import { LOOK, MIST, NOISE, dress } from './figures.js';
-import { scenery } from './models/nature.js';
+import { matte, rngFrom, ball, cone, prism, group, bake } from '../kit.js';
+import { LOOK, MIST, NOISE, dress } from '../figures.js';
+import { scenery } from '../models/nature.js';
 
 const MOST = 72, GULLS = 3, POD = 3, LEAPS = 4, LEAP = 1.9; // LEAP: seconds from one leap to the next
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -84,7 +84,7 @@ export function createSeaLife({ scene, camera, level, time, reducedMotion }) {
       if (t > 0 && turnNo < LEAPS) for (const [k, from] of [[0.08, 0.08], [0.92, 0.92]]) { const age = (u - from) * 1.2; if (age > 0 && age < 1) white(...spot(way(k)), 0, 0.5, 0.5, 0.9, age); }
     }
   }
-  /** After the ships. chart: how far land is, see chartSteps() in world.js. on: whether what is small can be seen. calm: no weather in which gulls and dolphins stay away. */
+  /** After the ships. chart: how far land is, see chartSteps() in chart.js. on: whether what is small can be seen. calm: no weather in which gulls and dolphins stay away. */
   function update(t, dt, { chart, on, calm }) {
     led = best; const { trail } = led ?? {}, fine = on && calm && LOOK.uNight.value < 0.4;
     if (trail && (flock.show < 0.02 || Math.hypot(trail.x - flock.x, trail.z - flock.z) > 14)) { flock.x = trail.x; flock.z = trail.z; flock.show = 0; }

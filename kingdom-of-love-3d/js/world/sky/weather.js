@@ -1,7 +1,7 @@
 // What weather looks like: rain and gusts that cross the view, dust and heat, glittering ice, lightning, and a sky that greys, warms or cools.
-// world.js owns the light of the day; this file only changes how much of it there is and what colour it has, see grade().
+// day.js owns the light of the day; this file only changes how much of it there is and what colour it has, see grade().
 import * as THREE from 'three';
-import { LOOK } from './figures.js';
+import { LOOK } from '../figures.js';
 
 const BOX = [38, 13, 38], clamp = THREE.MathUtils.clamp;
 // The look of each weather at usual severity. rain, dust, ice, gust: how much of it is in the air. wet, dry: the ground. dim: less light. grey: a sky without sun.

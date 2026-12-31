@@ -13,7 +13,7 @@ function noiseTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
-/** The season of places that have one of their own, whatever the calendar says: 256 by 256 tiles with home in the middle, as spring, autumn, snow and how much of it is the place's own. See paintPlaces() in world.js. */
+/** The season of places that have one of their own, whatever the calendar says: 256 by 256 tiles with home in the middle, as spring, autumn, snow and how much of it is the place's own. See paintPlaces() in sky/seasons.js. */
 export const PLACES = 256, NOWHERE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NOWHERE.needsUpdate = true;
 export const placesTexture = (data = new Uint8Array(PLACES * PLACES * 4)) => { const t = new THREE.DataTexture(data, PLACES, PLACES); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 export const noSteam = () => Array.from({ length: 4 }, () => new THREE.Vector4());

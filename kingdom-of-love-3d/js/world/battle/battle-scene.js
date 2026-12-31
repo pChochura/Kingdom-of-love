@@ -96,7 +96,7 @@ function netOf(own, figures) {
 
 /**
  * The whole scene. facts: one battle of takeBattles(). land: where. figures: all that stands there now. shore: the place where ships put in,
- * { x, z, dx, dz, inland(x, z), mooring }, see shoreOf() in world.js: dx, dz point out to sea, inland tells how far from the water a spot is.
+ * { x, z, dx, dz, inland(x, z), mooring }, see shoreOf() in sea/fleet.js: dx, dz point out to sea, inland tells how far from the water a spot is.
  * Returns { actors, ships, arrows, hits, flag, shots, cues, turn, end, ... }, all times in seconds from the beginning:
  *   actors: [{ track, side: 'attack' | 'defend' | 'ally' | 'folk', color, nr, beat, post }], ships: [{ way: [{ t, x, z, yaw }], color }],
  *   hits: [{ t, figure, x, z }], the moments when buildings lose their level, shots: [{ t, x, z, far, yaw }], where the camera should be by then.
