@@ -5,11 +5,16 @@
 .dialog-welcome { width: min(390px, calc(100% - 24px)); } .dialog-welcome .dialog-body { gap: 9px; }
 
 /* The town alone. Not drawn at all, so that nothing in it goes on moving. */
-.resting > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .title, .watch-arrows) { display: none; }
+:is(.resting, .viewing) > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .title, .watch-arrows) { display: none; }
 .dialog.dialog-rest { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .dialog-rest::backdrop { background: none; }
 .dialog-rest .dialog-paper { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 20px calc(40px + var(--safe-b)); background: linear-gradient(transparent 62%, rgb(10 16 40 / .6)); border-radius: 0; box-shadow: none; color: #fff3dc; text-align: center; }
 .dialog-rest h2 { padding: 0; } .dialog-rest .dialog-body { justify-items: center; gap: 18px; margin-top: 4px; } .dialog-rest .btn { color: var(--ink); }
+
+/* Looking at the kingdom by day, in the evening or at night. */
+.view-bar { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); translate: -50%; display: flex; gap: 8px; width: max-content; max-width: calc(100% - 20px); padding: 8px 10px 11px; border-radius: 18px; background: rgb(24 22 48 / .42); pointer-events: auto; }
+.view-bar [aria-pressed=true] { background: #ffe9a8; box-shadow: inset 0 0 0 2px var(--ink), 0 3px 0 #cfae76; }
+@media (max-width: 520px) { .view-bar { gap: 6px; padding-inline: 8px; } .view-bar .btn { padding-inline: 9px; font-size: 15px; } .view-bar .btn .icon { display: none; } }
 
 .dialog-shelf { width: min(620px, calc(100% - 24px)); }
 .kingdoms { display: grid; gap: 14px; }

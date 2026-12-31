@@ -60,6 +60,16 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
       button('btn-wood', 'Wake the town', wake, 'summer')) });
   }
 
+  /** The kingdom without the interface, and a few buttons for the light. The map moves as ever. */
+  function showView({ onLight, onClose }) {
+    const back = document.activeElement, pick = (id, label, name) => button('btn-plain btn-small', label, () => { choose(id); onLight(id); }, name, { 'aria-pressed': 'false', 'data-light': id });
+    const bar = h('div', { class: 'view-bar', role: 'group', 'aria-label': 'Evening view' }, pick('day', 'Day', 'summer'), pick('evening', 'Evening', 'dusk'), pick('night', 'Night', 'moon'), button('btn-rose btn-small', 'Done', close, 'check'));
+    const choose = id => { for (const b of bar.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', String(b.dataset.light === id)); };
+    const escape = e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } };
+    function close() { removeEventListener('keydown', escape, true); bar.remove(); root.classList.remove('viewing'); back?.focus?.({ preventScroll: true }); onClose(); }
+    choose('evening'); root.classList.add('viewing'); root.append(bar); addEventListener('keydown', escape, true); bar.querySelector('[data-light=evening]').focus({ preventScroll: true });
+  }
+
   /** For whoever was away for hours: where things stand. One tap takes it away. */
   function showWelcome(game) {
     const { saving, visitor, wish } = game, care = game.troubles.filter(t => !['goal', 'visitor', 'wish'].includes(t.kind))
@@ -116,5 +126,5 @@ export function createRest({ root, openDialog, onRest, onWake, onOpen }) {
     actions: [{ label: 'Go on without it', cls: 'btn-plain', run }, { label: 'Take it along', cls: 'btn-rose', icon: 'move', focus: true, run: onTake }] });
   const showUnreadable = then => openDialog({ onDismiss: then, title: 'This kingdom cannot be opened', body: h('div', { class: 'dialog-body' }, h('p', { class: 'describe' }, 'It could not be read, or there was no room to put the other one away. Nothing has changed.')), actions: [{ label: 'Close', cls: 'btn-rose', focus: true, run: then }] });
 
-  return { showYear, showRest, showWelcome, showShelf, showFull, askUnkept, showUnreadable };
+  return { showYear, showRest, showView, showWelcome, showShelf, showFull, askUnkept, showUnreadable };
 }

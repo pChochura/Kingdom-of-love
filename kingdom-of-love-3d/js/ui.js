@@ -40,7 +40,7 @@ import { FINDS } from './finds.js';
 import { plain, line, ICONS, h, icon, button, iconButton, toggle, stepper, setText, calm, clamp, num, cash, sign, signedCash, dec, signedLove, tone, people, days, lovePercent, nameOf, nounOf, ownedOf, BETTER_ROADS, mayFight, allowed, reachOf, FAR, tiles, percent, wishText, rewardParts, rankFor, unlockText, maxLevel } from './dom.js';
 
 /** landHere(): the island of the open sea in view, or null: prices there count for themselves. */
-export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
+export function createUI({ onView, thumbnails = new Map(), viewOf, islandView, landHere = () => null, onBuyIsland, onMakeLand, onStorm, onClock, onNextDay, onHome, onMap, onToggleSound, onToggleAmbience, onToggleSaver, onTogglePops, onToggleBattles, onSelect, onLink, onShare, onPhoto, onVisitFair, onOpenOnline, onLeave, hasOwn, onBring, isKept, onLanguage, onMenu, onRest, onWake, onOpen, onBuild, onSail, onRepeat, onVisit, onNew, onContinue, onChores, onVisitorAnswer, onFestival, onStage, onGames, onBall, onTrain, onDismiss, onRival, onUndo, onQuick, onFly, onReplant, onUpgrade, onSave, onGoal, onAdvice, onRoyal, onProject, onBorrow, onPayOff, onRetire, onGuide, onTown, onStampGift, onTownAgain }) {
   const loading = document.getElementById('loading');
   if (loading) { document.querySelector('meta[name=theme-color]').content = '#d99a4e'; loading.removeAttribute('id'); loading.addEventListener('animationend', e => { if (e.target === loading) loading.remove(); }); loading.classList.add('done'); }
   const root = h('div', { id: 'ui' });
@@ -239,7 +239,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
   const QUICK = 'kingdom-of-love-quick';
   const recall = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const remember = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
-  const keys = createKeys({ root, blocked: () => isModal() || Boolean(placing?.state.drawing), recall, remember }), KEYBOARD = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const keys = createKeys({ root, blocked: () => isModal() || root.classList.contains('viewing') || Boolean(placing?.state.drawing), recall, remember }), KEYBOARD = matchMedia('(hover: hover) and (pointer: fine)').matches;
   let recent = recall(QUICK);
   recent = Array.isArray(recent) ? recent.filter(t => BUILDABLE.includes(t)).slice(0, 5) : [];
   let quickKey = '';
@@ -990,7 +990,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
         KEYBOARD && h('button', { type: 'button', class: 'menu-switch', 'data-k': 'go-keys-', onclick: e => { e.currentTarget.focus(); nav.go('keys'); } }, h('span', { class: 'switch-mark' }, icon('keys')), h('span', {}, 'Keyboard shortcuts')),
         Object.entries(LANGUAGES).filter(([id]) => id !== language).map(([id, name]) => h('button', { type: 'button', class: 'menu-switch', lang: id, onclick: () => onLanguage?.(id) }, h('span', { class: 'switch-mark' }, icon('globe')), h('span', {}, name))));
       if (visited) return [h('div', { class: 'menu-tiles' }, tile('Map of all islands', 'map', 'sea', () => onMap()), tile('All buildings', 'list', 'brick', () => watch.listButton.click()), fair.served && tile('World Fair', 'flags', 'plum', fair.showFair)),
-        switches, foot(visited.card && button('btn-plain', 'Report this kingdom', leave(() => fair.report(visited.card)), 'info'))];
+        switches, foot(button('btn-plain', 'Evening view', leave(() => onView()), 'dusk'), visited.card && button('btn-plain', 'Report this kingdom', leave(() => fair.report(visited.card)), 'info'))];
       if (town) return [h('div', { class: 'menu-tiles' }, tile('About this town', 'flag', 'plum', () => daily.showAbout(town)), place('All buildings', 'list', 'brick', watch.listButton), place('What next?', 'bulb', 'sun', adviceButton),
           place('Journal', 'book', 'wood', journalButton), tile('How to play', 'guest', 'leaf', () => guide.showHelp()), tile('Start this town again', 'undo', 'sea', () => onTownAgain())),
         switches, foot(button('btn-plain', 'Back to my kingdom', leave(() => onLeave()), 'home'))];
@@ -1000,7 +1000,7 @@ export function createUI({ thumbnails = new Map(), viewOf, islandView, landHere 
         h('div', { class: 'menu-tiles' }, place('Neighbours', 'crown', 'plum', kingdomsButton), place('The sea', 'ship', 'sea', seaButton), place('All buildings', 'list', 'brick', watch.listButton),
           place('Journal', 'book', 'wood', journalButton), place('What next?', 'bulb', 'sun', adviceButton), tile('How to play', 'guest', 'leaf', () => guide.showHelp())),
         account.calls() && h('button', { type: 'button', class: 'menu-tile menu-online calls', onclick: leave(account.show) }, icon('cloud'), h('span', {}, 'Online kingdoms'), account.state()),
-        switches, foot(button('btn-plain', 'Show your kingdom', leave(() => share(lastGame)), 'guest'), button('btn-plain', 'Back to the title', leave(() => onMenu?.()), 'arrow'))];
+        switches, foot(button('btn-plain', 'Evening view', leave(() => onView()), 'dusk'), button('btn-plain', 'Show your kingdom', leave(() => share(lastGame)), 'guest'), button('btn-plain', 'Back to the title', leave(() => onMenu?.()), 'arrow'))];
     } } } });
   }
 

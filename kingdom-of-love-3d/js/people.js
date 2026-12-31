@@ -279,7 +279,7 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
   }));
   const towns = new Map(); // land -> town
   const carts = createCarts(scene, people, reducedMotion);
-  let current = null, season = 'spring', view = { x: 0, z: 0 }, nearest = null, absent = null, dark = 'day', dawn = false, peak = 0, wait = 0, budget = 0;
+  let current = null, season = 'spring', view = { x: 0, z: 0 }, nearest = null, absent = null, dark = 'day', dawn = false, low = 0, peak = 0, wait = 0, budget = 0;
 
   // ---- towns: which tiles people can walk on, and what stands beside them
   function survey(town, residents, errands) {
@@ -818,23 +818,24 @@ export function createPeople(scene, { reducedMotion = false } = {}) {
       dark = 'evening'; peak = night;
       for (const p of people) if (p.used && !p.soldier) { if (p.state === HIDDEN) p.timer = 1e9; else { p.state = reducedMotion ? IN : RUSH; const i = tileAt(p.town, p.x, p.z); p.vigil = i >= 0 && p.town.far[i] < CLOSE_BY && random() < 0.5; } p.partner = null; p.hold = 0; }
     } else if (dark === 'evening' && night < peak * 0.6) {
-      dark = 'day'; peak = 0; dawn = true; // wait: until it is light, or the evening would start again
+      dark = 'day'; peak = 0; dawn = true; low = night; // wait: until it is light, or the evening would start again
       for (const p of people) if (p.used && !p.soldier) { if (p.state !== HIDDEN) { p.state = HIDDEN; p.scale = 0; } p.timer = reducedMotion ? 0.1 : between(0, 2.6); }
     }
   }
 
-  /** night: how dark it is, 0..1. season: its id. x, z: the spot on the ground the player looks at. */
-  function update(t, dt, { night = 0, season: now, x = 0, z = 0 } = {}) {
+  /** night: how dark it is, 0..1. season: its id. x, z: the spot on the ground the player looks at. gone(land): how far the town there has made room for the map, 0..1. */
+  function update(t, dt, { night = 0, season: now, x = 0, z = 0, gone = () => 0 } = {}) {
     now = now?.id ?? now; dt = Math.max(0, dt); // the first frame can be stamped before the clock started
     view.x = x; view.z = z; budget = 3;
     if (now && now !== season) { season = now; for (const p of people) if (p.used) changeHat(p); wait = 0; }
-    if (dawn) { if (night < 0.03) dawn = false; } else clockwork(night);
+    if (dawn) { low = Math.min(low, night); if (night < 0.03 || night > low + 0.04) dawn = false; } // the next evening can come before the morning is over
+    if (!dawn) clockwork(night);
     if ((wait -= dt) <= 0 && dark === 'day' && towns.size) { wait = 1.5; measure(); recruit(false); }
     let n = 0;
     for (const p of people) {
       if (!p.used) continue;
       live(p, dt, night);
-      if (p.used && p.scale > 0.01) crowd.draw(n++, p);
+      if (p.used && p.scale > 0.01 && gone(p.town.land) < 0.5) crowd.draw(n++, p);
     }
     mingle(dt);
     crowd.show(n, t);

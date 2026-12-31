@@ -81,9 +81,11 @@ function flag(root, [x, y, z], h, color, ticks) {
 const finish = (root, ticks) => { const out = bake(root); if (ticks.length) out.userData.tick = (t, dt) => ticks.forEach(f => f(t, dt)); return out; };
 
 // ---------- House ----------
+/** From above a town is all roofs. These tell its houses apart and still say home; teal, slate and straw belong to other buildings. The last is the usual one. */
+const ROOFS = [['#b9785a', '#cf946b'], ['#c65f42', '#dc7d55'], ['#9c5468', '#b56c7c'], [P.roofRed, P.roofRose]];
 function House(level, seed) {
   const r = rngFrom(seed), pick = a => a[Math.floor(r() * a.length)], root = group(), ticks = [];
-  const tiles = mix(P.roofRed, P.roofRose, r() * 0.9), roof = level === 1 ? P.thatch : tiles, wall = mix(P.cream, P.plaster, r() * 0.6), paint = pick([P.roofTeal, P.roofPlum, P.pine, P.roofSlate]);
+  const tiles = mix(...ROOFS[seed % ROOFS.length], r() * 0.9), roof = level === 1 ? P.thatch : tiles, wall = mix(P.cream, P.plaster, r() * 0.6), paint = pick([P.roofTeal, P.roofPlum, P.pine, P.roofSlate]);
   const blooms = [pick(FLOWERS), pick(FLOWERS)], wing = level >= 3, tall = level >= 4;
   const w = wing ? 0.54 : level === 1 ? 0.52 : 0.64, d = 0.44, x = wing ? -0.17 : 0, z = wing ? -0.16 : -0.06, h = level >= 6 ? 0.72 : tall ? 0.55 : level === 1 ? 0.29 : 0.34, rise = 0.25, front = z + d / 2;
 

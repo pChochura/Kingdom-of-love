@@ -24,6 +24,7 @@ import { language, setLanguage, tr, tx } from './lang.js';
 import * as shelf from './shelf.js';
 import { ALWAYS, STANDS, apart as aside, landOf, landsFor, sameStart, startNow } from './lands.js';
 import { middleOf } from './kingdom.js';
+import { morningMist } from './weather.js';
 import { portraitOf, townOf, purseOf } from './old.js';
 import { linkFor, readLink, holdsKingdom, visitLinkFor, readVisit, holdsVisit, visitAddress } from './transfer.js';
 import { visited } from './visit.js';
@@ -162,52 +163,78 @@ function moveFlight(dt) {
   if (k === 1) flight = null;
 }
 
-// ---- The map: from far enough away only the islands are drawn, with their names
-let mapped = false, sunk = 0; // sunk: how far the town is gone and the land wild again, 0 to 1
+// ---- The map: from far enough away only the islands are drawn, with their names. The town in the middle of the screen stays the longest, so that it can be seen whole from above.
+let mapped = false;
+const FADE = [CLOSE * 1.25, CLOSE * 1.6]; // between which distances the other towns go
+const gone = new Map(); // land -> how far its town is gone and it is wild again, 0 to 1
+const goneOf = land => gone.get(land) ?? 0;
+let centre = LANDS[0], hold = CLOSE * 2, others = 0, fading = false; // centre: the land whose town stays, until the view is `hold` away; others: how far the rest is gone
+let farBefore = 0, outward = false; // the distance of the last picture, and whether the view moves away
 let before = null; // where the player looked before the button of the map was pressed: { x, z, far }
 const distance = () => camera.position.distanceTo(controls.target);
 const setDistance = far => camera.position.sub(controls.target).setLength(far).add(controls.target);
 const middleOfAll = () => ({ x: (REACH.x[0] + REACH.x[1]) / 2, z: (REACH.z[0] + REACH.z[1]) / 2 });
-/** From how far away every island fits on the screen, seen the way the player looks now. */
+/** From how far away these lands fit on the screen around a spot, seen the way the player looks now. */
 const eyeX = new THREE.Vector3(), eyeY = new THREE.Vector3(), eyeZ = new THREE.Vector3(), corner = new THREE.Vector3();
-function wholeView() {
-  const { x, z } = middleOfAll(), up = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.8, side = up * camera.aspect * 1.1; // the bars at the top and the bottom take more room than the sides
+function viewOver(lands, { x, z }) {
+  const up = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.8, side = up * camera.aspect * 1.1; // the bars at the top and the bottom take more room than the sides
   camera.matrixWorld.extractBasis(eyeX, eyeY, eyeZ);
   let far = CLOSE;
-  for (const l of LANDS) for (const cx of [l.x - 3, l.x + l.w + 2]) for (const cz of [l.y - 3, l.y + l.h + 2]) {
+  for (const l of lands) for (const cx of [l.x - 3, l.x + l.w + 2]) for (const cz of [l.y - 3, l.y + l.h + 2]) {
     corner.set(cx - HALF - x, 0, cz - HALF - z);
     far = Math.max(far, corner.dot(eyeZ) + Math.max(Math.abs(corner.dot(eyeX)) / side, Math.abs(corner.dot(eyeY)) / up));
   }
   return far;
 }
+const wholeView = () => viewOver(LANDS, middleOfAll());
+/** How far a spot of the scene is from the tiles of a land. */
+const offLand = (l, { x, z }) => Math.hypot(Math.max(l.x - HALF - x, 0, x - (l.x + l.w - 1 - HALF)), Math.max(l.y - HALF - z, 0, z - (l.y + l.h - 1 - HALF)));
+const closestLand = p => LANDS.reduce((a, b) => offLand(b, p) < offLand(a, p) ? b : a);
+/** Which town stays: the one in the middle of the screen. On the way out it is settled once it begins to go, or it would trade places with the next one as the view moves to the middle of all land. */
+function findCentre(far, whole) {
+  const spot = flight?.to ?? controls.target, leaving = flight?.far ? flight.far() > far : outward && far > hold;
+  if (!LANDS.includes(centre)) centre = LANDS[0];
+  if (!leaving) { const l = closestLand(spot); if (offLand(l, spot) < 4) centre = l; }
+  const middle = { x: centre.x + (centre.w - 1) / 2 - HALF, z: centre.y + (centre.h - 1) / 2 - HALF };
+  hold = Math.max(FADE[1], Math.min(Math.max(CLOSE * 2.1, viewOver([centre], middle) * 1.3), whole * 0.72)); // well after all of it is on the screen, but the last quarter belongs to the map
+}
 /** Before every picture. Zooming out draws the view to the middle of all land, so that in the end everything is in it. */
 function moveMap(dt) {
-  const far = distance(), most = controls.maxDistance = Math.max(wholeView(), flight ? far : 0), out = clampTo((far - CLOSE) / Math.max(1, most - CLOSE), [0, 1]), mid = middleOfAll();
+  const far = distance(), whole = wholeView(), most = controls.maxDistance = Math.max(whole, flight ? far : 0), mid = middleOfAll();
+  if (Math.abs(far - farBefore) > 0.01) outward = far > farBefore;
+  farBefore = far; findCentre(far, whole);
+  const out = clampTo((far - hold) / Math.max(1, most - hold), [0, 1]);
   const reach = k => REACH[k].map(v => v + (mid[k] - v) * out), { target } = controls;
   drift.set(clampTo(target.x, reach('x')), 0, clampTo(target.z, reach('z'))).sub(target);
   target.add(drift); camera.position.add(drift);
   controls.maxPolarAngle = THREE.MathUtils.lerp(...STEEP, THREE.MathUtils.smoothstep(far, CLOSE, CLOSE * 1.6));
-  controls.zoomSpeed = far > CLOSE ? 2.5 : 1; controls.zoomToCursor = mapped; // towards the island under the pointer
+  controls.zoomSpeed = far > hold ? 2.5 : 1; controls.zoomToCursor = mapped && (!outward || far > hold); // towards the island under the pointer, but away from the one in the middle
   if (mapped ? far < CLOSE * 1.25 : far > CLOSE * 1.4) {
     mapped = !mapped;
     if (mapped) { if (tools.selected) tools.stop(); ui.setLabels([]); } else { before = null; ui.setNames([]); }
     ui.setMap(mapped);
   }
-  if (sunk !== Number(mapped)) {
-    showMapped(reducedMotion ? Number(mapped) : clampTo(sunk + (mapped ? dt : -dt) / 0.9, [0, 1]));
-  }
+  // The towns go as the view moves away and come back as it returns, so the player can stop anywhere on the way. Never faster than in 0.9 seconds.
+  const step = reducedMotion ? 1 : dt / 0.9, still = k => reducedMotion ? Math.round(k) : k, toward = (is, want) => is + clampTo(want - is, [-step, step]);
+  const wild = still(THREE.MathUtils.smoothstep(far, ...FADE)), last = still(clampTo((far - hold) / (hold * 0.25), [0, 1]));
+  let changed = others !== wild;
+  others = toward(others, wild); fading = others !== wild;
+  for (const l of LANDS) { const is = goneOf(l), want = l === centre ? Math.min(last, wild) : wild, k = toward(is, want); if (k !== want) fading = true; if (k !== is) { gone.set(l, k); changed = true; } }
+  for (const l of gone.keys()) if (!LANDS.includes(l)) gone.delete(l);
+  if (changed) showMapped();
   if (mapped) ui.setNames(names());
 }
-/** Draws the town (0), the map (1) or what is between them. */
-function showMapped(k) {
-  sunk = k; figures3D.recede(k); across.recede(k); world.setMapped(k);
+/** Draws every town as far as it is gone, see gone. of(land): something else instead, for a moment. */
+function showMapped(of = goneOf) {
+  const at = (x, y) => of(landAt(x, y) ?? closestLand({ x: x - HALF, z: y - HALF })), k = of(centre);
+  figures3D.recede(at); across.recede(at); world.setMapped(of, of === goneOf ? others : 0, k);
   crowd.visible = k < 0.5; crowd.position.y = -4 * k;
 }
 const isMine = l => l === LANDS[0] || game.isSettled(l) || Boolean(l.rival) && game.lands.includes(l.name);
 /** The names on the map: home, then the player's islands, the newest first, then all others. Where two would overlap the earlier one stays. */
 function names() {
   const [home, ...rest] = LANDS, own = rest.filter(isMine).reverse();
-  return [home, ...own, ...rest.filter(l => !own.includes(l))].filter(world.centreOf).map(l => {
+  return [home, ...own, ...rest.filter(l => !own.includes(l))].filter(l => (l !== centre || goneOf(l) > 0.5) && world.centreOf(l)).map(l => {
     const { x, front } = world.centreOf(l), p = toScreen(x, 0, front); // along the shore, so that the land can be seen
     return { land: l, text: l === home && visited ? 'First island' : l.name, kind: l === home ? 'home' : isMine(l) ? 'mine' : 'other', x: p.x, y: p.y, visible: p.visible };
   }).filter(n => n.visible);
@@ -216,9 +243,8 @@ function names() {
 function landFor(x, y) {
   const named = ui.nameAt(x, y);
   if (named) return named;
-  const p = groundAt(x, y), off = l => Math.hypot(Math.max(l.x - HALF - p.x, 0, p.x - (l.x + l.w - 1 - HALF)), Math.max(l.y - HALF - p.z, 0, p.z - (l.y + l.h - 1 - HALF)));
-  const best = p && LANDS.reduce((a, b) => off(b) < off(a) ? b : a);
-  return best && off(best) < distance() * 0.04 ? best : null;
+  const p = groundAt(x, y), best = p && closestLand(p);
+  return best && offLand(best, p) < distance() * 0.04 ? best : null;
 }
 /** Opens the map, or goes back to where the player was. */
 function toggleMap() {
@@ -356,6 +382,7 @@ function sync(animate = true) {
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setWeather(game.weather, animate);
+  world.setVeils(l => l.rival ? game.rivals.awake ? null : 'hidden' : isMine(l) || l.old ? null : 'free');
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
@@ -632,18 +659,18 @@ function openKingdom(id, close) {
 }
 /** The town on a canvas of its own, 1.6 times as wide as high. What is on the screen stays: both are drawn before anything is shown. */
 function townView(width, { x = 0, z = 0.5, far = 19, yaw = 0 } = {}) {
-  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas'), was = sunk;
+  const at = camera.position.clone(), turn = camera.quaternion.clone(), view = document.createElement('canvas');
   const draw = () => { camera.updateProjectionMatrix(); figures3D.cull(camera); across.cull(camera); world.render(); };
   view.width = width; view.height = width / 1.6;
   try {
-    showMapped(0);
+    showMapped(() => 0);
     camera.aspect = 1.6; camera.position.set(Math.sin(yaw) * 0.74, 0.67, Math.cos(yaw) * 0.74).multiplyScalar(far).add(v.set(x, 0, z)); camera.lookAt(x, 0, z);
     draw();
     view.getContext('2d').drawImage(canvas, 0, 0, view.width, view.height);
     return view;
   } finally {
     camera.aspect = innerWidth / innerHeight; camera.position.copy(at); camera.quaternion.copy(turn);
-    showMapped(was);
+    showMapped();
     draw();
   }
 }
@@ -719,6 +746,18 @@ const freeze = () => { if (resting?.frozen) renderer.setAnimationLoop(null); };
 const redraw = () => { if (resting?.frozen) world.render(); };
 canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 0));
 
+// ---- Looking: the kingdom alone, without the interface, by day, in the evening or at night, for as long as the player likes. People stay out: nobody has to sleep.
+const LIGHTS = { day: 0, evening: 0.23, night: 0.5 };
+let viewing = false, lit = 0; // lit: the light that was asked for
+const strolling = () => lit === 0 && Boolean(light) && !resting && !busy; // the light comes back
+function view() {
+  if (busy || resting || game.over) return;
+  tools.stop(); ui.closeBuild(); viewing = true;
+  const to = p => { light = { from: light ? light.from + (light.to - light.from) * light.age / light.time : lit, to: p, age: 0, time: reducedMotion ? 0.01 : 2.2 }; lit = p; };
+  ui.showView({ onLight: name => { play('select'); to(LIGHTS[name]); }, onClose: () => { viewing = false; to(0); } });
+  to(LIGHTS.evening);
+}
+
 // ---- Coming back
 const AWAY = 3 * 3600e3;
 let left = shelf.seen(); // when the player went away; asked before anything is saved again
@@ -755,6 +794,7 @@ async function nextDay() {
   const night = world.playNight(); world.readyLand(game.works);
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay(), [first, ...others] = visited || daily ? [] : byWeight(game.rivals.takeBattles()); let scene = first && battlesShown && !reducedMotion && !document.hidden;
+  world.setMist(morningMist(game.climateSeed, game.day, game.season.id, game.weather.id, game.weatherOn(game.day - 1).id));
   if (scene) battles.hold(first.hit);
   await wait(20); // new rules, new land and new models in separate frames
   for (let i = 0; i < 40 && !world.landReady; i++) await wait(16); // on a slow device
@@ -884,7 +924,7 @@ const tellSound = () => ui.setSound(sound.on, sound.ambient);
 const orders = {
   thumbnails, viewOf, islandView,
   onNextDay: nextDay,
-  onBuild: () => { if (!busy) tools.openBuild(); },
+  onBuild: () => { if (!busy) { world.liftMist(); tools.openBuild(); } },
   onQuick: type => { if (!busy) tools.startPlacing(type); },
   onUndo: () => { if (!busy) tools.undo(); },
   onHome: () => flyTo(0, 0), onMap: toggleMap,
@@ -931,21 +971,21 @@ const orders = {
   onVisit: land => { const at = world.centreOf(land); if (at) flyTo(at.x, at.z); },
   onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
   onTown: visitTown, onStampGift: takeStampGift, onTownAgain: () => { if (busy) return; dropTown(); again(true); }, onLeave: leaveVisit,
-  onRest: rest, onWake: wake, onOpen: openKingdom,
+  onRest: rest, onView: view, onWake: wake, onOpen: openKingdom,
   onGuide: (what, id) => {
     if (what === 'told') game.tell(id); else { game.showAround(what === 'on'); if (!game.taught) store.set(GUIDED, true); play('select'); ui.refresh(game); }
     save();
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onView', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
 ui.setPops(popsShown); ui.setBattles(battlesShown);
 const tools = createTools({
   looking: Boolean(visited),
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
-  game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
+  game: () => game, busy: () => busy || viewing, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
   onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
@@ -1013,7 +1053,7 @@ for (const e of ['pointermove', 'wheel']) canvas.addEventListener(e, e2 => { if 
 controls.addEventListener('change', () => { if (!controls.autoRotate) stir(); });
 function rateNow(now) {
   if (resting) return RATE.looking;
-  if (busy || flight || sunk % 1 || growing.size || leaving.size || world.rising || now < awake) return RATE.moving;
+  if (busy || flight || light || fading || growing.size || leaving.size || world.rising || now < awake) return RATE.moving;
   return ui.isModal() && !controls.autoRotate ? RATE.behind : RATE.looking;
 }
 
@@ -1047,9 +1087,10 @@ function frame(now) {
   influence.update(t, dt);
   if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   outside = null;
-  pops.frame(dt, { on: playing && !busy && !mapped && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
+  pops.frame(dt, { on: playing && !busy && !viewing && !mapped && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
   world.update(t, dt, target.x, target.z);
-  people.update(t, dt, { night: world.night, season: game.season.id, x: target.x, z: target.z });
+  if (tools.holding) world.liftMist();
+  people.update(t, dt, { gone: goneOf, night: viewing || strolling() ? 0 : world.night, season: game.season.id, x: target.x, z: target.z });
   figures3D.cull(camera); across.cull(camera);
   world.render(rate);
   if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
