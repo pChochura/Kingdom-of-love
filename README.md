@@ -98,7 +98,7 @@ All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
 
 The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what they do. The rules know nothing about the drawing:
 
-- **`rules/`:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals), and a file for each part of the game, such as `storm.js` or `weather.js`. `land/` holds the islands, `daily/` the Town of the Day
+- **`rules/`:** `kingdom.js` (every kingdom, in parts in `kingdom/`), `game.js` (the player), `rivals.js` (the rivals), and a file for each part of the game, such as `storm.js` or `weather.js`. `land/` holds the islands, `daily/` the Town of the Day
 - **`world/`:** what is drawn: `world.js`, `figures.js`, `people.js`, `ground.js` and more. `battle/` shows battles, `models/` holds the buildings, made from the primitives in `kit.js`
 - **`ui/`:** `ui.js`, its pages, `dom.js` (what they are made of), `tools.js` (what the player does on the map) and `keys.js` (shortcuts)
 - **`saves/`:** the kingdoms in this browser, the links that carry them, and which kingdom the page shows

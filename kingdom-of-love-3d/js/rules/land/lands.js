@@ -1,12 +1,8 @@
 // The land of a kingdom: where every island lies, and the goals that fit it. Which map it is stands in the save as `start`; without one it is the classic map.
 // A save holds only the id and the seed. So whatever landsFor() makes of them must stay the same for ever, or old kingdoms would find themselves in the sea:
 // never change the order of anything random here, a size, a place or a list of names. A new kind of map gets a new id.
-import { visited } from '../../saves/visit.js';
-import { town } from '../../saves/town.js';
 import { SIDES, rngOf, makeShape, readShape, writeShape } from './shapes.js';
 import { STORMWATCH, LANDING, TILES as STORM_TILES } from './storm-map.js';
-
-const SAVE = 'kingdom-of-love';
 
 /** The ways to begin. */
 export const STARTS = [
@@ -386,9 +382,4 @@ export function apart(work) {
   try { return work(); } finally { useStart(before, had, ground); }
 }
 
-/** The start of the kingdom this browser keeps, or of the one that is visited, or of the town of the day. Anything odd means the classic map; whether the rest can be read is up to Game. */
-function kept() {
-  if (town) return town.start;
-  try { const { start } = visited ? visited.save : JSON.parse(localStorage.getItem(SAVE)); return goodStart(start) ? start : null; } catch { return null; }
-}
-useStart(kept());
+useStart(null); // the classic map, until somebody says otherwise: saves/map.js for the page, and every Game for itself

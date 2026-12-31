@@ -1,4 +1,5 @@
 // Joins the rules (game.js), the 3D world and the interface.
+import './saves/map.js'; // first of all
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
