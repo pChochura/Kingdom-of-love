@@ -34,6 +34,7 @@ import { openTown } from './rescue.js';
 import { fairAddress, fairIdIn } from './remote.js';
 import { startOnline, playedOn, settled } from './online.js';
 import { drawCard, factsOf, photoOf } from './share.js';
+import { ours, steady } from './trouble.js';
 import { models as buildings } from './models/buildings.js';
 import { models as landmarks, buildRoad } from './models/landmarks.js';
 import { models as nature } from './models/nature.js';
@@ -417,7 +418,7 @@ const battles = createBattles({
   flash: view => { world.update(last / 1000, 0, view.x, view.z); return townView(640, view); },
 });
 
-let busy = false;
+let busy = false, reloading = false; // reloading: the page is about to load anew
 
 // ---- Where help is needed
 /** Glides to some figures and draws rings around them; from a list, to those on the land of the first. */
@@ -502,19 +503,21 @@ function pointAway() {
 
 // ---- After every change to the kingdom
 let unsaved = false; // the browser had no room for the last save
+/** Returns false when another tab went on with this kingdom: then the page loads anew, and nothing more of it may be written. */
 function save() {
-  if (visited) return;
-  if (daily) { keepTown(daily.id, game); return; }
+  if (visited) return true;
+  if (daily) { keepTown(daily.id, game); return true; }
   const how = shelf.write(game);
-  if (how === 'overtaken') return again(playing);
+  if (how === 'overtaken') { again(playing); return false; }
   if (how === 'failed' && !unsaved && shelf.keeps()) ui.toast({ kind: 'unsaved', text: 'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.' });
   unsaved = how === 'failed';
   playedOn(game);
+  return true;
 }
 /** Loads the page anew. on: go on playing at once instead of at the title. address: where to, when that changes. */
 function again(on, address) {
   try { sessionStorage.setItem(RESUME, on ? '1' : ''); } catch { /* then it starts at the title */ }
-  playing = false; busy = true; // nothing more is noted for the kingdom that was played here
+  playing = false; busy = reloading = true; // nothing more is noted for the kingdom that was played here
   ui.afterBack(() => {
     // The Back button leads out of a visit, but not into it again.
     if (address !== undefined) history[visited || daily ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + address);
@@ -525,7 +528,7 @@ function again(on, address) {
 function changed({ report } = {}) {
   if (game.guide && !game.taught && !store.get(GUIDED)) store.set(GUIDED, true); // she has shown it all
   game.batch(() => { sync(); ui.refresh(game); }); // both ask much of the same, and in a large kingdom every answer is dear
-  save();
+  if (!save()) return;
   tools.refresh();
   game.batch(findUrgent);
   const events = game.takeEvents();
@@ -733,7 +736,7 @@ function wake() {
   const { frozen } = resting;
   resting = null; playing = true; sound.wake();
   controls.enabled = true;
-  if (frozen) { last = performance.now(); renderer.setAnimationLoop(frame); }
+  if (frozen) { last = performance.now(); renderer.setAnimationLoop(picture); }
   if (shelf.overtaken()) return again(true);
   passTime(); greet();
 }
@@ -783,17 +786,46 @@ function passTime() {
   if (busy || resting || game.over || visited || daily) return;
   if (game.passTime(Date.now())) changed(); else if (game.voyages.some(v => v.kind === 'journey')) save(); // since when it was looked at
 }
+/** What went wrong, and what the player can do. stuck: it cannot go on without loading the page again. */
+function trouble(text, { stuck = false } = {}) {
+  ui.showTrouble({ text, stuck, link: visited || daily ? null : () => linkFor(game), onReload: () => again(playing) });
+}
 async function nextDay() {
   if (busy || game.over || game.finished) return;
+  if (!visited && !daily && shelf.overtaken()) return again(playing);
   busy = true;
-  tools.stop(); ui.closeBuild();
-  ui.setBusy(true);
+  const evening = JSON.stringify(game);
+  let report = null;
+  try {
+    tools.stop(); ui.closeBuild();
+    ui.setBusy(true);
+    await passNight(news => { report = news; });
+  } catch (error) {
+    console.error(error);
+    if (!reloading) battles.drop();
+    if (!report) { // the rules stopped halfway: back to the evening, which is also what is saved
+      const save = JSON.parse(evening);
+      try { swapGame(daily ? openTown(daily, save) : new Game(save)); } catch (e) { console.error(e); return trouble('The game can no longer draw your kingdom.', { stuck: true }); } // what is saved is still the evening
+      trouble('The night went wrong, so it is evening again. Nothing is lost.');
+    } // else the day has come and only the way to it was not shown
+  } finally {
+    if (!reloading) { busy = false; ui.setBusy(false); }
+  }
+  if (!report || reloading) return;
+  if (!daily) pace.next(game.day), keepPace(); else pace.next(null);
+  changed({ report });
+  passTime();
+}
+/** Dusk, the rules, and the morning. slept(report) is called as soon as the rules are done: from then on it is the next day. */
+async function passNight(slept) {
   light = null;
   const picture = !daily && game.yearDay === game.yearDays && postcard(); // the last evening of the year
   play('night');
   const night = world.playNight(); world.readyLand(game.works);
   await wait(reducedMotion ? 0 : 1300); // the kingdom changes while it is dark
   const { report } = game.nextDay(), [first, ...others] = visited || daily ? [] : byWeight(game.rivals.takeBattles()); let scene = first && battlesShown && !reducedMotion && !document.hidden;
+  report.picture = picture;
+  slept(report);
   world.setMist(morningMist(game.climateSeed, game.day, game.season.id, game.weather.id, game.weatherOn(game.day - 1).id));
   if (scene) battles.hold(first.hit);
   await wait(20); // new rules, new land and new models in separate frames
@@ -805,23 +837,16 @@ async function nextDay() {
   const rises = world.raiseLand(), risen = wait(rises * 1000); // new land climbs out of the sea as it gets light
   if (rises) play('rise');
   await night; if (scene) await risen;
-  if (scene) { save(); await battles.run(); } // a page closed meanwhile has had its battle
-  for (const facts of scene ? others : []) { const line = report.lines.find(l => l.text === facts.text); if (line) line.watch = () => watchBattle(facts); }
+  if (scene) { if (!save()) return; await battles.run(); } // a page closed meanwhile has had its battle
+  for (const facts of scene ? others : []) { const line = report.lines.find(l => l.kind === 'battle' && l.army === facts.army); if (line) line.watch = () => watchBattle(facts); }
   if (first && battlesShown && reducedMotion) try { report.scene = { src: battles.still(first).toDataURL('image/jpeg', 0.8), text: tx`Battle: ${first.land}` }; } catch { /* the news tells it all the same */ }
-  busy = false;
-  ui.setBusy(false);
-  if (!daily) pace.next(game.day), keepPace(); else pace.next(null);
-  report.picture = picture;
-  changed({ report });
-  passTime();
 }
 
 /** One of last night's battles that was only told. */
 async function watchBattle(facts) {
   if (busy || resting || game.over) return;
-  busy = true; tools.stop(); ui.closeBuild(); ui.setBusy(true);
-  battles.prepare(facts); await battles.run();
-  busy = false; ui.setBusy(false);
+  busy = true;
+  try { tools.stop(); ui.closeBuild(); ui.setBusy(true); battles.prepare(facts); await battles.run(); } catch (error) { console.error(error); battles.drop(); game.batch(() => sync()); } finally { if (!reloading) { busy = false; ui.setBusy(false); } }
 }
 
 // ---- Pointing at the map
@@ -1059,6 +1084,8 @@ function rateNow(now) {
 
 const drift = new THREE.Vector3();
 let last = performance.now(), due = 0;
+/** Every picture goes through here. When none works any more, the player hears of it instead of looking at a world that stands still. */
+const picture = steady(frame, () => { renderer.setAnimationLoop(null); trouble('The game can no longer draw your kingdom.', { stuck: true }); });
 function frame(now) {
   if (ui.coversWorld()) return; // nothing to see: leave the whole machine to the menu
   const rate = rateNow(now), gap = 1000 / rate;
@@ -1097,5 +1124,10 @@ function frame(now) {
   world.render(rate);
   if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same
 }
-renderer.setAnimationLoop(frame);
+renderer.setAnimationLoop(picture);
+let warned = false;
+for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, e => {
+  if (warned || reloading || !ours(e, location.origin)) return;
+  warned = true; ui.toast({ kind: 'trouble', text: 'Something went wrong here. If the game behaves strangely, load it again.' });
+});
 completeStyles().catch(() => {}); // without a connection the page is as old as the rest

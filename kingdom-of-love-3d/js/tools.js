@@ -1,7 +1,7 @@
 // What the player does on the map. One thing at a time (`mode`): a selected figure, planning something new, planning to move a figure, or choosing trees to raise.
 // Nothing is planned until the player taps a tile, and nothing is built until the plan is confirmed.
 import { TYPES, SIZE, landAt } from './game.js';
-import { laid, kindOf, isTree, noMoney, WATER, spanOf, tilesOf, middleOf, canTurn, canMove } from './kingdom.js';
+import { laid, kindOf, isTree, WATER, spanOf, tilesOf, middleOf, canTurn, canMove } from './kingdom.js';
 import { COLOURS } from './ground.js';
 import { raiseWords } from './raise.js';
 import { BETTER_ROADS } from './dom.js';
@@ -137,7 +137,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
       play('upgrade'); changed();
       ui.tellUpgrade(f, gain);
     };
-    if (!info.ok) { if (noMoney(info.reason)) ui.toggleSaving(f); else play('error'); } else if (f.level === 3 && TYPES[f.type].paths && game().choosing) ui.showChoice(game(), f, raise); else raise();
+    if (!info.ok) { if (info.poor) ui.toggleSaving(f); else play('error'); } else if (f.level === 3 && TYPES[f.type].paths && game().choosing) ui.showChoice(game(), f, raise); else raise();
   }
 
   // ---- A plan: something new, or a new place for a figure
@@ -195,7 +195,7 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
   function why(t, tiles = mode.tiles) {
     if (filling()) return game().whyNoGround(t.x, t.y, tiles);
     if (raising()) { const f = game().figureAt(t.x, t.y); return f && isTree(f) ? '' : 'There is no tree of yours here.'; }
-    if (mode.kind === 'move') { const { reason } = game().moveOffer(mode.figure, t.x, t.y); return noMoney(reason) ? '' : reason; }
+    if (mode.kind === 'move') { const { reason, poor } = game().moveOffer(mode.figure, t.x, t.y); return poor ? '' : reason; }
     return pretend(inRows() ? [...game().figures, ...tiles.map(planned)] : game().figures, () => game().obstacle(mode.type, t.x, t.y, t.turned));
   }
   /** What the plan costs, how much of it can be built, and why not all of it: { cost, count, reason, tiles: [{ x, y, ok }], swap }. swap: what trades places with the figure that moves. */

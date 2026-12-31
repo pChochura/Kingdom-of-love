@@ -3,6 +3,7 @@
 import { visited } from './visit.js';
 import { town } from './town.js';
 import * as shelf from './shelf.js';
+import { sumsOf } from './sums.js';
 import { ask, asPlayer, isId, kept, served, session, sessionEnded } from './remote.js';
 
 const MAP = 'kingdom-of-love-online', MINUTE = 60000, LONGEST_JOURNAL = 60000;
@@ -41,19 +42,14 @@ function bodyOf(local) {
   while (journal.length && sizeOf(journal) > LONGEST_JOURNAL) journal = journal.slice(0, -1); // the oldest page goes first
   return { name: k.name, save: k.save, journal, retired: k.retired };
 }
-/** The clock of a long journey moves without anybody playing, so it does not count. */
-async function hashOf(body) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(body, (key, value) => key === 'seen' ? undefined : value)));
-  return Array.from(new Uint8Array(bytes).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
-}
 
 /** Brings one kingdom up to date online. Returns whether anything was sent. */
 async function send(local) {
   const { kingdoms } = map, was = kingdoms[local], as = asPlayer(), body = !was?.off && as && bodyOf(local);
   if (!body) return false;
-  const hash = await hashOf(body);
+  const { sum: hash, is } = await sumsOf(body);
   if (was?.fresh) { delete was.fresh; was.hash = hash; return false; }
-  if (was?.hash === hash || was?.refused === hash) return false;
+  if (is(was?.hash) || is(was?.refused)) return false;
   const now = (entry, more) => { if (asPlayer() === as) kingdoms[local] = { id: entry.id, version: entry.version, hash, day: body.save.day, ...more }; };
   try {
     const e = entryFrom(was?.id ? await ask('PUT', `/v1/account/kingdoms/${was.id}`, { as, body: { ...body, version: was.version } }) : await ask('POST', '/v1/account/kingdoms', { as, body }));
@@ -161,7 +157,7 @@ export function settled(entry, behind) {
 }
 const behindClean = new Set();
 /** Finds out whether the state on this device is the same as what was sent last. */
-export async function compare(local) { const body = bodyOf(local); if (body && await hashOf(body) === map.kingdoms[local]?.hash) behindClean.add(local); else behindClean.delete(local); }
+export async function compare(local) { const body = bodyOf(local); if (body && (await sumsOf(body)).is(map.kingdoms[local]?.hash)) behindClean.add(local); else behindClean.delete(local); }
 
 export async function removeOnline({ id, version }) {
   await alone(async () => {

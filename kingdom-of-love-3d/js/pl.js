@@ -606,6 +606,9 @@ export const TEXTS = {
   'It could not be read, or there was no room to put the other one away. Nothing has changed.': 'Nie dało się go odczytać albo zabrakło miejsca, by odłożyć to drugie. Nic się nie zmieniło.',
   'Your own kingdom then waits under "Saved kingdoms": {0}.': 'Twoje własne królestwo poczeka wtedy w „Zapisanych królestwach”: {0}.',
   'Your present kingdom then waits for you under "Saved kingdoms".': 'Obecne królestwo poczeka na ciebie w „Zapisanych królestwach”.',
+  'Something went wrong': 'Coś poszło nie tak', 'Load the game again': 'Wczytaj grę ponownie', 'The night went wrong, so it is evening again. Nothing is lost.': 'Noc się nie udała, więc znowu jest wieczór. Nic nie przepadło.',
+  'The game can no longer draw your kingdom.': 'Gra nie może już narysować twojego królestwa.', 'Something went wrong here. If the game behaves strangely, load it again.': 'Coś poszło nie tak. Jeśli gra zachowuje się dziwnie, wczytaj ją ponownie.',
+  'To be safe, copy your kingdom as a link before you load the game again.': 'Na wszelki wypadek skopiuj swoje królestwo jako link, zanim wczytasz grę ponownie.', 'Copied. Keep it somewhere safe: opened in a browser, it brings your kingdom back.': 'Skopiowano. Zachowaj go w bezpiecznym miejscu: otwarty w przeglądarce, przywróci twoje królestwo.',
   'This browser has no room left to save your kingdom. Take it along as a link: Menu, Move to another browser.': 'W tej przeglądarce nie ma już miejsca, by zapisać królestwo. Zabierz je jako link: Menu, „Przenieś do innej przeglądarki”.',
 
   // ---- maps to start on
