@@ -14,6 +14,7 @@ import { createGround } from './ground.js';
 import { createPlans } from './plans.js';
 import { createPops } from './pops.js';
 import { byWeight, createBattles } from './battles.js';
+import { createPace } from './pace.js';
 import { iconOf } from './watch.js';
 import { residentsOf } from './residents.js';
 import { feelingsOf, lineOf } from './feelings.js';
@@ -382,7 +383,7 @@ function sync(animate = true) {
   world.setSmoke(figures3D.vents());
   world.setSeason(game.season.id, animate, l => game.ownSeason(l));
   world.setWeather(game.weather, animate);
-  world.setVeils(l => l.rival ? game.rivals.awake ? null : 'hidden' : isMine(l) || l.old ? null : 'free');
+  world.setVeils(l => !l.rival && !l.old && !isMine(l));
   world.setTraffic(game.traffic);
   people.sync(game, all);
 }
@@ -714,6 +715,8 @@ function islandView(offer) {
 const TWILIGHT = 3, LINGER = 5; // seconds until it is dark, and that the lights may still flicker
 let light = null; // on its way: { from, to, age, time }
 let resting = null; // { age }, frozen: nothing is drawn any more
+/** Where the evening begins now: in the morning the light finds its own way there, see leaveDay() in world.js. */
+const dusk = () => world.moment > 0.5 ? 0 : world.moment;
 function rest() {
   if (busy || game.over) return;
   tools.stop(); ui.closeBuild(); save(); sound.hush(TWILIGHT);
@@ -722,12 +725,12 @@ function rest() {
   controls.enabled = false;
   if (isAway() || mapped) flyTo(0, 0);
   resting = { age: 0, frozen: false };
-  light = { from: 0, to: 0.5, age: 0, time: reducedMotion ? 0 : TWILIGHT };
+  light = { from: dusk(), to: 0.5, age: 0, time: reducedMotion ? 0 : TWILIGHT };
   ui.showRest(isKept());
 }
 function wake() {
   const from = light?.time ? light.from + (light.to - light.from) * light.age / light.time : 0.5; // woken in the twilight, the sun goes back
-  light = { from, to: from < 0.32 ? 0 : 1, age: 0, time: reducedMotion ? 0 : 1.6 };
+  light = { from, to: from < 0.32 || dusk() ? dusk() : world.moment || 1, age: 0, time: reducedMotion ? 0 : 1.6 };
   const { frozen } = resting;
   resting = null; playing = true; sound.wake();
   controls.enabled = true;
@@ -746,17 +749,15 @@ const freeze = () => { if (resting?.frozen) renderer.setAnimationLoop(null); };
 const redraw = () => { if (resting?.frozen) world.render(); };
 canvas.addEventListener('webglcontextrestored', () => setTimeout(redraw, 0));
 
-// ---- Looking: the kingdom alone, without the interface, by day, in the evening or at night, for as long as the player likes. People stay out: nobody has to sleep.
-const LIGHTS = { day: 0, evening: 0.23, night: 0.5 };
-let viewing = false, lit = 0; // lit: the light that was asked for
-const strolling = () => lit === 0 && Boolean(light) && !resting && !busy; // the light comes back
-function view() {
-  if (busy || resting || game.over) return;
-  tools.stop(); ui.closeBuild(); viewing = true;
-  const to = p => { light = { from: light ? light.from + (light.to - light.from) * light.age / light.time : lit, to: p, age: 0, time: reducedMotion ? 0.01 : 2.2 }; lit = p; };
-  ui.showView({ onLight: name => { play('select'); to(LIGHTS[name]); }, onClose: () => { viewing = false; to(0); } });
-  to(LIGHTS.evening);
+// ---- The light of the day, see pace.js
+const PACE = 'kingdom-of-love-pace', pace = createPace(store.get(PACE), daily ? null : game?.day);
+const keepPace = () => { if (!visited && !daily) store.set(PACE, pace.state); };
+function moveDay(dt) {
+  if (visited || busy || resting || light) return;
+  if (playing && !game.over && !game.finished) pace.pass(dt);
+  world.setHour(pace.hour);
 }
+addEventListener('pagehide', keepPace);
 
 // ---- Coming back
 const AWAY = 3 * 3600e3;
@@ -769,7 +770,7 @@ function greet() {
   if (seen && Date.now() - seen >= AWAY && !game.over && !ui.isModal()) ui.showWelcome(game);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { battles.skip(); sound.hush(); if (playing) shelf.see(); return; }
+  if (document.hidden) { keepPace(); battles.skip(); sound.hush(); if (playing) shelf.see(); return; }
   if (!busy && shelf.overtaken()) return again(playing);
   redraw();
   if (!playing) return;
@@ -810,6 +811,7 @@ async function nextDay() {
   if (first && battlesShown && reducedMotion) try { report.scene = { src: battles.still(first).toDataURL('image/jpeg', 0.8), text: tx`Battle: ${first.land}` }; } catch { /* the news tells it all the same */ }
   busy = false;
   ui.setBusy(false);
+  if (!daily) pace.next(game.day), keepPace(); else pace.next(null);
   report.picture = picture;
   changed({ report });
   passTime();
@@ -971,21 +973,21 @@ const orders = {
   onVisit: land => { const at = world.centreOf(land); if (at) flyTo(at.x, at.z); },
   onMenu: () => { if (!busy) { left = Date.now(); showTitle(true); } },
   onTown: visitTown, onStampGift: takeStampGift, onTownAgain: () => { if (busy) return; dropTown(); again(true); }, onLeave: leaveVisit,
-  onRest: rest, onView: view, onWake: wake, onOpen: openKingdom,
+  onRest: rest, onWake: wake, onOpen: openKingdom,
   onGuide: (what, id) => {
     if (what === 'told') game.tell(id); else { game.showAround(what === 'on'); if (!game.taught) store.set(GUIDED, true); play('select'); ui.refresh(game); }
     save();
   },
 };
 /** All that a visitor can ask for. */
-const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onView', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
+const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
 const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
 const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
 ui.setPops(popsShown); ui.setBattles(battlesShown);
 const tools = createTools({
   looking: Boolean(visited),
   canvas, controls, figures3D, influence, ground, ui, play, covered, pick, tileAt, flyTo, showPlans,
-  game: () => game, busy: () => busy || viewing, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
+  game: () => game, busy: () => busy, scaleOf: (f, scale) => { const entry = shown.get(f); if (entry) figures3D.set(entry.body, { scale }); },
   showLand: (on, tiles) => world.showLand(on ? LANDS.filter(l => game.isOpen(l)) : [], tiles),
   changed: () => changed(),
   onLooked: () => { if (game.learn('look')) { ui.refresh(game); save(); } },
@@ -1072,6 +1074,7 @@ function frame(now) {
   const { target } = controls;
   if (flight) moveFlight(dt);
   if (light) moveLight(dt);
+  moveDay(dt);
   battles.frame(dt);
   moveMap(dt); // also keeps the board in reach
   animateFigures(t, dt);
@@ -1087,10 +1090,11 @@ function frame(now) {
   influence.update(t, dt);
   if (!mapped) onScreen(influence.labels, 0.9, l => ui.setLabels(apart(l)));
   outside = null;
-  pops.frame(dt, { on: playing && !busy && !viewing && !mapped && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
+  pops.frame(dt, { on: playing && !busy && !mapped && tools.idle && !ui.isModal() && !game.over, far: distance() > 21 });
   world.update(t, dt, target.x, target.z);
   if (tools.holding) world.liftMist();
-  people.update(t, dt, { gone: goneOf, night: viewing || strolling() ? 0 : world.night, season: game.season.id, x: target.x, z: target.z });
+  people.update(t, dt, { gone: goneOf, night: world.passing || resting || light ? world.night : 0, // nobody goes to bed only because it is evening
+    season: game.season.id, x: target.x, z: target.z });
   figures3D.cull(camera); across.cull(camera);
   world.render(rate);
   if (resting && (resting.age += dt) > TWILIGHT + LINGER) { resting.frozen = true; setTimeout(freeze, 0); } // from in here three.js would ask for the next picture all the same

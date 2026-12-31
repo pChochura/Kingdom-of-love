@@ -20,7 +20,7 @@ const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
 const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, SUN_FAR = 40, AROUND = 2, WIDE = 4; // AROUND, WIDE: how much more land the shadow map takes in while one town is seen from high up, and on the map
 const LAST = { ground: 1, sea: 2, sky: 3 }; // renderOrder: these are dear to paint and lie behind everything else, so they come after it and only where they show
 const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
-const DAWN = 0.85, MORNING = 60, MISTY = [14, 38]; // where the night ends and the morning begins, see KEYS; seconds until it is full day; between which of them the mist goes
+const DAWN = 0.85, DUSK = 0.2, NOON = 0.45, MISTY = [14, 38]; // where the night ends and where a day comes to rest, see KEYS; which part of a day is morning; between which seconds the mist goes
 
 /** Figures without windows or lanterns: they light no ground at night. */
 const UNLIT = new Set(['HotSpring', 'AncientTree',
@@ -865,18 +865,19 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   for (const l of GEO.filter(l => l.rival)) for (const a of [0.8, 3.1, 5]) clouds.push({ ...clouds[clouds.length - 6], a, r: 10 + cloudRng() * 4, x: l.cx, z: l.cz });
   const cloudMeshes = [4, 9, 15].map(seed => { const part = flatten(scenery.cloud(seed))[0], m = new THREE.InstancedMesh(part.geometry, cloudy, clouds.length / 3); m.userData.local = part.matrixWorld.clone(); m.frustumCulled = false; nearby.add(m); return m; });
 
-  // On the map clouds lie over land nobody has met yet, and drift apart once it is known; around islands that are still free there are a few wisps.
+  // On the map a few wisps of cloud hang around islands that are still free, and drift apart once somebody settles there.
   const veilMeshes = cloudMeshes.map(m => { const v = new THREE.InstancedMesh(m.geometry, cloudy, 96); v.userData.local = m.userData.local; v.frustumCulled = false; v.count = 0; scene.add(v); return v; });
-  let veils = []; // { land, l, thick, open, puffs }: open: how far they have gone, 0 to 1
-  /** of(land): 'hidden', 'free' or null. */
-  function setVeils(of) {
+  let veils = []; // { land, l, open, going, puffs }: open: how far they have gone, 0 to 1
+  /** has(land): whether there are any. */
+  function setVeils(has) {
     const old = new Map(veils.map(v => [v.land, v]));
     veils = GEO.flatMap(l => {
-      const kind = of(l.land), was = old.get(l.land); if (!kind && !was) return [];
-      if (was && (!kind || kind === was.kind)) { was.going = !kind; return [was]; }
-      const rng = rngFrom(300 + l.x * 7 + l.y * 13), thick = kind === 'hidden', n = thick ? 13 : 3, turn = rng() * TAU;
-      const puffs = Array.from({ length: n }, (_, i) => { const inner = thick && i > 7, a = turn + i / (inner ? 4 : thick ? 8 : n) * TAU, r = i === 12 ? 0 : inner ? 0.55 : 1.1; return { x: Math.sin(a) * r * (l.hx + (thick ? 0 : l.margin)), z: Math.cos(a) * r * (l.hz + (thick ? 0 : l.margin)) + (thick ? 1.2 : 0), y: thick ? 1.6 + rng() * 0.9 : 0.9, size: thick ? l.hx * (0.38 + rng() * 0.1) : 0.42 + rng() * 0.2, yaw: rng() * 0.8 - 0.4, sway: rng() * TAU }; });
-      return [{ land: l.land, l, kind, puffs, open: 0, going: false }];
+      const some = has(l.land), was = old.get(l.land);
+      if (was) { was.going = !some; if (some) was.open = 0; return [was]; }
+      if (!some) return [];
+      const rng = rngFrom(300 + l.x * 7 + l.y * 13), from = rng() * TAU;
+      const puffs = Array.from({ length: 3 }, (_, i) => { const a = from + i / 3 * TAU; return { x: Math.sin(a) * 1.1 * (l.hx + l.margin), z: Math.cos(a) * 1.1 * (l.hz + l.margin), y: 0.9, size: 0.42 + rng() * 0.2, yaw: rng() * TAU, sway: rng() * 9 }; });
+      return [{ land: l.land, l, puffs, open: 0, going: false }];
     });
   }
   function moveVeils(t, dt) {
@@ -885,8 +886,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (v.going) v.open = Math.min(1, v.open + dt / 3);
       const k = smooth(0.3, 1, goneOf(v.land)) * (1 - smooth(0.35, 1, v.open)); if (k < 0.01) continue;
       v.puffs.forEach((p, i) => {
-        const mesh = veilMeshes[i % 3], out = 1 + 1.3 * smooth(0, 1, v.open), flatter = v.kind === 'hidden' ? 0.75 : 0.5; if (counts[i % 3] === 96) return;
-        m4.compose(at.set(v.l.cx + p.x * out + 0.25 * Math.sin(t * 0.13 + p.sway), p.y, v.l.cz + p.z * out + 0.18 * Math.cos(t * 0.11 + p.sway)), quat.setFromEuler(turn.set(0, p.yaw, 0)), one.set(p.size * k, p.size * k * flatter, p.size * k)).multiply(mesh.userData.local);
+        const mesh = veilMeshes[i % 3], out = 1 + 1.3 * smooth(0, 1, v.open); if (counts[i % 3] === 96) return;
+        m4.compose(at.set(v.l.cx + p.x * out + 0.25 * Math.sin(t * 0.13 + p.sway), p.y, v.l.cz + p.z * out + 0.18 * Math.cos(t * 0.11 + p.sway)), quat.setFromEuler(turn.set(0, p.yaw, 0)), one.set(p.size * k, p.size * k * 0.5, p.size * k)).multiply(mesh.userData.local);
         mesh.setMatrixAt(counts[i % 3]++, m4);
       });
     }
@@ -1268,10 +1269,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     for (const n of NUMBERS) into[n] = THREE.MathUtils.lerp(a[n], b[n], k);
     sun[0] = THREE.MathUtils.lerp(s[1], e[1], j); sun[1] = THREE.MathUtils.lerp(s[2], e[2], j);
   }
-  // The morning: after the night the sun is still low, and it takes a minute until it stands where it stays. Some mornings are misty.
-  let dawn = null, early = null; // dawn: how many seconds old the morning is; early: the moment of it when the next evening began
+  // The day: from the low sun of the morning over the afternoon to the evening, where it waits for the night. Some mornings are misty.
+  let hour = null, early = null; // hour: how far the day has gone, 0 to 1, null: the light stands still; early: the moment of the morning when the next evening began
+  const momentOf = h => { if (h === null) return 0; const k = h / NOON; return h < NOON ? DAWN + (1 - DAWN) * k * (1.6 - 0.6 * k) : DUSK * ((h - NOON) / (1 - NOON)) ** 1.5; };
+  /** The night comes, by itself or because the town rests. In the morning it has to begin with the light there is, not with that of the afternoon. */
+  const leaveDay = () => { const m = momentOf(hour); early = m > 0.5 ? m : null; return early ? 0 : m; };
   const mist = { much: 0, now: 0, age: 0, left: 1, lifted: false }, steam = noSteam(); // much: of this morning, now: at this moment; left: goes to 0 once it is lifted
-  const leaveMorning = () => { if (dawn !== null) early = moment; dawn = null; };
   function moveMist(dt) {
     if (!night) mist.age += dt;
     if (mist.lifted) mist.left = Math.max(0, mist.left - dt / 0.7);
@@ -1289,9 +1292,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function setTime(p, mild = 1) {
     moment = p; mildness = mild;
     lightAt(p, now, aim);
-    if (early !== null && !posing) { // the evening came before the morning was over: from there, not from full day
-      const k = p > 0 ? 1 - smooth(0, KEYS[1].at, p) : 0; if (!k) early = null;
-      else { lightAt(early, then, aimThen); for (const c of COLORS) now[c].lerp(then[c], k); for (const n of NUMBERS) now[n] += (then[n] - now[n]) * k; aim.forEach((v, i) => { aim[i] = v + (aimThen[i] - v) * k; }); }
+    if (early !== null && p < KEYS[1].at && !posing) {
+      const k = 1 - smooth(0, KEYS[1].at, p); lightAt(early, then, aimThen); for (const c of COLORS) now[c].lerp(then[c], k); for (const n of NUMBERS) now[n] += (then[n] - now[n]) * k; aim.forEach((v, i) => { aim[i] = v + (aimThen[i] - v) * k; });
     }
     for (const c of COLORS) now[c].lerp(KEYS[0][c], 1 - mild);
     for (const n of NUMBERS) now[n] = THREE.MathUtils.lerp(KEYS[0][n], now[n], mild);
@@ -1314,13 +1316,13 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   dressWorld(1); setTime(0);
 
-  let night = null, started = 0;
+  let night = null, started = 0, sunset = 0; // sunset: the moment the night began with
   const nightLength = (reducedMotion ? NIGHT_SECONDS_REDUCED : NIGHT_SECONDS) * 1000;
   function playNight() {
     if (night) return night;
-    leaveMorning(); Object.assign(mist, { much: 0, age: 0, left: 1, lifted: false }); started = performance.now();
+    sunset = leaveDay(); Object.assign(mist, { much: 0, age: 0, left: 1, lifted: false }); started = performance.now();
     // A timer ends the night, so a hidden tab that draws no frames still gets its morning.
-    night = new Promise(done => setTimeout(() => { night = null; dawn = reducedMotion ? null : 0; setTime(reducedMotion ? 0 : DAWN); renderer.shadowMap.needsUpdate = true; done(); }, nightLength));
+    night = new Promise(done => setTimeout(() => { night = early = null; hour = reducedMotion ? null : 0; setTime(momentOf(hour)); renderer.shadowMap.needsUpdate = true; done(); }, nightLength));
     return night;
   }
 
@@ -1374,8 +1376,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function update(t, dt, x = 0, z = 0) {
     follow(x, z);
     const calm = reducedMotion ? 0.3 : 1; t *= calm; time.value = t;
-    if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(p * DAWN); }
-    else if (dawn !== null) { dawn += dt; const k = Math.min(1, dawn / MORNING); if (k === 1) dawn = null; setTime(k === 1 ? 0 : DAWN + (1 - DAWN) * k * (1.6 - 0.6 * k)); }
+    if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(sunset + (DAWN - sunset) * p); }
     moveMist(dt);
     if (yearFrom) {
       yearAge = Math.min(1, yearAge + dt / TURN); dressWorld(smooth(0, 1, yearAge));
@@ -1565,8 +1566,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       for (const p of coast) { const wet = works.length > 0 && under(p); if (wet !== Boolean(p.wet)) { p.wet = wet; growCoast(p); } }
     },
     islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait,
-    /** The light of a moment of the night, see KEYS: 0 is day. It ends the morning. */
-    setTime(p) { leaveMorning(); setTime(p); },
+    /** How far the day has gone, 0 to 1. With reduced motion the sun stands still. */
+    setHour(h) { if (night || reducedMotion) return; early = null; hour = h; const m = momentOf(h); if (m !== moment) setTime(m); },
+    /** Whether a night goes by. */ get passing() { return Boolean(night); },
+    /** The light of a moment of the night, see KEYS, while the town rests. The next setHour() ends it. */ setTime(p) { leaveDay(); setTime(p); },
+    /** The moment of this hour of the day. */ get moment() { return momentOf(hour); },
     /** How thick the mist of the coming morning is, 0 to 1: told during the night. */ setMist(much) { mist.much = much; },
     /** Takes the mist away: the player wants to see the ground. */ liftMist() { mist.lifted = true; } };
 }

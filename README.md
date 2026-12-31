@@ -64,7 +64,7 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 
 - Three islands to settle, each with something only it can produce, and ships to trade with
 - Two rival kingdoms to trade with, befriend or fight
-- Mist on some mornings, clouds over islands nobody has met yet, dolphins, and an evening view without any buttons
+- Days that go from morning to evening at the pace you play, mist on some mornings, and dolphins
 - Villagers who walk around and do chores, visitors with offers, and wishes to grant
 - A matchmaker who shows new players around, and a short “How to play” in the menu
 - A Town of the Day after your first win: ten days, one goal, the same for everyone
@@ -88,7 +88,6 @@ The layout also adapts to phones:
 | Select or plan | Click | Tap |
 | Plan a row of roads, canals, walls, sprinklers or plants | Shift and drag | Hold, then drag |
 | Move a plan, then build it | Arrow keys, then Enter | Tap another tile, then the button |
-| Look at the town in the evening or at night | Menu, *Evening view*; Escape leaves it | Menu, *Evening view* |
 | Undo | Ctrl+Z or Cmd+Z | Undo button |
 | Cancel | Escape | Cancel button |
 | Press a button of the game | Its letter: hold Shift or Alt (Option on a Mac) to see the letters, and change them in the menu under *Keyboard shortcuts* | Tap it |
@@ -100,7 +99,7 @@ All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
 The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothing about the drawing:
 
 - **Rules:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals)
-- **World:** `world.js`, `figures.js`, `people.js`, `sea-life.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
+- **World:** `world.js`, `pace.js` (how fast a day goes by), `figures.js`, `people.js`, `sea-life.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
 - **Models:** `models/`, built from the primitives in `kit.js`
 - **Interface:** `ui.js`, `watch.js`, `keys.js` (shortcuts), `tools.js`, `dom.js`
 - **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)

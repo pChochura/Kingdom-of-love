@@ -26,7 +26,6 @@ export const ICONS = {
   up: svg(line('M12 19.500V5M5.5 11.500L12 5l6.5 6.5')),
   destroy: svg(line('M4.5 7h15M9.5 7V4.500h5V7M6.5 7l1 12.500h9l1-12.500M10.3 11v5M13.7 11v5')),
   hammer: svg('<path d="M4 8.500L9.5 3l6.5 4-1.5 1.5 1 1-3 3-1-1-1.5 1.500z" fill="currentColor"/><path d="M12 11.500l8 8" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>'),
-  dusk: svg('<path d="M2.500 17h19M6.500 20.500h11M6.500 14a5.500 5.500 0 0 1 11 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M12 3v2.500M4.200 6.700l1.800 1.700M19.800 6.700l-1.800 1.700" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   moon: svg('<path d="M20 14.500A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10.500z" fill="currentColor"/><path d="M17 3.500l.8 1.9 1.9.8-1.9.8L17 8.900l-.8-1.9-1.9-.8 1.9-.8z" fill="currentColor"/>'),
   sound: svg('<path d="M3.5 9.500h3.500L12 5v14l-5-4.500H3.500z" fill="currentColor"/>' + line('M15.5 9a4.3 4.3 0 0 1 0 6M18 6a8.3 8.3 0 0 1 0 12')),
   battery: svg('<rect x="2.5" y="7" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 10h5v4h-5zM20 10h1.5v4H20z" fill="currentColor"/>'),
