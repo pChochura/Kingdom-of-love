@@ -358,7 +358,7 @@ The classic map:
 | Stonehook | 6×6 | Rock: only place for quarries |
 | Coral Cay | 5×5 | Coral: only place for pearleries |
 
-Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have [their own prices](#maps)). Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land, where a boat finds three by three tiles of water that touch the water beside the tile. The steps of a coast like a stair count, a gap one or two tiles wide does not. A harbour has one ship per level. Every settled island keeps one busy until its landing has level 4.
+Settling takes 2 days and costs $400, then $2,000, then $6,000 (other maps have [their own prices](#maps)). Harbours, fisheries, lighthouses and pearleries need a tile at the edge of the land, where a boat finds three by three tiles of water that touch the water beside the tile. The steps of a coast like a stair count, a gap one or two tiles wide does not. A harbour has one ship per level. Where their jetties run is only for the eye (`planJetties` in `js/world/sea/jetties.js`): all are planned together, so that they keep clear of each other, of boats, ships and land. Where there is no room for all, one ends at another as its branch. Every settled island keeps one busy until its landing has level 4.
 
 | Voyage | Days | Needs | Brings |
 |---|---|---|---|

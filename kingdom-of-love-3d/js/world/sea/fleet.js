@@ -9,7 +9,7 @@ import { MADE, groundHeight, inlandAt, landAt } from '../land/shape.js';
 import { HOME, SEA, TAU, clamp, smooth } from '../measures.js';
 import { ship } from '../models/isles.js';
 import { openSea, seaWay } from './chart.js';
-import { JETTY, jettyModel, jettyOf, planksAt } from './jetties.js';
+import { JETTY, jettyModel, jettyOf, offJetty, planJetties, planksAt } from './jetties.js';
 import { createSeaLife } from './sea-life.js';
 import { armed, sailboat } from './ships.js';
 
@@ -38,6 +38,8 @@ export function addFleet(world) {
   });
   const piers = new THREE.Group(); scene.add(piers);
   const jetties = new Map(); // land -> { key, model }, so that only the land where something changed is done anew
+  let plan = new Map(); // where the jetties run that stand, see planJetties()
+  const jettyAt = (x, y) => plan.get(x + ',' + y) ?? jettyOf(x, y);
   world.jettyKey = ''; world.fleet = []; world.today = 1; let guests = new Map(), quays = new Map();
   const lanes = new Map();
   /** A sea lane from one quay to another or out to the horizon: the shortest way that stays well clear of every shore, pulled smooth. */
@@ -53,12 +55,14 @@ export function addFleet(world) {
     lanes.set(key, found);
     return found;
   }
+  const homeOf = ({ j, side, out }) => [j.x, j.z, j.dx, j.dz, side, out].join();
   /** Jetties for everything on the shore, and one ship for each the kingdom owns: ferries, voyages, and the rest at rest. */
   function setShore(game, kingdoms, animate) {
-    const all = kingdoms.flatMap(k => k.figures.filter(f => JETTY.has(f.type))), built = game.figures.filter(f => JETTY.has(f.type)), key = all.map(f => f.type + f.x + ',' + f.y).sort().join();
+    const all = kingdoms.flatMap(k => k.figures.filter(f => JETTY.has(f.type))), built = game.figures.filter(f => JETTY.has(f.type)), key = all.map(f => f.type + f.x + ',' + f.y + (f.type === 'Harbour' ? '/' + f.level : '')).sort().join();
     if (key !== world.jettyKey) {
       world.jettyKey = key;
-      const runs = all.filter(f => shoreSides(f.x, f.y).length).map(f => ({ f, j: jettyOf(f.x, f.y) })), byLand = new Map(), keyOf = own => own?.map(({ f }) => f.type + f.x + ',' + f.y).sort().join();
+      const ashore = all.filter(f => shoreSides(f.x, f.y).length); plan = planJetties(ashore);
+      const runs = ashore.map(f => ({ f, j: jettyAt(f.x, f.y) })), byLand = new Map(), keyOf = own => own?.map(({ f, j }) => [f.type, f.x, f.y, j.dx, j.dz, j.length, j.side].join()).sort().join(' ');
       for (const r of runs) byLand.set(r.j.l, [...byLand.get(r.j.l) ?? [], r]);
       for (const [l, { key, model }] of jetties) if (keyOf(byLand.get(l)) !== key) { piers.remove(model); model.traverse(o => o.geometry?.dispose()); jetties.delete(l); }
       for (const [l, own] of byLand) if (!jetties.has(l)) {
@@ -74,20 +78,22 @@ export function addFleet(world) {
         if (hidden !== Boolean(p.hidden)) { p.hidden = hidden; growCoast(p); }
       }
     }
-    const berths = built.filter(f => f.type === 'Harbour').flatMap(f => { const j = jettyOf(f.x, f.y); let n = 0; return Array.from({ length: game.ships ? f.level : 0 }, (_, i) => {
+    const docks = [], berths = built.filter(f => f.type === 'Harbour').flatMap(f => { const j = jettyAt(f.x, f.y); let n = 0; return Array.from({ length: game.ships ? f.level : 0 }, (_, i) => {
       const spot = k => ({ side: k % 2 ? -1 : 1, out: Math.floor(k / 2) * 2 }), afloat = k => { const { x, z } = dockAt(j, spot(k)); return world.chart.inland(x, z) < -0.25; };
-      if (MADE) for (let k = n; k < n + 8; k++) if (afloat(k)) { n = k; break; } // created ground may lie where a ship would
-      return { j, id: f.x + ',' + f.y + '/' + i, ...spot(n++) };
+      // Neither where ground was made, nor where a ship of another harbour lies or a jetty runs.
+      const free = k => { const { x, z } = dockAt(j, spot(k)); return docks.every(o => Math.abs((x - o.x) * j.dz - (z - o.z) * j.dx) > 0.6 || Math.abs((x - o.x) * j.dx + (z - o.z) * j.dz) > 1.7) && [...plan.values()].every(o => o.x === j.x && o.z === j.z || offJetty(o, x, z) > 0.5); };
+      const able = Array.from({ length: 12 }, (_, k) => n + k).filter(k => !MADE || afloat(k)); n = able.find(free) ?? able[0] ?? n;
+      docks.push(dockAt(j, spot(n))); return { j, id: f.x + ',' + f.y + '/' + i, ...spot(n++) };
     }); });
     const old = new Map(world.fleet.map(s => [s.id, s])), next = [];
     const jobs = [...game.settled.filter(l => shoreSides(l.landing.x, l.landing.y).length && !game.joinedTo('Home').includes(l)).map(l => ({ id: 'ferry ' + l.name, land: l })), ...game.voyages.map(v => ({ id: v, voyage: v }))];
     for (const [i, berth] of berths.slice(0, MOST).entries()) {
       const job = jobs[i], id = job?.id ?? 'rest ' + berth.id, kept = old.get(id);
-      if (kept && kept.home === berth.j.x + ',' + berth.j.z && (!MADE || world.chart.inland(kept.dock.x, kept.dock.z) < -0.2)) { next.push(kept); continue; }
+      if (kept && kept.home === homeOf(berth) && (!MADE || world.chart.inland(kept.dock.x, kept.dock.z) < -0.2)) { next.push(kept); continue; }
       const out = new THREE.Vector3(berth.j.dx, 0, berth.j.dz), dock = dockAt(berth.j, berth);
       while ((berth.j.l.shape || MADE) && world.chart.inland(dock.x, dock.z) > -0.6 && dock.distanceTo(berth.j.end) > 1) dock.addScaledVector(out, -0.1); // a narrow bay has no room further out
-      const s = { id, home: berth.j.x + ',' + berth.j.z, dock, yaw: Math.atan2(out.x, out.z), age: animate ? 0 : 1e6 + i * 17, bob: i * 1.7 };
-      if (job?.land) { const { x, y } = job.land.landing, j = jettyOf(x, y); s.lane = lane(dock, j.end.clone().add(new THREE.Vector3(j.dx * 0.5 + j.dz * 0.4, 0, j.dz * 0.5 - j.dx * 0.4))); s.back = true; }
+      const s = { id, home: homeOf(berth), dock, yaw: Math.atan2(out.x, out.z), age: animate ? 0 : 1e6 + i * 17, bob: i * 1.7 };
+      if (job?.land) { const { x, y } = job.land.landing, j = jettyAt(x, y); s.lane = lane(dock, j.end.clone().add(new THREE.Vector3(j.dx * 0.5 + j.dz * 0.4, 0, j.dz * 0.5 - j.dx * 0.4))); s.back = true; }
       else if (job?.voyage.kind === 'friends') { s.lane = lane(dock, mooring('Old Kingdom', 0, false)); s.back = true; }
       else if (job) s.lane = lane(dock);
       next.push(s);
@@ -102,7 +108,7 @@ export function addFleet(world) {
     let best = f, least = Infinity; for (const o of LANDS) for (const [x, y] of TILES.get(o)) { const far = Math.hypot(x - f.x, y - f.y); if (far < least && shoreSides(x, y).length) { least = far; best = { x, y }; } } return best; }; // no sea there any more: the closest shore
   /** Where the nth foreign ship lies off a land. An army stays further out. */
   function mooring(name, n, army) {
-    const f = quayOf(name); return offshore(jettyOf(f.x, f.y), n, army);
+    const f = quayOf(name); return offshore(jettyAt(f.x, f.y), n, army);
   }
   function offshore(j, n, army) {
     const out = army ? 2.6 : 0.9, along = (n % 2 ? -1 : 1) * (1.9 + 1.1 * Math.floor(n / 2));
@@ -120,8 +126,8 @@ export function addFleet(world) {
         if (score < best) { best = score; j = to; }
       }
     }
-    if (!j) { const f = quayOf(name); j = jettyOf(f.x, f.y); }
-    const decks = figures.filter(f => JETTY.has(f.type) && shoreSides(f.x, f.y).length).map(f => jettyOf(f.x, f.y));
+    if (!j) { const f = quayOf(name); j = jettyAt(f.x, f.y); }
+    const decks = figures.filter(f => JETTY.has(f.type) && shoreSides(f.x, f.y).length).map(f => jettyAt(f.x, f.y));
     return { x: j.x, z: j.z, dx: j.dx, dz: j.dz, decks, mooring: offshore(j, 0, true), inland: (x, z) => inlandAt(j.l, x, z), height(x, z) {
       for (const k of decks) { const d = (x - k.x) * k.dx + (z - k.z) * k.dz; if (d > 0.46 && d < k.length && Math.abs((x - k.x) * k.dz - (z - k.z) * k.dx) < 0.23) return planksAt(k, d) + 0.03; }
       return Math.max(groundHeight(j.l, x, z), SEA - 0.05);
