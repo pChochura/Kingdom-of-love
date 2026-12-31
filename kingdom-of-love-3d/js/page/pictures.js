@@ -4,6 +4,7 @@ import * as shelf from '../saves/shelf.js';
 import { tr } from '../language/lang.js';
 import { clampTo } from './camera.js';
 import { LANDS, SIZE } from '../rules/game.js';
+import { EXAMPLES, withExample } from '../rules/examples.js';
 import { ALWAYS, landOf, landsFor } from '../rules/land/lands.js';
 import { visitLinkFor } from '../saves/transfer.js';
 import { drawCard, factsOf } from '../ui/pages/share.js';
@@ -63,5 +64,19 @@ export function addPictures(page) {
     return view;
   }
 
-  Object.assign(page, { townView, postcard, largeView, toShow, viewOf, islandView });
+  const drawn = new Map(), KEPT = 4; // example and view -> its picture; a phone has little room for them
+  /** View n of an example in "How to play": { image: canvas, labels, type, money, love }, or null when it cannot be drawn. See rules/examples.js. */
+  function exampleView(id, n) {
+    const key = `${id} ${n}`, example = EXAMPLES[id];
+    if (!drawn.has(key)) {
+      try {
+        const made = withExample(example, example.views[n], town => ({ ...world.townPicture(town, 960, 600, example.measure === 'love'), type: town.focus.type, money: town.money, love: town.love }));
+        if (drawn.size >= KEPT) drawn.delete(drawn.keys().next().value);
+        drawn.set(key, made);
+      } catch (e) { console.warn('No picture of this example.', e); return null; } finally { world.render(); }
+    }
+    return drawn.get(key);
+  }
+
+  Object.assign(page, { exampleView, townView, postcard, largeView, toShow, viewOf, islandView });
 }

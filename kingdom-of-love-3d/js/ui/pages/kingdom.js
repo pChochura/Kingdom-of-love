@@ -17,7 +17,7 @@ import { createTaxes } from './taxes.js';
 /** The pages of "Your kingdom". */
 export function addKingdom(ui) {
   const { onHome, onSelect, onPhoto, onVisitFair, onOpenOnline, onOpen, onVisit, onChores, onQuick, onFly, onReplant, onSave, onAdvice, onRoyal, onProject,
-    onBorrow, onPayOff, onRetire, onGuide, thumb, meter, row, entry, openDialog, openPanel, pageLink, orderButton, wonders, menuButton, nextButton,
+    onBorrow, onPayOff, onRetire, onGuide, exampleView, thumb, meter, row, entry, openDialog, openPanel, pageLink, orderButton, wonders, menuButton, nextButton,
     actions, guideSpot, buildButton } = ui;
   /** Three ideas with a reason. Working them out takes a moment, so the dialog opens first. */
   function showAdvice() {
@@ -46,7 +46,7 @@ export function addKingdom(ui) {
     setTimeout(look, 60);
   }
 
-  const guide = createGuide({ spot: guideSpot, buildButton, nextButton, openDialog, openPanel, pageLink, orderButton, onGuide });
+  const guide = createGuide({ spot: guideSpot, buildButton, nextButton, openDialog, openPanel, pageLink, orderButton, exampleView, onGuide });
 
   // ---------- your kingdom: goals, people, goods, army ----------
   const taxes = createTaxes({ row, thumb, pageLink, orderButton, onProject: () => onProject?.() });

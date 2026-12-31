@@ -94,6 +94,19 @@ checkAll('the game', {
     await button(p, 'Graj dalej').or(button(p, 'Kontynuuj')).first().waitFor();
     assert.deepEqual(faults, []);
   },
+  async 'the example towns in "How to play" are drawn, and the kingdom stays as it was'(browser) {
+    const { p, faults } = await goOn(browser, lateSave(), { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const look = () => p.evaluate(async () => { const { LANDS } = await import('/js/rules/land/lands.js'); return JSON.stringify([door.game, LANDS.map(l => [l.name, l.x, l.y]), door.world.moment]); }), before = await look();
+    await button(p, /^Menu/).click(); await button(p, /How to play/).click();
+    await button(p, /Whole quarters/).click();
+    const drawn = () => p.locator('.example-picture canvas').evaluate(c => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); return new Set(Array.from({ length: 400 }, (_, i) => data.slice(i * 5760, i * 5760 + 3).join())).size; });
+    await p.getByText('Mill: $2,269 a day').waitFor(); assert.ok(await drawn() > 50, 'the picture is empty');
+    await button(p, 'Small pond').click(); await p.getByText('Mill: $210 a day').waitFor(); assert.ok(await drawn() > 50, 'the picture is empty');
+    await p.getByRole('tab', { name: 'Market' }).click(); await p.getByText(/^Market: \$/).waitFor();
+    assert.ok(await p.evaluate(() => { const paper = document.querySelector('.dialog-help .paper'); return paper.scrollWidth <= paper.clientWidth; }), 'the page is wider than the paper');
+    assert.equal(await look(), before);
+    assert.deepEqual(faults, []);
+  },
   async 'looking around in the kingdom of somebody else changes nothing here'(browser) {
     const home = await begin(browser, { save: saved('young') }), link = await home.p.evaluate(() => door.visitLinkFor('Ada')), mine = await home.p.evaluate(() => localStorage.getItem('kingdom-of-love'));
     const p = await home.context.newPage();
