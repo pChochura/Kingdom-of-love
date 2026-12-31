@@ -24,7 +24,7 @@ import { addPanels } from './panels.js';
 import { addPieces } from './pieces.js';
 
 /**
- * given: what the page brings along: pictures, and what to do when the player asks for something (on...), see main.js. What is left out is not offered, as on a visit.
+ * given: what the page brings along: pictures, and what to do when the player asks for something (on...), see page/orders.js. What is left out is not offered, as on a visit.
  * landHere(): the island of the open sea in view, or null: prices there count for themselves.
  */
 export function createUI(given) {

@@ -1,6 +1,6 @@
 // Looking around in the kingdom of somebody else. Whether this page does that is decided here and nowhere else, once, while it loads: by its address.
 // Nothing about a visit is kept anywhere, so a reload stays there, and the way home is the address without it.
-// While `visited` is set, shelf.js writes nothing, main.js hands the interface no orders, and tools.js only selects.
+// While `visited` is set, shelf.js writes nothing, page/interface.js hands the interface no orders, and tools.js only selects.
 import { holdsVisit, readVisit } from './transfer.js';
 import { fairIdIn, fairKingdom } from '../online/remote.js';
 

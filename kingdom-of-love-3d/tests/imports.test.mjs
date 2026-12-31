@@ -33,13 +33,14 @@ const MAY = {
   saves: ['rules', 'online'],
   online: ['rules', 'language', 'saves', 'ui'], // with its own pages: the account and the World Fair
   ui: ['rules', 'language', 'saves', 'online', 'world'],
+  page: ['rules', 'language', 'saves', 'online', 'world', 'sound', 'ui', 'trouble.js'], // joins them, for main.js alone
 };
 const folder = f => f.split('/')[0];
 test('every folder asks only for those it may know', () => {
   for (const [f, list] of asks) {
     if (['main.js', 'trouble.js'].includes(f)) continue;
     assert.ok(MAY[folder(f)], `${f} stands in no folder of MAY`);
-    for (const to of list) if (to.startsWith('three')) assert.equal(folder(f), 'world', `${f} asks for ${to}`);
+    for (const to of list) if (to.startsWith('three')) assert.ok(['world', 'page'].includes(folder(f)), `${f} asks for ${to}`);
       else assert.ok(folder(to) === folder(f) || MAY[folder(f)].includes(folder(to)), `${f} asks for ${to}`);
   }
 });

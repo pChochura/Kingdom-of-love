@@ -105,7 +105,8 @@ The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what t
 - **`online/`:** the server, signing in, saving online and the World Fair
 - **`sound/`:** `sound.js` makes every sound in code, without audio files; `voices.js` holds what buildings, animals and the weather sound like, `ambience.js` decides which of it is heard
 - **`language/`:** `lang.js` translates, `pl.js` holds the Polish texts
-- **`main.js`** joins them all. `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
+- **`page/`:** joins them: the scene, the camera and the map, the kingdom being played, the night, what the player can ask for (`orders.js`) and the loop that draws every picture (`frames.js`)
+- **`main.js`** puts the parts of `page/` together and starts them. `trouble.js` keeps the picture going after a mistake and tells the player when it cannot
 
 Which folder may use which is written in `tests/imports.test.mjs`, and checked.
 
