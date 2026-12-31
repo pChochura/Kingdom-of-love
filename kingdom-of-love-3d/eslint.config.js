@@ -9,7 +9,7 @@ const known = {
     TaggedTemplateExpression({ tag, quasi }) {
       if (tag.name !== 'tx') return;
       const key = quasi.quasis.map((q, i) => (i ? `{${i - 1}}` : '') + q.value.cooked).join('');
-      if (/\p{L}/u.test(key) && !Object.hasOwn(TEXTS, key)) context.report({ node: quasi, message: `Not in js/language/pl.js: ${key}` });
+      if (/\p{L}/u.test(key) && !Object.hasOwn(TEXTS, key)) context.report({ node: quasi, message: `Not in js/language/pl/: ${key}` });
     },
   }),
 };

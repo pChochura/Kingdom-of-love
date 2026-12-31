@@ -1,5 +1,5 @@
 // The mega structures of the open sea: what they cost, what they want around them and what they can do. Pure rules without a state of their own: a figure carries how far its building is.
-// To add another: an entry in MEGA, its model in models/mega.js and its words in pl.js. An ability that is no love or money a day asks powerOf() where it takes effect, as House does for the Cathedral.
+// To add another: an entry in MEGA, its model in models/mega.js and its words in pl/. An ability that is no love or money a day asks powerOf() where it takes effect, as House does for the Cathedral.
 import { tx, tr } from '../language/lang.js';
 
 /** The four stages. Each costs a quarter of the money when the player begins it, and goods on STAGE_DAYS days. */
