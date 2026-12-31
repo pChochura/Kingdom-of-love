@@ -57,6 +57,21 @@ checkAll('the game', {
     await night(p); await awake(p, 21);
     assert.deepEqual(faults, []);
   },
+  async 'jetties on a crowded shore keep clear of each other'(browser) {
+    const g = new Game(copyOf(lateSave())), coral = LANDS.find(l => l.kind === 'coral'), { x, y, size } = coral, arm = (x0, x1, y0, y1) => { const out = []; for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) out.push({ x: i, y: j }); return out; };
+    if (!g.figureAt(coral.landing.x, coral.landing.y)) g.figures.push({ type: 'Landing', x: coral.landing.x, y: coral.landing.y, level: 1 });
+    g.money = 1e9; const h = new Game(copyOf(g));
+    h.makeGround([...arm(x - 3, x - 1, y, y + 1), ...arm(x + size, x + size + 2, y + 3, y + 3), ...arm(x, x, y + size, y + size + 2)]); h.nextDay(); h.money = 1e9; // three arms, with a corner between each two
+    for (const t of arm(x - 3, x + size + 2, y, y + size + 2)) h.place('Pearlery', t.x, t.y);
+    const { p, faults } = await goOn(browser, copyOf(h));
+    const { all, alone, together } = await p.evaluate(async () => {
+      const { JETTY, jettyOf, planJetties, tangled } = await import('/js/world/sea/jetties.js'), { shoreSides } = await import('/js/rules/kingdom.js');
+      const shore = door.game.figures.filter(f => f.type === 'Pearlery' || f.type === 'Landing').filter(f => JETTY.has(f.type) && shoreSides(f.x, f.y).length);
+      return { all: shore.length, alone: tangled(shore.map(f => jettyOf(f.x, f.y))), together: tangled([...planJetties(shore).values()]) };
+    });
+    assert.ok(all > 20 && alone > 5, `${all} jetties, ${alone} would cross`); assert.equal(together, 0);
+    assert.deepEqual(faults, []);
+  },
   async 'in Polish'(browser) {
     const { p, faults } = await begin(browser, { save: saved('young'), locale: 'pl-PL' });
     await button(p, 'Graj dalej').or(button(p, 'Kontynuuj')).first().waitFor();
