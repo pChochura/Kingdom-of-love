@@ -434,6 +434,8 @@ export function createTools({ canvas, controls, figures3D, influence, ground, ui
     stop, select, visit, upgrade, turn, startPlacing, startFilling, openBuild, undo, refresh, frame,
     /** Nothing is selected, planned or chosen. */
     get idle() { return !mode; },
+    /** Whether something is being planned on the ground. */
+    get holding() { return Boolean(holding()); },
     get selected() { return mode?.kind === 'figure' ? mode.figure : null; },
     /** What is planned last: the buttons of the plan stand beside it. */
     get planned() { const t = holding() && !stroke && mode.tiles.at(-1); return t ? { x: t.x, y: t.y, type: mode.type, turned: t.turned } : null; },

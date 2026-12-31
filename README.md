@@ -64,6 +64,7 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 
 - Three islands to settle, each with something only it can produce, and ships to trade with
 - Two rival kingdoms to trade with, befriend or fight
+- Days that go from morning to evening at the pace you play, mist on some mornings, and dolphins
 - Villagers who walk around and do chores, visitors with offers, and wishes to grant
 - A matchmaker who shows new players around, and a short “How to play” in the menu
 - A Town of the Day after your first win: ten days, one goal, the same for everyone
@@ -98,7 +99,7 @@ All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
 The files in `kingdom-of-love-3d/js/` are plain ES modules. The rules know nothing about the drawing:
 
 - **Rules:** `kingdom.js` (every kingdom), `game.js` (the player), `rivals.js` (the rivals)
-- **World:** `world.js`, `figures.js`, `people.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
+- **World:** `world.js`, `pace.js` (how fast a day goes by), `figures.js`, `people.js`, `sea-life.js`, `influence.js`, `ground.js`, `plans.js`, `picture.js`
 - **Models:** `models/`, built from the primitives in `kit.js`
 - **Interface:** `ui.js`, `watch.js`, `keys.js` (shortcuts), `tools.js`, `dom.js`
 - **Guide for new players:** `guide.js` (tasks, hints, help pages), `guide-ui.js` (how they look)

@@ -159,6 +159,15 @@ export class Climate {
   /** The next days from day on, today included: [{ day, ...weather }]. */
   forecast(day, days, options) { return Array.from({ length: days }, (_, i) => ({ day: day + i, ...this.on(day + i, options) })); }
 }
+/**
+ * How thick the mist of a morning is, 0 for none: about one morning in six, more often in autumn and after rain, never in wind, heat or drought. It is only for the eye.
+ * now, before: the ids of the weather today and yesterday.
+ */
+export function morningMist(seed, day, season, now, before) {
+  if (!['fair', 'rain', 'cold'].includes(now)) return 0;
+  const roll = dice(seed ?? 0, day, 611), often = { spring: 0.14, summer: 0.07, autumn: 0.24, winter: 0.1 }[season] + (before === 'rain' || before === 'flood' ? 0.3 : 0);
+  return roll() < often ? 0.7 + 0.3 * roll() : 0;
+}
 /** Where the kind of an island decides: deep soil keeps its water, rock catches the wind, a reef takes the storms, a volcano is hot and dry. */
 const KIND_CLIMATE = { rich: { drought: 0.5, dry: 0.5, flood: 1.5 }, rock: { wind: 1.5, storm: 1.5, flood: 0.5 }, coral: { storm: 1.5, heat: 0.5 }, volcano: { heat: 1.5, drought: 1.5, cold: 0.5 } };
 const hashText = text => { let h = 7; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };

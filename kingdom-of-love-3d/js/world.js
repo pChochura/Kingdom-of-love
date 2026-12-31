@@ -12,17 +12,21 @@ import { models as opensea } from './models/opensea.js';
 import { models as springs } from './models/springs.js';
 import { models as forest } from './models/forest.js';
 import { STANDS, TILES, isMade as madeNow } from './lands.js';
-import { wildOn, LOOK, NOISE, NOWHERE, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
+import { wildOn, LOOK, MIST, NOISE, NOWHERE, noSteam, misty, PLACES, YEAR_AT, placesTexture, rgb, dress } from './figures.js';
 import { createSky } from './sky.js';
+import { createSeaLife } from './sea-life.js';
 
 const HOME = (SIZE - 1) / 2, SEA = -0.55, TAU = Math.PI * 2;
-const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, SUN_FAR = 40, WIDE = 4; // WIDE: how much more land the shadow map takes in on the map
+const SHADOW_SPAN = 27, SHADOW_NEAR = 5, SHADOW_FAR = 75, SUN_FAR = 40, AROUND = 2, WIDE = 4; // AROUND, WIDE: how much more land the shadow map takes in while one town is seen from high up, and on the map
 const LAST = { ground: 1, sea: 2, sky: 3 }; // renderOrder: these are dear to paint and lie behind everything else, so they come after it and only where they show
 const NIGHT_SECONDS = 2.6, NIGHT_SECONDS_REDUCED = 0.5;
+const DAWN = 0.85, DUSK = 0.2, NOON = 0.45, MISTY = [14, 38]; // where the night ends and where a day comes to rest, see KEYS; which part of a day is morning; between which seconds the mist goes
 
 /** Figures without windows or lanterns: they light no ground at night. */
 const UNLIT = new Set(['HotSpring', 'AncientTree',
   'Tree', 'Conifer', 'Wheat', 'Road', 'Pond', 'Apiary', 'Vineyard', 'Canal', 'Sprinkler', 'Wall', 'GreatOak', 'Statue', 'Maypole', 'Fountain', 'RoseBed', 'Sundial', 'Dovecote', 'OldWall']);
+/** Figures in front of which nobody wears down the ground. */
+const GREEN = new Set(['HotSpring', 'AncientTree', 'Tree', 'Conifer', 'Cherry', 'Walnut', 'Wheat', 'Road', 'Pond', 'Canal', 'Sprinkler', 'Wall', 'OldWall', 'Vineyard', 'Pasture', 'Clover', 'Wildflowers', 'Heather', 'RoseBed', 'GreatOak']);
 /** Figures with a jetty of their own. */
 const JETTY = new Set(['Harbour', 'Fishery', 'Landing', 'Pearlery']);
 
@@ -281,7 +285,8 @@ function painted(options, uniforms, { head = '', color, normal = '', shine = '',
     Object.assign(s.uniforms, LOOK, SUNK, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorld, vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vUp;\n${NOISE}\n${SUNK_AT}\n${head}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vUp;\n${NOISE}\n${MIST}\n${SUNK_AT}\n${head}`)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = inMist( gl_FragColor.rgb, vWorld );')
       .replace('#include <color_fragment>', color).replace('#include <normal_fragment_maps>', normal).replace('#include <emissivemap_fragment>', shine)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${sheen}`);
   };
@@ -345,14 +350,19 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
     float edge = field + ( fbm( p * 2.6 ) - 0.5 ) * 0.42 * ( 1.0 - abs( field * 2.0 - 1.0 ) );
     vec2 cell = floor( tile ), at = fract( tile ), side = min( at, 1.0 - at );
     float own = hash( cell + 3.0 ), checker = mod( cell.x + cell.y, 2.0 );
-    vec3 earth = mix( ${rgb('#dcb27a')}, ${rgb('#ecc995')}, own * 0.55 + checker * 0.3 );
+    vec3 earth = mix( ${rgb('#dcb27a')}, ${rgb('#ecc995')}, own * 0.45 + checker * mix( 0.08, 0.3, uGrid ) );
     earth *= 0.93 + 0.1 * broad + 0.05 * fine;
     float pebble = smoothstep( 0.86, 0.93, noise( p * 13.0 + 40.0 ) );
     earth = mix( earth, ${rgb('#c4a07a')}, pebble * 0.5 );
+    // Grass comes back where nothing stands, and in front of a door, which is on the south side, the earth is worn.
+    vec2 board = uHalf * 2.0; float used = texture2D( uTiles, tile / board ).a, before = texture2D( uTiles, ( tile - vec2( 0.0, 0.42 ) ) / board ).a;
+    float tuft = smoothstep( 0.53, 0.63, noise( p * 2.3 + 60.0 ) * 0.62 + broad * 0.2 + blades * 0.18 ) * ( 1.0 - smoothstep( 0.06, 0.3, used ) );
+    earth = mix( earth, mix( earth, grass, 0.8 ), tuft );
+    earth *= 1.0 - 0.17 * smoothstep( 0.55, 0.95, max( before, used * 0.9 ) ) * smoothstep( 0.25, 0.6, noise( p * 3.1 + 25.0 ) + 0.12 );
     // The town treads its snow away: it stays in patches, so that the buildings stand out.
     earth = mix( earth, snow * vec3( 0.93, 0.95, 0.99 ), year.z * ( 0.16 + 0.5 * smoothstep( 0.5, 0.72, broad ) + 0.06 * checker ) );
     float soft = max( fwidth( tile.x ), fwidth( tile.y ) ), line = 1.0 - smoothstep( 0.016, 0.034 + soft, min( side.x, side.y ) + ( fine - 0.5 ) * 0.012 );
-    earth = mix( earth, ${rgb('#a87a48')}, line * 0.5 );
+    earth = mix( earth, ${rgb('#a87a48')}, line * mix( 0.17, 0.55, uGrid ) ); // clear lines only while the player builds
     float faint = line * mine; // no lines where an island has no tile
     wild *= 1.0 - ( 0.09 + 0.25 * uGrid ) * faint; // clear lines while the player builds: every tile is free
     wild *= 1.0 - 0.3 * smoothstep( 0.24, 0.47, edge );
@@ -368,7 +378,7 @@ const groundMaterial = uniforms => painted({ roughness: 0.95 }, uniforms, {
   shine: `float pool = texture2D( uTiles, tile / ( uHalf * 2.0 ) ).g * inside.x * inside.y; totalEmissiveRadiance += diffuseColor.rgb * ${rgb('#ff9638')} * pool * uTown * uNight * uNight * 0.6;`,
 });
 
-/** What the ground shader knows about the tiles around a land: r trodden, g lit by windows, b whether there is a tile at all. */
+/** What the ground shader knows about the tiles around a land: r trodden, g lit by windows, b whether there is a tile at all, a what stands there: nothing, a plant or a road (half), a building. */
 function tileMap(l) {
   const data = new Uint8Array(l.w * l.h * 4), tiles = new THREE.DataTexture(data, l.w, l.h, THREE.RGBAFormat);
   for (let i = 0; i < l.w * l.h; i++) data[i * 4 + 2] = !l.shape || (l.own ?? l.has)(l.x + i % l.w, l.y + Math.floor(i / l.w)) ? 255 : 0;
@@ -547,7 +557,7 @@ function plant(scene, material, { geo = GEO, few = false, seed: own = 77, models
   let land, byTile;
   const add = (kind, x, z, size, tile) => {
     if (few && (kind === 'grass' || kind === 'flowers')) { rng(); rng(); return; }
-    const place = { pos: new THREE.Vector3(x, heightAt(land, x, z) - 0.01, z), turn: rng() * TAU, size, land };
+    const place = { pos: new THREE.Vector3(x, heightAt(land, x, z) - 0.01, z), turn: rng() * TAU, size, land, low: kind === 'grass' || kind === 'flowers' };
     ((kinds[kind] ??= Array.from({ length: variants[kind] }, () => []))[Math.floor(rng() * variants[kind])]).push(place);
     (tile !== undefined ? byTile[tile] : coast).push(place);
   };
@@ -718,7 +728,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   camera.near = Math.max(camera.near, 0.5); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
 
-  const time = { value: 0 }, town = { value: 1 }, nightAmount = LOOK.uNight, uSea = SEASON_SEA;
+  const time = { value: 0 }, nightAmount = LOOK.uNight, uSea = SEASON_SEA;
   let chart = drawChart(GEO);
   scene.fog = new THREE.Fog('#aee0f6', 48, 150);
   scene.environment = environmentMap(renderer);
@@ -739,16 +749,18 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
 
   // Land and sea.
   function layBoard(l, into = scene, geometry) {
-    const grid = { value: 0 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid, uTown: town }, geometry);
+    const grid = { value: 0 }, town = { value: 1 }, n = l.w * l.h, { data, tiles } = tileMap(l), ground = groundOf(l, GEO.length > 6, tiles, { uTime: time, uNight: nightAmount, uGrid: grid, uTown: town }, geometry);
     into.add(ground);
-    return { l, ground, data, tiles, grid, stands: standsOn(l), shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
+    return { l, ground, data, tiles, grid, town, used: new Uint8Array(n), stands: standsOn(l), shown: new Float32Array(n), wanted: new Float32Array(n), wait: new Float32Array(n), lined: 0 };
   }
   const boards = GEO.map(l => layBoard(l)), charted = chartOf(chart);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(190, 64).rotateX(-Math.PI / 2), seaMaterial({ ...charted, uSea, uTime: time }));
   sea.position.y = SEA; sea.receiveShadow = true; sea.renderOrder = LAST.sea;
   const nearby = new THREE.Group(); // what the map leaves out: it is too small there, in the way, or no island to go to
   const aloft = new THREE.Group(), hills = new THREE.Group(); // of that: what is in the air, which goes first, and the hills in the haze, which sink
-  let haze = farIslands(), wild = 0; // wild: how far the land has turned into the map, 0 to 1
+  let haze = farIslands(), wild = 0, standing = 0; // wild: how far the land has turned into the map, 0 to 1; standing: the same for the town that stays the longest
+  let goneOf = () => 0; // and for each of the LANDS, see setMapped()
+  const goneAt = (l, x, y) => goneOf(l.made ? landAt(x, y) ?? LANDS[0] : l.land);
   hills.add(haze); nearby.add(hills, aloft); scene.add(sea, nearby);
 
   // Plants sway in the wind, more at the top.
@@ -853,16 +865,47 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   for (const l of GEO.filter(l => l.rival)) for (const a of [0.8, 3.1, 5]) clouds.push({ ...clouds[clouds.length - 6], a, r: 10 + cloudRng() * 4, x: l.cx, z: l.cz });
   const cloudMeshes = [4, 9, 15].map(seed => { const part = flatten(scenery.cloud(seed))[0], m = new THREE.InstancedMesh(part.geometry, cloudy, clouds.length / 3); m.userData.local = part.matrixWorld.clone(); m.frustumCulled = false; nearby.add(m); return m; });
 
+  // On the map a few wisps of cloud hang around islands that are still free, and drift apart once somebody settles there.
+  const veilMeshes = cloudMeshes.map(m => { const v = new THREE.InstancedMesh(m.geometry, cloudy, 96); v.userData.local = m.userData.local; v.frustumCulled = false; v.count = 0; scene.add(v); return v; });
+  let veils = []; // { land, l, open, going, puffs }: open: how far they have gone, 0 to 1
+  /** has(land): whether there are any. */
+  function setVeils(has) {
+    const old = new Map(veils.map(v => [v.land, v]));
+    veils = GEO.flatMap(l => {
+      const some = has(l.land), was = old.get(l.land);
+      if (was) { was.going = !some; if (some) was.open = 0; return [was]; }
+      if (!some) return [];
+      const rng = rngFrom(300 + l.x * 7 + l.y * 13), from = rng() * TAU;
+      const puffs = Array.from({ length: 3 }, (_, i) => { const a = from + i / 3 * TAU; return { x: Math.sin(a) * 1.1 * (l.hx + l.margin), z: Math.cos(a) * 1.1 * (l.hz + l.margin), y: 0.9, size: 0.42 + rng() * 0.2, yaw: rng() * TAU, sway: rng() * 9 }; });
+      return [{ land: l.land, l, puffs, open: 0, going: false }];
+    });
+  }
+  function moveVeils(t, dt) {
+    const counts = [0, 0, 0];
+    if (wild > 0) for (const v of veils) {
+      if (v.going) v.open = Math.min(1, v.open + dt / 3);
+      const k = smooth(0.3, 1, goneOf(v.land)) * (1 - smooth(0.35, 1, v.open)); if (k < 0.01) continue;
+      v.puffs.forEach((p, i) => {
+        const mesh = veilMeshes[i % 3], out = 1 + 1.3 * smooth(0, 1, v.open); if (counts[i % 3] === 96) return;
+        m4.compose(at.set(v.l.cx + p.x * out + 0.25 * Math.sin(t * 0.13 + p.sway), p.y, v.l.cz + p.z * out + 0.18 * Math.cos(t * 0.11 + p.sway)), quat.setFromEuler(turn.set(0, p.yaw, 0)), one.set(p.size * k, p.size * k * 0.5, p.size * k)).multiply(mesh.userData.local);
+        mesh.setMatrixAt(counts[i % 3]++, m4);
+      });
+    }
+    veils = veils.filter(v => v.open < 1);
+    veilMeshes.forEach((m, i) => { m.count = counts[i]; m.visible = counts[i] > 0; m.instanceMatrix.needsUpdate = true; });
+  }
+
   // Birds: one model, posed once per bird and frame, so the flock costs as many draws as one bird.
   const feathers = matte.clone(), model = scenery.bird(3), birdParts = flatten(model), birds = Array.from({ length: 6 }, (_, i) => ({ a: i < 3 ? i * 0.16 : 3 + i * 0.7, r: i < 3 ? 10.5 + (i % 2) * 0.7 : 12 + i, y: 3.4 + i * 0.35, pace: i < 3 ? 0.17 : -0.1 - i * 0.01 }));
   const birdMeshes = birdParts.map(p => { const m = new THREE.InstancedMesh(p.geometry, feathers, birds.length); m.frustumCulled = false; nearby.add(m); return m; });
 
   const boat = sailboat(); boat.scale.setScalar(1.35); scene.add(boat);
+  const life = createSeaLife({ scene, camera, level: SEA, time, reducedMotion });
 
   // ---------- jetties and ships ----------
   const KNOTS = 1.1, exits = () => [[23, -30], [-22, -30], [24, 20], [-24, 20]].map(e => openSea(chart, e)), CREAM = new THREE.Color('#fbf0da'), MOST = 48;
   let EXITS = exits();
-  const quayWood = dress(matte.clone(), 'matte'), lights = glow.clone(), shipParts = flatten(armed(ship()));
+  const quayWood = dress(matte.clone(), 'matte'), lights = misty(glow.clone()), shipParts = flatten(armed(ship()));
   // Every ship paints its own sail and trim; an army also shows its shields and spears (aSail.a = 1).
   const wood = dress(matte.clone(), 'matte', { vertex: 'attribute float aPaint; attribute vec4 aSail;', sway: `
     if ( aPaint > 2.5 ) transformed *= aSail.a;
@@ -904,6 +947,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
         model.traverse(o => { if (o.material === matte) o.material = quayWood; });
         piers.add(model); jetties.set(l, { key: keyOf(own), model });
       }
+      sinkPiers();
       // Where ships from abroad put in: beside the harbour of a land, or its landing.
       quays = new Map(all.filter(f => shoreSides(f.x, f.y).length).filter(f => f.type === 'Landing' || f.type === 'Harbour' && !landAt(f.x, f.y).shape).map(f => [landAt(f.x, f.y).name, f]));
       for (const p of coast) {
@@ -931,6 +975,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     }
     fleet = next;
   }
+  /** The jetties of a town go down with it. */
+  function sinkPiers() { for (const [l, { model }] of jetties) { const k = goneOf(l.land); model.position.y = -1.6 * smooth(0, 0.6, k); model.visible = k < 0.6; } }
   /** Where a ship lies at a jetty: on which side, and how far out from its end. */
   const dockAt = (j, { side, out }) => new THREE.Vector3(j.end.x + j.dx * (out - 0.1) + j.dz * 0.8 * side, j.end.y, j.end.z + j.dz * (out - 0.1) - j.dx * 0.8 * side);
   const quayOf = name => { const l = LANDS.find(l => l.name === name); const f = quays.get(name) ?? l.landing ?? { x: l.x + l.size - 1, y: l.y + l.size - 4 }; if (shoreSides(f.x, f.y).length) return f;
@@ -965,7 +1011,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   /** During a battle: { army, ships, clear }. army: the id of the one that is on land and not at sea now, see setTraffic(); ships: [{ x, z, yaw, color, size }] on the beach; clear(x, z): where no wild plants may stand. null: it is over. */
   let landing = null;
   /** A plant of the wild shore: not where ground was made or comes tomorrow, nor in the way of a battle or the map. */
-  const growCoast = p => p.grow(p.built || p.wet ? 0 : p.hidden || p.trodden ? wild : 1);
+  const growCoast = p => p.grow(p.built || p.wet ? 0 : p.hidden || p.trodden ? goneAt(p.land, Math.round(p.pos.x + HOME), Math.round(p.pos.z + HOME)) : 1);
   function setLanding(next) {
     landing = next;
     for (const p of coast) { const trodden = Boolean(next?.clear(p.pos.x, p.pos.z)); if (trodden !== Boolean(p.trodden)) { p.trodden = trodden; growCoast(p); } }
@@ -1084,7 +1130,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     return Math.atan2(heading.x, heading.z) + (home ? 0 : Math.PI) + (u === 1 ? Math.PI * smooth(1.5, REST, at - trip) : 0);
   }
   function moveFleet(t, dt) {
-    afloat = 0;
+    afloat = 0; life.begin(look.x, look.z);
     for (const s of fleet) {
       s.age += dt;
       let yaw = s.yaw, size = 0.95; seaAt.copy(s.dock);
@@ -1094,7 +1140,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
         s.lane.curve.getPointAt(k, seaAt); s.lane.curve.getTangentAt(k, heading);
         yaw = Math.atan2(heading.x, heading.z); size *= 1 - smooth(0.8, 1, k);
       }
-      float(t, seaAt.x, seaAt.z, yaw, size, s.bob, CREAM, false);
+      float(t, seaAt.x, seaAt.z, yaw, size, s.bob, CREAM, false); life.sail(s, seaAt.x, seaAt.z, yaw, size, dt);
     }
     for (const s of landing?.ships ?? []) float(t, s.x, s.z, s.yaw, s.size, s.x, s.color, true);
     for (const g of guests.values()) {
@@ -1114,9 +1160,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
         if (g.open) g.show = smooth(0, 0.15, g.at);
       }
       const size = 0.95 * smooth(0, 1, g.size) * (g.show ?? 1);
-      if (!g.army) { float(t, seaAt.x, seaAt.z, yaw, size, g.bob, g.color, false); continue; }
+      if (!g.army) { float(t, seaAt.x, seaAt.z, yaw, size, g.bob, g.color, false); life.sail(g, seaAt.x, seaAt.z, yaw, size, dt); continue; }
       // An army comes in a wedge of three.
-      const fx = Math.sin(yaw), fz = Math.cos(yaw), { x, z } = seaAt;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), { x, z } = seaAt; life.sail(g, x, z, yaw, size * 1.15, dt);
       for (let i = 0; i < 3; i++) { const side = i === 1 ? 0.8 : i === 2 ? -0.8 : 0, behind = i ? 0.95 : 0; float(t, x - fx * behind + fz * side, z - fz * behind - fx * side, yaw, size * (i ? 0.95 : 1.15), g.bob + i * 1.3, g.color, true); }
     }
     for (const m of shipMeshes) { m.count = afloat; m.instanceMatrix.needsUpdate = true; }
@@ -1216,20 +1262,47 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     weather.set(w, animate && !reducedMotion);
     if (!animate || reducedMotion) setTime(moment, mildness);
   }
+  const then = {}, aim = [0, 0], aimThen = [0, 0]; for (const c of COLORS) then[c] = new THREE.Color(); // aim: where the sun is, by azimuth and height
+  function lightAt(p, into, sun) {
+    const [a, b, k] = track(KEYS, p, key => key.at), [s, e, j] = track(SUN, p, key => key[0]);
+    for (const c of COLORS) into[c].lerpColors(a[c], b[c], k);
+    for (const n of NUMBERS) into[n] = THREE.MathUtils.lerp(a[n], b[n], k);
+    sun[0] = THREE.MathUtils.lerp(s[1], e[1], j); sun[1] = THREE.MathUtils.lerp(s[2], e[2], j);
+  }
+  // The day: from the low sun of the morning over the afternoon to the evening, where it waits for the night. Some mornings are misty.
+  let hour = null, early = null; // hour: how far the day has gone, 0 to 1, null: the light stands still; early: the moment of the morning when the next evening began
+  const momentOf = h => { if (h === null) return 0; const k = h / NOON; return h < NOON ? DAWN + (1 - DAWN) * k * (1.6 - 0.6 * k) : DUSK * ((h - NOON) / (1 - NOON)) ** 1.5; };
+  /** The night comes, by itself or because the town rests. In the morning it has to begin with the light there is, not with that of the afternoon. */
+  const leaveDay = () => { const m = momentOf(hour); early = m > 0.5 ? m : null; return early ? 0 : m; };
+  const mist = { much: 0, now: 0, age: 0, left: 1, lifted: false }, steam = noSteam(); // much: of this morning, now: at this moment; left: goes to 0 once it is lifted
+  function moveMist(dt) {
+    if (!night) mist.age += dt;
+    if (mist.lifted) mist.left = Math.max(0, mist.left - dt / 0.7);
+    // It comes with the first light; what is left of it when evening falls goes quickly.
+    mist.now = night && moment < 0.6 ? Math.max(0, mist.now - dt) : mist.much * (night ? smooth(0.66, DAWN, moment) : 1 - smooth(...MISTY, mist.age)) * mist.left;
+    LOOK.uMist.value = 0.78 * mist.now * (1 - 0.4 * wild) * (1 - standing); // thinner from high up, where much more sea is in view
+    LOOK.uMistTone.value.copy(now.horizon).lerp(WHITE, 0.6 * (1 - now.night)).multiplyScalar(1 - 0.35 * now.night);
+    if (!reducedMotion) { LOOK.uMistAt.value.x += dt * 0.021; LOOK.uMistAt.value.y += dt * 0.009; }
+    // Around hot springs there is always some.
+    LOOK.uSteam.value = steam; let i = 0; for (const s of steam) s.w = 0;
+    for (const l of GEO) if (l.kind === 'springs' && i < steam.length) steam[i++].set(l.cx, l.cz, Math.max(l.hx, l.hz) + 3, 0.42 * (1 - goneOf(l.land)));
+  }
   /** p: 0..1 through one night. mild: how much of it to show (reduced motion dims without moving the sun). */
   let posing = false; // for a portrait, in fair weather
   function setTime(p, mild = 1) {
     moment = p; mildness = mild;
-    const [a, b, k] = track(KEYS, p, key => key.at);
-    for (const c of COLORS) now[c].lerpColors(a[c], b[c], k).lerp(KEYS[0][c], 1 - mild);
-    for (const n of NUMBERS) now[n] = THREE.MathUtils.lerp(KEYS[0][n], THREE.MathUtils.lerp(a[n], b[n], k), mild);
+    lightAt(p, now, aim);
+    if (early !== null && p < KEYS[1].at && !posing) {
+      const k = 1 - smooth(0, KEYS[1].at, p); lightAt(early, then, aimThen); for (const c of COLORS) now[c].lerp(then[c], k); for (const n of NUMBERS) now[n] += (then[n] - now[n]) * k; aim.forEach((v, i) => { aim[i] = v + (aimThen[i] - v) * k; });
+    }
+    for (const c of COLORS) now[c].lerp(KEYS[0][c], 1 - mild);
+    for (const n of NUMBERS) now[n] = THREE.MathUtils.lerp(KEYS[0][n], now[n], mild);
     // By day the season colours light and sky; at night only a little of it is left.
     const strong = 1 - now.night * 0.7;
     for (const [c, i] of TINTED) { const v = now[c]; v.setRGB(v.r * (1 + (year[i] - 1) * strong), v.g * (1 + (year[i + 1] - 1) * strong), v.b * (1 + (year[i + 2] - 1) * strong)); }
     const glare = 1 - 0.3 * year[2] * now.night; now.power *= glare; now.fill *= glare; // snow under the moon is bright enough
     if (!posing) weather.grade(now);
-    const [s, e, j] = track(SUN, p, key => key[0]);
-    direction(THREE.MathUtils.lerp(s[1], e[1], j), THREE.MathUtils.lerp(s[2], e[2], j), sunAt);
+    direction(aim[0], aim[1], sunAt);
     if (mild < 1) sunAt.copy(restSun);
     aimLight(mild === 1 && p > 0.32 && p < 0.70 ? MOON : sunAt);
     lamp.color.copy(now.light); lamp.intensity = now.power;
@@ -1243,23 +1316,24 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   dressWorld(1); setTime(0);
 
-  let night = null, started = 0;
+  let night = null, started = 0, sunset = 0; // sunset: the moment the night began with
   const nightLength = (reducedMotion ? NIGHT_SECONDS_REDUCED : NIGHT_SECONDS) * 1000;
   function playNight() {
     if (night) return night;
-    started = performance.now();
+    sunset = leaveDay(); Object.assign(mist, { much: 0, age: 0, left: 1, lifted: false }); started = performance.now();
     // A timer ends the night, so a hidden tab that draws no frames still gets its morning.
-    night = new Promise(done => setTimeout(() => { night = null; setTime(0); renderer.shadowMap.needsUpdate = true; done(); }, nightLength));
+    night = new Promise(done => setTimeout(() => { night = early = null; hour = reducedMotion ? null : 0; setTime(momentOf(hour)); renderer.shadowMap.needsUpdate = true; done(); }, nightLength));
     return night;
   }
 
   // ---------- tiles ----------
   let changing = false, first = true;
   function showTile(b, i) {
-    const back = wild && wildOn(wild, b.l.x + i % b.l.w, b.l.y + Math.floor(i / b.l.w)), trodden = b.shown[i] * (1 - back);
+    const x = b.l.x + i % b.l.w, y = b.l.y + Math.floor(i / b.l.w), gone = wild && goneAt(b.l, x, y), back = gone && wildOn(gone, x, y), trodden = b.shown[i] * (1 - back);
     b.data[i * 4] = Math.round(trodden * 255); b.tiles.needsUpdate = true;
     const k = cleared.has(i + b.l.name) ? 0 : 1 - smooth(0, 0.6, b.stands.has(i) ? b.shown[i] : trodden);
-    b.byTile[i].forEach(p => p.grow(k));
+    const tufts = cleared.has(i + b.l.name) || b.used[i] ? 0 : 0.8 * b.shown[i]; // grass on ground that nobody uses
+    b.byTile[i].forEach((p, j) => p.grow(p.low && j % 2 === 0 ? Math.max(k, tufts) : k));
   }
   /** While the player builds: lines between the tiles of these LANDS, and no wild plants on the tiles of the plan. */
   const cleared = new Map(); // tile and land -> { b, i, kept }: kept until the ground there is trodden, or the plan is given up
@@ -1276,12 +1350,16 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function setTiles(game, kingdoms = [game], sights = []) {
     today = game.day; const under = new Set(sights.flatMap(o => o.tiles.map(String)));
     const lamps = kingdoms.flatMap(k => k.figures.filter(f => !UNLIT.has(f.type)));
+    const full = new Map(); // tile -> what stands there, as tileMap() counts it
+    for (const k of kingdoms) for (const f of k.figures) { const [w, h] = spanOf(f), much = GREEN.has(f.type) ? 128 : 255; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) full.set(f.x + i + ',' + (f.y + j), much); }
+    for (const t of under) full.set(t, 255);
     for (const b of boards) {
       const { l, data, shown, wanted, wait } = b, lit = lamps.filter(f => MADE ? f.x > l.x - 7 && f.y > l.y - 7 && f.x < l.x + l.w + 3 && f.y < l.y + l.h + 3 : landAt(f.x, f.y).name === l.name).map(f => [f.x, f.y, ...spanOf(f)]).concat(sights.filter(o => o.lit && landAt(o.x, o.y) === l.land).map(o => [o.x, o.y, o.w, o.h]));
       for (let i = 0; i < shown.length; i++) {
         const tx = i % l.w, ty = Math.floor(i / l.w), x = l.x + tx, y = l.y + ty; if (l.made && !l.has(x, y)) continue;
         const want = kingdoms.some(k => k.isAvailable(x, y)) || under.has(x + ',' + y) ? 1 : 0;
         data[i * 4 + 1] = 255 * Math.min(1, lit.reduce((sum, [fx, fy, w, h]) => { const d = Math.max(fx - x, 0, x - fx - w + 1) ** 2 + Math.max(fy - y, 0, y - fy - h + 1) ** 2; return d > 9 ? sum : sum + 0.75 * Math.exp(-d * 1.3); }, 0));
+        const used = full.get(x + ',' + y) ?? 0; if (used !== b.used[i]) { b.used[i] = data[i * 4 + 3] = used; if (want === wanted[i]) showTile(b, i); }
         if (want === wanted[i]) continue;
         wanted[i] = want; wait[i] = ((tx * 7 + ty * 13) % 5) * 0.05; changing = true;
         if (first || reducedMotion) { shown[i] = want; showTile(b, i); }
@@ -1298,7 +1376,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   function update(t, dt, x = 0, z = 0) {
     follow(x, z);
     const calm = reducedMotion ? 0.3 : 1; t *= calm; time.value = t;
-    if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(p); }
+    if (night) { const p = clamp((performance.now() - started) / nightLength, 0, 1); if (reducedMotion) setTime(0.5, Math.sin(p * Math.PI) * 0.6); else setTime(sunset + (DAWN - sunset) * p); }
+    moveMist(dt);
     if (yearFrom) {
       yearAge = Math.min(1, yearAge + dt / TURN); dressWorld(smooth(0, 1, yearAge));
       if (yearAge === 1) { yearFrom = null; if (places && !placesKey) { places.texture.dispose(); places = null; LOOK.uPlaces.value = NOWHERE; } } // all go with the calendar again
@@ -1348,7 +1427,8 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     });
     const s = 0.7 - t * 0.03; boat.position.set(4 + Math.sin(s) * 9, SEA - 0.1 + Math.sin(t * 1.1) * 0.03, 17.5 + Math.cos(s) * 3); boat.visible = !MADE || chart.inland(boat.position.x, boat.position.z) < -0.4;
     boat.rotation.set(Math.sin(t * 0.8) * 0.06, Math.atan2(-Math.cos(s) * 9, Math.sin(s) * 3) - Math.PI / 2, Math.sin(t * 1.1 + 1) * 0.05);
-    moveFleet(t, dt);
+    moveFleet(t, dt); life.update(t, dt, { chart, on: wild === 0, calm: weather.look.rain < 0.1 && weather.look.gust < 0.6 });
+    moveVeils(t, dt);
   }
 
   // A lower resolution is a last resort: it has to help, it has a floor, and it is taken back when things run well.
@@ -1374,16 +1454,23 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       if (quality * 0.85 > LOWEST) { trial = { pace, fps, quality }; setQuality(quality * 0.85); }
     } else if (quality < 1 && pace >= slowPace && now - slowAt > patience) { patience *= 2; slowAt = now; setQuality(Math.min(1, quality / 0.85)); } // each new try waits longer
   }
-  /** The map shows the islands alone, as they were before anybody came. k: how far on the way there, 0 to 1; the caller lets the figures recede() alike. */
-  function setMapped(k) {
-    if (k === wild) return;
-    wild = k; town.value = 1 - smooth(0, 0.5, k);
-    for (const b of boards) for (let i = 0; i < b.shown.length; i++) if (b.shown[i] > 0) showTile(b, i);
-    for (const p of coast) if (p.hidden && !p.built && !p.wet) p.grow(k);
-    const rise = smooth(0.5, 1, k); houses.forEach(p => p.grow(rise)); marks.forEach(m => { m.visible = rise > 0; });
-    piers.position.y = -1.6 * smooth(0, 0.6, k); piers.visible = k < 0.6; hills.position.y = -7 * smooth(0, 1, k); aloft.visible = k < 0.2; nearby.visible = k < 1;
-    // Half way, while everything changes, the shadows go over to all the land around, or back to the town.
-    const next = k < 0.5 ? 1 : WIDE;
+  /**
+   * The map shows the islands alone, as they were before anybody came. of(land): how far each is on the way there, 0 to 1. k: how far most of them are, last: how far the one is whose town stays the longest.
+   * The caller lets the figures recede() alike.
+   */
+  function setMapped(of, k, last) {
+    goneOf = of; wild = k; standing = last;
+    for (const b of boards) {
+      const gone = b.l.made ? last : of(b.l.land); b.town.value = 1 - smooth(0, 0.5, gone);
+      if (!b.l.made && gone === b.gone) continue;
+      b.gone = gone; for (let i = 0; i < b.shown.length; i++) if (b.shown[i] > 0) showTile(b, i);
+    }
+    for (const p of coast) if (p.hidden && !p.built && !p.wet) growCoast(p);
+    sinkPiers();
+    const rise = smooth(0.5, 1, of(LANDS[0])); houses.forEach(p => p.grow(rise)); marks.forEach(m => { m.visible = rise > 0; });
+    hills.position.y = -7 * smooth(0, 1, k); aloft.visible = k < 0.2; nearby.visible = k < 1;
+    // Half way, while everything changes, the shadows go over to more of the land around, or back to the town.
+    const next = k < 0.5 ? 1 : last < 0.5 ? AROUND : WIDE;
     if (next !== taken) { taken = next; takeIn(lamp, taken); follow(look.x, look.z); }
     renderer.shadowMap.needsUpdate = true;
   }
@@ -1406,7 +1493,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   }
   /** Draws one hidden day and night so that every shader is ready before play. */
   function warmUp() {
-    const flying = air.visible, smoking = smoke.visible; air.visible = smoke.visible = true;
+    const flying = air.visible, smoking = smoke.visible; air.visible = smoke.visible = true; life.warm();
     for (const p of [0.5, 0]) { setTime(p); renderer.shadowMap.needsUpdate = true; sky.position.copy(camera.position); picture.render(); }
     air.visible = flying; smoke.visible = smoking;
   }
@@ -1419,9 +1506,9 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     const made = MADE; MADE = null; // that is ground of the kingdom in play
     const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
     out.width = width; out.height = height;
-    const kept = { yearFrom, yearTo, moment, mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, SUNK.uSunkOn].map(u => [u, u.value]), alone = geo.length === 1;
+    const kept = { yearFrom, yearTo, moment, mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, LOOK.uMist, SUNK.uSunkOn].map(u => [u, u.value]), alone = geo.length === 1;
     posing = true; for (const [u] of air) u.value = 0;
-    yearFrom = null; yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; dressWorld(1); setTime(0);
+    yearFrom = null; yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; LOOK.uSteam.value = noSteam(); dressWorld(1); setTime(0);
     const sun = lamp.clone(), blanks = [];
     const mid = (k, half) => (Math.min(...geo.map(l => l[k] - l[half])) + Math.max(...geo.map(l => l[k] + l[half]))) / 2, middle = new THREE.Vector3(mid('cx', 'hx'), 0, mid('cz', 'hz'));
     const around = alone ? 1 : 3; takeIn(sun, around);
@@ -1452,7 +1539,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     renderer.shadowMap.needsUpdate = true; print.render();
     out.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
     MADE = made; posing = false; for (const [u, value] of air) u.value = value;
-    LOOK.uPlaces.value = places?.texture ?? NOWHERE; ({ yearFrom, yearTo } = kept); dressWorld(smooth(0, 1, yearAge)); setTime(kept.moment, kept.mildness);
+    LOOK.uSteam.value = steam; LOOK.uPlaces.value = places?.texture ?? NOWHERE; ({ yearFrom, yearTo } = kept); dressWorld(smooth(0, 1, yearAge)); setTime(kept.moment, kept.mildness);
     const shared = new Set([sea.geometry, ...[...flora.values()].flat().map(o => o.geometry)]);
     view.traverse(o => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.material.dispose(); o.userData.meadow?.dispose(); } });
     sun.dispose(); blanks.forEach(t => t.dispose()); map.texture.dispose(); print.dispose();
@@ -1478,5 +1565,12 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
       const under = p => works.some(w => Math.hypot(Math.max(Math.abs(p.pos.x + HOME - w.x) - 0.5, 0), Math.max(Math.abs(p.pos.z + HOME - w.y) - 0.5, 0)) < 0.5);
       for (const p of coast) { const wet = works.length > 0 && under(p); if (wet !== Boolean(p.wet)) { p.wet = wet; growCoast(p); } }
     },
-    islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setTime, warmUp, portrait };
+    islandAt, centreOf, syncLands, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait,
+    /** How far the day has gone, 0 to 1. With reduced motion the sun stands still. */
+    setHour(h) { if (night || reducedMotion) return; early = null; hour = h; const m = momentOf(h); if (m !== moment) setTime(m); },
+    /** Whether a night goes by. */ get passing() { return Boolean(night); },
+    /** The light of a moment of the night, see KEYS, while the town rests. The next setHour() ends it. */ setTime(p) { leaveDay(); setTime(p); },
+    /** The moment of this hour of the day. */ get moment() { return momentOf(hour); },
+    /** How thick the mist of the coming morning is, 0 to 1: told during the night. */ setMist(much) { mist.much = much; },
+    /** Takes the mist away: the player wants to see the ground. */ liftMist() { mist.lifted = true; } };
 }

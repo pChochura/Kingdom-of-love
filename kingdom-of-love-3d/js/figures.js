@@ -16,8 +16,11 @@ function noiseTexture() {
 /** The season of places that have one of their own, whatever the calendar says: 256 by 256 tiles with home in the middle, as spring, autumn, snow and how much of it is the place's own. See paintPlaces() in world.js. */
 export const PLACES = 256, NOWHERE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NOWHERE.needsUpdate = true;
 export const placesTexture = (data = new Uint8Array(PLACES * PLACES * 4)) => { const t = new THREE.DataTexture(data, PLACES, PLACES); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+export const noSteam = () => Array.from({ length: 4 }, () => new THREE.Vector4());
 /** Shared by every material: how much of each season there is (summer is what is left), and how strongly highlighted figures shine. */
-export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uPlaces: { value: NOWHERE }, uDry: { value: 0 }, uWet: { value: 0 }, uGust: { value: 0 }, uNight: { value: 0 }, uPulse: { value: 1 } };
+export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uPlaces: { value: NOWHERE }, uDry: { value: 0 }, uWet: { value: 0 }, uGust: { value: 0 }, uNight: { value: 0 }, uPulse: { value: 1 },
+  // Mist: how much of it, its colour, how far it has drifted, and up to four places that are never without: x, z, how far it reaches, how much.
+  uMist: { value: 0 }, uMistTone: { value: new THREE.Color('#dfeaf0') }, uMistAt: { value: new THREE.Vector2() }, uSteam: { value: noSteam() } };
 /** yearAt( place ): how much spring (x), autumn (y) and snow (z) there is at a spot of the world. */
 export const YEAR_AT = /* glsl */`
   uniform sampler2D uPlaces; uniform float uSpring, uAutumn, uSnow;
@@ -33,6 +36,18 @@ export const NOISE = /* glsl */`
   }
   float fbm( vec2 p ) { return noise( p ) * 0.55 + noise( p * 2.1 + 7.3 ) * 0.3 + noise( p * 4.3 + 3.1 ) * 0.15; }
   float cloudShade( vec2 p, float t ) { return 1.0 - 0.2 * smoothstep( 0.52, 0.74, fbm( p * 0.085 + vec2( t * 0.02, t * 0.007 ) ) ); }
+`;
+/** inMist( colour, place ): mist lies over water and low ground in drifting banks, and roofs and treetops look out of it. It needs NOISE. Every surface works it out for itself: sheets of
+ *  mist would cost a phone too much, and cut through the houses in straight lines. */
+export const MIST = /* glsl */`
+  uniform float uMist; uniform vec3 uMistTone; uniform vec2 uMistAt; uniform vec4 uSteam[4];
+  vec3 inMist( vec3 c, vec3 at ) {
+    float much = uMist;
+    for ( int i = 0; i < 4; i++ ) if ( uSteam[i].w > 0.0 ) much = max( much, uSteam[i].w * ( 1.0 - smoothstep( 0.45, 1.0, length( at.xz - uSteam[i].xy ) / uSteam[i].z ) ) );
+    if ( much < 0.004 ) return c;
+    float bank = fbm( at.xz * 0.17 + uMistAt ), top = -0.1 + 1.5 * bank;
+    return mix( c, uMistTone, much * smoothstep( top, top - 1.3, at.y ) * smoothstep( 0.4, 0.68, bank ) );
+  }
 `;
 /** A palette colour as a linear GLSL constant. */
 export const rgb = hex => `vec3(${new THREE.Color(hex).toArray().map(n => n.toFixed(4)).join()})`;
@@ -70,6 +85,24 @@ const DRESS = {
   glow: `totalEmissiveRadiance *= 1.0 - 0.8 * vYear.z * max( -vWarm, 0.0 ); totalEmissiveRadiance += ${rgb('#ff9a35')} * 1.1 * vYear.z * max( vWarm, 0.0 ) * ( 1.0 - uNight );`,
   plain: '',
 };
+/** Puts a (cloned) material into the mist that is not dressed for the seasons: what somebody wears or carries. What its shaders do already stays. */
+export function misty(material) {
+  const before = material.onBeforeCompile, key = before.toString();
+  material.onBeforeCompile = (s, renderer) => {
+    before.call(material, s, renderer); Object.assign(s.uniforms, LOOK);
+    s.vertexShader = 'varying vec3 vMisty;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 stand = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        stand = instanceMatrix * stand;
+      #endif
+      vMisty = ( modelMatrix * stand ).xyz; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMisty;\n${NOISE}\n${MIST}`)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = inMist( gl_FragColor.rgb, vMisty );');
+  };
+  material.customProgramCacheKey = () => 'misty' + key; // or three.js takes all of them for the same
+  return material;
+}
+
 /** Teaches a (cloned) material the seasons. kind: matte, water, glow (batched only) or plain. wild: plants outside the kingdom.
  *  lit: can be highlighted. sway: GLSL that moves the vertices. */
 export function dress(material, kind, { wild = false, lit = false, sway = '', uniforms = {}, vertex = '' } = {}) {
@@ -92,7 +125,8 @@ export function dress(material, kind, { wild = false, lit = false, sway = '', un
         #endif
         vSpot = ( stand * vec4( transformed, 1.0 ) ).xyz; vRoot = stand[3].xz; vYear = yearAt( vRoot ); vHigh = vSpot.y - ${wild ? 'stand[3].y' : '0.0'}; }
         ${sway}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vYear; varying vec2 vRoot; varying float vHigh; uniform float uPulse, uNight;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vYear; varying vec2 vRoot; varying float vHigh; uniform float uPulse, uNight;\n${lit ? 'varying vec3 vLit;' : ''} ${warm}\n${NOISE}\n${MIST}`)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = inMist( gl_FragColor.rgb, vSpot );')
       .replace('#include <normal_fragment_maps>', warm ? '' : look)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${warm && look}
@@ -181,8 +215,8 @@ export function createFigures(scene, { still = false } = {}) {
   }
   const local = new THREE.Matrix4();
 
-  let away = 0; // how far the town has made room for the map, see recede()
-  const leftOf = f => f.stays ? 1 : builtOn(away, Math.round(f.x + HALF), Math.round(f.z + HALF));
+  let away = () => 0; // how far the town on a tile has made room for the map, see recede()
+  const leftOf = f => { if (f.stays) return 1; const x = Math.round(f.x + HALF), y = Math.round(f.z + HALF); return builtOn(away(x, y), x, y); };
   /** key names the look: figures with the same key share the model that build() returns. stays: it belongs to the land, and is on the map too. */
   function add(key, build, x, z, stays = false) {
     const model = modelFor(key, build), f = { model, x, y: 0, z, stays, left: 1, scale: 1, ids: [], light: null, warm: 0, seen: true };
@@ -220,10 +254,9 @@ export function createFigures(scene, { still = false } = {}) {
   /** Moves or scales a figure: set(f, { x, y, z, scale }). */
   function set(f, change) { Object.assign(f, change); place(f); }
 
-  /** Makes room for the map: every figure shrinks on its own tile. k as in builtOn(). They keep their form, for pressed flat their surfaces would flicker through each other. */
-  function recede(k) {
-    if (k === away) return;
-    away = k; stale = true;
+  /** Makes room for the map: every figure shrinks on its own tile. gone(x, y): how far that land is, as in builtOn(). They keep their form, for pressed flat their surfaces would flicker through each other. */
+  function recede(gone) {
+    away = gone; stale = true;
     for (const f of figures) { const left = leftOf(f); if (left !== f.left) { f.left = left; place(f); } }
   }
 
