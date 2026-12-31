@@ -1,5 +1,5 @@
 // The player's kingdom: ranks, wishes, goals, voyages, visitors, chores and festivals on top of what every kingdom can do.
-import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, MOST_FADE, Kingdom } from './kingdom.js';
+import { near, glance, isSea, LANDS, ISLANDS, landAt, MOST_FIGURES, TYPES, WORTH, BUILDABLE, RANKS, GOODS, VOYAGES, SETTLE_COST, DEEDS, CHORES, COMFORTS, FOREIGN, WEDDING, DIFFICULTIES, SEASONS, SEASON_DAYS, VARIETY, oldRoom, goodRoom, labelOf, countOf, goodBuild, goodGround, suits, tilesOf, atShore, noMoney, signed, signedCash, signedLove, granaryGives, MOST_CHEER, fading, Kingdom } from './kingdom.js';
 import { Rivals } from './rivals.js';
 import { EFFECTS, WEATHER, SEVERITY_NAMES, HELPS } from './weather.js';
 import { TILES, STANDS, useStart, startNow, islandsNow, groundNow, moreGround, massOf, placeIsland, placeStormwatch, apart } from './lands.js';
@@ -957,13 +957,13 @@ export class Game extends Kingdom {
     this.chorePriority = [...list];
     return true;
   }
-  /** What the coming night does to love: never more than MOST_FADE is lost, and people who fix up homes give some back. The guests of a wedding night count. Wishes and visitors come on top. */
+  /** What the coming night does to love: never more than fading() allows is lost, and people who fix up homes give some back. The guests of a wedding night count. Wishes and visitors come on top. */
   get loveTonight() { return this.batch(() => this.#held(this.loveDrift, this.ceiling)); }
   /** The same without the ceiling: whether people cost more love than the town gives. */
   get loveDrift() { return this.batch(() => this.#loveWith(this.wedding) + cheerOf(this.plannedChores())); }
   /** What becomes of a change of love under a ceiling: it stops there, and what is above sinks to it slowly. */
   #held(change, ceiling) { const room = ceiling - this.love; return room < 0 ? Math.min(change, Math.max(-SINKS, room)) : Math.min(change, room); }
-  #loveWith(wedding) { return Math.max(-MOST_FADE, this.loveProduction - (wedding?.today ? wedding.love : 0)); }
+  #loveWith(wedding) { const guests = wedding?.today ? wedding.love : 0; return fading(this.loveProduction - guests, this.drain + guests); }
   /** What people without a job will do in the coming night: [{ kind, figure }]. Every five of them do one thing, the first kinds on the list first. */
   plannedChores() {
     return this.batch(() => {

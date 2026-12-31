@@ -13,8 +13,15 @@ const SIDES = [[-1, 0], [0, -1], [1, 0], [0, 1]]; // bits 1, 2, 4, 8 of the mask
 
 /** Love every inhabitant costs per day: DRAIN, and CROWD more for every person above ROOMY, as a big town is harder to please, up to MOST_EACH (at 158 people): beyond that no town could keep up. In winter COLD times that without timber to burn. LASTING: how much of what a season adds to money is left where it never ends. */
 export const DRAIN = 0.43, CROWD = 0.0155, ROOMY = 50, MOST_EACH = 2.1, COLD = 1.2, LASTING = 0.4;
-/** Love never fades by more than this in one night: there is always time to put things right. */
-export const MOST_FADE = 6;
+/**
+ * Love never fades by more than FADE in one night, and FADES more when all the love people need is missing: the more is missing, the faster it goes, in a hamlet as in a
+ * great kingdom. Full love lasts two seasons when hardly anything is missing, and about a week when nobody cares at all: there is always time to put things right.
+ */
+export const FADE = 5, FADES = 10;
+/** What becomes of a change of love in one night, when people need so much of it a day. */
+export const fading = (change, need) => change < 0 ? Math.max(-FADE - FADES * missingOf(change, need), change) : change;
+/** The share of the love people need that is missing, 0 to 1. */
+export const missingOf = (change, need) => change < 0 ? Math.min(1, -change / need) : 0;
 /** People who fix up homes give back at most this much in one night, or enough of them would make up for any shortage of love. */
 export const MOST_CHEER = 3;
 
@@ -1555,7 +1562,7 @@ export class Kingdom {
     return sum * this.rates.drain;
   }
   /** What the next night does to love. */
-  get loveChange() { return Math.max(-MOST_FADE, this.loveProduction); }
+  get loveChange() { return fading(this.loveProduction, this.drain); }
   /** The same for each of them, on average. */
   get drainEach() { return this.population ? this.drain / this.population : DRAIN * this.rates.drain; }
   get upkeep() { return this.soldiers * SOLDIER_UPKEEP * (this.figures.some(f => f.type === 'Barracks' && took(f, 'kitchen')) ? 0.5 : 1); }

@@ -86,6 +86,9 @@ export const strength = (kingdom, soldiers) => soldiers * (0.8 + kingdom.love / 
 /** Soldiers lost by the winner and the loser of a battle, of those who fought. The closer it was, the more. luck: 0 to 1. */
 export const lossesOf = (n, won, odds, luck) => Math.min(n, Math.round(n * clamp((won ? 0.1 + 0.4 * (1 - odds) : 0.3 + 0.3 * (1 - odds)) * (0.8 + 0.4 * luck), 0, 1)));
 
+/** Their love fades by at most this much a night, however much is missing: their towns are balanced with it. */
+const RIVAL_FADE = 6;
+
 const ATTITUDES = [{ from: 60, name: 'Devoted' }, { from: 20, name: 'Friendly' }, { from: -10, name: 'Neutral' }, { from: -40, name: 'Cold' }, { from: -100, name: 'Hostile' }];
 
 export class Rival extends Kingdom {
@@ -102,6 +105,7 @@ export class Rival extends Kingdom {
   get mind() { return CHARACTERS[this.info.character]; }
   /** How they feel about the player, in a word. */
   get attitude() { return this.atWar ? 'At war' : ATTITUDES.find(a => this.relation >= a.from).name; }
+  get loveChange() { return Math.max(-RIVAL_FADE, this.loveProduction); }
   /** Still a kingdom of its own. */
   get independent() { return this.status === 'free' || this.status === 'ally'; }
   /** The same ranks as the player's, and a City from the start. */
