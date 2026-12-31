@@ -2,14 +2,15 @@
 import { ALL_GOODS, COMFORTS } from './kingdom.js';
 
 export const PORTS = [
-  { id: 'farhaven', name: 'Farhaven', ruler: 'Captain Ines', color: '#4a78b5', brings: ['Fish', 'Cloth', 'Honey', 'Stone'], text: 'A harbour full of sails. Captain Ines trades with everyone.' },
-  { id: 'goldwick', name: 'Goldwick', ruler: 'Master Tobias', color: '#c08a2c', brings: ['Cheese', 'Furniture', 'Wine', 'Timber'], text: 'A town of warehouses. Master Tobias counts everything twice.' },
+  { id: 'farhaven', name: 'Farhaven', ruler: 'Captain Ines', color: '#4a78b5', brings: ['Fish', 'Cloth', 'Honey', 'Stone', 'Pearls'], text: 'A harbour full of sails. Captain Ines trades with everyone.' },
+  { id: 'goldwick', name: 'Goldwick', ruler: 'Master Tobias', color: '#c08a2c', brings: ['Cheese', 'Furniture', 'Wine', 'Timber', 'Flour', 'Truffles'], text: 'A town of warehouses. Master Tobias counts everything twice.' },
 ];
-const PEOPLE = 200, EARNS = 26, CARGO = 24; // people, what each of them brings the town a day, and units of each good it has a day
+const PEOPLE = 200, EARNS = 26, CARGO = 24, LOT = 8; // people, what each of them brings the town a day, units of each good it has a day, and how many it offers to who lacks none
 
 export class Port {
   status = 'port'; atWar = false; relation = 0; admiration = 0; deals = [];
   population = PEOPLE; moneyProduction = PEOPLE * EARNS; money = 20000; // merchants never run out of money
+  lot = LOT; // rivals have none: they only offer what the player lacks
   constructor(info) { this.id = info.id; this.info = info; }
   get supply() { return Object.fromEntries(this.info.brings.map(g => [g, CARGO])); }
   get comforts() { return COMFORTS.map(({ id, each }) => ({ id, need: Math.ceil(PEOPLE / each) })); }

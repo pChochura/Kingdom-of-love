@@ -427,7 +427,7 @@ export class Rivals {
       : !into ? tx`${name} buys ${out.n} ${out.good.toLowerCase()} a day from you for ${days} days. You get $${sum} a day.`
       : tx`You give ${name} ${out.n} ${out.good.toLowerCase()} a day and get ${into.n} ${into.good.toLowerCase()}, for ${days} days.${money > 0 ? tx` You also get $${sum} a day.` : money < 0 ? tx` You also pay $${sum} a day.` : ''}`;
   }
-  /** What a rival offers now: simple deals at a fair price, for as much as is of use to those who buy. What the player's people miss comes first. */
+  /** What a rival offers now: simple deals at a fair price, for as much as is of use to those who buy. What the player's people miss comes first. Trading towns sell all they have, missed or not. */
   dealOffers(id) {
     const r = this.get(id), g = this.#game;
     if (!r || this.#closed(r)) return [];
@@ -436,8 +436,8 @@ export class Rivals {
       const add = (list, id, o, rank) => { const reason = this.#refusal(r, o); list.push({ id, ...o, ok: !reason, reason, rank }); };
       for (const { good, spare } of r.stock) {
         const need = this.#need(good), fresh = !g.goods.includes(good) && !this.#running(r, 'in', good);
-        if (!spare || !need && !fresh || this.deals.some(d => d.out?.good === good)) continue;
-        const into = goods(good, clamp(need, Math.min(2, spare), spare));
+        if (!spare || !need && !fresh && !r.lot || this.deals.some(d => d.out?.good === good)) continue;
+        const into = goods(good, clamp(need || (fresh ? 0 : r.lot), Math.min(2, spare), spare));
         add(buys, 'sell-' + good, { out: null, in: into, money: -Math.max(5, Math.round(this.#costOf(r, into, DAYS) * kind)), days: DAYS }, need);
       }
       for (const { good, spare } of g.stock) {

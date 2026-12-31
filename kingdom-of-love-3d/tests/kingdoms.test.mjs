@@ -45,6 +45,18 @@ test('siege towers: five in all, and a kingdom that built more while some were a
   assert.deepEqual(copyOf(again), more);
   again.storm.recall(); again.nextDay();
   assert.equal(again.storm.towers, 5); assert.equal(again.storm.trip, null);
+}); 
+test('trading towns sell all their goods, also to a kingdom that makes them and lacks nothing', () => {
+  const s = saved('grown');
+  for (const r of s.rivals.list) Object.assign(r, { status: 'conquered', lands: [], figures: [], atWar: false, soldiers: 0, request: null });
+  const g = load({ ...s, rivals: { ...s.rivals, deals: [], armies: [], visits: [], ports: true } });
+  for (const { id, info } of g.rivals.ports) assert.deepEqual(g.rivals.dealOffers(id).filter(o => o.in && o.ok).map(o => o.in.good).sort(), [...info.brings].sort());
+  const had = g.flows.in.Fish ?? 0, { in: fish, money } = g.rivals.dealOffers('farhaven').find(o => o.in?.good === 'Fish');
+  assert.ok(g.made.Fish && fish.n === 8 && money < 0);
+  assert.ok(g.rivals.acceptDeal('farhaven', 'sell-Fish'));
+  assert.equal(g.flows.in.Fish, had + 8);
+  assert.ok(!g.rivals.ports.some(p => g.rivals.dealOffers(p.id).some(o => o.out?.good === 'Fish')), 'what is bought cannot be sold');
+  assert.deepEqual(copyOf(load(copyOf(g))), copyOf(g));
 });
 
 test('a save with something broken in it is refused, or it can be played', () => {
