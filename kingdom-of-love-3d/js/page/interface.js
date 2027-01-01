@@ -29,7 +29,7 @@ export function addInterface(page) {
     onLooked: () => { if (page.game.learn('look')) { ui.refresh(page.game); save(); } },
     onPop: (x, y) => { const there = pops.tap(x, y); if (there) play('select'); return there; },
     onPerson: (x, y) => { const who = personAt(x, y); if (who) { play('select'); ui.showPerson(page.game, who); } return Boolean(who); },
-    onMap: () => page.mapped, toLand: (x, y) => { const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
+    onMap: () => page.mapped, toLand: (x, y) => { const named = ui.nameAt(x, y); if (named) { play('select'); return ui.showIsland(named); } const land = landFor(x, y); if (land) { play('select'); orders.onVisit(land); } },
     inView: ({ x, y }) => { if (page.mapped) return false; const p = toScreen(x - HOME, 0, y - HOME); return p.visible && !covered(p.x, p.y); },
   });
 

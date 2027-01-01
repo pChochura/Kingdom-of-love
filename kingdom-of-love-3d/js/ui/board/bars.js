@@ -41,8 +41,9 @@ export function addBars(ui) {
   const tips = h('div', { class: 'tips', 'aria-hidden': 'true' });
   const toasts = h('div', { class: 'toasts', role: 'status' });
   const mapNames = h('div', { class: 'map-names' });
+  const hereSign = h('button', { type: 'button', class: 'here-sign', hidden: true }); // the island in view, see names.js
   const pops = h('div', { class: 'pops', 'aria-hidden': 'true', hidden: true }); // see pops.js; the bell and the list of buildings say the same to those who cannot see it
-  root.append(mapNames, pops, tips, hud, side, actions, toasts);
+  root.append(mapNames, pops, tips, hereSign, hud, side, actions, toasts);
   new ResizeObserver(() => root.style.setProperty('--hud-bottom', hud.offsetHeight + hud.offsetTop + 'px')).observe(hud);
   ui.actionsTop = 92; // how much of the bottom the buttons take: the figure menu stays above them
   new ResizeObserver(() => { if (actions.offsetHeight) root.style.setProperty('--actions', (ui.actionsTop = actions.offsetHeight + 34) + 'px'); }).observe(actions);
@@ -116,6 +117,6 @@ export function addBars(ui) {
     chips.replaceChildren(...list.map(c => h('button', { type: 'button', class: `chip ${c.cls ?? ''}`, 'aria-label': `${tr(c.text)}. ${tr(c.sub)}`, onclick: c.run }, icon(c.icon), h('b', { class: 'chip-short' }, c.short), h('span', { class: 'chip-long' }, h('b', {}, c.text), h('small', {}, c.sub)))));
   }
   Object.assign(ui, { goalsCount, kingdomButton, kingdomsButton, seaButton, mapButton, journalButton, watch, menuButton, daily, nextButton, again, adviceButton, host,
-    leaveWords, actions, noteSpot, guideSpot, side, tips, toasts, mapNames, pops, remember, keys, KEYBOARD, setBusy, buildButton, updateTonight,
+    leaveWords, actions, noteSpot, guideSpot, side, tips, toasts, mapNames, hereSign, pops, remember, keys, KEYBOARD, setBusy, buildButton, updateTonight,
     updateUndo, QUICK, priceAt, updateQuick, updateChips });
 }

@@ -150,8 +150,8 @@ export default {
 
   // ---- land out of the sea
   'Land out of the sea': 'Ląd z morza', 'Make land': 'Usyp ląd', 'The next tile: {0}': 'Następne pole: {0}', 'Tomorrow morning: {0}.': 'Jutro rano: {0}.',
-  'Have ground made in the sea beside your land. It is ordinary ground with the seasons of home, and islands may grow together. Inside the dashed border around a special island its own buildings can stand on it.': 'Każ usypać ląd w morzu przy swoich brzegach. To zwykła ziemia z porami roku jak w domu, a wyspy mogą się ze sobą połączyć. Wewnątrz przerywanej granicy wokół niezwykłej wyspy mogą na niej stać budynki tej wyspy.',
-  'Green: inside the border of {0}. Its own buildings can stand there.': 'Na zielono pola wewnątrz granicy: {0}. Mogą tam stać budynki tej wyspy.',
+  'Have ground made in the sea beside your land. Inside the dashed border, 3 tiles around an island, it is just like the island: the same season, weather and soil, and its own buildings can stand there. Further out it is like home. Islands may grow together.': 'Każ usypać ląd w morzu przy swoich brzegach. Wewnątrz przerywanej granicy, 3 pola wokół wyspy, jest taki sam jak wyspa: ma tę samą porę roku, pogodę i glebę, i mogą tam stać jej budynki. Dalej jest jak w domu. Wyspy mogą się ze sobą połączyć.',
+  'Green: inside the border of {0}. It will be just like the island.': 'Na zielono pola wewnątrz granicy: {0}. Będzie tam tak samo jak na wyspie.',
   '{0} the water beside your land, or hold and drag over it. The next tile costs {1}.': 'Wskaż wodę przy swoim brzegu albo przytrzymaj i przeciągnij. Następne pole kosztuje {1}.',
   'Let go when you have them all. Nothing is made yet.': 'Puść, gdy wybierzesz wszystkie. Nic jeszcze nie powstaje.', '{0} of {1} can be made. {2}': 'Da się usypać {0} z {1}. {2}',
   'It is there in the morning. Every tile makes the next one dearer.': 'Ląd będzie gotowy rano. Każde pole podnosi cenę następnego.', 'Make {0} for {1}': 'Usyp {0} za {1}', 'Make for {0}': 'Usyp za {0}',
@@ -162,4 +162,15 @@ export default {
   'Ordered {0} {1} of new land': 'Zamówiony nowy ląd: {0} {0#pole|pola|pól}', 'New land has risen from the sea: {0} {1}.': 'Z morza wyłonił się nowy ląd: {0} {0#pole|pola|pól}.',
   '{0} {1} of new land could not be made. You have your money back.': 'Nie udało się usypać lądu: {0} {0#pole|pola|pól}. Pieniądze wróciły do ciebie.',
   'This only works inside the border around the island.': 'To działa tylko wewnątrz granicy wokół wyspy.',
+
+  // ---- the page of one island
+  '{0} now': 'Teraz: {0}', 'Land': 'Ląd', 'What is special here': 'Co tu jest wyjątkowego', 'The same season as at home.': 'Ta sama pora roku co w domu.', 'At home it is {0}.': 'W domu jest teraz {0}.',
+  'The Season Clock holds it here until the year is over.': 'Zegar Pór Roku zatrzymał ją tu do końca roku.', 'This season never ends here.': 'Ta pora roku nigdy się tu nie kończy.',
+  'Your first island, where the kingdom began.': 'Twoja pierwsza wyspa. Tu zaczęło się królestwo.', 'It was the island of the Storm Queen. Now it is yours for good.': 'To była wyspa Królowej Burz. Teraz jest twoja na zawsze.',
+  'Houses beside the crater lose love, as they do beside a quarry.': 'Domy przy kraterze tracą miłość, tak jak przy kamieniołomie.',
+  'Every old wall raises love by 0.3% a day, and a dig site beside walls finds more. They can be dug out for nothing.': 'Każdy stary mur daje 0,3% miłości dziennie, a wykopaliska przy murach znajdują więcej. Mury można rozebrać za darmo.',
+  'The hot spring raises love by 1% a day and counts as green for the houses beside it.': 'Gorące źródło daje 1% miłości dziennie, a dla domów obok liczy się jak zieleń.',
+  'Every ancient tree raises love by 1% a day and counts as green for houses up to 2 tiles away.': 'Każde prastare drzewo daje 1% miłości dziennie, a dla domów do 2 pól dalej liczy się jak zieleń.',
+  '{0} made out of the sea': 'w tym usypane z morza: {0}', '{0} of it lie further out.': 'Dalej od brzegu leży: {0}.',
+  'New land up to {0} tiles from its old shore is just like the island: the same season, weather and soil, and its own buildings can stand there. Further out it is like home.': 'Nowy ląd do {0} pól od dawnego brzegu jest taki sam jak wyspa: ma tę samą porę roku, pogodę i glebę, i mogą tam stać jej budynki. Dalej jest jak w domu.',
 };

@@ -72,6 +72,7 @@ export function addMap(page) {
     for (const l of gone.keys()) if (!LANDS.includes(l)) gone.delete(l);
     if (changed) showMapped();
     if (page.mapped) page.ui.setNames(names());
+    page.ui.setHere(inView());
   }
   /** Draws every town as far as it is gone, see gone. of(land): something else instead, for a moment. */
   function showMapped(of = goneOf) {
@@ -80,18 +81,19 @@ export function addMap(page) {
     crowd.visible = k < 0.5; crowd.position.y = -4 * k;
   }
   const isMine = l => l === LANDS[0] || page.game.isSettled(l) || Boolean(l.rival) && page.game.lands.includes(l.name);
+  const seasonOn = l => isMine(l) ? page.game.seasonAt(l).id : '', wordsFor = l => l === LANDS[0] && visited ? 'First island' : l.name;
+  /** The land that the view is on, as long as its own name is not on the map; null over open sea. */
+  const inView = () => offLand(centre, controls.target) < 4 && (!page.mapped || goneOf(centre) <= 0.5) ? { land: centre, text: wordsFor(centre), season: seasonOn(centre) } : null;
   /** The names on the map: home, then the player's islands, the newest first, then all others. Where two would overlap the earlier one stays. */
   function names() {
     const [home, ...rest] = LANDS, own = rest.filter(isMine).reverse();
     return [home, ...own, ...rest.filter(l => !own.includes(l))].filter(l => (l !== centre || goneOf(l) > 0.5) && world.centreOf(l)).map(l => {
       const { x, front } = world.centreOf(l), p = toScreen(x, 0, front); // along the shore, so that the land can be seen
-      return { land: l, text: l === home && visited ? 'First island' : l.name, kind: l === home ? 'home' : isMine(l) ? 'mine' : 'other', x: p.x, y: p.y, visible: p.visible };
+      return { land: l, text: wordsFor(l), kind: l === home ? 'home' : isMine(l) ? 'mine' : 'other', season: seasonOn(l), x: p.x, y: p.y, visible: p.visible };
     }).filter(n => n.visible);
   }
-  /** The island that a tap on the map means: the one with that name, or the nearest one. */
+  /** The island that a tap beside the names means: the nearest one. */
   function landFor(x, y) {
-    const named = page.ui.nameAt(x, y);
-    if (named) return named;
     const p = groundAt(x, y), best = p && closestLand(p);
     return best && offLand(best, p) < distance() * 0.04 ? best : null;
   }

@@ -4,6 +4,22 @@ import { Game, LANDS } from '../../js/rules/game.js';
 import { copyOf, lateSave, saved } from '../player.mjs';
 import { anew, awake, begin, button, checkAll, day, goOn, keptDay, night } from './page.mjs';
 
+/** A name on the map and the sign of the island in view tell about it, a tap on the land goes there. */
+const namesTell = phone => async browser => {
+  const { p, faults } = await goOn(browser, lateSave(), phone ? { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true } : {});
+  const title = name => p.locator('dialog[open] h2', { hasText: name }), press = (x, y) => phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y), shut = async () => { await p.keyboard.press('Escape'); await p.locator('dialog[open]').waitFor({ state: 'detached' }); };
+  const settled = () => p.waitForFunction(() => !door.flying && [...document.querySelectorAll('.map-name:not([hidden])')].every(e => e.getBoundingClientRect().x > 0)); // with less motion the names are in the corner for one picture
+  await p.locator('.here-sign', { hasText: 'Home' }).click(); await title('Home').waitFor();
+  assert.equal(await p.locator('[data-k="go-there"]').count(), 0); await shut();
+  await p.evaluate(() => door.toggleMap()); const sign = p.locator('.map-name.other', { hasText: 'Greenholm' }); await sign.waitFor(); await settled();
+  const r = await sign.boundingBox(); await press(r.x + r.width / 2, r.y + r.height / 2); await title('Greenholm').waitFor(); assert.ok(await p.evaluate(() => door.mapped)); await shut(); assert.ok(await p.evaluate(() => door.mapped));
+  await sign.focus(); await p.keyboard.press('Enter'); await title('Greenholm').waitFor();
+  await p.locator('[data-k="go-there"]').click(); await p.locator('.here-sign', { hasText: 'Greenholm' }).waitFor();
+  await p.evaluate(() => door.toggleMap()); await p.locator('.map-name', { hasText: 'Rosmere' }).waitFor(); await settled();
+  const at = await p.evaluate(() => door.screenOf('Coral Cay')); await press(at.x, at.y - 4); await p.locator('.here-sign', { hasText: 'Coral Cay' }).waitFor(); assert.equal(await p.locator('dialog[open]').count(), 0);
+  assert.deepEqual(faults, []);
+};
+
 checkAll('the game', {
   async 'a new kingdom: build, sleep, and find it again after a reload'(browser) {
     const { p, faults } = await begin(browser);
@@ -27,6 +43,24 @@ checkAll('the game', {
     assert.equal(await keptDay(p), 21);
     assert.deepEqual(faults, []);
   },
+  async 'every island has a page with its season, and new land has the look of it the same morning'(browser) {
+    const { p, faults } = await goOn(browser, lateSave());
+    const at = await p.evaluate(async () => {
+      const { game } = door, { LANDS } = await import('/js/rules/game.js'), l = LANDS.find(o => o.kind === 'rich'), x = l.x + l.w, y = l.y + 3;
+      game.figures.push({ type: 'Landing', x: l.landing.x, y: l.landing.y, level: 1 }); game.settle();
+      game.clock = { year: game.year, land: l.name, season: 'winter' }; game.makeGround([0, 1, 2, 3, 4].map(i => ({ x: x + i, y }))); await door.nextDay();
+      const { LOOK, PLACES } = await import('/js/world/figures.js'), { data } = LOOK.uPlaces.value.image, own = [0, 1, 2, 3, 4].map(i => Math.round(data[((y + PLACES / 2) * PLACES + x + i + PLACES / 2) * 4 + 3] / 2.55));
+      return { name: l.name, own };
+    });
+    assert.deepEqual(at.own, [100, 100, 100, 50, 0]);
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => door.showSea('mine'));
+    await p.locator(`[data-k="go-island-${at.name}"]`).click();
+    await p.getByText('Winter now').waitFor(); await p.getByText('Plants never age here', { exact: false }).waitFor();
+    assert.deepEqual(faults, []);
+  },
+  'a name on the map tells about its island, a tap on the land goes there': namesTell(false),
+  'the same with a finger on a phone': namesTell(true),
   async 'two quick taps press twice and are kept from zooming the page'(browser) {
     const { p, faults } = await goOn(browser, saved('young'), { hasTouch: true });
     const taps = await p.evaluate(() => {

@@ -132,6 +132,7 @@
   .kingdoms .page-link { min-height: 104px; } .kingdoms .page-mark .icon { width: 62px; height: 62px; } .kingdoms .page-words b { font-size: 23px; }
   .own-islands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .own-islands b { font-size: 17px; }
   .own-islands li { gap: 2px; padding: 6px 3px 6px 13px; }
+  .own-islands .island-open { padding-right: 0; } .own-islands .island-open .page-arrow { display: none; }
   .own-islands li:first-child, .own-islands .old-land { grid-column: 1 / -1; } .own-islands .old-land { flex-wrap: wrap; gap: 8px; padding: 12px 15px 16px; } .own-islands .old-land > div { flex: 1 0 100%; gap: 12px; } .own-islands .old-land .btn { flex: 1; }
 }
 @media (max-width: 380px) {

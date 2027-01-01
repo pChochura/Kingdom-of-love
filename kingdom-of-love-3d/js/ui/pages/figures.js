@@ -1,7 +1,7 @@
 // What the player reads about a building or a plant: its card, the ways it can go, and what is lost with it.
 import { tr, tx } from '../../language/lang.js';
 import { LANDS, SEASONS, TYPES, landAt, perkOf } from '../../rules/game.js';
-import { VIEW, kindOf, placesFor, woodQuality } from '../../rules/kingdom.js';
+import { VIEW, kindOf, placesFor, soilAt, woodQuality } from '../../rules/kingdom.js';
 import { FINDS } from '../../rules/land/finds.js';
 import { calmOf } from '../../rules/mega.js';
 import { groupOf as needOf } from '../../rules/needs.js';
@@ -67,7 +67,7 @@ export function addFigures(ui) {
     if (type === 'Museum') add('star', 'On show', tx`${game.finds.length} of ${FINDS.length}`, game.finds.length ? game.finds.length < FINDS.length ? 'Every new find raises more love.' : 'Everything is found.' : 'A dig site has to find something first.');
     if (type === 'Bank' && game.debt) add('coin', 'Loan', cash(game.debt.owed), tx`The bank takes ${cash(game.debt.night)} a night. It has to stay until the loan is paid back.`);
     if (type === 'IceCellar') { const { larder, larderRoom } = game; add('crate', 'In the ice', tx`${larder} of ${larderRoom}`, larder >= larderRoom ? 'It is full.' : 'Every night the food goes in that homes and deals leave.'); }
-    if (type === 'House' && (game.isCosy(f) || game.coldHomes.has(f) && game.ownSeason(landAt(f.x, f.y)))) { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
+    if (type === 'House' && (game.isCosy(f) || game.coldHomes.has(f) && game.ownSeason(soilAt(f.x, f.y)))) { const cosy = game.isCosy(f); add('winter', cosy ? 'Cosy' : 'Chilly', cosy ? signedLove(f.level * VIEW) : '', cosy ? 'Its stove is warm. Where it is always winter, that is worth love.' : 'The kingdom has no timber for its stove. People here cost more love.'); }
     if (type === 'Wheat') { const why = fieldWords(game, f); if (why) add('up', 'What holds it back', '', why, 'field'); }
     if (woodQuality(type) > 1) add('leaf', 'Wood', `×${woodQuality(type)}`, 'Sawmills earn that much more from it than from a plain tree.', 'brief');
     if (TYPES[type].perennial) { const now = Boolean(game.bloomMask(f.x, f.y)), turn = bloomTurn(game, f, now); add('spring', 'Flowers', !turn ? now ? 'In bloom all year' : 'Resting all year' : now ? tx`In bloom until ${turn}` : tx`Resting until ${turn}`, now ? 'Bees find food here.' : 'It never dies of the cold. Bees find nothing here until then.', 'brief'); }

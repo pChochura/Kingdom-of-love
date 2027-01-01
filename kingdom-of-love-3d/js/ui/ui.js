@@ -63,7 +63,7 @@ export function createUI(given) {
     showAdvice, guide, fair, old, folk, showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, setSound, setSaver, setPops, setBattles,
     showTrouble, showMove, askBring, showBadLink, showNotKept, rest, battle, showTitle, hideTitle, showFinale, showEnd, openBuild, closeBuild, showPlacing,
     setPlacing, movePlacing, hidePlacing, showAgain, showFigureMenu, tellUpgrade, moveFigureMenu, hideFigureMenu, clearJournal, showReport, foldNote,
-    showJournal, toast, closeToast, setLabels, setNames, nameAt, setMap } = ui;
+    showJournal, toast, closeToast, setLabels, setNames, nameAt, setHere, showIsland, setMap } = ui;
 
   // Open dialogs handle Escape themselves, except panels, which go back a page; below them the newest panel goes first.
   document.addEventListener('keydown', e => {
@@ -75,5 +75,5 @@ export function createUI(given) {
   });
 
   return { ...rest, ...battle, pops, setPops, setBattles, showPerson: folk.showPerson, askStage: mega.askStage, updatePrices: () => { if (ui.lastGame && !visited) { updateQuick(ui.lastGame); ui.placing?.draw(); } }, showStory: guide.showStory, showTown: daily.showAbout, showTownEnd: daily.showEnd, showOld: old.showOld, showMove, showTrouble, clearJournal, afterBack, askBring, showBadLink, showMissing: then => fair.showMissing(then, leaveWords), showNotKept, refresh, setBusy, setSound, setSaver, showTitle, hideTitle, openBuild, closeBuild, showPlacing, setPlacing, movePlacing, hidePlacing, showAgain, showChoice, showAdvice, tellUpgrade, showFigureMenu, moveFigureMenu, hideFigureMenu, showInfo, toggleSaving, showDestroy,
-    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, setLabels, setNames, nameAt, setMap, toast, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!ui.build };
+    showKingdom, showGoals, showArmy, showSea, showRivals, showVisitor, showJournal, showReport, setLabels, setNames, nameAt, setHere, showIsland, setMap, toast, showEnd, showFinale, isModal, sheet: () => compact.matches, setArrows: watch.setArrows, coversWorld: () => !!ui.build };
 }

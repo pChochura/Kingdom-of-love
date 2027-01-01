@@ -36,7 +36,7 @@ function walkTo(walk, to) {
  * game(): the kingdom played now. busy(): the night is running. changed(): call after every change.
  * pick(x, y): { figure, tile, island } under a point of the screen, tileAt(x, y, height): only the tile, on land or not; height: seen that far above the ground. covered(x, y): a panel is there.
  * showPlans(figures, blocked): draws figures that do not stand yet, blocked: in red, as they cannot stand there. showLand(on, tiles, sea): sea: land is made, so the borders on the water stand out; the lines between the tiles that can be built on, without the wild plants on some of them. scaleOf(f, scale): sizes the body a figure of the kingdom has.
- * onMap(): only the islands are in view, and a tap goes to one of them: toLand(x, y).
+ * onMap(): only the islands are in view, and a tap goes to one of them, or on its name tells about it: toLand(x, y).
  * onPop(x, y): whether a note over the town was there, which has done what it does.
  * onPerson(x, y): the same for somebody of the town. Buildings, plants and ground to build on come first, but not roads: people walk there.
  * looking: figures can only be selected, nothing can be planned or changed.

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { YEAR_AT, rgb } from '../figures.js';
-import { GEO, atOnce, heightAt, isMade, landAt, numberOf, survey } from './shape.js';
+import { GEO, atOnce, heightAt, numberOf, soilOf, survey } from './shape.js';
 import { HOME, LAST, SEA, clamp, smooth } from '../measures.js';
 import { painted } from '../painted.js';
 import { SEASON_SEA, WATER_LOOK } from '../sea/water.js';
@@ -136,12 +136,13 @@ export function tileMap(l) {
 }
 /** The tiles of a land, as tileMap() counts them, where something stands before anybody comes. */
 export const standsOn = l => new Set((l.stands ?? []).flatMap(([x, y]) => (l.kind === 'volcano' ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]]).map(([i, j]) => (y + j) * l.w + x + i)));
-/** The colour the grass leans to, times how much of it, and how much (a). It is one for a land; created ground takes on that of the lands it meets, so that no line shows where they join. */
+/** The colour the grass leans to, times how much of it, and how much (a). It is one for a land; created ground has that of its island as far as the border, and from there it fades. */
 function meadowMap(l) {
   const PER = 4, WIDE = 1.6, kinds = l.made ? new Map(GEO.map(g => [g.land, g.meadow])) : null, w = l.made ? l.w * PER : 1, h = l.made ? l.h * PER : 1, data = new Uint16Array(w * h * 4);
-  const lean = ([hex, much]) => [...new THREE.Color(hex).toArray().map(v => v * much), much], own = lean(l.meadow), older = new Map();
-  /** The tiles around one that islands always had: [x, y, land]. */
-  const olderBy = (x, y) => { const k = numberOf(x, y); let list = older.get(k); if (!list) { older.set(k, list = []); for (let b = y - 2; b <= y + 2; b++) for (let a = x - 2; a <= x + 2; a++) { const o = landAt(a, b); if (o && !isMade(a, b)) list.push([a, b, o]); } } return list; };
+  const lean = ([hex, much]) => [...new THREE.Color(hex).toArray().map(v => v * much), much], own = lean(l.meadow), older = new Map(), soils = new Map();
+  const soil = (x, y) => { const k = numberOf(x, y); let l = soils.get(k); if (l === undefined) soils.set(k, l = soilOf(x, y)); return l; };
+  /** The tiles around one that are like an island: [x, y, land]. */
+  const olderBy = (x, y) => { const k = numberOf(x, y); let list = older.get(k); if (!list) { older.set(k, list = []); for (let b = y - 2; b <= y + 2; b++) for (let a = x - 2; a <= x + 2; a++) { const o = soil(a, b); if (o) list.push([a, b, o]); } } return list; };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     let mix = own;
     if (l.made) {

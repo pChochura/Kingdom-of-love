@@ -57,9 +57,10 @@ g.placeMany('Road', strip(14, rich.x, 1).map(([x, y]) => ({ x, y }))); ok(g.conn
 make(g, strip(LANDS[0].x + LANDS[0].w, rich.x - 1, 3, 6)); ok(!shoreSides(rich.landing.x, rich.landing.y).length, 'its landing can be built in then'); ok(same(g, again(g)), 'also in a save');
 const alone = g.wallsOf('Home'); ok(g.rules.raids ? g.place('Watchtower', rich.x + 3, rich.y + 5) || true : true); ok(g.defenceOf('Home') >= alone, 'they defend each other');
 
-// ---- ground is ordinary, whatever it counts to
+// ---- up to the border ground is like its island, beyond it like home
 g = fresh(11); const edge = [rich.x + rich.w, rich.y + 3]; make(g, strip(edge[0], edge[0] + BORDER, edge[1]));
-ok(landAt(...edge) === rich && soilAt(...edge) !== rich, 'it counts to the island, not its soil');
+const out = [edge[0] + BORDER, edge[1]]; ok(landAt(...out) === rich && soilAt(...edge) === rich && soilAt(out[0] - 1, out[1]) === rich && soilAt(...out).home, 'the soil of the island up to the border');
+g.clock = { year: g.year, land: rich.name, season: 'winter' }; ok([0, 1, 2, 3].map(i => g.seasonOf({ x: edge[0] + i, y: edge[1] }).id).join() === 'winter,winter,winter,' + g.season.id && g.season.id !== 'winter', 'and the season that the clock holds'); g.clock = null;
 ok(!g.obstacle('Vineyard', rich.x + 5, rich.y + 3), 'grapes on the old ground'); ok(!g.obstacle('Vineyard', ...edge) && !g.obstacle('Vineyard', edge[0] + BORDER - 1, edge[1]), 'and on the new up to the border'); ok(/border/.test(g.obstacle('Vineyard', edge[0] + BORDER, edge[1])), 'none beyond it');
 ok(g.obstacle('Quarry', ...edge) !== '', 'nothing that needs another island'); ok(borderOf(coral).length === (coral.size + 2 * BORDER) ** 2 && !inBorder(LANDS[0], 7, 7), 'a border around special islands only');
 g.place('Vineyard', ...edge); ok(again(g).figures.some(f => f.type === 'Vineyard' && f.x === edge[0]), 'a vineyard on new ground stands in a save');
@@ -68,11 +69,12 @@ make(g, [reef]); ok(!g.obstacle('Pearlery', ...reef), 'a pearlery on the reef');
 const snow = g.addIsland({ kind: 'snowy', name: 'Frostholm', shape: 'v.v.v.v.v' });
 let beside = null; for (const [x, y] of TILES.get(snow)) for (const [dx, dy] of shoreSides(x, y)) if (!beside && !(x === snow.landing.x && y === snow.landing.y) && !g.planGround([{ x: x + dx, y: y + dy }]).reason) beside = [x + dx, y + dy];
 make(g, [beside]); ok(isMade(...beside), 'ground beside the snow');
-ok(!g.obstacle('Tree', ...beside), 'trees grow on it'); ok(g.obstacle('Tree', snow.x + 2, snow.y + 2) !== '', 'and still not in the snow');
-ok(g.seasonOf({ x: snow.x, y: snow.y }).id === 'winter' && g.seasonOf({ x: beside[0], y: beside[1] }).id === g.season.id, 'each has its season');
+ok(g.obstacle('Tree', ...beside) !== '' && g.obstacle('Tree', snow.x + 2, snow.y + 2) !== '', 'no trees on it, nor in the snow'); ok(!g.obstacle('SledgeRun', ...beside), 'but a sledge run');
+ok(g.season.id !== 'winter' && g.seasonOf({ x: beside[0], y: beside[1] }).id === 'winter', 'it is winter there too');
 
 // ---- saves
-g.placeMany('Tree', [{ x: beside[0], y: beside[1] }]);
+g.figures.push({ type: 'Tree', x: beside[0], y: beside[1], level: 1, life: 5 }); // from when it was ordinary ground there
+bad(g, s => { s.figures.push({ type: 'Tree', x: snow.x + 2, y: snow.y + 2, level: 1, life: 5 }); }, 'a tree in the snow');
 const copy = again(g); ok(same(copy, g), 'a save comes back the same'); copy.nextDay(); g.nextDay(); ok(same(copy, g), 'and goes on the same');
 bad(g, s => { s.ground.Home = [3, 3]; }, 'ground on land'); bad(g, s => { s.ground.Home = [60, 60]; }, 'ground of its own'); bad(g, s => { s.ground.Home = [15]; }, 'half a tile'); bad(g, s => { s.ground.Atlantis = [15, 3]; }, 'an unknown land');
 bad(g, s => { s.rank = 1; s.weddingDays = 0; }, 'ground before the open sea'); bad(g, s => { s.works = [{ x: 1, y: 2 }]; }, 'a broken order');

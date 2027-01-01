@@ -1,7 +1,7 @@
 // The shape of the land: where every island lies, how far its shore reaches and how high it rises. Also ground that was created, and that of tomorrow.
 import * as THREE from 'three';
 import { LANDS, landAt as landNow } from '../../rules/kingdom.js';
-import { TILES, isMade as madeNow } from '../../rules/land/lands.js';
+import { TILES, inBorder, isMade as madeNow } from '../../rules/land/lands.js';
 import { HOME, SEA, clamp, smooth } from '../measures.js';
 
 // Every land with its centre in the world. margin: how wide the shore is. hills: how high the wild parts rise.
@@ -43,6 +43,8 @@ export function setAhead(tiles) { ahead = tiles; }
 export const numberOf = (x, y) => (x + 128) * 256 + y + 128;
 export const landAt = (x, y) => { const o = ahead && ahead.get(numberOf(x, y)); return o ? LANDS.find(l => l.name === o[2]) : landNow(x, y); };
 export const isMade = (x, y) => ahead !== null && ahead.has(numberOf(x, y)) || madeNow(x, y);
+/** The land whose ground a tile is like, see soilAt() in the rules; null for water and for created ground that is like home. */
+export const soilOf = (x, y) => { const l = landAt(x, y); return l && (!isMade(x, y) || inBorder(l, x, y)) ? l : null; };
 const madeOf = l => { const now = TILES.get(l).slice(l.tiles.length); return ahead ? [...now, ...[...ahead.values()].filter(o => o[2] === l.name).map(([x, y]) => [x, y])] : now; };
 export const madeNames = () => LANDS.map(l => madeOf(l).join(' ')).join('|');
 /** Does all steps of something that can also be done bit by bit. */
