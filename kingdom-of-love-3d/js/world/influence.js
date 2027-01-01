@@ -93,8 +93,8 @@ export function createInfluence(scene, figures3D) {
   }
   const low = new THREE.Vector2(), high = new THREE.Vector2();
 
-  /** coverage: as Kingdom.coverage() gives it, for a figure at x, y. span: how many tiles it stands on, as spanOf() tells. next: the coverage after an upgrade. ok = false: it cannot stand here. */
-  function show(coverage, { x, y, span: [w, h] = [1, 1], next = null, ok = true }) {
+  /** coverage: as Kingdom.coverage() gives it, for a figure at x, y. span: how many tiles it stands on, as spanOf() tells. next: the coverage after an upgrade. ok = false: it cannot stand here. fill: how strong the colour of the area is. */
+  function show(coverage, { x, y, span: [w, h] = [1, 1], next = null, ok = true, fill = 1 }) {
     const { via, tiles, targets } = coverage, gained = next?.tiles ?? [];
     const own = Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]), mx = x + (w - 1) / 2, my = y + (h - 1) / 2; // its middle
     data.fill(0); low.set(x, y); high.set(x + w - 1, y + h - 1);
@@ -106,7 +106,7 @@ export function createInfluence(scene, figures3D) {
     map.needsUpdate = true;
     for (const m of layers) { m.position.x = (low.x + high.x) / 2 - HOME; m.position.z = (low.y + high.y) / 2 - HOME; m.scale.set(high.x - low.x + 3, 1, high.y - low.y + 3); m.visible = true; }
     uniforms.uTint.value.copy(TINT[via] ?? TINT.radius); uniforms.uSource.value.set(mx - X0 + 0.5, my - Y0 + 0.5); uniforms.uSpan.value.set(w / 2, h / 2);
-    uniforms.uFill.value = via === 'land' ? 0.45 : 1; // a whole land in full colour is too much
+    uniforms.uFill.value = via === 'land' ? 0.45 : fill; // a whole land in full colour is too much
     uniforms.uNext.value = more ? 1 : 0; uniforms.uBad.value = ok ? 0 : 1;
     span = Math.max(Math.hypot(mx - low.x, my - low.y), Math.hypot(mx - high.x, my - high.y), Math.hypot(mx - low.x, my - high.y), Math.hypot(mx - high.x, my - low.y)) + 2;
     // The area opens from its figure, but only when it is a new one.
@@ -133,5 +133,6 @@ export function createInfluence(scene, figures3D) {
     uniforms.uReach.value = 1 + span * (1 - (1 - k) ** 3);
     if (!still) { uniforms.uTime.value = t; LOOK.uPulse.value = 0.85 + 0.25 * Math.sin(t * 3); }
   }
-  return { show, hide, update, labels };
+  function dispose() { map.dispose(); sheet.dispose(); for (const m of layers) m.material.dispose(); }
+  return { show, hide, update, labels, dispose };
 }

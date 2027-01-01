@@ -15,7 +15,7 @@ export function addInterface(page) {
     changed, leaveVisit, orders } = page;
 
   /** All that a visitor can ask for. */
-  const LOOKING = ['thumbnails', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
+  const LOOKING = ['thumbnails', 'exampleView', 'onHome', 'onMap', 'onFly', 'onSelect', 'onTogglePops', 'onVisit', 'onVisitFair', 'onToggleSound', 'onToggleAmbience', 'onToggleSaver', 'onLanguage'];
   const ui = createUI(visited ? { ...Object.fromEntries(LOOKING.map(k => [k, orders[k]])), onLeave: leaveVisit, hasOwn: shelf.read() !== null } : orders);
   const pops = createPops(ui.pops, { waved: !daily && store.get(WAVED) || [], onWave: keys => { if (!daily) store.set(WAVED, keys.length ? keys : null); } });
   ui.setPops(page.popsShown); ui.setBattles(page.battlesShown);

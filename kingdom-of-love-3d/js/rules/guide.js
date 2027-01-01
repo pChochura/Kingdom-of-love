@@ -49,7 +49,7 @@ export function readGuide(s) {
   return { step, told: [...told] };
 }
 
-/** The pages of "How to play": lines of [what it is about, what there is to know, the type it needs]. What is still locked is left out. */
+/** The pages of "How to play": lines of [what it is about, what there is to know, the type it needs]. What is still locked is left out. examples: pictures of small towns, see examples.js. */
 export const TOPICS = [
   { id: 'basics', name: 'Money, people and love', fact: 'What keeps a kingdom going', mark: 'heart', lines: [
     ['People', 'Homes bring people. They pay you every day, and they do the work.'],
@@ -63,7 +63,7 @@ export const TOPICS = [
     ['Falling love', 'The more love is missing, the faster it fades: at most 5% to 15% a night. At 0% the kingdom is lost.'],
     ['Trying things out', 'You can undo until the day ends.'],
   ] },
-  { id: 'places', name: 'Good places', fact: 'What stands well beside what', mark: 'home', lines: [
+  { id: 'places', name: 'Good places', fact: 'What stands well beside what', mark: 'home', examples: ['homes'], lines: [
     ['Houses', 'One tree or pond beside a house is enough. A sawmill, a mill or a quarry beside it takes that love away again.'],
     ['Sawmills', 'They earn from the trees around them. Two that reach the same trees share them.'],
     ['Mills', 'Two that reach the same wheat share it.', 'Mill'],
@@ -71,7 +71,7 @@ export const TOPICS = [
     ['Prices', 'Every copy of a building makes the next one dearer. Often an upgrade is the better buy.'],
     ['A wrong place', 'Moving is cheap, and the level stays.'],
   ] },
-  { id: 'wheat', name: 'Water and wheat', fact: 'Why some fields stay small', mark: 'sheaf', type: 'Wheat', lines: [
+  { id: 'wheat', name: 'Water and wheat', fact: 'Why some fields stay small', mark: 'sheaf', type: 'Wheat', examples: ['water'], lines: [
     ['Dry plants', 'Without water they lose life every night. Trees never age from level 4 on.'],
     ['How tall wheat grows', 'As tall as your best mill, but at most one level above the pond that waters it.'],
     ['Wells', 'They keep wheat alive, but do not make it grow.'],
@@ -82,7 +82,7 @@ export const TOPICS = [
     ['The mill', 'It needs water on its own tile too, or it earns nothing.'],
     ['Winter', 'Nothing grows, and every field keeps its height.'],
   ] },
-  { id: 'roads', name: 'Roads and goods', fact: 'What is connected, and what is not', mark: 'crate', lines: [
+  { id: 'roads', name: 'Roads and goods', fact: 'What is connected, and what is not', mark: 'crate', examples: ['goods'], lines: [
     ['Any road', 'It connects buildings along its sides, not at its corners.'],
     ['A building in the way', 'A single building continues the road. Two side by side need a road between them.'],
     ['What breaks it', 'Plants, water, walls and the monument.'],
@@ -91,6 +91,7 @@ export const TOPICS = [
     ['Cart roads', 'They carry goods 8 tiles far.', 'CartRoad'],
     ['Stables', 'One beside the road brings more deliveries.', 'Stable'],
   ] },
+  { id: 'quarters', name: 'Whole quarters', fact: 'Plans that make a town rich', mark: 'map', type: 'Farm', examples: ['grain', 'wool', 'market'], lines: [] },
   { id: 'gains', name: 'What pays off', fact: 'Where to put your money', mark: 'coin', lines: [
     ['At the beginning', 'Houses with trees, then one sawmill among many trees.'],
     ['Tall trees', 'They bring far more love than small ones.'],

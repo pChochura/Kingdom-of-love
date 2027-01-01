@@ -9,11 +9,11 @@ import { photoOf } from '../ui/pages/share.js';
 /** The orders of the player. */
 export function addOrders(page) {
   const { sound, play, tellSound, world, people, flyTo, toggleMap, save, again, isKept, kingdoms, showOnMap, findUrgent, landHere, hangSigns, changed,
-    takeStampGift, act, visitTown, bring, visitFair, openOnline, leaveVisit, startNew, openKingdom, largeView, toShow, viewOf, islandView, rest, wake,
+    takeStampGift, act, visitTown, bring, visitFair, openOnline, leaveVisit, startNew, openKingdom, largeView, toShow, viewOf, islandView, exampleView, rest, wake,
     passTime, nextDay, thumbnails } = page;
 
   const orders = {
-    thumbnails, viewOf, islandView,
+    thumbnails, viewOf, islandView, exampleView,
     onNextDay: nextDay,
     onBuild: () => { if (!page.busy) { world.liftMist(); page.tools.openBuild(); } },
     onQuick: type => { if (!page.busy) page.tools.startPlacing(type); },

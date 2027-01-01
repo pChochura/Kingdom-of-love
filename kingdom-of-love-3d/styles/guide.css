@@ -19,3 +19,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .guide-shine { animation: none; } }
 .dialog-help a { display: inline-block; padding: 10px 0; color: inherit; }
+/* Example towns in "How to play": a picture, a button for each way to build it, and what comes of it. */
+.example { display: grid; gap: 10px; margin-bottom: 8px; } .example h3 { margin: 0; } .example .choices { gap: 8px; }
+.example [hidden] { display: none; } .example-picture { position: relative; overflow: hidden; aspect-ratio: 8 / 5; border-radius: 12px; background: #cfe3a0; box-shadow: 0 0 0 2px var(--paper-line); } .example-picture canvas { display: block; width: 100%; height: 100%; }
+.example-picture .reach-label { position: absolute; translate: -50% -50%; transform: none; font-size: 13px; padding: 0 6px; } .example-picture .reach-label .icon { display: inline-block; width: 12px; height: 12px; margin-left: 2px; vertical-align: -1px; } .example-says { line-height: 1.4; } .example-says b { display: flex; align-items: center; gap: 6px; font: 600 22px/1.3 var(--display); } .example-says .icon { width: 24px; height: 24px; }
+@media (max-width: 520px) { .example-picture .reach-label { font-size: 10px; line-height: 12px; padding: 0 2px; } .example-picture .reach-label.odd { translate: -50% 50%; } .example-picture .reach-label .icon { width: 9px; height: 9px; margin-left: 1px; } .example .choice { padding-inline: 11px; font-size: 15px; } }

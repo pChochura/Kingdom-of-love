@@ -17,17 +17,35 @@ import { SUN_FAR } from './sky/light.js';
 /** Pictures of other land. */
 export function addPortrait(world) {
   const { renderer, scene, time, nightAmount, uSea, lamp, takeIn, fill, restSun, leafy, flora, sea, picture, dressWorld, steam, setTime } = world;
+  /** Everything the pictures share with the scene as it is on a clear day of this season, while draw() runs. Then the hour, the weather and the ground of the kingdom come back. */
+  function posed(season, draw) {
+    const made = MADE, kept = { yearFrom: world.yearFrom, yearTo: world.yearTo, moment: world.moment, mildness: world.mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, LOOK.uMist, LOOK.uPulse, SUNK.uSunkOn, BORDER.uBorderOn].map(u => [u, u.value]);
+    try {
+      setMade(null); // that is ground of the kingdom in play
+      world.posing = true; for (const [u] of air) u.value = u === LOOK.uPulse ? 1 : 0;
+      world.yearFrom = null; world.yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; LOOK.uSteam.value = noSteam(); dressWorld(1); setTime(0);
+      return draw();
+    } finally {
+      setMade(made); world.posing = false; for (const [u, value] of air) u.value = value;
+      LOOK.uSteam.value = steam; LOOK.uPlaces.value = world.places?.texture ?? NOWHERE; ({ yearFrom: world.yearFrom, yearTo: world.yearTo } = kept); dressWorld(smooth(0, 1, world.yearAge)); setTime(kept.moment, kept.mildness);
+    }
+  }
+  /** Draws a scene of its own, seen by eye, and gives it as a canvas. */
+  function print(view, eye, width, height) {
+    const out = document.createElement('canvas'), pass = createPicture(renderer, view, eye);
+    out.width = width; out.height = height;
+    Object.assign(pass.glow, picture.glow); pass.resize(width, height);
+    renderer.shadowMap.needsUpdate = true; pass.render();
+    out.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
+    pass.dispose();
+    return out;
+  }
   /**
    * Land as nobody has settled it yet, seen from the air, as a small picture on a canvas of its own. lands: as in lands.js, home first; islands of the open sea too, or one of them alone, see landOf(). season: as for setSeason.
    * It is drawn over the view, so the caller has to draw the kingdom again at once. Everything made for it is let go.
    */
-  function portrait(lands, season, width, height) {
-    const made = MADE; setMade(null); // that is ground of the kingdom in play
-    const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), out = document.createElement('canvas');
-    out.width = width; out.height = height;
-    const kept = { yearFrom: world.yearFrom, yearTo: world.yearTo, moment: world.moment, mildness: world.mildness }, air = [LOOK.uDry, LOOK.uWet, LOOK.uGust, LOOK.uMist, SUNK.uSunkOn, BORDER.uBorderOn].map(u => [u, u.value]), alone = geo.length === 1;
-    world.posing = true; for (const [u] of air) u.value = 0;
-    world.yearFrom = null; world.yearTo = YEAR[season]; LOOK.uPlaces.value = NOWHERE; LOOK.uSteam.value = noSteam(); dressWorld(1); setTime(0);
+  const portrait = (lands, season, width, height) => posed(season, () => {
+    const geo = geoOf(lands), map = drawChart(geo, 2), view = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, width / height, 5, 400), alone = geo.length === 1;
     const sun = lamp.clone(), blanks = [];
     const mid = (k, half) => (Math.min(...geo.map(l => l[k] - l[half])) + Math.max(...geo.map(l => l[k] + l[half]))) / 2, middle = new THREE.Vector3(mid('cx', 'hx'), 0, mid('cz', 'hz'));
     const around = alone ? 1 : 3; takeIn(sun, around);
@@ -53,16 +71,11 @@ export function addPortrait(world) {
       const ys = spots().map(c => c.y); middle.z -= (Math.max(...ys) + Math.min(...ys)) / 2 * far * 0.25; // the near half takes more room than the far one
       if (spots().every(c => Math.abs(c.x) < 0.94 && Math.abs(c.y) < 0.92)) break;
     }
-    const print = createPicture(renderer, view, eye);
-    Object.assign(print.glow, picture.glow); print.resize(width, height);
-    renderer.shadowMap.needsUpdate = true; print.render();
-    out.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
-    setMade(made); world.posing = false; for (const [u, value] of air) u.value = value;
-    LOOK.uSteam.value = steam; LOOK.uPlaces.value = world.places?.texture ?? NOWHERE; ({ yearFrom: world.yearFrom, yearTo: world.yearTo } = kept); dressWorld(smooth(0, 1, world.yearAge)); setTime(kept.moment, kept.mildness);
+    const out = print(view, eye, width, height);
     const shared = new Set([sea.geometry, ...[...flora.values()].flat().map(o => o.geometry)]);
     view.traverse(o => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) { o.material.dispose(); o.userData.meadow?.dispose(); } });
-    sun.dispose(); blanks.forEach(t => t.dispose()); map.texture.dispose(); print.dispose();
+    sun.dispose(); blanks.forEach(t => t.dispose()); map.texture.dispose();
     return out;
-  }
-  Object.assign(world, { portrait });
+  });
+  Object.assign(world, { posed, print, portrait });
 }

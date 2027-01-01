@@ -23,6 +23,7 @@ import { AROUND, WIDE, addLight } from './sky/light.js';
 import { addParticles } from './sky/particles.js';
 import { addSeasons } from './sky/seasons.js';
 import { createSky } from './sky/weather.js';
+import { addTownPicture } from './town-picture.js';
 
 export function createWorld({ renderer, scene, camera, reducedMotion = false }) {
   const world = { renderer, scene, camera, reducedMotion }; // what the parts of the world share: each adds its own to it, and what changes is always read from here
@@ -63,10 +64,11 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
   addSeasons(world);
   addDay(world);
   addPortrait(world);
+  addTownPicture(world);
   const { lamp, takeIn, fill, now, look, follow, boards, coast, houses, marks, showTile, showLand, setTiles, moveTiles, skyUniforms, sky, air, smoke, setSmoke,
     setVeils, moveVeils, moveClouds, moveBirds, life, sinkPiers, shoreOf, growCoast, setLanding, setTraffic, moveFleet, moveBoat, rise, sunken, syncLands,
     readyLand, raiseLand, setWorks, moveLand, picture, resize, watchSpeed, setSaving, inAir, fillAir, setSeason, turnSeason, momentOf, leaveDay, mist,
-    moveMist, setTime, playNight, passNight, setHour, portrait } = world;
+    moveMist, setTime, playNight, passNight, setHour, portrait, townPicture } = world;
   /** What the weather is: { id, severity } as the game says. animate: let it come over a second or two. */
   function setWeather(w, animate = false) {
     weather.set(w, animate && !reducedMotion);
@@ -143,7 +145,7 @@ export function createWorld({ renderer, scene, camera, reducedMotion = false }) 
     get air() { const { rain, gust, ice, rise } = weather.look; return { spring: inAir[0], autumn: inAir[1], snow: inAir[2], rain, gust, ice, rise }; }, get strikes() { return weather.strikes; },
     /** Whether new land is moving. */ get rising() { return rise.moving || sunken.moving; },
     get landReady() { return !world.ready || Boolean(world.ready.work); },
-    islandAt, centreOf, syncLands, readyLand, raiseLand, setWorks, setBorders, showBorders, setHour, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait,
+    islandAt, centreOf, syncLands, readyLand, raiseLand, setWorks, setBorders, showBorders, setHour, setTiles, setSmoke, setSeason, setWeather, showLand, setTraffic, shoreOf, setLanding, playNight, update, render, resize, setSaving, setMapped, setVeils, warmUp, portrait, townPicture,
     /** Whether a night goes by. */ get passing() { return Boolean(world.night); },
     /** The light of a moment of the night, see KEYS, while the town rests. The next setHour() ends it. */ setTime(p) { leaveDay(); setTime(p); },
     /** The moment of this hour of the day. */ get moment() { return momentOf(world.hour); },

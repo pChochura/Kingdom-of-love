@@ -346,6 +346,8 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 
 A new player is asked once per browser whether the matchmaker should show them how to play. She gives six small tasks: a house, a tree beside it, a look at the house, the end of the day, a second house, and a sawmill beside trees. A task that is done already is skipped, and nothing is ever built for the player. The first days end when the hamlet becomes a village, or as soon as the player says they know the game; the first wish then comes two nights later at the earliest. After that she has a few words at each rank up to Kingdom of Love, and a hint the first time something new comes up. "How to play" in the menu holds all of it, together with the most important rules, and turns her hints on and off.
 
+Some of its pages show small example towns, each built in several ways with what it earns: a sawmill in the street or in the wood, a field with a sprinkler or a canal, a paved road with and without a gap, and from Town on whole quarters for grain, wool and the market. They stand in `js/rules/examples.js` as maps of letters. What they earn is worked out by the rules, on a summer day with everybody at work, and the pictures are drawn when somebody looks at them.
+
 In the save, `guide` is `{ step, told }`: the present task (0: not answered yet, 8: the first days are over) and the hints already given. Without it nobody is shown around; that is so in every older save.
 
 ## Islands and ships

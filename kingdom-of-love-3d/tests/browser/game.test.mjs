@@ -37,10 +37,11 @@ checkAll('the game', {
       document.body.append(box); box.showModal();
       return [...box.children].map(e => { const r = e.getBoundingClientRect(); return [r.x + 40, r.y + 30]; });
     });
-    for (const [x, y] of taps) {
-      await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y);
-      await p.waitForTimeout(600);
-    }
+    // Each touch says itself when it was: where pictures take long, two real taps come too far apart to be quick.
+    const hand = await p.context().newCDPSession(p), start = Date.now() / 1000;
+    const touch = (type, touchPoints, after) => hand.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: start + after });
+    for (const [i, [x, y]] of taps.entries()) for (const after of [i * 2, i * 2 + 0.2]) { await touch('touchStart', [{ x, y }], after); await touch('touchEnd', [], after + 0.05); }
+    await p.waitForFunction(() => window.taps.kept.length === 8);
     assert.deepEqual(await p.evaluate(() => window.taps), { clicks: 2, checks: 2, kept: [false, true, false, true, false, true, false, true] });
     assert.deepEqual(faults, []);
   },
@@ -92,6 +93,19 @@ checkAll('the game', {
   async 'in Polish'(browser) {
     const { p, faults } = await begin(browser, { save: saved('young'), locale: 'pl-PL' });
     await button(p, 'Graj dalej').or(button(p, 'Kontynuuj')).first().waitFor();
+    assert.deepEqual(faults, []);
+  },
+  async 'the example towns in "How to play" are drawn, and the kingdom stays as it was'(browser) {
+    const { p, faults } = await goOn(browser, lateSave(), { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const look = () => p.evaluate(async () => { const { LANDS } = await import('/js/rules/land/lands.js'); return JSON.stringify([door.game, LANDS.map(l => [l.name, l.x, l.y]), door.world.moment]); }), before = await look();
+    await button(p, /^Menu/).click(); await button(p, /How to play/).click();
+    await button(p, /Whole quarters/).click();
+    const drawn = () => p.locator('.example-picture canvas').evaluate(c => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); return new Set(Array.from({ length: 400 }, (_, i) => data.slice(i * 5760, i * 5760 + 3).join())).size; });
+    await p.getByText('Mill: $2,269 a day').waitFor(); assert.ok(await drawn() > 50, 'the picture is empty');
+    await button(p, 'Small pond').click(); await p.getByText('Mill: $210 a day').waitFor(); assert.ok(await drawn() > 50, 'the picture is empty');
+    await p.getByRole('tab', { name: 'Market' }).click(); await p.getByText(/^Market: \$/).waitFor();
+    assert.ok(await p.evaluate(() => { const paper = document.querySelector('.dialog-help .paper'); return paper.scrollWidth <= paper.clientWidth; }), 'the page is wider than the paper');
+    assert.equal(await look(), before);
     assert.deepEqual(faults, []);
   },
   async 'looking around in the kingdom of somebody else changes nothing here'(browser) {

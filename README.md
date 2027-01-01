@@ -66,7 +66,7 @@ You need a browser with WebGL 2, and an internet connection for the first visit:
 - Two rival kingdoms to trade with, befriend or fight
 - Days that go from morning to evening at the pace you play, mist on some mornings, and dolphins
 - Villagers who walk around and do chores, visitors with offers, and wishes to grant
-- A matchmaker who shows new players around, and a short “How to play” in the menu
+- A matchmaker who shows new players around, and a “How to play” in the menu with small example towns that show what helps what
 - A Town of the Day after your first win: ten days, one goal, the same for everyone
 - Four difficulties, from Peaceful (no raids) to Hard (your home island can fall)
 - More than 40 things to build, all modelled in code
