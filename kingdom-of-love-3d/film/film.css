@@ -1,0 +1,9 @@
+/* Only for the film: bubbles and the sign of the title, and nothing else of the interface. */
+body > :not(#film, canvas) { opacity: 0 !important; }
+dialog, dialog *, dialog::backdrop { visibility: hidden !important; }
+#film { position: fixed; inset: 0; z-index: 99; overflow: hidden; pointer-events: none; }
+#film .pop.says { animation: none; transform-origin: 50% 100%; max-width: none; white-space: pre; } #film .pop.says > * { animation: none; }
+#film .pop.says::before { translate: var(--tip, 0) 0; }
+#film .title { background: none; justify-content: flex-start; gap: 26px; }
+#film .sign { margin-top: 170px; } #film .sign::before, #film .sign::after { height: 320px; } #film .title h1 { font-size: 74px; }
+#film .pitch { margin: 0; font-size: 23px; animation: pop-in .4s .9s ease-out both; }

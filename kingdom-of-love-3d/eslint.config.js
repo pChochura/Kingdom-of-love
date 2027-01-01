@@ -24,5 +24,6 @@ export default [
   },
   { files: ['sw.js'], languageOptions: { globals: globals.serviceworker } },
   { files: ['sim/**', 'tests/**', '*.config.js'], languageOptions: { globals: globals.nodeBuiltin } },
+  { files: ['film/*.mjs'], languageOptions: { globals: globals.nodeBuiltin } }, { files: ['film/**'], languageOptions: { globals: { film: 'writable', tick: 'readonly' } } }, // film, tick: of the page, see film/set.mjs
   { files: ['tests/browser/**'], languageOptions: { globals: { door: 'readonly', calls: 'writable' } } }, // of the page, see page.mjs
 ];
