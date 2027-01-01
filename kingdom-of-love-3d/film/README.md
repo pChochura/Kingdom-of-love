@@ -1,0 +1,62 @@
+# The promo film
+
+A virtual camera in the real game: 1080 × 1920, 60 pictures a second, 52.8 seconds. The film opens the game on a local server, which adds what the camera needs to the files it serves. The files on disk stay as they are, and the apps leave this folder out.
+
+## Render it
+
+You need a Mac (the browser is started with Metal), Node 24, `ffmpeg` and an internet connection (three.js and the fonts are loaded from the web). Run everything in `kingdom-of-love-3d`.
+
+1. Install, once:
+
+   ```sh
+   npm ci
+   npx playwright install chromium
+   ```
+
+2. Get the save of the town as `kingdom.json`. It is not in the repository. In the browser where you play that town, open the console on the game's page, run this, and paste the result into the file:
+
+   ```js
+   copy(localStorage.getItem('kingdom-of-love'))
+   ```
+
+   The film is written for one particular town. Another one may have buildings where the film wants to put its own, so look at some pictures first, see below.
+
+3. Record, then add the music. Recording takes a few minutes:
+
+   ```sh
+   node film/record.mjs kingdom.json out
+   node film/cut.mjs kingdom.json out out/film.mp4
+   ```
+
+   The film is `out/film.mp4`, about 140 MB. Do not commit `out` or `kingdom.json`.
+
+## Try a change
+
+Take single pictures at some seconds of the film. They land in `out` as `at-26.60.jpg` and so on:
+
+```sh
+node film/record.mjs kingdom.json out --look 5 22.3 26.6 40
+```
+
+Or look around for a good place, away from the script. This writes `place-0.png`, and one more for every further view:
+
+```sh
+node film/still.mjs kingdom.json place.png '{"x":0,"z":0,"far":12,"high":1.1,"yaw":0.5}'
+```
+
+`x`, `y`, `z` is the spot looked at, with the heart monument at 0, 0 and `z` growing towards the south. `far` is the distance, `high` goes from 0, straight from above, to 1.57, along the ground, and `yaw` is the side it is seen from.
+
+## What is where
+
+| File | What it does |
+| --- | --- |
+| `shots.js` | The script: the camera, the timing, seasons, weather and light, and the words in the bubbles |
+| `city.js` | The city, and how it grows from a few houses |
+| `islands.js` | The seven islands with the wonders |
+| `score.js` | The music and the sounds |
+| `director.js` | The camera itself, and everything it can ask of the game |
+| `film.css` | How the bubbles and the title look in the film |
+| `set.mjs` | The browser, and its clock that only moves when the film asks for the next picture |
+| `record.mjs` | Records the two passes: the wonders melt from one into the other |
+| `cut.mjs` | Puts the passes and the music together |
+| `still.mjs` | Single pictures from anywhere |
