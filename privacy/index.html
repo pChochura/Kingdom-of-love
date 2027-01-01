@@ -9,15 +9,16 @@
   body { margin: 0; background: #bad3dc; color: #402504; font: 17px/1.6 system-ui, sans-serif; }
   main { max-width: 42rem; margin: 0 auto; padding: 32px 24px 48px; background: #fff6e0; }
   h1 { font-size: 1.7rem; line-height: 1.2; text-wrap: balance; } h2 { margin: 1.8em 0 .3em; font-size: 1.15rem; }
+  .delete { margin: 1.8em 0; padding: 4px 20px; border: 2px solid #a51f39; border-radius: 12px; } .delete h2 { margin-top: .8em; } li { margin: .3em 0; }
   a { color: #a51f39; } hr { margin: 48px 0; border: 0; border-top: 1px solid #d9bd8c; }
 </style>
 </head>
 <body>
 <main>
-<p><a href="#pl" lang="pl">Po polsku</a></p>
+<p><a href="#pl" lang="pl">Po polsku</a> · <a href="#delete">Delete your account</a> · <a href="#delete-pl" lang="pl">Usuń konto</a></p>
 
 <h1>Kingdom of Love: privacy policy</h1>
-<p>In force since 28 December 2026. It covers the Kingdom of Love app for Android and iOS (com.pointlessgames.kingdomoflove) and the version for the browser.</p>
+<p>In force since 1 January 2027. It covers the Kingdom of Love app for Android and iOS (com.pointlessgames.kingdomoflove) and the version for the browser.</p>
 <p><strong>You can play without giving any data about yourself.</strong> Nothing in the game measures how you play, and there are no ads. Newer versions can have two extras, the World Fair and online kingdoms. They send something only when you use them, and <a href="#online">a section of its own</a> says what. If the menu of your game does not show them, your game does not have them, and that section does not concern you.</p>
 
 <h2>What is kept on your device</h2>
@@ -48,8 +49,23 @@
 <p><strong>While you are signed in</strong>, the kingdoms on your device are also saved on the server, with their journal and names, so that you can go on with them on another device. They stay there until you remove them or delete the account. Other players cannot see them.</p>
 <p><strong>Against abuse</strong>, the server keeps a hash of your IP address, made with a secret key, with how often it called in a minute, and how often it shared, gave flowers, reported or began to sign in that day. It is removed soon after midnight UTC. The address itself is stored only in the log named above. A random number for signing in is removed within about an hour.</p>
 <p>The data is used for nothing else, and is not sold or given to anyone else.</p>
-<h2 id="delete">Deleting what is online</h2>
-<p>Remove a shared kingdom under <em>World Fair</em>, <em>What I show</em>. Under <em>Online kingdoms</em> you can remove a saved kingdom, sign out, or delete the account; that removes everything saved online and everything the account shows at the fair, at once. Kingdoms shared without the account have to be removed on their own. What is deleted can remain in the backups of the database for up to 7 days, where players cannot reach it. Removing the app does not delete what is online.</p>
+<section class="delete" id="delete">
+<h2>Delete your Kingdom of Love account</h2>
+<p>You can do this in the app or in a browser. <strong>You do not need to install the app again.</strong></p>
+<ol>
+<li>Open the app, or <a href="https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/">the game in your browser</a>.</li>
+<li>On the title screen, choose <em>Online kingdoms</em>.</li>
+<li>If you are not signed in, sign in with the same Google or Apple account as before, then open <em>Online kingdoms</em> again.</li>
+<li>Open <em>Leave the account</em> and choose <em>Delete the account</em>.</li>
+<li>Tick <em>Yes, delete everything online</em> and confirm with <em>Delete the account</em>.</li>
+</ol>
+<p><strong>What is deleted:</strong> the account, everything saved online and everything the account shows at the World Fair, at once. It cannot be undone.</p>
+<p><strong>What stays:</strong> the kingdoms on your device, and kingdoms shared without the account, which have to be removed on their own. What is deleted can remain in the backups of the database for up to 7 days, where players cannot reach it.</p>
+<p><strong>If you cannot sign in,</strong> write to the contact address shown with the game in the app store and ask for the account to be deleted. Say what your kingdoms are called and when you last played, so that the account can be found.</p>
+</section>
+
+<h2>Deleting only a part</h2>
+<p>Remove a shared kingdom under <em>World Fair</em>, <em>What I show</em>. Under <em>Online kingdoms</em> you can remove a single saved kingdom and keep the account. Removing the app does not delete what is online.</p>
 
 <h2>Deleting your data</h2>
 <p>Remove the app, or clear its data in the settings of your phone. In a browser, clear the data of the website. If you never used the World Fair or online kingdoms, the developer has nothing that would have to be deleted. If you did, <a href="#delete">remove those first</a>.</p>
@@ -64,7 +80,7 @@
 
 <section id="pl" lang="pl">
 <h1>Królestwo Miłości: polityka prywatności</h1>
-<p>Obowiązuje od 28 grudnia 2026 r. Dotyczy aplikacji Królestwo Miłości (Kingdom of Love) na Androida i iOS (com.pointlessgames.kingdomoflove) oraz wersji w przeglądarce.</p>
+<p>Obowiązuje od 1 stycznia 2027 r. Dotyczy aplikacji Królestwo Miłości (Kingdom of Love) na Androida i iOS (com.pointlessgames.kingdomoflove) oraz wersji w przeglądarce.</p>
 <p><strong>Możesz grać, nie podając żadnych danych o sobie.</strong> Nic w grze nie mierzy tego, jak grasz, i nie ma w niej reklam. Nowsze wersje mogą mieć dwa dodatki: wystawę światową i królestwa online. Wysyłają coś tylko wtedy, gdy z nich korzystasz, a co dokładnie, mówi <a href="#online-pl">osobna część</a>. Jeśli menu twojej gry ich nie pokazuje, twoja gra ich nie ma i ta część cię nie dotyczy.</p>
 
 <h2>Co zostaje na twoim urządzeniu</h2>
@@ -95,8 +111,23 @@
 <p><strong>Dopóki jesteś na koncie</strong>, królestwa z twojego urządzenia zapisują się też na serwerze, razem z dziennikiem i nazwami, żeby można było grać dalej na innym urządzeniu. Zostają tam, dopóki ich nie usuniesz lub nie usuniesz konta. Inni gracze ich nie widzą.</p>
 <p><strong>Dla ochrony przed nadużyciami</strong> serwer przechowuje skrót twojego adresu IP, utworzony z tajnym kluczem, i to, ile razy łączono się z niego w ciągu minuty oraz ile razy danego dnia pokazywano z niego królestwa, dawano kwiaty, wysyłano zgłoszenia lub zaczynano logowanie. Znika krótko po północy czasu UTC. Sam adres jest zapisany tylko w dzienniku połączeń, o którym mowa wyżej. Losowa liczba potrzebna do logowania znika w ciągu około godziny.</p>
 <p>Dane nie służą do niczego innego, nie są sprzedawane ani przekazywane nikomu innemu.</p>
-<h2 id="delete-pl">Usuwanie danych z serwera</h2>
-<p>Pokazane królestwo usuniesz w <em>Wystawie światowej</em>, pod <em>Co pokazuję</em>. W <em>Królestwach online</em> możesz usunąć zapisane królestwo, wylogować się albo usunąć konto; razem z kontem od razu znika wszystko, co zapisano online, i wszystko, co konto pokazuje na wystawie. Królestwa pokazane bez konta trzeba usunąć osobno. Usunięte dane mogą pozostać w kopiach zapasowych bazy do 7 dni, ale gracze nie mają do nich dostępu. Odinstalowanie aplikacji nie usuwa danych z serwera.</p>
+<section class="delete" id="delete-pl">
+<h2>Usuń konto w grze Królestwo Miłości (Kingdom of Love)</h2>
+<p>Możesz to zrobić w aplikacji albo w przeglądarce. <strong>Nie musisz ponownie instalować aplikacji.</strong></p>
+<ol>
+<li>Otwórz aplikację albo <a href="https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/">grę w przeglądarce</a>.</li>
+<li>Na ekranie tytułowym wybierz <em>Królestwa online</em>.</li>
+<li>Jeśli nie jesteś w grze na swoim koncie, zaloguj się przez to samo konto Google lub Apple co wcześniej i ponownie otwórz <em>Królestwa online</em>.</li>
+<li>Rozwiń <em>Opuść konto</em> i wybierz <em>Usuń konto</em>.</li>
+<li>Zaznacz <em>Tak, usuń wszystko online</em> i potwierdź przyciskiem <em>Usuń konto</em>.</li>
+</ol>
+<p><strong>Co zostanie usunięte:</strong> od razu konto, wszystko, co zapisano online, i wszystko, co konto pokazuje na wystawie światowej. Tego nie da się cofnąć.</p>
+<p><strong>Co zostanie zachowane:</strong> królestwa na twoim urządzeniu oraz królestwa pokazane bez konta, które trzeba usunąć osobno. Usunięte dane mogą pozostać w kopiach zapasowych bazy do 7 dni, ale gracze nie mają do nich dostępu.</p>
+<p><strong>Jeśli nie możesz się zalogować,</strong> napisz na adres kontaktowy podany przy grze w sklepie z aplikacjami i poproś o usunięcie konta. Podaj nazwy swoich królestw i czas ostatniej gry, żeby można było znaleźć konto.</p>
+</section>
+
+<h2>Usuwanie tylko części danych</h2>
+<p>Pokazane królestwo usuniesz w <em>Wystawie światowej</em>, pod <em>Co pokazuję</em>. W <em>Królestwach online</em> możesz usunąć pojedyncze zapisane królestwo i zachować konto. Odinstalowanie aplikacji nie usuwa danych z serwera.</p>
 
 <h2>Usuwanie danych</h2>
 <p>Odinstaluj aplikację albo wyczyść jej dane w ustawieniach telefonu. W przeglądarce wyczyść dane strony. Jeśli nie korzystasz z wystawy światowej ani z królestw online, twórca gry nie ma niczego, co trzeba by usunąć. W przeciwnym razie <a href="#delete-pl">najpierw usuń dane z serwera</a>.</p>
