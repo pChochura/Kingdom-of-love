@@ -15,6 +15,8 @@ const BANNERS = [
   { file: 'header.png', size: '3840x1646', placementType: 'PRODUCT_PAGE_HEADER_ASSET' },
   { file: 'search.jpg', size: '3840x2560', placementType: 'APP_STORE_SEARCH_RESULTS_ASSET' },
 ];
+/** The app preview, the same in every language. It is too large for the repository, so it may be missing here: then the one that Apple has stays. still: what is seen until it plays. */
+const PREVIEW = { file: join(HERE, 'listing/preview.mp4'), type: 'IPHONE_67', still: '00:00:25:00', most: 500e6 };
 
 const HELP = `Usage: publish_appstore_listing.sh [OPTIONS]
 
@@ -32,6 +34,11 @@ function readPicture(file, sizes) {
   if (!sizes.includes(size)) throw new Trouble(`${file} is ${size}. Apple takes ${sizes.join(', ')}.`);
   if (of('hasAlpha') === 'yes') throw new Trouble(`${file} has transparency, which Apple does not take.`);
   const bytes = readFileSync(file);
+  return { file, bytes, sum: createHash('md5').update(bytes).digest('hex') };
+}
+function readPreview() {
+  const { file, most } = PREVIEW; if (!existsSync(file)) return null;
+  const bytes = readFileSync(file); if (bytes.length > most) throw new Trouble(`${file} is larger than the ${most / 1e6} MB that Apple takes.`);
   return { file, bytes, sum: createHash('md5').update(bytes).digest('hex') };
 }
 const readBanners = () => BANNERS.map(b => ({ ...readPicture(join(HERE, 'listing', b.file), [b.size]), ...b }));
@@ -91,6 +98,30 @@ async function pictures(api, commit, localization, wanted) {
   console.log('   ⚠️  Apple is still working on the pictures. Look at them in App Store Connect later.');
 }
 
+async function preview(api, commit, localization, wanted) {
+  const sets = localization ? (await api.get(`/v1/appStoreVersionLocalizations/${localization}/appPreviewSets`, { limit: 50 })).data : [];
+  let set = sets.find(s => s.attributes.previewType === PREVIEW.type)?.id;
+  const shown = async () => (await api.get(`/v1/appPreviewSets/${set}/appPreviews`, { limit: 50 })).data, old = set ? await shown() : [];
+  const states = p => [p.attributes.assetDeliveryState, p.attributes.videoDeliveryState].filter(Boolean), refused = p => states(p).find(s => s.state === 'FAILED');
+  if (old.length === 1 && old[0].attributes.sourceFileChecksum === wanted.sum && !refused(old[0]) && !states(old[0]).some(s => s.state === 'AWAITING_UPLOAD')) {
+    const { id, attributes } = old[0];
+    if (attributes.previewFrameTimeCode === PREVIEW.still) return;
+    if (attributes.videoDeliveryState?.state !== 'COMPLETE') return console.log('   preview: Apple is still working on it. Run this again later, to choose its still picture.');
+    console.log('   preview: another still picture');
+    if (commit) await api.patch(`/v1/appPreviews/${id}`, { type: 'appPreviews', id, attributes: { previewFrameTimeCode: PREVIEW.still } });
+    return;
+  }
+  for (const p of old) if (refused(p)) console.log(`   ⚠️  Apple refused the video: ${refused(p).errors?.map(e => e.description ?? e.code).join(', ')}`);
+  console.log(`   preview: new${old.length ? ` in place of ${old.length}` : ''}`);
+  if (!commit) return;
+  set ??= (await api.post('/v1/appPreviewSets', { type: 'appPreviewSets', attributes: { previewType: PREVIEW.type }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: localization } } } })).data.id;
+  for (const p of old) await api.delete(`/v1/appPreviews/${p.id}`);
+  const type = 'appPreviews', { data: { id, attributes } } = await api.post(`/v1/${type}`, { type, attributes: { fileName: basename(wanted.file), fileSize: wanted.bytes.length, mimeType: 'video/mp4' }, relationships: { appPreviewSet: { data: { type: 'appPreviewSets', id: set } } } });
+  await send(attributes.uploadOperations, wanted);
+  await api.patch(`/v1/${type}/${id}`, { type, id, attributes: { uploaded: true, sourceFileChecksum: wanted.sum } });
+  console.log('   Apple now works on the video, which can take a day. Run this again later: only then can its still picture be chosen.');
+}
+
 /** The banners lie once in the asset library of the app, and a placement puts them on the page of each language. Apple gives no checksum back, so it is kept in the name. */
 async function banners(api, commit, app, wanted, pages) {
   const { data: library } = await api.get(`/v1/apps/${app.id}/assetLibrary`), type = 'appAssetLibraryImages';
@@ -125,7 +156,7 @@ async function banners(api, commit, app, wanted, pages) {
 run(async () => {
   let values; try { ({ values } = parseArgs({ options: { credentials: { type: 'string', short: 'c', default: KEY }, commit: { type: 'boolean' }, 'skip-images': { type: 'boolean' }, offline: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } })); } catch (e) { throw new Trouble(`${e.message}\n\n${HELP}`); }
   if (values.help) return console.log(HELP);
-  const listing = readListing(), wide = readBanners(), pages = [], { commit = false } = values;
+  const listing = readListing(), wide = readBanners(), film = readPreview(), pages = [], { commit = false } = values;
   if (values.offline) return console.log(`✓ The files fit: ${listing.map(l => `${l.locale} with ${l.pictures.length} pictures`).join(', ')}. Apple was not asked.`);
 
   const api = connect(readKey(values.credentials)), app = await findApp(api), { open, first } = await versions(api, app);
@@ -150,7 +181,7 @@ run(async () => {
     const list = commit ? (await api.get(`/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`, { limit: 200 })).data : said;
     const id = await texts(api, commit, { type: 'appStoreVersionLocalizations', parent: { name: 'appStoreVersion', type: 'appStoreVersions', id: version?.id }, list, locale: l.locale, wanted: first ? rest : { ...rest, whatsNew } }); // the first version has no news
     pages.push(id);
-    if (!values['skip-images']) await pictures(api, commit, id, l.pictures);
+    if (!values['skip-images']) { await pictures(api, commit, id, l.pictures); if (film) await preview(api, commit, id, film); }
   }
   if (!values['skip-images']) await banners(api, commit, app, wide, pages);
   const others = [...new Set([...about, ...said].map(l => l.attributes.locale))].filter(l => !(l in LANGUAGES));
