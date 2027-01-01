@@ -12,7 +12,7 @@ Google Play takes each version only once, so raise `version` in `package.json` b
 
 ## The store listing
 
-The texts and pictures are in `listing/<language>/`: name (30 characters), short description (80), full description (4,000), icon, feature graphic and phone screenshots, in the order of their file names.
+The texts and pictures are in `listing/<language>/`: name (30 characters), short description (80), full description (4,000), icon, feature graphic, phone screenshots, in the order of their file names, and the address of the video on YouTube.
 
 ```sh
 ./scripts/publish_listing.sh            # Google Play checks it, nothing changes

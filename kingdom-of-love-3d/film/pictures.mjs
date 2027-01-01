@@ -24,6 +24,12 @@ const PICTURES = {
 // The city of the film was built at once and never played, so what it would need and how its love would change by tomorrow says nothing: that stays hidden.
 const STYLE = `.hud .delta, .hud .needs { display: none !important; } .pops { visibility: hidden; } #film { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } #film .pop.says > * { animation: none; } #film .pop.says { animation: none; max-width: 250px; font-size: 17px; translate: -50% -100%; } #film .pop.says::before { translate: var(--tip, 0) 0; }`;
 
+/** The header of the page in the App Store, and the picture in its search results: the town alone, without words, so they fit every language. Apple may cut off all but the middle, and the heart stands there. */
+const BANNERS = {
+  header: { type: 'png', size: { width: 1920, height: 823 }, hour: 0.9, view: { x: 0, y: 1.05, z: 0, far: 5.5, high: 1.38, yaw: 1, fov: 36 } },
+  search: { type: 'jpeg', size: { width: 1920, height: 1280 }, hour: 0.2, view: { x: 0, y: 1, z: 0.3, far: 9, high: 1.2, yaw: 1, fov: 36 } },
+};
+
 /** Runs in the page: gets everything ready for one picture. */
 async function arrange({ season, weather = 'fair', hour, night = null, wait = 7, view, at, plan, meet, says = [] }) {
   const { page } = film, { tr } = await import('/js/language/lang.js'), { h, icon } = await import('/js/ui/dom.js'), { HOME } = await import('/js/world/measures.js');
@@ -65,4 +71,8 @@ await Promise.all(Object.entries(STORES).flatMap(([store, size]) => LANGUAGES.ma
     await shoot(p, name);
   }
 })));
+await Promise.all(Object.entries(BANNERS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, { type, size, ...v }]) => {
+  const p = await set.load(save, { ...size, sharp: 2 }); await p.evaluate(arrange, { season: 'spring', wait: 11, ...v });
+  await mkdir(join(out, 'app-store'), { recursive: true }); await writeFile(join(out, 'app-store', `${name}.${type === 'png' ? 'png' : 'jpg'}`), await p.screenshot({ type, ...(type === 'jpeg' && { quality: 93 }) }));
+}));
 await set.close();

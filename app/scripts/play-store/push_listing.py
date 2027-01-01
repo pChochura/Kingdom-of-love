@@ -26,6 +26,9 @@ def read(folder) -> tuple[dict, dict]:
         pictures[kind] = sorted(folder.glob(pattern))
         if not pictures[kind]:
             sys.exit(f"❌ {folder.name} has no {pattern}.")
+    video = folder / "video.txt"  # an update without it would take the video away
+    if video.is_file():
+        texts["video"] = video.read_text(encoding="utf-8").strip()
     return texts, pictures
 
 

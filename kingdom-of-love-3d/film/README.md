@@ -55,7 +55,9 @@ node film/pictures.mjs kingdom.json out               # all of them
 node film/pictures.mjs kingdom.json out 3-treehouse   # only this one
 ```
 
-They land in `out/<store>/<language>/`. From there they go into `app/scripts/play-store/listing/<language>/phoneScreenshots/` and `app/scripts/app-store/listing/<language>/screenshots/`.
+The script also takes `header.png` and `search.jpg` for the App Store, which go into `app/scripts/app-store/listing/`.
+
+The others land in `out/<store>/<language>/`. From there they go into `app/scripts/play-store/listing/<language>/phoneScreenshots/` and `app/scripts/app-store/listing/<language>/screenshots/`.
 
 ## What is where
 
