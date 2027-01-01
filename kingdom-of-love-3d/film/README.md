@@ -46,6 +46,17 @@ node film/still.mjs kingdom.json place.png '{"x":0,"z":0,"far":12,"high":1.1,"ya
 
 `x`, `y`, `z` is the spot looked at, with the heart monument at 0, 0 and `z` growing towards the south. `far` is the distance, `high` goes from 0, straight from above, to 1.57, along the ground, and `yaw` is the side it is seen from.
 
+## The pictures for the stores
+
+The same town and islands, as eight pictures for Google Play and the App Store, in English and Polish. They show the game with its interface. It takes under a minute:
+
+```sh
+node film/pictures.mjs kingdom.json out               # all of them
+node film/pictures.mjs kingdom.json out 3-treehouse   # only this one
+```
+
+They land in `out/<store>/<language>/`. From there they go into `app/scripts/play-store/listing/<language>/phoneScreenshots/` and `app/scripts/app-store/listing/<language>/screenshots/`.
+
 ## What is where
 
 | File | What it does |
@@ -59,4 +70,5 @@ node film/still.mjs kingdom.json place.png '{"x":0,"z":0,"far":12,"high":1.1,"ya
 | `set.mjs` | The browser, and its clock that only moves when the film asks for the next picture |
 | `record.mjs` | Records the two passes: the wonders melt from one into the other |
 | `cut.mjs` | Puts the passes and the music together |
+| `pictures.mjs` | The pictures for the stores |
 | `still.mjs` | Single pictures from anywhere |

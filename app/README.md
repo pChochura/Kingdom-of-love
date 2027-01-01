@@ -49,7 +49,9 @@ You need a Mac with Xcode. The app runs on iOS 16 or newer.
 npm run ios
 ```
 
-This opens the project in Xcode. Choose your team under *Signing & Capabilities*, connect the iPhone, choose it at the top and press Run. With a free Apple account the app stops opening after 7 days and has to be run from Xcode again. TestFlight and the App Store need the paid Apple Developer Program.
+This opens the project in Xcode. Choose your team under *Signing & Capabilities*, connect the iPhone, choose it at the top and press Run. With a free Apple account the app stops opening after 7 days and has to be run from Xcode again. TestFlight and the App Store need the paid Apple Developer Program, see [`scripts/app-store/README.md`](scripts/app-store/README.md).
+
+The app is for iPhones. iPads run it as well, in the size of an iPhone. A version made for iPads needs `TARGETED_DEVICE_FAMILY = "1,2"`, pictures of its own for the App Store, and can hardly be taken back once it is out.
 
 ## Kingdoms
 
@@ -81,7 +83,7 @@ How to set up the server and get the ids stands in [`../server/README.md`](../se
 
 ### Apple
 
-- *iPhone*: in Xcode, under *Signing & Capabilities*, add *Sign in with Apple*. It needs the paid Apple Developer Program, so it is not in the project yet: with a free account the app could no longer be put on a phone.
+- *iPhone*: in Xcode, under *Signing & Capabilities*, add *Sign in with Apple*. It needs the paid Apple Developer Program, so it is not in the project yet: with a free account the app could no longer be put on a phone. The script for TestFlight then has to sign the archive too; it stops and says so.
 - *Browsers and Android*: give the Services ID the domain `pchochura.github.io` and this return address, exactly as in `APPLE_RETURN`:
 
   `https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/apple.html`

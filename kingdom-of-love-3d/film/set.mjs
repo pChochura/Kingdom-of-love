@@ -13,8 +13,8 @@ const DOOR = '\nimport { direct } from "/film/director.js"; window.film = direct
 export const WIDE = 540, HIGH = 960, SHARP = 2; // a phone held upright: 1080 by 1920 pixels, with words as large as on a phone
 
 /** Before the game loads: time stands still between two pictures, and chance always falls the same way. */
-function standStill({ save, seed }) {
-  localStorage.setItem('kingdom-of-love', save); localStorage.setItem('kingdom-of-love-language', 'en');
+function standStill({ save, seed, language }) {
+  if (save) localStorage.setItem('kingdom-of-love', save); localStorage.setItem('kingdom-of-love-language', language);
   let now = 1000, queue = [], nr = 0, n = seed;
   performance.now = () => now;
   window.requestAnimationFrame = f => { queue.push([++nr, f]); return nr; };
@@ -42,17 +42,17 @@ export async function openSet() {
   });
   await new Promise(done => server.listen(0, MINE, done));
   const browser = await chromium.launch({ args: ['--use-angle=metal'] });
-  /** A page with this kingdom on it, ready to be filmed. */
-  async function load(save, seed = 7) {
-    const context = await browser.newContext({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: SHARP, locale: 'en-GB', serviceWorkers: 'block' });
+  /** A page with this kingdom on it, ready to be filmed. Without a kingdom it stays at the title. */
+  async function load(save, { seed = 7, language = 'en', width = WIDE, height = HIGH, sharp = SHARP, phone = false } = {}) {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, isMobile: phone, hasTouch: phone, locale: 'en-GB', serviceWorkers: 'block' });
     await context.route(url => url.hostname !== MINE && !FAR.includes(url.hostname), route => route.abort()); // never the server that real players use
-    await context.addInitScript(standStill, { save: JSON.stringify(save), seed });
+    await context.addInitScript(standStill, { save: save && JSON.stringify(save), seed, language });
     const p = await context.newPage();
     p.on('pageerror', e => console.error('page:', String(e.stack).slice(0, 400)));
     await p.goto(`http://${MINE}:${server.address().port}/`);
     await p.waitForFunction(() => window.film, null, { polling: 100 });
     await p.evaluate(() => document.fonts.ready);
-    await p.evaluate(() => { film.begin(); film.run(4); });
+    if (save) await p.evaluate(() => { film.begin(); film.run(4); });
     return p;
   }
   return { load, close: async () => { await browser.close(); server.close(); } };

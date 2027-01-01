@@ -1,0 +1,111 @@
+// Sends the texts and pictures of the listing to the App Store. Only shows what would change unless --commit is given.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { connect, findApp, HERE, KEY, LANGUAGES, OPEN, openVersion, pause, readKey, readText, run, Trouble, VERSION, versions } from './connect.mjs';
+
+const PRIVACY = 'https://pchochura.github.io/Kingdom-of-love/privacy/', SUPPORT = 'https://github.com/pChochura/Kingdom-of-love/issues';
+const CATEGORY = { primaryCategory: 'GAMES', primarySubcategoryOne: 'GAMES_SIMULATION', primarySubcategoryTwo: 'GAMES_STRATEGY' };
+/** The large iPhone. Apple still calls it 6.7 inches, and scales the pictures down for all the others. */
+const SCREEN = 'APP_IPHONE_67', SIZES = ['1320x2868', '1290x2796', '1260x2736'], MOST = 10;
+
+const HELP = `Usage: publish_appstore_listing.sh [OPTIONS]
+
+Options:
+  -c, --credentials FILE  key.json (default: APP_STORE_KEY or scripts/app-store/key.json)
+      --commit            Change the listing, not only show what would change
+      --skip-images       Only the texts
+      --offline           Only check the files here, without asking Apple
+  -h, --help              Show this help`;
+
+function readListing() {
+  return Object.entries(LANGUAGES).map(([locale, play]) => {
+    const own = join(HERE, 'listing', locale), shared = join(HERE, '../play-store/listing', play), folder = join(own, 'screenshots');
+    const files = existsSync(folder) ? readdirSync(folder).filter(f => /\.(jpe?g|png)$/.test(f)).sort().map(f => join(folder, f)) : [];
+    if (!files.length || files.length > MOST) throw new Trouble(`${folder} has ${files.length} pictures. Apple takes 1 to ${MOST}.`);
+    for (const file of files) {
+      const said = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', file], { encoding: 'utf8' }), of = name => said.match(new RegExp(`${name}: (\\S+)`))?.[1], size = `${of('pixelWidth')}x${of('pixelHeight')}`;
+      if (!SIZES.includes(size)) throw new Trouble(`${file} is ${size}. Apple takes ${SIZES.join(', ')}.`);
+      if (of('hasAlpha') === 'yes') throw new Trouble(`${file} has transparency, which Apple does not take.`);
+    }
+    return { locale,
+      info: { name: readText(join(shared, 'title.txt'), 30), subtitle: readText(join(own, 'subtitle.txt'), 30), privacyPolicyUrl: PRIVACY },
+      version: { description: readText(join(shared, 'full.txt'), 4000), keywords: readText(join(own, 'keywords.txt'), 100), promotionalText: readText(join(shared, 'short.txt'), 170), supportUrl: SUPPORT, whatsNew: readText(join(shared, 'release_notes.txt'), 4000) },
+      pictures: files.map(file => { const bytes = readFileSync(file); return { file, bytes, sum: createHash('md5').update(bytes).digest('hex') }; }) };
+  });
+}
+
+/** Brings the texts of one language up to date. Returns their id, or nothing when they would only be made by --commit. */
+async function texts(api, commit, { type, parent, list, locale, wanted }) {
+  const is = list.find(l => l.attributes.locale === locale), changed = Object.entries(wanted).filter(([k, v]) => is?.attributes[k] !== v).map(([k]) => k);
+  if (!changed.length) return is.id;
+  console.log(`   ${is ? 'change' : 'add'}: ${changed.join(', ')}`);
+  if (!commit) return is?.id;
+  if (is) { await api.patch(`/v1/${type}/${is.id}`, { type, id: is.id, attributes: Object.fromEntries(changed.map(k => [k, wanted[k]])) }); return is.id; }
+  return (await api.post(`/v1/${type}`, { type, attributes: { locale, ...wanted }, relationships: { [parent.name]: { data: { type: parent.type, id: parent.id } } } })).data.id;
+}
+
+async function upload(api, set, { file, bytes, sum }) {
+  const { data: { id, attributes } } = await api.post('/v1/appScreenshots', { type: 'appScreenshots', attributes: { fileName: basename(file), fileSize: bytes.length }, relationships: { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set } } } });
+  for (const { method, url, offset, length, requestHeaders } of attributes.uploadOperations) {
+    const answer = await fetch(url, { method, headers: Object.fromEntries(requestHeaders.map(h => [h.name, h.value])), body: bytes.subarray(offset, offset + length) });
+    if (!answer.ok) throw new Trouble(`${basename(file)} could not be uploaded (${answer.status}). Run the script again.`);
+  }
+  await api.patch(`/v1/appScreenshots/${id}`, { type: 'appScreenshots', id, attributes: { uploaded: true, sourceFileChecksum: sum } });
+}
+const stateOf = p => p.attributes.assetDeliveryState?.state;
+
+async function pictures(api, commit, localization, wanted) {
+  const sets = localization ? (await api.get(`/v1/appStoreVersionLocalizations/${localization}/appScreenshotSets`, { limit: 50 })).data : [];
+  let set = sets.find(s => s.attributes.screenshotDisplayType === SCREEN)?.id;
+  const shown = async () => (await api.get(`/v1/appScreenshotSets/${set}/appScreenshots`, { limit: 50 })).data, old = set ? await shown() : [];
+  if (old.length === wanted.length && old.every((p, i) => p.attributes.sourceFileChecksum === wanted[i].sum && stateOf(p) !== 'FAILED' && stateOf(p) !== 'AWAITING_UPLOAD')) return;
+  console.log(`   pictures: ${wanted.length} new${old.length ? ` in place of ${old.length}` : ''}`);
+  if (!commit) return;
+  set ??= (await api.post('/v1/appScreenshotSets', { type: 'appScreenshotSets', attributes: { screenshotDisplayType: SCREEN }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: localization } } } })).data.id;
+  for (const p of old) await api.delete(`/v1/appScreenshots/${p.id}`); // old and new together may be more than Apple takes
+  for (const p of wanted) await upload(api, set, p); // one after another: that is the order they are shown in
+  for (let i = 0; i < 60; i++) {
+    const now = await shown(), failed = now.find(p => stateOf(p) === 'FAILED');
+    if (failed) throw new Trouble(`Apple refused ${failed.attributes.fileName}: ${failed.attributes.assetDeliveryState.errors?.map(e => e.description ?? e.code).join(', ')}`);
+    if (now.length === wanted.length && now.every(p => stateOf(p) === 'COMPLETE')) return;
+    await pause(5);
+  }
+  console.log('   ⚠️  Apple is still working on the pictures. Look at them in App Store Connect later.');
+}
+
+run(async () => {
+  let values; try { ({ values } = parseArgs({ options: { credentials: { type: 'string', short: 'c', default: KEY }, commit: { type: 'boolean' }, 'skip-images': { type: 'boolean' }, offline: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } })); } catch (e) { throw new Trouble(`${e.message}\n\n${HELP}`); }
+  if (values.help) return console.log(HELP);
+  const listing = readListing(), { commit = false } = values;
+  if (values.offline) return console.log(`✓ The files fit: ${listing.map(l => `${l.locale} with ${l.pictures.length} pictures`).join(', ')}. Apple was not asked.`);
+
+  const api = connect(readKey(values.credentials)), app = await findApp(api), { open, first } = await versions(api, app);
+  console.log(`📦 ${app.attributes.name}, version ${VERSION}${open ? '' : ' (new)'}`);
+  if (open && open.attributes.versionString !== VERSION) console.log(`   change: the open version ${open.attributes.versionString} becomes ${VERSION}`);
+  const version = commit ? await openVersion(api, app, open, VERSION) : open;
+
+  // The name, the category and the privacy policy belong to the app, all else to its version.
+  const { data: infos } = await api.get(`/v1/apps/${app.id}/appInfos`, { include: Object.keys(CATEGORY).join(',') }), info = infos.find(i => OPEN.includes(i.attributes.state)) ?? (commit ? null : infos[0]);
+  if (!info) throw new Trouble('Nothing about this app can be changed at the moment. Is a version in review?');
+  if (Object.entries(CATEGORY).some(([k, id]) => info.relationships?.[k]?.data?.id !== id)) {
+    console.log('   change: category');
+    if (commit) await api.patch(`/v1/appInfos/${info.id}`, { type: 'appInfos', id: info.id, relationships: Object.fromEntries(Object.entries(CATEGORY).map(([k, id]) => [k, { data: { type: 'appCategories', id } }])) });
+  }
+  // A new version brings its languages along, so they are asked for only now.
+  const { data: about } = await api.get(`/v1/appInfos/${info.id}/appInfoLocalizations`, { limit: 200 }), said = version ? (await api.get(`/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`, { limit: 200 })).data : [];
+  for (const l of listing) {
+    console.log(`🌍 ${l.locale}: ${l.info.name}`);
+    const { whatsNew, ...rest } = l.version;
+    // Adding a language in one place can add it in the other as well, so the second list is asked for again.
+    await texts(api, commit, { type: 'appInfoLocalizations', parent: { name: 'appInfo', type: 'appInfos', id: info.id }, list: about, locale: l.locale, wanted: l.info });
+    const list = commit ? (await api.get(`/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`, { limit: 200 })).data : said;
+    const id = await texts(api, commit, { type: 'appStoreVersionLocalizations', parent: { name: 'appStoreVersion', type: 'appStoreVersions', id: version?.id }, list, locale: l.locale, wanted: first ? rest : { ...rest, whatsNew } }); // the first version has no news
+    if (!values['skip-images']) await pictures(api, commit, id, l.pictures);
+  }
+  const others = [...new Set([...about, ...said].map(l => l.attributes.locale))].filter(l => !(l in LANGUAGES));
+  if (others.length) console.log(`⚠️  App Store Connect also has ${others.join(', ')}, which this listing does not fill in. The main language of the app is ${app.attributes.primaryLocale}.`);
+  console.log(commit ? '🎉 The listing is in App Store Connect. Players see it once the version is out.' : '✓ Nothing was changed. Add --commit to do it.');
+});
