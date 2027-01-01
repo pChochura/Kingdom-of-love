@@ -1,10 +1,10 @@
-// The border around islands with something special, drawn on the sea: on ground made inside it their own buildings can stand, see BORDER in lands.js.
+// The border around islands, drawn on the sea: ground made inside it is like the island, see BORDER in lands.js.
 import * as THREE from 'three';
 import { borderOf } from '../../rules/land/lands.js';
 import { HOME } from '../measures.js';
 
 const WIDE = 256, HALF = WIDE / 2; // one spot for every tile there can be
-const COLOURS = { rich: '#a6e05a', rock: '#d8d2c6', coral: '#ff9f92', volcano: '#ff8b45', ruins: '#ecd596', springs: '#cdaaf5', forest: '#4fbf6d', snowy: '#f2fbff', storm: '#a9a4f0' };
+const COLOURS = { rich: '#a6e05a', rock: '#d8d2c6', coral: '#ff9f92', volcano: '#ff8b45', ruins: '#ecd596', springs: '#cdaaf5', forest: '#4fbf6d', snowy: '#f2fbff', storm: '#a9a4f0', plain: '#c9ec8f', rosmere: '#a6e05a', ironholt: '#d8d2c6' };
 
 /** uBorder: the colour of the island, times how much of a tile is inside (a). uBorderOn: 0 for none, 1 as ever, 2 while land is planned. */
 export const BORDER = { uBorder: { value: new THREE.DataTexture(new Uint8Array(WIDE * WIDE * 4), WIDE, WIDE, THREE.RGBAFormat) }, uBorderOn: { value: 0 } };
@@ -27,7 +27,7 @@ export function createBorders() {
     setBorders(lands) {
       const next = lands.map(l => l.name).join('|'); if (next === key) return;
       const { image: { data } } = BORDER.uBorder.value; data.fill(0); key = next; on = lands.length > 0;
-      for (const l of lands) { const { r, g, b } = new THREE.Color(COLOURS[l.kind]), dot = [r, g, b, 1].map(v => Math.round(v * 255)); for (const [x, y] of borderOf(l)) data.set(dot, ((y + HALF) * WIDE + x + HALF) * 4); }
+      for (const l of lands) { const { r, g, b } = new THREE.Color(COLOURS[l.kind ?? l.rival]), dot = [r, g, b, 1].map(v => Math.round(v * 255)); for (const [x, y] of borderOf(l)) data.set(dot, ((y + HALF) * WIDE + x + HALF) * 4); }
       BORDER.uBorder.value.needsUpdate = true; light(false);
     },
     /** While land is planned they stand out. */

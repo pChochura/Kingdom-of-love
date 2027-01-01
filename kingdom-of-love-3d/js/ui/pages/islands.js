@@ -13,7 +13,7 @@ const KIND = { plain: 'Green island', volcano: 'Volcano', ruins: 'Ruins',
   forest: 'Old forest',
 };
 /** What is different about living there, to know before paying: first in a few words, then in full. */
-const LIFE = {
+export const LIFE = {
   springs: ['Winter never comes there', 'When it is winter everywhere else, it is spring there: plants go on growing and no home gets cold.'],
   forest: ['Ancient trees that nobody may fell', 'Its ancient trees stay where they stand. Treehouses can be built on them.'],
   snowy: ['Always winter: nothing grows there', 'It is winter there all year. Trees, flowers, fields, pastures, farms and nurseries cannot be there.', 'Homes there need timber all year, bought or from any sawmill of yours. A warm home is cosy and gives love, as if it stood beside a tree. In a cold one people cost more love.'],

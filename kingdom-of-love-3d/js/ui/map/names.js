@@ -1,10 +1,11 @@
 // Words over the map: what a figure reaches, and the names of the islands.
-import { tr } from '../../language/lang.js';
+import { tr, tx } from '../../language/lang.js';
 import { clamp, h, icon } from '../dom.js';
 
 /** Words over the board. */
 export function addNames(ui) {
-  const { onVisit, mapButton, tips, mapNames } = ui;
+  const { mapButton, tips, mapNames, hereSign } = ui;
+  const about = land => tx`About ${land.name}`;
   // ---------- words over the board ----------
   // Called every frame: elements are reused, words change only when they differ, and moving is a transform.
   function pool(cls, most, look, apart) {
@@ -29,14 +30,15 @@ export function addNames(ui) {
   /** What a figure reaches: [{ x, y, text, good }]. Above 40 they would only hide each other, so the rest stay away. */
   const setLabels = pool('reach-label', 40, (e, o) => { const truffles = o.kind === 'truffles'; e.className = `reach-label ${o.good ? '' : 'bad'} ${truffles ? 'truffles' : ''}`; e.replaceChildren(...truffles ? [icon('truffle')] : [], tr(o.text)); }, 24);
   const signs = new Map(); // land -> its name on the map: { el, text, kind, w }
-  /** The names on the map: [{ land, text, kind: 'home' | 'mine' | 'other', x, y }], those that matter most first. A tap reaches the canvas below, see nameAt(); the keyboard presses them. */
+  /** The names on the map: [{ land, text, kind: 'home' | 'mine' | 'other', season, x, y }], those that matter most first. season: its id, on islands of the player. Each leads to what there is to know about its land, see showIsland().
+   *  A tap reaches the canvas below, see nameAt(); the keyboard presses them. */
   function setNames(list) {
     const here = new Set(list.map(n => n.land)), kept = [];
     for (const [land, s] of signs) if (!here.has(land)) { s.el.remove(); signs.delete(land); }
-    for (const { land, text, kind, x, y } of list) {
+    for (const { land, text, kind, season, x, y } of list) {
       let s = signs.get(land);
-      if (!s) { s = { el: h('button', { type: 'button', onclick: () => onVisit(land) }) }; signs.set(land, s); mapNames.append(s.el); }
-      if (s.text !== text || s.kind !== kind) { Object.assign(s, { text, kind }); s.el.className = `map-name ${kind}`; s.el.replaceChildren(...kind === 'home' ? [icon('home')] : [], tr(text)); s.el.hidden = false; s.w = s.el.offsetWidth; }
+      if (!s) { s = { el: h('button', { type: 'button', 'aria-label': about(land), onclick: () => ui.showIsland(land) }) }; signs.set(land, s); mapNames.append(s.el); }
+      if (s.text !== text || s.kind !== kind || s.season !== season) { Object.assign(s, { text, kind, season }); s.el.className = `map-name ${kind}`; s.el.replaceChildren(...kind === 'home' ? [icon('home')] : [], ...season ? [icon(season)] : [], tr(text), icon('info', 'name-info')); s.el.hidden = false; s.w = s.el.offsetWidth; }
       // On the island, or else a little above or below it.
       const near = clamp(x, s.w / 2 + 6, innerWidth - s.w / 2 - 6), spots = [0, 28, -28].map(by => ({ x: Math.round(near), y: Math.round(y + by), w: s.w })), room = spots.find(at => kept.every(k => Math.abs(k.y - at.y) > 26 || Math.abs(k.x - at.x) > (k.w + at.w) / 2 + 4)), at = room ?? spots[0], free = Boolean(room);
       if (free) kept.push(at);
@@ -45,8 +47,17 @@ export function addNames(ui) {
       if (s.move !== move) s.el.style.transform = s.move = move;
     }
   }
-  /** The land whose name is at a point of the screen, or undefined. */
-  const nameAt = (x, y) => [...signs].find(([, { el }]) => { if (el.hidden) return false; const r = el.getBoundingClientRect(); return x > r.left - 6 && x < r.right + 6 && y > r.top - 6 && y < r.bottom + 6; })?.[0];
+  /** The land whose name is at a point of the screen, or undefined. A little beside and below it counts too, but not above: there lies the land, and a tap on it means something else. */
+  const nameAt = (x, y) => [...signs].find(([, { el }]) => { if (el.hidden) return false; const r = el.getBoundingClientRect(); return x > r.left - 6 && x < r.right + 6 && y > r.top && y < r.bottom + 6; })?.[0];
+  let here = null, hereNow = ''; // the land that the sign at the top names, and what it says
+  /** The land the player looks at from close up: { land, text, season }, or null. Its sign leads where its name on the map does. */
+  function setHere(next) {
+    const now = next ? `${next.land.name} ${next.text} ${next.season}` : ''; here = next?.land ?? null; ui.landInView = here;
+    if (now === hereNow) return;
+    hereNow = now; hereSign.hidden = !next;
+    if (next) { hereSign.replaceChildren(...next.season ? [icon(next.season)] : [], h('span', {}, next.text), icon('info', 'name-info')); hereSign.setAttribute('aria-label', about(next.land)); }
+  }
+  hereSign.addEventListener('click', () => here && ui.showIsland(here));
   const setMap = on => mapButton.setAttribute('aria-pressed', String(on));
-  Object.assign(ui, { setLabels, setNames, nameAt, setMap });
+  Object.assign(ui, { setLabels, setNames, nameAt, setHere, setMap });
 }

@@ -15,6 +15,8 @@ function noiseTexture() {
 }
 /** The season of places that have one of their own, whatever the calendar says: 256 by 256 tiles with home in the middle, as spring, autumn, snow and how much of it is the place's own. See paintPlaces() in sky/seasons.js. */
 export const PLACES = 256, NOWHERE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NOWHERE.needsUpdate = true;
+/** The map has one spot for every tile. Made so much stronger, up to all of it, a tile beside one that is half its own stays its own up to the edge. */
+export const FULL = 4 / 3;
 export const placesTexture = (data = new Uint8Array(PLACES * PLACES * 4)) => { const t = new THREE.DataTexture(data, PLACES, PLACES); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 export const noSteam = () => Array.from({ length: 4 }, () => new THREE.Vector4());
 /** Shared by every material: how much of each season there is (summer is what is left), and how strongly highlighted figures shine. */
@@ -24,7 +26,7 @@ export const LOOK = { uNoise: { value: noiseTexture() }, uSpring: { value: 0 }, 
 /** yearAt( place ): how much spring (x), autumn (y) and snow (z) there is at a spot of the world. */
 export const YEAR_AT = /* glsl */`
   uniform sampler2D uPlaces; uniform float uSpring, uAutumn, uSnow;
-  vec4 ownYear( vec2 p ) { return texture2D( uPlaces, ( p + ${(7 + PLACES / 2 + 0.5).toFixed(1)} ) / ${PLACES.toFixed(1)} ); }
+  vec4 ownYear( vec2 p ) { vec4 own = texture2D( uPlaces, ( p + ${(7 + PLACES / 2 + 0.5).toFixed(1)} ) / ${PLACES.toFixed(1)} ); return own * min( ${FULL.toFixed(3)}, 1.0 / max( own.a, 0.001 ) ); }
   vec3 yearAt( vec2 p ) { vec4 own = ownYear( p ); return vec3( uSpring, uAutumn, uSnow ) * ( 1.0 - own.a ) + own.rgb; }
 `;
 export const NOISE = /* glsl */`

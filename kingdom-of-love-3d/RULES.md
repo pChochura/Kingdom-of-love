@@ -352,6 +352,8 @@ In the save, `guide` is `{ step, told }`: the present task (0: not answered yet,
 
 ## Islands and ships
 
+On the page of the ships every island, settled or not, leads to a page of its own (`js/ui/pages/island.js`): the season there now and why, what is special, what can only be built there, its weather, people and land. The same page opens from the name of the island on the map of all islands, and from the sign at the top that names the island in view; a tap on the land of the map goes there. On both, towns of rivals, Stormwatch before it is won and the old kingdom lead to their own pages (`ui.showIsland` in `js/ui/pages/sea.js`).
+
 The classic map:
 
 | Island | Size | What is special |
@@ -420,15 +422,17 @@ In the code: what is for sale is in `js/rules/land/offers.js`, the finds are in 
 Once the open sea has begun, the player can have ground made beside any land of their own, tile by tile: on the page of the ships, "New land", then "Make land". Or with a tap on the water right beside the land, which offers that one tile with its price. There is no limit, so islands may grow together until the whole map is one.
 
 - **Price**: $5,000 for the first tile of a kingdom, and $1,000 more for every one after it: 10 tiles come to $95,000, 100 to $5.45 million. Where the last crown asks for fewer than 280 people it is less by as much, as for islands. It is paid at once and there the next morning. Until the night comes it can be undone. Until then it lies just under water, as one piece, and at dawn the ground climbs out of the sea, from the old shore outwards.
-- **What it is like**: ordinary ground with the seasons and the weather of home. Plants age there, and it is not always winter beside a snowy island. The ground an island always had keeps all it had.
-- **The border**: 3 tiles around every island with something special (not around meadows) a dashed line lies on the water, from the day land can be made and for as long as the island is the player's. Made land inside it that counts to that island can carry the buildings that need the island, large ones too: pearleries at Coral Cay, vineyards at Greenholm, quarries at Stonehook. Its soil and its seasons are those of home all the same. While land is planned the line stands out, and tiles inside are green. Corners count, so the border of a 5×5 island is 11×11.
+- **What it is like**: up to 3 tiles from the ground an island always had, just like the island: its season (also one that the [Season Clock](#the-season-clock) holds), its weather, its soil, and the buildings that need the island, large ones too. So plants never age beside Greenholm, and nothing grows beside a snowy island. This goes for every island, meadows and the towns of rivals too. Further out it is ordinary ground with the seasons and the weather of home.
+- **The border**: a dashed line on the water shows these 3 tiles around every island of the player, from the day land can be made. Home has none, as nothing would differ. What counts is the island a tile counts to. While land is planned the line stands out, and tiles inside are green. Corners count, so the border of a 5×5 island is 11×11.
+- **In the picture** the grass and the season of the island reach as far as the border. From the 4th tile on they fade to those of home.
+- **Plants beside the snow** that were planted when it was ordinary ground there stay until they wither. Nobody can plant new ones.
 - **What it counts to**: the island it was added to, the one with the most sides if there are several. So prices of buildings, one large building an island and everything else that goes by island stay as they are when islands grow together. What works on neighbours works across the border.
 - **Islands that have grown together** with home need no ferry any more, and their ship is free. Being joined by land is enough, there need not be a road. Towers and walls protect all land that hangs together, and people walk across.
 - **Where it cannot be**: 3 tiles of water stay before land that is not the player's, and 4 before an island that comes tomorrow. Stormwatch can be extended once all of it is won, the island of a rival once it is conquered.
 - **The way to the sea** stays open: no harbour, fishery or other building at the shore may lose it, nor may a landing, unless its island is joined with home. A boat needs water three tiles wide all the way. The game says what is in the way.
 - **What it brings**: 40 tiles built up like the rest of a full town earn about $35 to $60 a day each. So the first tile is paid back after some four months and the hundredth only after years, while a tile of the first meadow island costs about $500. It is there to spend money on, not to earn it.
 
-In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `massOf`, `inBorder`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/pages/land-words.js`, how it lies under water and climbs out in `js/world/land/land-works.js`, the border in `js/world/sea/borders.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
+In the code: `js/rules/land/filling.js` says what can be made and what it costs, `js/rules/land/lands.js` holds the ground in use (`isMade`, `isPlain`: beyond the border, `massOf`, `inBorder`), `soilAt(x, y)` in `js/rules/kingdom.js` tells what decides season, weather and soil, unlike `landAt(x, y)`, which tells what a tile counts to. `game.planGround(tiles)` and `game.makeGround(tiles)` plan and order it. The words are in `js/ui/pages/land-words.js`, how it lies under water and climbs out in `js/world/land/land-works.js`, the border in `js/world/sea/borders.js`. In a save it is `ground: { island: [x, y, x, y] }` and, until the night, `works: [{ x, y, land, paid }]`; without either there are no such fields. `node --no-warnings sim/ground.mjs` checks all of it.
 
 ### The snowy island
 
@@ -440,7 +444,7 @@ It is winter there all year, whatever the season at home.
 - **Sledge run** (the same prices): 0.5%, 1%, 1.5% or 2% love a day for every home on its island, the landing too. Several runs on one island share the homes.
 - **Ice palace**: see [mega structures](#mega-structures).
 
-In the code: `freezes(type, land)` in `js/rules/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/world/models/snowy.js`. In the scene `paintPlaces` in `js/world/sky/seasons.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/world/figures.js`). It is painted when such a land comes or goes, so a new season at home makes no more work than before.
+In the code: `freezes(type, land)` in `js/rules/kingdom.js` tells what cannot stand there, `game.isCosy(house)` whether it is cosy, `game.larder` and `game.larderRoom` what is in the cellars. In a save it is `cellar`, a whole number, never more than the cellars have room for; without any food in them there is no such field. The models are in `js/world/models/snowy.js`. In the scene `paintPlaces` in `js/world/sky/seasons.js` paints lands with a season of their own on a small map that all materials read (`yearAt` in `js/world/figures.js`). It is painted when such a land or created ground comes or goes, so a new season at home makes no more work than before.
 
 ### Hot springs
 
@@ -482,7 +486,7 @@ In the code: the rules are in `js/rules/storm.js`, the outline in `js/rules/land
 
 ### The Season Clock
 
-Her treasure. Once a year, in spring, the player chooses an island and a season, and it stays so there until the year is over, in the rules and in the picture. It does not work at home, nor where one season never ends, and it brings no winter to hot springs. Everything goes by the season of the place: what blooms, grows, withers and sprays, and whether homes need timber. Only the money that a season adds counts less, 40% of it: half more becomes a fifth more. So the best choice earns about as much as a year with all four seasons.
+Her treasure. Once a year, in spring, the player chooses an island and a season, and it stays so there until the year is over, in the rules and in the picture. It does not work at home, nor where one season never ends, and it brings no winter to hot springs. New land inside the [border](#land-out-of-the-sea) has the season too. Everything goes by the season of the place: what blooms, grows, withers and sprays, and whether homes need timber. Only the money that a season adds counts less, 40% of it: half more becomes a fifth more. So the best choice earns about as much as a year with all four seasons.
 
 In the code: `js/rules/clock.js` and `game.setClock(land, season)`; `game.ownSeason(land)` tells the season. In a save it is `clock: { year, land, season }`.
 

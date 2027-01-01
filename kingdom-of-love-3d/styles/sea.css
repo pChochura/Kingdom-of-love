@@ -7,3 +7,7 @@
 .sea-list .island-fits, .island-fits { display: flex; align-items: center; gap: 5px; color: #2c5a1b; } .sea-list .island-fits.not, .island-fits.not { color: var(--ink-soft); } .island-fits .icon { width: 18px; height: 18px; flex: none; }
 .island-life { font-weight: 700; }
 .make-land { display: grid; gap: 8px; padding-bottom: 17px; } .make-land h3 { margin: 0; }
+/* The way to the page of an island, and that page. */
+.island-open { position: relative; flex: 1; min-width: 0; width: 100%; min-height: 44px; padding: 0 26px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .island-open b { display: block; } .island-open .page-arrow { position: absolute; right: 0; top: calc(50% - 11px); } .island-open:hover b { text-decoration: underline; }
+.island-now { display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; font-size: 15px; color: var(--ink-soft); } .island-now .icon { flex: none; width: 19px; height: 19px; }
+.island-season { display: flex; gap: 14px; align-items: flex-start; } .island-season .weather-big { flex: none; width: 52px; height: 52px; } .island-season p { margin: 0 0 4px; } .island-look { display: flex; justify-content: flex-end; }

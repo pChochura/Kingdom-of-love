@@ -2,7 +2,7 @@
 import { tx } from '../../language/lang.js';
 import { LASTING, MOODS, RANKS, SEASONS } from './balance.js';
 import { baseDays } from './goals.js';
-import { FROZEN, atShore, freezes, hasMade, placesFor, soilAt, soilSuits, suits } from './kinds.js';
+import { FROZEN, atShore, freezes, hasPlain, placesFor, soilAt, soilSuits, suits } from './kinds.js';
 import { HOSE, TYPES, at, landUnder, lookAhead, spanOf, tileKey, tilesOf, took } from './types.js';
 import { ALWAYS, ISLANDS, LANDS, landAt } from '../land/lands.js';
 import { Climate, EFFECTS, FAIR, earnsWith } from '../weather.js';
@@ -190,7 +190,7 @@ export class Base {
   /** Why nothing of this type can be built on a land, whichever tile it is; '' when some tile may do. */
   unfit(type, land) {
     const t = TYPES[type];
-    if (freezes(type, land) && !hasMade(land)) return FROZEN(land);
+    if (freezes(type, land) && !hasPlain(land)) return FROZEN(land);
     if (!freezes(type, land) && !suits(type, land)) return t.land ? tx`This only works on ${placesFor(type).join(', ')}.` : 'This only stands on an island of the open sea.';
     if (t.mega && land.kind === 'storm' && t.land !== 'storm') return tx`Only one wonder belongs on ${land.name}, and it is not this one.`; // there is no second island for the one that does
     if (t.mega && this.figures.some(f => TYPES[f.type].mega && landAt(f.x, f.y) === land)) return tx`${land.name} already has a mega structure.`;

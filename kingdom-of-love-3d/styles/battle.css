@@ -1,5 +1,5 @@
 /* A battle on the map: see js/ui/map/battle.js. Nothing but the words and two buttons stands in front of it. */
-.battling > :is(.top, .actions, .side, .tips, .pops, .map-names, .toasts, .watch-arrows) { display: none; }
+.battling > :is(.top, .actions, .side, .tips, .pops, .map-names, .here-sign, .toasts, .watch-arrows) { display: none; }
 .dialog.dialog-battle { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
 .dialog-battle::backdrop { background: none; }
 .dialog-battle .dialog-paper { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; max-height: none; padding: 0 16px calc(18px + var(--safe-b)); border-radius: 0; background: linear-gradient(transparent 70%, rgb(10 16 40 / .5)); box-shadow: none; color: #fff6e2; text-align: center; }

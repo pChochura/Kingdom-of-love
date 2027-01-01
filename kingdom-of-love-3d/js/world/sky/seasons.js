@@ -1,8 +1,9 @@
 // How the year turns, also on islands with a season of their own.
 import * as THREE from 'three';
-import { LANDS } from '../../rules/kingdom.js';
-import { LOOK, NOWHERE, PLACES, placesTexture } from '../figures.js';
-import { isMade } from '../land/shape.js';
+import { LANDS, soilAt } from '../../rules/kingdom.js';
+import { TILES } from '../../rules/land/lands.js';
+import { FULL, LOOK, NOWHERE, PLACES, placesTexture } from '../figures.js';
+import { madeNames } from '../land/shape.js';
 import { HOME, clamp, smooth } from '../measures.js';
 import { YEAR } from './daylight.js';
 
@@ -20,11 +21,12 @@ export function addSeasons(world) {
   }
   /** What is in the air belongs to the place under the view. */
   function fillAir(x, z, dt) {
-    const at = world.places ? 4 * (Math.round(clamp(z + HOME + PLACES / 2, 0, PLACES - 1)) * PLACES + Math.round(clamp(x + HOME + PLACES / 2, 0, PLACES - 1))) : -1, own = i => world.places ? world.places.data[at + i] / 255 : 0, { uniforms: u } = air.material;
+    const at = world.places ? 4 * (Math.round(clamp(z + HOME + PLACES / 2, 0, PLACES - 1)) * PLACES + Math.round(clamp(x + HOME + PLACES / 2, 0, PLACES - 1))) : -1, much = world.places ? world.places.data[at + 3] / 255 : 0, more = Math.min(FULL, 1 / Math.max(much, 0.001)), own = i => world.places ? world.places.data[at + i] / 255 * more : 0, { uniforms: u } = air.material;
     ['uSpring', 'uAutumn', 'uSnow'].forEach((k, i) => { const want = year[i] * (1 - own(3)) + own(i); inAir[i] += (want - inAir[i]) * (Math.abs(want - inAir[i]) < 0.004 ? 1 : 1 - Math.exp(-4 * dt)); u[k].value = inAir[i]; });
     air.visible = !reducedMotion && Math.max(...inAir) > 0.02;
   }
-  /** Finds the places whose season is not that of the calendar, or was not until now, so that they too turn from one look to the next: the grass of a warm island must not see a moment of snow. ownOf(land) tells the id of a season, or null. */
+  /** Finds the places whose season is not that of the calendar, or was not until now, so that they too turn from one look to the next: the grass of a warm island must not see a moment of snow. ownOf(land) tells the id of a season, or null.
+   *  Ground that is like the land has all of it. Around it the sea has some too, and created ground beyond the border fades to the season of home within two tiles; what is another land's own stays as it is. */
   function findPlaces(id, ownOf) {
     const list = LANDS.map(land => ({ land, own: ownOf(land), old: world.places?.list.find(p => p.land === land) })).filter(p => p.own || p.old), R = 4;
     world.places?.texture.dispose(); world.places = null; LOOK.uPlaces.value = NOWHERE;
@@ -32,8 +34,8 @@ export function addSeasons(world) {
     const data = new Uint8Array(PLACES * PLACES * 4), much = new Float32Array(PLACES * PLACES), whose = new Map();
     for (const p of list) {
       p.from = p.old?.looks ?? year.slice(0, 3); p.to = YEAR[p.own ?? id].slice(0, 3); p.looks = p.from; p.spots = [];
-      for (const [x, y] of p.land.tiles) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-        const a = isMade(x + i, y + j) ? 1 - smooth(0.4, 1.9, Math.hypot(i, j)) : 1 - smooth(2.2, 3.8, Math.hypot(i, j)), k = (y + j + PLACES / 2) * PLACES + x + i + PLACES / 2;
+      for (const [x, y] of TILES.get(p.land)) if (soilAt(x, y) === p.land) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+        const soil = soilAt(x + i, y + j), far = Math.hypot(i, j), a = soil === p.land ? 1 : !soil ? 1 - smooth(2.2, 3.8, far) : soil.home ? 1 - smooth(0, 2, far) : 0, k = (y + j + PLACES / 2) * PLACES + x + i + PLACES / 2;
         if (a > much[k]) { much[k] = a; whose.set(k, p); }
       }
     }
@@ -52,7 +54,7 @@ export function addSeasons(world) {
   }
   /** id: spring, summer, autumn or winter. animate: let it change over a second or two. ownOf: the season of a land that has its own, see Kingdom.ownSeason. */
   function setSeason(id, animate = false, ownOf = () => null) {
-    const key = LANDS.map(l => [l, ownOf(l)]).filter(([, own]) => own).map(([l, own]) => `${l.name} ${l.x},${l.y} ${own}`).join();
+    const some = LANDS.map(l => [l, ownOf(l)]).filter(([, own]) => own).map(([l, own]) => `${l.name} ${l.x},${l.y} ${own}`).join(), key = some && `${some} ${madeNames()}`; // new ground is painted too
     if (world.yearTo === YEAR[id] && key === placesKey) return; // the calendar alone never makes work here
     if (key || placesKey) findPlaces(id, ownOf);
     placesKey = key;

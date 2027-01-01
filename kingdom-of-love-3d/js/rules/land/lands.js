@@ -275,16 +275,18 @@ function shoresOf(l) {
 
 // ---------- created ground ----------
 // Ground that the player had made in the sea, one tile after the other, each beside its land. In a save it is `ground`: { name of a land: [x, y, x, y, ...] }. It counts to that land,
-// but has the soil and the seasons of home. Only close to an island with something special its own buildings can stand on it. Lands may grow together; each keeps its name and its tiles.
-let made = {}; const madeOn = new Set();
+// and up to BORDER tiles from what it always had it is just like it: soil, season, weather and what can be built. Further out it is like home. Lands may grow together; each keeps its name and its tiles.
+let made = {}; const madeOn = new Set(), plainOn = new Set(); // plainOn: those of them beyond the border
 /** Whether a tile is created ground. */
 export const isMade = (x, y) => madeOn.has(tileOf(x, y));
-/** So many tiles around what an island always had reaches the border inside which its own buildings can stand on created ground. */
+/** Whether a tile is created ground that is like home, whichever land it counts to. */
+export const isPlain = (x, y) => plainOn.has(tileOf(x, y));
+/** So many tiles around what an island always had reaches the border inside which created ground is like the island. */
 export const BORDER = 3;
-/** Whether an island has such a border: all that have something special. */
-export const hasBorder = l => Boolean(l.kind) && l.kind !== 'plain';
+/** Whether a land has such a border: all but home, where there is nothing to tell apart. */
+export const hasBorder = l => Boolean(l.kind ?? l.rival);
 /** Whether a tile lies inside the border of this land. */
-export const inBorder = (l, x, y) => hasBorder(l) && l.tiles.some(([i, j]) => Math.abs(i - x) <= BORDER && Math.abs(j - y) <= BORDER);
+export const inBorder = (l, x, y) => hasBorder(l) && x >= l.x - BORDER && y >= l.y - BORDER && x < l.x + l.w + BORDER && y < l.y + l.h + BORDER && l.tiles.some(([i, j]) => Math.abs(i - x) <= BORDER && Math.abs(j - y) <= BORDER);
 /** Every tile inside the border of a land, its own among them, as [x, y]. */
 export function borderOf(l) {
   const out = [];
@@ -376,12 +378,12 @@ export function useStart(start, islands = [], ground = {}) {
   current = next; extra = records; made = Object.fromEntries([...own].map(([l, tiles]) => [l.name, tiles.flat()]));
   LANDS.splice(0, LANDS.length, ...lands);
   ISLANDS.splice(0, ISLANDS.length, ...LANDS.filter(l => l.kind));
-  TILES.clear(); grid.fill(0); shores.clear(); madeOn.clear();
+  TILES.clear(); grid.fill(0); shores.clear(); madeOn.clear(); plainOn.clear();
   LANDS.forEach((l, n) => {
     const more = own.get(l) ?? [];
     tilesOfLand(l); TILES.set(l, more.length ? [...tilesOfLand(l), ...more] : tilesOfLand(l));
     for (const [x, y] of TILES.get(l)) grid[tileOf(x, y)] = n + 1;
-    for (const [x, y] of more) madeOn.add(tileOf(x, y));
+    for (const [x, y] of more) { madeOn.add(tileOf(x, y)); if (!inBorder(l, x, y)) plainOn.add(tileOf(x, y)); }
     if (!own.size) for (const [tile, sides] of l.shores ??= shoresOf(l)) shores.set(tile, sides);
   });
   if (own.size) for (const [tile, sides] of shoresWith().all) shores.set(tile, sides);
