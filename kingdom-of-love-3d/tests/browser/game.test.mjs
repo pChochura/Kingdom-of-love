@@ -37,10 +37,11 @@ checkAll('the game', {
       document.body.append(box); box.showModal();
       return [...box.children].map(e => { const r = e.getBoundingClientRect(); return [r.x + 40, r.y + 30]; });
     });
-    for (const [x, y] of taps) {
-      await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y);
-      await p.waitForTimeout(600);
-    }
+    // Each touch says itself when it was: where pictures take long, two real taps come too far apart to be quick.
+    const hand = await p.context().newCDPSession(p), start = Date.now() / 1000;
+    const touch = (type, touchPoints, after) => hand.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: start + after });
+    for (const [i, [x, y]] of taps.entries()) for (const after of [i * 2, i * 2 + 0.2]) { await touch('touchStart', [{ x, y }], after); await touch('touchEnd', [], after + 0.05); }
+    await p.waitForFunction(() => window.taps.kept.length === 8);
     assert.deepEqual(await p.evaluate(() => window.taps), { clicks: 2, checks: 2, kept: [false, true, false, true, false, true, false, true] });
     assert.deepEqual(faults, []);
   },
