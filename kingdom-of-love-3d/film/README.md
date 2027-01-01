@@ -59,6 +59,17 @@ The script also takes `header.png` and `search.jpg` for the App Store, which go 
 
 The others land in `out/<store>/<language>/`. From there they go into `app/scripts/play-store/listing/<language>/phoneScreenshots/` and `app/scripts/app-store/listing/<language>/screenshots/`.
 
+## The preview for the App Store
+
+Apple wants at most 30 seconds, in the shape of an iPhone. This records the town growing, five of the wonders and the title once more in that shape, and cuts them to the music, 28.8 seconds in all:
+
+```sh
+node film/preview.mjs kingdom.json out          # out/preview.mp4
+node film/preview.mjs kingdom.json out --look   # only a picture of each part
+```
+
+It goes to `app/scripts/app-store/listing/preview.mp4`.
+
 ## What is where
 
 | File | What it does |
@@ -73,4 +84,5 @@ The others land in `out/<store>/<language>/`. From there they go into `app/scrip
 | `record.mjs` | Records the two passes: the wonders melt from one into the other |
 | `cut.mjs` | Puts the passes and the music together |
 | `pictures.mjs` | The pictures for the stores |
+| `preview.mjs` | The preview for the App Store |
 | `still.mjs` | Single pictures from anywhere |

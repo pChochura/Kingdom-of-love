@@ -11,3 +11,4 @@ __pycache__/
 *service-account*.json
 *.p8
 scripts/app-store/key.json
+scripts/app-store/listing/preview.mp4
