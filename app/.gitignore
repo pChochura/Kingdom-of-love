@@ -9,3 +9,5 @@ keystore.properties
 .venv/
 __pycache__/
 *service-account*.json
+*.p8
+scripts/app-store/key.json
