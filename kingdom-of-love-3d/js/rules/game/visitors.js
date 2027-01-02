@@ -81,9 +81,10 @@ export const VISITORS = [
     ],
   },
   {
-    id: 'gambler', name: 'A cheerful gambler', text: () => '"Heads you win, tails I win. An honest coin, I swear!"',
+    // Nobody bets in this game. The id is from when a gambler came instead: kingdoms are kept with it.
+    id: 'gambler', name: 'A cheerful juggler', text: () => '"Seven balls, four plates and one coin! Heads, and there is a gift for you."',
     choices: [
-      { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => tx`Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 2.2)); return won ? tx`You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
+      { id: 'play', label: () => 'Toss the coin', says: v => tx`It costs nothing. Half the time you get ${cash(v.n * 0.2)}.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 0.2)); return won ? tx`Heads! You get ${cash(v.n * 0.2)}.` : 'Tails. No gift this time.'; } },
       { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
       { id: 'pass', label: () => 'Show them the road' },
     ],

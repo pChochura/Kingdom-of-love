@@ -337,7 +337,7 @@ Every 5 people without a job or uniform do one chore a night, in the order you c
 
 ## Visitors and wishes
 
-- About once a week someone comes by and waits 4 days: a merchant, a royal couple, a family without a home, a bard, a gardener, shipwrecked sailors, a teacher, a matchmaker, an architect or a gambler. Every choice says what it costs and does. Sums grow with your income. Not answering costs nothing.
+- About once a week someone comes by and waits 4 days: a merchant, a royal couple, a family without a home, a bard, a gardener, shipwrecked sailors, a teacher, a matchmaker, an architect or a juggler. Every choice says what it costs and does. Sums grow with your income. Not answering costs nothing.
 - From day 3 the people wish for something. You have 7 days. Granting it pays; ignoring it costs 4% love. While the matchmaker shows a new player around, they wish for nothing.
 - Fifteen goals, in any order, each with a reward. Truffle hunters is given in the morning after the first truffles.
 - A merchant never offers furniture, cloth, cheese or truffles before you could make them.

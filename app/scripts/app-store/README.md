@@ -45,11 +45,13 @@ Apple shows no release notes for the very first version, so they are left out th
 
 | Under *App Privacy* | Answer while nobody can sign in on iPhones |
 |---|---|
-| Data collected | *Identifiers > User ID* (the random key of the device) and *User Content > Other User Content* (kingdoms shown at the World Fair, with their names and pictures) |
+| Data collected | *Identifiers > User ID* (the random key of the device) and *User Content > Gameplay Content* (kingdoms shown at the World Fair, with their names and pictures) |
 | Used for | *App Functionality* only |
 | Linked to the player | Yes |
 | Used for tracking | No |
 
 The World Fair sends these only when a player uses it, but it does send them, so "Data not collected" would be wrong. [`PrivacyInfo.xcprivacy`](../../ios/App/App/PrivacyInfo.xcprivacy) says the same inside the app: change both together. You confirm the answers, so check them against the questions as Apple asks them.
+
+Under *Age Rating*, simulated gambling is "None": nobody can bet in the game, and the coin of the juggler costs nothing. Apple [takes apps with bets only from companies](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), even when the money is that of a game. There is fantasy violence (raids and wars), and there is wine.
 
 For the review, mention that the game can be played in full without an account or a connection, and that kingdoms at the World Fair can be reported and are taken down by you. Apple asks [apps with content of players](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) for a filter, a way to report, a way to block whoever misbehaves, and a contact address.
