@@ -1,6 +1,6 @@
 # Kingdom of Love as an app
 
-The game from [`../kingdom-of-love-3d`](../kingdom-of-love-3d) packed as an app for Android and iOS with [Capacitor](https://capacitorjs.com). Everything it needs is inside, so it plays without a connection from the first start. Only the World Fair and online kingdoms [need one](#the-world-fair-and-signing-in).
+The game from [the folder above](..) packed as an app for Android and iOS with [Capacitor](https://capacitorjs.com). Everything it needs is inside, so it plays without a connection from the first start. Only the World Fair and online kingdoms [need one](#the-world-fair-and-signing-in).
 
 You need Node 24 or newer. Then, in this folder:
 
@@ -61,7 +61,7 @@ The app keeps its own kingdoms, apart from those in a browser. To bring one over
 
 ## The World Fair and signing in
 
-Both are switched on, signing in only with Google. [`js/online/config.js`](../kingdom-of-love-3d/js/online/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
+Both are switched on, signing in only with Google. [`js/online/config.js`](../js/online/config.js) says where the server is and how players sign in, for the website and the apps. While `SERVER` is empty, nothing of them shows and nothing is sent. None of the values is secret. After a change, publish the website and build the apps again.
 
 | In `config.js` | What it is | Without it |
 |---|---|---|
@@ -86,9 +86,9 @@ How to set up the server and get the ids stands in [`../server/README.md`](../se
 - *iPhone*: in Xcode, under *Signing & Capabilities*, add *Sign in with Apple*. It needs the paid Apple Developer Program, so it is not in the project yet: with a free account the app could no longer be put on a phone. The script for TestFlight then has to sign the archive too; it stops and says so.
 - *Browsers and Android*: give the Services ID the domain `pchochura.github.io` and this return address, exactly as in `APPLE_RETURN`:
 
-  `https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/apple.html`
+  `https://pchochura.github.io/Kingdom-of-love/apple.html`
 
-  Android has no sign-in of Apple, so Apple's page opens in a tab of the browser. It comes back to [`apple.html`](../kingdom-of-love-3d/apple.html) on the website, which hands the answer to the app through `com.pointlessgames.kingdomoflove://apple`. The answer is of no use to anyone else: the server also wants a proof that never leaves the game. Publish the website before the app.
+  Android has no sign-in of Apple, so Apple's page opens in a tab of the browser. It comes back to [`apple.html`](../apple.html) on the website, which hands the answer to the app through `com.pointlessgames.kingdomoflove://apple`. The answer is of no use to anyone else: the server also wants a proof that never leaves the game. Publish the website before the app.
 
 ### Before switching it on for everyone
 

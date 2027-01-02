@@ -1,5 +1,5 @@
 // The theme of the week and the map of the month. The calendar chooses them, unless the owner did. Weeks begin on Monday, and all times are UTC.
-import { codeOf, SEEDS } from '../../kingdom-of-love-3d/js/rules/land/lands.js';
+import { codeOf, SEEDS } from '../../js/rules/land/lands.js';
 import { bad } from './http.js';
 import { startFrom } from './saves.js';
 

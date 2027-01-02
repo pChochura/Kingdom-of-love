@@ -73,4 +73,12 @@ checkAll('when something breaks', {
     await p.waitForFunction(async () => !(await (await caches.open('kingdom-of-love')).match('js/gone.js')));
     for (const name of ['/js/main.js', '/js/rules/game.js', '/js/world/models/nature.js', '/styles/base.css']) await p.waitForFunction(async name => (await caches.open('kingdom-of-love')).match(name).then(Boolean), name); // it is written anew just now
   },
+  async 'the old address still runs the game, with its kingdom, and its links'(browser) {
+    const old = 'kingdom-of-love-3d/', { p, faults } = await begin(browser, { save: saved('young') }, old), { day: kept } = saved('young');
+    await button(p, 'Continue').click(); assert.equal(await day(p), kept);
+    assert.equal(p.url(), browser.home + old); // an installed game that leaves its address is shown inside a browser
+    const link = await p.evaluate(() => door.visitLinkFor('Somebody')); assert.ok(link.startsWith(browser.home + old + '#visit='));
+    const friend = await begin(browser, {}, link.slice(browser.home.length)); assert.equal(await day(friend.p), kept); assert.deepEqual(friend.faults, []);
+    assert.deepEqual(faults, []);
+  },
 });
