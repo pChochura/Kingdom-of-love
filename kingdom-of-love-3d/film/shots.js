@@ -30,12 +30,14 @@ function way(points, calm = false) {
 const STAND = 2.4, FIRST = 26.4;
 export const CUES = { growing: 0, dawn: 16.8, people: 19.2, away: 24, wonders: FIRST, heart: 45.6, arrive: ISLANDS.map((_, i) => FIRST + i * STAND) };
 export const SECONDS = 52.8, TITLE = 47.6;
+/** What the sign says below the title, and whether the film opens with it: for so many seconds, over the finished city, which then melts into the first few houses. */
+export const EDITIONS = { short: { pitch: 'Play free in your browser', lead: 0 }, store: { pitch: 'Build your own kingdom', lead: 2.4 } };
 /** How long one wonder takes to melt into the next. */
 export const MELT = 0.6;
 /** The island of a pass at a second. */
 const isleAt = (t, pass) => { let i = pass; while (i + 2 < ISLANDS.length && t > CUES.arrive[i + 1] + MELT + 0.1) i += 2; return i; };
 /** Which pass is seen at a second, and when the second one is: [from, to], with a melt at both ends. */
-export const passAt = t => t < FIRST ? 0 : Math.min(ISLANDS.length - 1, Math.floor((t - FIRST) / STAND)) % 2;
+export const passAt = t => t < 0 ? 'opening' : t < FIRST ? 0 : Math.min(ISLANDS.length - 1, Math.floor((t - FIRST) / STAND)) % 2;
 export const SECOND = CUES.arrive.flatMap((from, i) => i % 2 ? [[from, from + STAND + MELT]] : []);
 
 // ---------- where
@@ -52,7 +54,14 @@ const mid = ({ at: [x, z], size: [w, h] }) => ({ x: x + (w % 2 ? 0 : 0.5), z: z 
 const round = way([[FIRST, { x: 0, y: 0.6, z: 0, far: 13, high: 1.06, yaw: 0.1 }], [35, { y: 0.9, far: 14, yaw: 0.4 }], [44, { y: 1.1, far: 15.5, yaw: 0.7 }]], true);
 const wonder = (t, pass) => { const v = round(t), m = mid(ISLANDS[isleAt(t, pass)]); return { ...v, x: v.x + m.x, z: v.z + m.z }; };
 const home = way([[43, { x: -4, y: 1, z: 1, far: 11, high: 1.2, yaw: 0.8 }], [46.1, {}], [47.8, { x: 0, y: 1.15, z: 0, far: 4.4, high: 1.42, yaw: 1.3 }], [SECONDS, { y: 1.7, far: 5.2, high: 1.46, yaw: 1 }]], true);
+/** The finished city before the film begins, in the seconds before 0: back from the heart to the shore, and from there on along with the camera of the film. */
+function opening(t) {
+  if (t >= 0) return growing(t);
+  const a = growing(0), b = growing(0.05), before = Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * 20 * t]));
+  return between({ x: 0, y: 2.2, z: 0, far: 12 - 0.3 * (t + 2.4), high: 1.15, yaw: -0.5, fov: 40 }, before, smooth(-2, 0, t));
+}
 export function view(t, pass = 0) {
+  if (pass === 'opening') return opening(t);
   if (t < 22) return between(growing(t), street(t), smooth(16.4, 19.6, t));
   if (t < 35) return between(street(t), wonder(t, pass), smooth(23.7, 26.6, t));
   return between(wonder(t, pass), home(t), smooth(43.4, 46.3, t));
@@ -68,11 +77,13 @@ const HOURS = [[18.6, 0], [20.4, 0.28], [26, 0.34], [31, 0.55], [34, 0.68], [38,
 const hourAt = t => { let i = 0; while (i < HOURS.length - 2 && t > HOURS[i + 1][0]) i++; const [[a, from], [b, to]] = [HOURS[i], HOURS[i + 1]]; return from + (to - from) * Math.max(0, Math.min(1, (t - a) / (b - a))); };
 
 export function begin(film, pass) {
+  if (pass === 'opening') { film.season('summer'); film.light(0.34); film.thinSteam(); film.noClouds(); film.look(view(-2.4, pass)); film.run(10); return { pass }; }
   film.season('spring'); film.grow(0); film.light(0.06); film.thinSteam(); film.look(view(0)); film.run(8);
   Object.assign(film.page.world.inner.mist, { much: 0.5, age: 0, left: 1, lifted: false });
   return { season: 0, frame: 0, pass, isle: 0 };
 }
 export function during(t, s, film) {
+  if (s.pass === 'opening') return;
   const { mist, momentOf } = film.page.world.inner, next = YEAR[s.season];
   if (next && t > next[0]) { s.season++; film.weather(next[2] ?? 'fair'); film.season(next[1], true); }
   const isle = t < FIRST ? 0 : isleAt(t, s.pass), there = isle !== s.isle;

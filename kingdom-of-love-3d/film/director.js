@@ -1,7 +1,7 @@
 // The virtual camera, inside the page. It moves after everything of the game has moved, so it may go where no player can. What it changes, it changes only in this page: nothing is ever saved.
 import { h, icon } from '/js/ui/dom.js';
 import { growth } from './city.js';
-import { begin, during, LINES, SECONDS, TITLE, view as viewAt } from './shots.js';
+import { begin, during, EDITIONS, LINES, MELT, SECONDS, TITLE, view as viewAt } from './shots.js';
 
 export const RATE = 60;
 const SIZE = 1.75; // of a bubble, beside one in the game: a film is watched from further away
@@ -23,8 +23,8 @@ export function direct(page) {
   Object.defineProperty(pace, 'hour', { get: () => hour });
 
   // ---- words over the picture: bubbles of the villagers and the sign of the title, both as the game has them
-  const words = document.createElement('div'), title = h('div', { class: 'film-title title' },
-    h('div', { class: 'sign board' }, h('h1', {}, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', icon('heart', 'title-heart'), 've'))), h('p', { class: 'pitch' }, 'Play free in your browser'));
+  const words = document.createElement('div'), pitch = h('p', { class: 'pitch' }), title = h('div', { class: 'film-title title' },
+    h('div', { class: 'sign board' }, h('h1', {}, h('span', {}, 'Kingdom '), h('span', { class: 'of-love' }, 'of L', icon('heart', 'title-heart'), 've'))), pitch);
   words.id = 'film';
   let at = 0, said = [];
   const bounce = k => k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
@@ -94,8 +94,12 @@ export function direct(page) {
     },
 
     // ---- the film, see shots.js
-    /** Gets everything ready for the first picture. Returns how many there are. */
-    open(pass = 0) { said = LINES.map(line => ({ line, el: h('div', { class: 'pop says', hidden: true }, icon(line.icon), h('span', { class: 'pop-text' }, line.text)) })); words.replaceChildren(...said.map(s => s.el)); film.state = begin(film, pass); return Math.round(SECONDS * RATE); },
+    /** Gets everything ready for the first picture of a pass. Returns how many there are. */
+    open(pass = 0, edition = 'short') {
+      const { lead } = EDITIONS[edition]; pitch.textContent = EDITIONS[edition].pitch;
+      if (pass === 'opening') { pitch.remove(); words.replaceChildren(title); at = -lead; film.state = begin(film, pass); return Math.round((lead + MELT) * RATE); }
+      said = LINES.map(line => ({ line, el: h('div', { class: 'pop says', hidden: true }, icon(line.icon), h('span', { class: 'pop-text' }, line.text)) })); words.replaceChildren(...said.map(s => s.el)); film.state = begin(film, pass); return Math.round(SECONDS * RATE);
+    },
     /** The next picture. */
     next() { during(at, film.state, film); film.look(viewAt(at, film.state.pass)); tick(1000 / RATE); write(at); at += 1 / RATE; },
     /** Goes on by so many pictures that nobody sees. */

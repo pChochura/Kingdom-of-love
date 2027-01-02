@@ -25,7 +25,9 @@ export async function score(cues, end, says) {
   const at = name => cues[name];
 
   // ---- a few houses in the mist: a breath, and a few bells
-  let t = at('growing'); pad(t, D, 0.034); pad(t + BAR, G, 0.034);
+  let t = at('growing');
+  if (t) { pad(0, D, 0.045, t); bass(0, 0, 0.18, 2); [0, 4, 7, 12, 16].forEach((n, k) => bell(k * 0.05, n + 12, 0.05, 2.4)); tune(BEAT, [[26, 0.5], [28, 0.5], [31, 2]], sing(0.1)); } // the title comes first
+  pad(t, D, 0.034); pad(t + BAR, G, 0.034);
   tune(t + BEAT, [[24, 1], [26, 1], [28, 1.5], [31, 2.5], [28, 1]], (s, n) => bell(s, n, 0.06, 1.8));
   // ---- the city comes up: every bar somebody more joins in, up to the snow; then the night
   t += 2 * BAR; [D, A, Bm, G].forEach((c, i) => {
@@ -68,8 +70,8 @@ export async function score(cues, end, says) {
   }
   const play = (name, when) => SOUNDS[name](b.from(when));
   const g = at('growing'), p = at('people'), o = at('away'), e = at('heart'), w = i => cues.arrive[i - 1];
-  await bed('sea', 0, 6.5, 1.7, 0.4); await bed('sea', o, e + 1, 1.1, 1); await bed('wind', w(4), w(6), 1); await bed('rain', w(5), w(6) + 0.6, 1); await bed('rain', w(7), e + 0.6, 1.3, 0.6); await bed('wind', w(7), e + 0.6, 1.2, 0.6); await bed('snow', w(6), w(7) + 0.6, 1); await bed('sea', e, end, 0.6, 0.8); await bed('snow', g + 11.6, at('dawn') + 1, 1); await bed('crickets', g + 13.6, at('dawn') + 1.2, 0.7);
-  for (const [name, when, loud, side] of [['gull', 0.7, 0.9, 0.5], ['songbird', 3.1, 0.8, -0.4], ['works', g + 5, 1.1, -0.3], ['carpenter', g + 6.8, 1, 0.4], ['works', g + 8.4, 1.1, 0.2], ['crowd', g + 9.4, 0.8, 0], ['saw', g + 10.4, 0.9, -0.4], ['owl', g + 14.4, 0.6, -0.5],
+  await bed('sea', 0, g + 6.5, 1.7, 0.4); await bed('sea', o, e + 1, 1.1, 1); await bed('wind', w(4), w(6), 1); await bed('rain', w(5), w(6) + 0.6, 1); await bed('rain', w(7), e + 0.6, 1.3, 0.6); await bed('wind', w(7), e + 0.6, 1.2, 0.6); await bed('snow', w(6), w(7) + 0.6, 1); await bed('sea', e, end, 0.6, 0.8); await bed('snow', g + 11.6, at('dawn') + 1, 1); await bed('crickets', g + 13.6, at('dawn') + 1.2, 0.7);
+  for (const [name, when, loud, side] of [['gull', g + 0.7, 0.9, 0.5], ['songbird', g + 3.1, 0.8, -0.4], ['works', g + 5, 1.1, -0.3], ['carpenter', g + 6.8, 1, 0.4], ['works', g + 8.4, 1.1, 0.2], ['crowd', g + 9.4, 0.8, 0], ['saw', g + 10.4, 0.9, -0.4], ['owl', g + 14.4, 0.6, -0.5],
     ['songbird', p - 1.2, 0.8, -0.4], ['market', p + 0.1, 1, 0.2], ['songbird', p + 0.4, 0.7, 0.5], ['horses', p + 2.4, 1.2, 0.3], ['crowd', p + 3, 0.6, -0.2], ['gull', o + 1, 0.8, -0.4], ['songbird', w(1) + 0.3, 0.9, 0.4], ['arena', w(2) + 0.1, 1, 0], ['oldtree', w(4) + 0.2, 1, -0.2], ['cathedral', w(5) + 0.1, 0.7, 0.1], ['ice', w(6) + 0.1, 0.9, 0], ['stormy', w(7) + 0.2, 1, 0], ['songbird', e + 2.4, 0.7, 0.5]]) await voice(name, when, loud, side);
   for (const when of says) play('select0', when); // as when a bubble is tapped in the game
 

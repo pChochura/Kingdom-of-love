@@ -30,6 +30,17 @@ You need a Mac (the browser is started with Metal), Node 24, `ffmpeg` and an int
 
    The film is `out/film.mp4`, about 140 MB. Do not commit `out` or `kingdom.json`.
 
+## The edition for Google Play
+
+With `--store` after both commands, the film opens with the title over the finished city, ends with other words below the title, and is never black. It is 2.4 seconds longer. Use a folder of its own:
+
+```sh
+node film/record.mjs kingdom.json out-store --store
+node film/cut.mjs kingdom.json out-store out-store/film.mp4 --store
+```
+
+The words and the length of the opening are in `EDITIONS` in `shots.js`. With `--look`, the seconds of the opening are those before 0, from -2.4.
+
 ## Try a change
 
 Take single pictures at some seconds of the film. They land in `out` as `at-26.60.jpg` and so on:
