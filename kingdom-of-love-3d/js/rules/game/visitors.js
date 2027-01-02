@@ -2,27 +2,8 @@
 import { tx } from '../../language/lang.js';
 import { cash, missing } from './shared.js';
 import { TYPES } from '../kingdom.js';
-import { platform } from '../../platform.js';
 
 const smallestHome = g => g.figures.filter(f => f.type === 'House' && f.level < TYPES.House.cost.length).sort((a, b) => a.level - b.level)[0];
-
-/** Apple counts a bet as gambling, even one with the money of a game, and takes that only from companies. So nobody bets on iPhones: there a juggler tosses the coin for nothing. Both have the same id, so a kingdom can move from one device to another while they wait. */
-export const GAMBLER = {
-  id: 'gambler', name: 'A cheerful gambler', text: () => '"Heads you win, tails I win. An honest coin, I swear!"',
-  choices: [
-    { id: 'play', label: () => 'Toss the coin', cost: 1, says: v => tx`Half the time you win ${cash(v.n * 2.2)}, else your stake is gone.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 2.2)); return won ? tx`You win ${cash(v.n * 2.2)}!` : 'Tails. The gambler wins.'; } },
-    { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
-    { id: 'pass', label: () => 'Show them the road' },
-  ],
-};
-export const JUGGLER = {
-  id: 'gambler', name: 'A cheerful juggler', text: () => '"Seven balls, four plates and one coin! Heads, and there is a gift for you."',
-  choices: [
-    { id: 'play', label: () => 'Toss the coin', says: v => tx`It costs nothing. Half the time you get ${cash(v.n * 0.2)}.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 0.2)); return won ? tx`Heads! You get ${cash(v.n * 0.2)}.` : 'Tails. No gift this time.'; } },
-    { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
-    { id: 'pass', label: () => 'Show them the road' },
-  ],
-};
 
 // Who may come by. n: a day's income of the kingdom when they came; all sums are made from it, so what a choice says is what it does.
 // cost, love, money: paid, given or taken at once. boost: something that lasts. needs: why it cannot be chosen. act: anything else.
@@ -99,5 +80,13 @@ export const VISITORS = [
       { id: 'pass', label: () => 'We like it as it is' },
     ],
   },
-  platform === 'ios' ? JUGGLER : GAMBLER,
+  {
+    // Nobody bets in this game. The id is from when a gambler came instead: kingdoms are kept with it.
+    id: 'gambler', name: 'A cheerful juggler', text: () => '"Seven balls, four plates and one coin! Heads, and there is a gift for you."',
+    choices: [
+      { id: 'play', label: () => 'Toss the coin', says: v => tx`It costs nothing. Half the time you get ${cash(v.n * 0.2)}.`, act: (g, v) => { const won = g.random() < 0.5; if (won) g.earn(Math.round(v.n * 0.2)); return won ? tx`Heads! You get ${cash(v.n * 0.2)}.` : 'Tails. No gift this time.'; } },
+      { id: 'watch', label: () => 'Only watch the tricks', love: 2 },
+      { id: 'pass', label: () => 'Show them the road' },
+    ],
+  },
 ];

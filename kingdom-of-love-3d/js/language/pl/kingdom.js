@@ -28,7 +28,7 @@ export default {
   'Choose how many.': 'Wybierz, ilu.', 'There are no soldiers here.': 'Nie ma tu żołnierzy.', 'You need barracks.': 'Potrzebne są koszary.', 'There is room for {0} more.': 'Jest miejsce dla jeszcze {0}.',
   'The barracks are full.': 'Koszary są pełne.', 'You do not have that many people.': 'Nie masz tylu ludzi.',
 
-  '{0} soldiers': '{0} {0#żołnierz|żołnierzy|żołnierzy}', 'You win {0}!': 'Wygrywasz {0}!', 'There is no money to pay your soldiers.': 'Brakuje pieniędzy na żołd.', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.': 'Brakuje drewna do pieców. Zbuduj tartak przy drzewach albo kup drewno.',
+  '{0} soldiers': '{0} {0#żołnierz|żołnierzy|żołnierzy}', 'There is no money to pay your soldiers.': 'Brakuje pieniędzy na żołd.', 'There is no timber for the stoves. Build a sawmill beside trees, or buy some.': 'Brakuje drewna do pieców. Zbuduj tartak przy drzewach albo kup drewno.',
 
   // ---- undo, ships, festivals
   'Built {0}': 'Budowa: {0}', 'Upgraded {0}': 'Ulepszenie: {0}', 'Decided about {0}': 'Wybór: {0}', 'Destroyed {0}': 'Zburzenie: {0}', 'Moved {0}': 'Przeniesienie: {0}',

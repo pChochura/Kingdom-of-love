@@ -27,12 +27,11 @@ test('no module asks for itself by a detour', () => {
 // What each folder of js/ may ask for besides itself. main.js joins them all.
 const MAY = {
   language: [],
-  'platform.js': [],
-  rules: ['language', 'platform.js'],
+  rules: ['language'],
   sound: [],
   world: ['rules', 'language'],
   saves: ['rules', 'online'],
-  online: ['rules', 'language', 'saves', 'ui', 'platform.js'], // with its own pages: the account and the World Fair
+  online: ['rules', 'language', 'saves', 'ui'], // with its own pages: the account and the World Fair
   ui: ['rules', 'language', 'saves', 'online', 'world'],
   page: ['rules', 'language', 'saves', 'online', 'world', 'sound', 'ui', 'trouble.js'], // joins them, for main.js alone
 };

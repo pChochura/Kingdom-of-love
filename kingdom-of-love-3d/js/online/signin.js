@@ -1,11 +1,11 @@
 // Signing in with Google or Apple, on the web and in the app: only this file knows how each of them wants it. They get a random number from the server and give a token that
 // holds it; the token and the proof then make a session, see server/API.md. Neither is asked for a name or an e-mail address.
-import { platform } from '../platform.js';
 import { h, button } from '../ui/dom.js';
 import { language } from '../language/lang.js';
 import { GOOGLE_WEB, GOOGLE_IOS, APPLE_WEB, APPLE_IOS, APPLE_RETURN } from './config.js';
 import { ask, served, setSession } from './remote.js';
 
+const platform = globalThis.window?.Capacitor?.isNativePlatform() ? window.Capacitor.getPlatform() : 'web';
 const plugin = (name, method, options) => window.Capacitor.nativePromise(name, method, options);
 const GOOGLE = platform === 'ios' ? GOOGLE_IOS : GOOGLE_WEB, APPLE = platform === 'ios' ? APPLE_IOS : APPLE_WEB;
 /** Whether there is any way to sign in here. */
