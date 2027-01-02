@@ -102,6 +102,22 @@ node film/preview.mjs kingdom.json out --look   # only a picture of each part
 
 It goes to `app/scripts/app-store/listing/preview.mp4`.
 
+## The icon
+
+A small village that is built only for this picture, from the models, the villagers and the light of the game. It needs no save:
+
+```sh
+node film/icon.mjs out
+```
+
+| Picture | Where it is used |
+| --- | --- |
+| `icon-plain.png`, 1024 pixels | The icon for iOS and, made smaller, those in `icons/` and in the listing on Google Play |
+| `icon-wide.png`, 1296 pixels | `app/android/app/src/main/res/drawable-nodpi/icon.png`, at 432 pixels. It shows more on every side, because Android cuts the icon into its own shapes |
+| `icon-framed.png`, 1024 pixels | With a white frame, for anywhere else |
+
+The script does not replace the icons. `icon-192.png` and `icon-512.png` in `icons/` also have round corners.
+
 ## What is where
 
 | File | What it does |
@@ -118,6 +134,7 @@ It goes to `app/scripts/app-store/listing/preview.mp4`.
 | `pictures.mjs` | The pictures for the stores |
 | `preview.mjs` | The preview for the App Store |
 | `still.mjs` | Single pictures from anywhere |
+| `icon.mjs`, `icon-scene.js` | The icon, and the village on it |
 | `studio.mjs` | The server of the Studio |
 | `shoot.mjs` | Films a shot of the Studio |
 | `studio/` | The Studio in the page: `shot.js` is where the camera is at any second, `stage.js` the world of a shot, `fly.js` the free camera, `marks.js` its way drawn in 3D, `studio.js` the panel and the seconds |
