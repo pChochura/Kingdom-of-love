@@ -4,7 +4,7 @@ A virtual camera in the real game: 1080 × 1920, 60 pictures a second, 52.8 seco
 
 ## Render it
 
-You need a Mac (the browser is started with Metal), Node 24, `ffmpeg` and an internet connection (three.js and the fonts are loaded from the web). Run everything in `kingdom-of-love-3d`.
+You need a Mac (the browser is started with Metal), Node 24, `ffmpeg` and an internet connection (three.js and the fonts are loaded from the web). Run everything in the root of the repository.
 
 1. Install, once:
 

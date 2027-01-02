@@ -4,20 +4,26 @@
 
 A cosy, turn-based city builder. Place houses, trees, mills and churches on a small island, earn money every day, and keep your people's love from running out. Grow from a hamlet into a kingdom of islands, and win over two rivals by trade, friendship or war.
 
-**[▶ Play it now in your browser](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/)**
+**[▶ Play it now in your browser](https://pchochura.github.io/Kingdom-of-love/)**
 
-This repository holds two versions of the game:
+The game is made with JavaScript and three.js. Everything stands at the top of this repository:
 
-| Version | Where | Made with |
-|---|---|---|
-| **3D, for the browser** | [`kingdom-of-love-3d/`](kingdom-of-love-3d) | JavaScript and three.js |
-| **The 2019 original, for Android** | [`core/`](core), [`android/`](android) | Java and libGDX |
+| Where | What |
+|---|---|
+| [`index.html`](index.html), [`js/`](js), [`styles/`](styles), [`icons/`](icons) | The game |
+| [`app/`](app) | The game as an app for Android and iOS, and what the stores need |
+| [`server/`](server) | The server for the World Fair and for kingdoms saved online |
+| [`film/`](film) | The Studio, the promo film and the pictures for the stores |
+| [`sim/`](sim), [`tests/`](tests) | Kingdoms that play themselves, and the checks |
+| [`privacy/`](privacy), [`docs/`](docs) | The privacy policy, and the pictures on this page |
+| [`kingdom-of-love-3d/`](kingdom-of-love-3d) | Only a page that keeps the old address of the game working |
+| [`old/`](old) | The 2019 original for Android, made with Java and libGDX |
 
 ![A grown kingdom on day 125, with the kingdom's money, people and love on the left](docs/images/play.jpg)
 
-## Play the 3D version
+## Play
 
-The quickest way is to [play it online](https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/).
+The quickest way is to [play it online](https://pchochura.github.io/Kingdom-of-love/).
 
 The game speaks English and Polish (*gra jest też po polsku*). It starts in the language of your browser, and you can change it on the title screen or in the menu while you play.
 
@@ -34,8 +40,8 @@ To run your own copy, there is nothing to install or build. The browser only nee
 
 ```sh
 git clone https://github.com/pChochura/Kingdom-of-love.git
-cd Kingdom-of-love/kingdom-of-love-3d
-python3 -m http.server 8000
+cd Kingdom-of-love
+npm start              # or, without Node: python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Then open <http://localhost:8000>. Opening `index.html` as a file does not work, because browsers do not load JavaScript modules that way.
@@ -92,11 +98,11 @@ The layout also adapts to phones:
 | Cancel | Escape | Cancel button |
 | Press a button of the game | Its letter: hold Shift or Alt (Option on a Mac) to see the letters, and change them in the menu under *Keyboard shortcuts* | Tap it |
 
-All prices, incomes and ranks are in the [rules](kingdom-of-love-3d/RULES.md).
+All prices, incomes and ranks are in the [rules](RULES.md).
 
-## Inside the 3D version
+## Inside the game
 
-The files in `kingdom-of-love-3d/js/` are plain ES modules, in folders by what they do. The rules know nothing about the drawing:
+The files in `js/` are plain ES modules, in folders by what they do. The rules know nothing about the drawing:
 
 - **`rules/`:** `kingdom.js` (every kingdom, in parts in `kingdom/`), `game.js` (the player, in parts in `game/`), `rivals.js` (the rivals), and a file for each part of the game, such as `storm.js` or `weather.js`. `land/` holds the islands, `daily/` the Town of the Day
 - **`world/`:** what is drawn: `world.js` puts together the parts in `land/`, `sea/` and `sky/`; `figures.js`, `people.js`, `ground.js` and more. `battle/` shows battles, `models/` holds the buildings, made from the primitives in `kit.js`
@@ -115,7 +121,6 @@ Which folder may use which is written in `tests/imports.test.mjs`, and checked.
 The game needs no tools, but the checks do: [Node](https://nodejs.org) 24 or newer. They also run on GitHub for every push.
 
 ```sh
-cd kingdom-of-love-3d
 npm install
 npm run check          # looks for mistakes in the code, then plays some kingdoms and compares every day with before
 npx playwright install --only-shell chromium   # once, for the next one
@@ -123,6 +128,14 @@ npm run test:browser   # plays a little in a real browser
 npm run golden         # only after a change of the rules that was meant: writes down the new results
 ```
 
+The app and the server have packages of their own, and run from here as well:
+
+```sh
+npm run app:install      # once, then app:android or app:ios
+npm run server:install   # once, then server:test or server:try
+npm run studio           # films shots of your own, see film/README.md
+```
+
 ## The 2019 original
 
-The Android game that started it all. It is a Gradle project (libGDX 1.9.9, Android 4.4 or newer), and a built [APK](android/release/android-release.apk) is in the repository.
+The Android game that started it all. It stands in [`old/`](old). It is a Gradle project (libGDX 1.9.9, Android 4.4 or newer), and a built [APK](old/android/release/android-release.apk) is in the repository.

@@ -14,7 +14,7 @@ const known = {
   }),
 };
 export default [
-  { ignores: ['node_modules'] },
+  { ignores: ['app', 'server', 'old'] },
   { linterOptions: { reportUnusedDisableDirectives: true } },
   {
     files: ['**/*.js', '**/*.mjs'],

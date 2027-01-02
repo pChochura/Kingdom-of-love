@@ -1,6 +1,6 @@
 // A kingdom out of the game itself, and small pictures.
 import { deflateSync, crc32 } from 'node:zlib';
-import { Game } from '../../kingdom-of-love-3d/js/rules/game.js';
+import { Game } from '../../js/rules/game.js';
 
 export const saveOf = ({ start = null, day = 1, figures = [], ...more } = {}) => {
   const save = JSON.parse(JSON.stringify(new Game(undefined, 5, 'normal', start)));

@@ -15,11 +15,11 @@ Two scripts, to be run in the `app/` folder on a Mac with Xcode. Neither submits
 
 ## The listing
 
-Name, description, promotional text (the short description) and release notes are those of Google Play, in [`../play-store/listing`](../play-store/listing). Only what Google does not have is in `listing/<language>/` here: `subtitle.txt` (30 characters), `keywords.txt` (100, with commas and no spaces) and `screenshots/`, 1320 × 2868 and in the order of their file names. `listing/header.png` (3840 × 1646) is shown at the top of the page and `listing/search.jpg` (3840 × 2560) in search results, from iOS 27 on and in every language. How to take new pictures stands in [the README of the film](../../../kingdom-of-love-3d/film/README.md#the-pictures-for-the-stores).
+Name, description, promotional text (the short description) and release notes are those of Google Play, in [`../play-store/listing`](../play-store/listing). Only what Google does not have is in `listing/<language>/` here: `subtitle.txt` (30 characters), `keywords.txt` (100, with commas and no spaces) and `screenshots/`, 1320 × 2868 and in the order of their file names. `listing/header.png` (3840 × 1646) is shown at the top of the page and `listing/search.jpg` (3840 × 2560) in search results, from iOS 27 on and in every language. How to take new pictures stands in [the README of the film](../../../film/README.md#the-pictures-for-the-stores).
 
 The script also sets the category, the privacy policy and the support address. It changes the version that is open in App Store Connect, or opens a new one that waits for you to release it. The icon comes from the app itself.
 
-Apple takes no links to YouTube, only a video file of 15 to 30 seconds. Put it here as `listing/preview.mp4`, which git ignores because of its size. Apple works on a new video for a while, up to a day; run the script once more after that, which chooses the still picture shown before it plays. Without the file, the video that Apple has stays. [The README of the film](../../../kingdom-of-love-3d/film/README.md#the-preview-for-the-app-store) tells how to make it.
+Apple takes no links to YouTube, only a video file of 15 to 30 seconds. Put it here as `listing/preview.mp4`, which git ignores because of its size. Apple works on a new video for a while, up to a day; run the script once more after that, which chooses the still picture shown before it plays. Without the file, the video that Apple has stays. [The README of the film](../../../film/README.md#the-preview-for-the-app-store) tells how to make it.
 
 Apple shows no release notes for the very first version, so they are left out there.
 

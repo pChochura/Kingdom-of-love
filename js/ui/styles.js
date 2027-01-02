@@ -3,7 +3,7 @@
 const SHEETS = 'link[rel=stylesheet]:not([crossorigin])', linked = page => [...page.querySelectorAll(SHEETS)].map(l => l.getAttribute('href'));
 
 export async function completeStyles() {
-  const answer = await fetch(location.pathname, { cache: 'no-cache' });
+  const answer = await fetch(new URL('.', document.baseURI), { cache: 'no-cache' });
   if (!answer.ok) return;
   const now = linked(new DOMParser().parseFromString(await answer.text(), 'text/html')), here = new Set(linked(document));
   for (const href of now) if (!here.has(href)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));

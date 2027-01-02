@@ -6,4 +6,4 @@ export const GOOGLE_IOS = ''; // client id of the type iOS
 export const APPLE_WEB = ''; // Services ID: for browsers and the Android app
 export const APPLE_IOS = ''; // the bundle id, once Sign in with Apple is turned on for it
 /** Where Apple comes back to. It has to stand with the Services ID exactly like this. */
-export const APPLE_RETURN = 'https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/apple.html';
+export const APPLE_RETURN = 'https://pchochura.github.io/Kingdom-of-love/apple.html';

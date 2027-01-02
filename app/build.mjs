@@ -1,13 +1,12 @@
-// Puts the game into www/ for the app: the files of ../kingdom-of-love-3d with three.js and the fonts beside them, so that it needs no connection.
+// Puts the game into www/ for the app: the files of the game with three.js and the fonts beside them, so that it needs no connection.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url)), game = join(here, '../kingdom-of-love-3d'), www = join(here, 'www'), modules = join(here, 'node_modules');
+const here = dirname(fileURLToPath(import.meta.url)), game = join(here, '..'), www = join(here, 'www'), modules = join(here, 'node_modules');
 rmSync(www, { recursive: true, force: true });
-// Only browsers need these: the pictures for iPhones that open the page from the home screen, the service worker, the manifest, the page that Apple returns to and the rules. The checks are for whoever works on it.
-const NOT = ['icons/start', 'sw.js', 'manifest.webmanifest', 'apple.html', 'RULES.md', 'sim', 'tests', 'film', 'node_modules', 'package.json', 'package-lock.json', 'eslint.config.js', '.gitignore', '.DS_Store'];
-cpSync(game, www, { recursive: true, filter: from => !NOT.some(n => from.endsWith('/' + n)) });
+// What the game is made of. index.html follows below, changed. Only browsers need the rest: the service worker, the manifest, the page that Apple returns to, and the pictures for iPhones that open the page from the home screen.
+for (const part of ['js', 'styles', 'icons']) cpSync(join(game, part), join(www, part), { recursive: true, filter: from => from !== join(game, 'icons/start') && !from.endsWith('/.DS_Store') });
 
 let page = readFileSync(join(game, 'index.html'), 'utf8');
 /** Every change has to find its place, or the page has changed and this script has to follow. */

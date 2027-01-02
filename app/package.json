@@ -3,7 +3,7 @@
   "version": "1.9.2",
   "private": true,
   "type": "module",
-  "description": "Kingdom of Love as an app for Android and iOS. The game itself is in ../kingdom-of-love-3d.",
+  "description": "Kingdom of Love as an app for Android and iOS. The game itself is in the folder above.",
   "scripts": {
     "sync": "node build.mjs && cap sync",
     "android": "npm run sync && cd android && ./gradlew assembleRelease",

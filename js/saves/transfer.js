@@ -1,6 +1,6 @@
 // Carries a kingdom to another browser inside a link: to go on playing it there, or only to look around. It stands behind the #, which browsers never send to a server.
 const KINGDOM = '#kingdom=', VISIT = '#visit=', LONGEST = 200000, MOST = 4e6; // letters of a link, and bytes of what is packed in it
-const WEB = 'https://pchochura.github.io/Kingdom-of-love/kingdom-of-love-3d/'; // where a link made in the app leads: the app has no address of its own
+const WEB = 'https://pchochura.github.io/Kingdom-of-love/'; // where a link made in the app leads: the app has no address of its own
 
 /** Sends bytes through a stream. A small link can unpack to anything, so there is an end to it. */
 async function through(bytes, stream) {
