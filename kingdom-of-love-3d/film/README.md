@@ -41,6 +41,27 @@ node film/cut.mjs kingdom.json out-store out-store/film.mp4 --store
 
 The words and the length of the opening are in `EDITIONS` in `shots.js`. With `--look`, the seconds of the opening are those before 0, from -2.4.
 
+## The Studio: shots of your own
+
+Fly through the game, keep points, and the camera goes from one to the next. After step 1 above:
+
+```sh
+npm run studio                  # the town of the film, from film/kingdom.json, or a new island without it
+npm run studio -- my-town.json  # another kingdom
+```
+
+It opens in your browser. Only this command adds the Studio: the website and the apps have no trace of it in the game. It works on a copy of the kingdom and cannot reach the server of the game.
+
+1. Fly with `W A S D`, `Q E` and the mouse. `K` keeps where you are as a point. Fly on and press `K` again.
+2. `Space` plays the shot, and `V` changes between its camera and the free one. From the free one you see the way of the camera: click a point and pull its arrows.
+3. Pull the numbers below to change the seconds. With Shift, all later points go along.
+4. Choose the season, the weather, the time and the shape of the picture on the right. *Choose a spot* keeps the camera turned to one place all the way.
+5. *Make the film* writes an mp4 into `film/out/`, *Picture of this view* a png. A second of film takes about six seconds at 1080 × 1920, and longer in the large size.
+
+*Save* writes the shot into `film/shots/`, and these files may be committed. *Kingdom…* takes the link of *Move to another browser* from the game. All keys are listed under *Keys*.
+
+In the finished film the villagers may walk another way than they did in the Studio. Camera, weather and light are the same.
+
 ## Try a change
 
 Take single pictures at some seconds of the film. They land in `out` as `at-26.60.jpg` and so on:
@@ -97,3 +118,6 @@ It goes to `app/scripts/app-store/listing/preview.mp4`.
 | `pictures.mjs` | The pictures for the stores |
 | `preview.mjs` | The preview for the App Store |
 | `still.mjs` | Single pictures from anywhere |
+| `studio.mjs` | The server of the Studio |
+| `shoot.mjs` | Films a shot of the Studio |
+| `studio/` | The Studio in the page: `shot.js` is where the camera is at any second, `stage.js` the world of a shot, `fly.js` the free camera, `marks.js` its way drawn in 3D, `studio.js` the panel and the seconds |

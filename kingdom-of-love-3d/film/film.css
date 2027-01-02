@@ -1,5 +1,5 @@
 /* Only for the film: bubbles and the sign of the title, and nothing else of the interface. */
-body > :not(#film, canvas) { opacity: 0 !important; }
+body > :not(#film, #studio, canvas) { opacity: 0 !important; }
 dialog, dialog *, dialog::backdrop { visibility: hidden !important; }
 #film { position: fixed; inset: 0; z-index: 99; overflow: hidden; pointer-events: none; }
 #film .pop.says { animation: none; transform-origin: 50% 100%; max-width: none; white-space: pre; } #film .pop.says > * { animation: none; }

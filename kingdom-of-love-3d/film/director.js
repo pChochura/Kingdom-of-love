@@ -8,16 +8,24 @@ const SIZE = 1.75; // of a bubble, beside one in the game: a film is watched fro
 
 export function direct(page) {
   const { camera, controls, battles, figures3D, pace, world, people } = page;
-  let view = { x: 0, y: 0, z: 0, far: 20, high: 0.9, yaw: 0.4, fov: 40 }, hour = 0.3, night = null, fast = false, sky = { id: 'fair', severity: 0, day: 1, length: 1, k: 0 };
+  let view = { x: 0, y: 0, z: 0, far: 20, high: 0.9, yaw: 0.4, fov: 40 }, pose = null, hour = 0.3, night = null, fast = false, sky = { id: 'fair', severity: 0, day: 1, length: 1, k: 0 };
   /** view: { x, y, z } looked at, far: from how far, high: 0 from above to 1.57 along the ground, yaw: from which side, fov: how wide. */
   const aim = () => {
+    if (pose) return stand();
     controls.target.set(view.x, view.y, view.z);
     camera.position.setFromSphericalCoords(view.far, view.high, view.yaw).add(controls.target); camera.lookAt(controls.target);
     if (camera.fov !== view.fov) { camera.fov = view.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
   };
+  /** pose: { at: [x, y, z], yaw, pitch, roll, fov }. The game goes on asking what is looked at: for the shadows, the weather around it, and the map, which it must not open. */
+  function stand() {
+    camera.position.set(...pose.at); camera.rotation.set(pose.pitch, pose.yaw, pose.roll, 'YXZ');
+    const { target } = controls; camera.getWorldDirection(target); target.multiplyScalar(target.y < 0 ? Math.max(0.5, Math.min(34, camera.position.y / -target.y)) : 12).add(camera.position);
+    if (camera.fov !== pose.fov) { camera.fov = pose.fov; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+  }
   const moved = battles.frame, cull = figures3D.cull, render = world.render;
-  battles.frame = dt => { moved(dt); film.own = { x: controls.target.x, z: controls.target.z, far: camera.position.distanceTo(controls.target), yaw: Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) }; aim(); if (night !== null) world.setTime(night); };
+  battles.frame = dt => { moved(dt); film.each?.(dt); film.own = { x: controls.target.x, z: controls.target.z, far: camera.position.distanceTo(controls.target), yaw: Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) }; aim(); if (night !== null) world.setTime(night); };
   figures3D.cull = c => { aim(); cull(c); };
   world.render = rate => { if (!fast) render(rate); };
   Object.defineProperty(pace, 'hour', { get: () => hour });
@@ -53,7 +61,10 @@ export function direct(page) {
       page.startPlay(); page.busy = false; controls.enabled = false; controls.minDistance = 0.1; controls.enableDamping = false;
       document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/film/film.css' })); document.body.append(words);
     },
-    look(v) { view = { ...view, ...v }; },
+    look(v) { pose = null; view = { ...view, ...v }; },
+    /** Puts the camera at a spot of its own, turned and tilted as it likes, see stand(). */
+    stand(p) { pose = p; },
+    /** each(dt): what the one who films wants to do before every picture. */ each: null,
     light(h, n = null) { hour = h; night = n; },
     /** What the weather is from the next season() on, see WEATHER in the rules. */
     weather(id, severity = 2) { sky = { ...sky, id, severity }; },

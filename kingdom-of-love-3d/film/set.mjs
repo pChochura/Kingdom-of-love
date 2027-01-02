@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const FAR = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'], MINE = '127.0.0.1';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+export const FAR = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'], MINE = '127.0.0.1';
 /** Lets the director in. Only this server adds it; what players get has no such door. */
 const DOOR = '\nimport { direct } from "/film/director.js"; window.film = direct(page);\n';
 export const WIDE = 540, HIGH = 960, SHARP = 2; // a phone held upright: 1080 by 1920 pixels, with words as large as on a phone
@@ -28,19 +28,37 @@ function standStill({ save, seed, language }) {
   };
 }
 
-export async function openSet() {
+/** What the film changes in the files of the game as it serves them. A game that has changed says so at once. */
+const CHANGES = {
+  '/js/world/world.js': [['return { get night()', 'return { inner: world, get night()']], // the director also steers the ships
+  '/js/world/people.js': [['return { sync, update, warm, outside,', 'return { all: people, carts: carts.all, sync, update, warm, outside,'], ['return { sync, update, warm };', 'return { all: carts, sync, update, warm };']], // and the villagers and the carts
+};
+/** As many pixels as are asked for, where the game stops at three million. */
+const SHARPEST = { '/js/world/resolution.js': [[': 3e6)', ': 4e7)']] };
+/**
+ * The game on a local server, with the door open. more: what is added to the door, page(html): the page as it should be served,
+ * answer(req, res, path): whether somebody else answers this.
+ */
+export async function serve({ port = 0, more = '', page = html => html, answer = () => false, sharpest = false } = {}) {
+  const changes = sharpest ? { ...CHANGES, ...SHARPEST } : CHANGES;
   const server = createServer(async (req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/\/$/, '/index.html');
     try {
+      const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/\/$/, '/index.html');
+      if (await answer(req, res, path)) return;
       let body = await readFile(join(root, path));
-      if (path === '/js/main.js') body += DOOR;
-      if (path === '/js/world/world.js') body = String(body).replace('return { get night()', 'return { inner: world, get night()'); // the director also steers the ships
-      if (path === '/js/world/people.js') body = String(body).replace('return { sync, update, warm, outside,', 'return { all: people, carts: carts.all, sync, update, warm, outside,').replace('return { sync, update, warm };', 'return { all: carts, sync, update, warm };'); // and the villagers and the carts
+      if (path === '/index.html') body = page(String(body));
+      if (path === '/js/main.js') body += DOOR + more;
       if (path === '/js/sound/sound.js') body += '\nexport { createBand, SOUNDS };\n'; // for the music of the film, see score.js
-      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
-    } catch { res.writeHead(404).end(); }
+      for (const [from, to] of changes[path] ?? []) { if (!String(body).includes(from)) console.error(`The film no longer finds its place in ${path}: ${from}`); body = String(body).replace(from, to); }
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
+    } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
   });
-  await new Promise(done => server.listen(0, MINE, done));
+  await new Promise((done, failed) => server.once('error', failed).listen(port, MINE, done));
+  return { server, url: `http://${MINE}:${server.address().port}` };
+}
+
+export async function openSet({ sharpest = false } = {}) {
+  const { server, url: home } = await serve({ sharpest });
   const browser = await chromium.launch({ args: ['--use-angle=metal'] });
   /** A page with this kingdom on it, ready to be filmed. Without a kingdom it stays at the title. */
   async function load(save, { seed = 7, language = 'en', width = WIDE, height = HIGH, sharp = SHARP, phone = false } = {}) {
@@ -49,7 +67,7 @@ export async function openSet() {
     await context.addInitScript(standStill, { save: save && JSON.stringify(save), seed, language });
     const p = await context.newPage();
     p.on('pageerror', e => console.error('page:', String(e.stack).slice(0, 400)));
-    await p.goto(`http://${MINE}:${server.address().port}/`);
+    await p.goto(home + '/');
     await p.waitForFunction(() => window.film, null, { polling: 100 });
     await p.evaluate(() => document.fonts.ready);
     if (save) await p.evaluate(() => { film.begin(); film.run(4); });
